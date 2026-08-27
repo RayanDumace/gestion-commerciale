@@ -1,0 +1,671 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\ActivityLog;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Carbon\Carbon;
+
+class ActivityLogController extends Controller
+{
+    /**
+     * Récupérer tous les logs d'activité avec filtres
+     */
+    public function index(Request $request)
+    {
+        $query = ActivityLog::with(['user', 'model'])
+            ->orderBy('performed_at', 'desc');
+
+        // Filtres
+        if ($request->filled('user_id')) {
+            $query->where('user_id', $request->user_id);
+        }
+
+        if ($request->filled('action')) {
+            $query->where('action', $request->action);
+        }
+
+        if ($request->filled('resource')) {
+            $query->where('resource', $request->resource);
+        }
+
+        if ($request->filled('model_type')) {
+            $query->where('model_type', $request->model_type);
+        }
+
+        if ($request->filled('date_from')) {
+            $query->whereDate('performed_at', '>=', $request->date_from);
+        }
+
+        if ($request->filled('date_to')) {
+            $query->whereDate('performed_at', '<=', $request->date_to);
+        }
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('description', 'like', "%{$search}%")
+                  ->orWhere('resource', 'like', "%{$search}%")
+                  ->orWhereHas('user', function ($userQuery) use ($search) {
+                      $userQuery->where('name', 'like', "%{$search}%")
+                               ->orWhere('email', 'like', "%{$search}%");
+                  });
+            });
+        }
+
+        // Pour l'interface simple, récupérer directement les logs sans pagination
+        $logs = $query->limit(100)->get();
+
+        // Formater les données pour le frontend
+        $formattedLogs = $logs->map(function ($log) {
+            return [
+                'id' => $log->id,
+                'code' => $log->code, // ✨ Code unique ajouté
+                'user' => $log->user ? [
+                    'id' => $log->user->id,
+                    'name' => $log->user->name,
+                    'email' => $log->user->email,
+                ] : null,
+                'action' => $log->action,
+                'action_label' => $this->getActionLabel($log->action),
+                'resource' => $log->resource,
+                'resource_label' => $this->getResourceLabel($log->resource),
+                'model_type' => $log->model_type,
+                'model_id' => $log->model_id,
+                'description' => $log->description,
+                'formatted_description' => $log->formatted_description,
+                'entity_identifier' => $this->getEntityIdentifier($log),
+                'properties' => $log->properties,
+                'formatted_properties' => $log->formatted_properties,
+                'ip_address' => $log->ip_address,
+                'user_agent' => $log->user_agent,
+                'route' => $log->route,
+                'method' => $log->method,
+                'performed_at' => $log->performed_at,
+                'performed_at_human' => $log->performed_at->diffForHumans(),
+                'performed_at_formatted' => $log->performed_at->format('d/m/Y H:i:s'),
+            ];
+        });
+
+        return response()->json([
+            'success' => true,
+            'data' => $formattedLogs,
+            'total' => $logs->count(),
+            'filters' => [
+                'available_actions' => $this->getAvailableActions(),
+                'available_resources' => $this->getAvailableResources(),
+                'available_users' => $this->getAvailableUsers(),
+            ]
+        ]);
+    }
+
+    /**
+     * Récupérer les statistiques des logs d'activité
+     */
+    public function statistics(Request $request)
+    {
+        $dateFrom = $request->get('date_from', now()->subDays(30));
+        $dateTo = $request->get('date_to', now());
+
+        $stats = [
+            'total_logs' => ActivityLog::whereBetween('performed_at', [$dateFrom, $dateTo])->count(),
+            'logs_by_action' => ActivityLog::whereBetween('performed_at', [$dateFrom, $dateTo])
+                ->select('action', DB::raw('count(*) as count'))
+                ->groupBy('action')
+                ->orderBy('count', 'desc')
+                ->get(),
+            'logs_by_resource' => ActivityLog::whereBetween('performed_at', [$dateFrom, $dateTo])
+                ->select('resource', DB::raw('count(*) as count'))
+                ->groupBy('resource')
+                ->orderBy('count', 'desc')
+                ->get(),
+            'logs_by_user' => ActivityLog::with('user')
+                ->whereBetween('performed_at', [$dateFrom, $dateTo])
+                ->select('user_id', DB::raw('count(*) as count'))
+                ->groupBy('user_id')
+                ->orderBy('count', 'desc')
+                ->limit(10)
+                ->get()
+                ->map(function ($log) {
+                    return [
+                        'user_id' => $log->user_id,
+                        'user_name' => $log->user ? $log->user->name : 'Utilisateur supprimé',
+                        'count' => $log->count,
+                    ];
+                }),
+            'daily_activity' => ActivityLog::whereBetween('performed_at', [$dateFrom, $dateTo])
+                ->select(DB::raw('DATE(performed_at) as date'), DB::raw('count(*) as count'))
+                ->groupBy('date')
+                ->orderBy('date')
+                ->get(),
+            'hourly_activity' => ActivityLog::whereBetween('performed_at', [$dateFrom, $dateTo])
+                ->select(DB::raw('HOUR(performed_at) as hour'), DB::raw('count(*) as count'))
+                ->groupBy('hour')
+                ->orderBy('hour')
+                ->get(),
+        ];
+
+        return response()->json([
+            'success' => true,
+            'statistics' => $stats,
+            'period' => [
+                'from' => $dateFrom,
+                'to' => $dateTo,
+            ]
+        ]);
+    }
+
+    /**
+     * Récupérer les logs récents pour le dashboard
+     */
+    public function recent(Request $request)
+    {
+        $limit = $request->get('limit', 10);
+
+        $logs = ActivityLog::with(['user'])
+            ->orderBy('performed_at', 'desc')
+            ->limit($limit)
+            ->get()
+            ->map(function ($log) {
+                return [
+                    'id' => $log->id,
+                    'user' => $log->user ? [
+                        'id' => $log->user->id,
+                        'name' => $log->user->name,
+                    ] : null,
+                    'action' => $log->action,
+                    'action_label' => $this->getActionLabel($log->action),
+                    'resource' => $log->resource,
+                    'resource_label' => $this->getResourceLabel($log->resource),
+                    'description' => $log->description,
+                    'performed_at' => $log->performed_at,
+                    'performed_at_human' => $log->performed_at->diffForHumans(),
+                ];
+            });
+
+        return response()->json([
+            'success' => true,
+            'logs' => $logs
+        ]);
+    }
+
+    /**
+     * Récupérer les logs pour un utilisateur spécifique
+     */
+    public function userLogs(Request $request, $userId)
+    {
+        $query = ActivityLog::with(['model'])
+            ->where('user_id', $userId)
+            ->orderBy('performed_at', 'desc');
+
+        // Filtres
+        if ($request->filled('action')) {
+            $query->where('action', $request->action);
+        }
+
+        if ($request->filled('resource')) {
+            $query->where('resource', $request->resource);
+        }
+
+        if ($request->filled('date_from')) {
+            $query->whereDate('performed_at', '>=', $request->date_from);
+        }
+
+        if ($request->filled('date_to')) {
+            $query->whereDate('performed_at', '<=', $request->date_to);
+        }
+
+        $perPage = $request->get('per_page', 25);
+        $logs = $query->paginate($perPage);
+
+        return response()->json([
+            'success' => true,
+            'data' => $logs
+        ]);
+    }
+
+    /**
+     * Récupérer les logs pour une ressource spécifique
+     */
+    public function resourceLogs(Request $request, $modelType, $modelId)
+    {
+        $logs = ActivityLog::with(['user'])
+            ->where('model_type', $modelType)
+            ->where('model_id', $modelId)
+            ->orderBy('performed_at', 'desc')
+            ->get();
+
+        return response()->json([
+            'success' => true,
+            'logs' => $logs
+        ]);
+    }
+
+    /**
+     * Exporter les logs d'activité
+     */
+    public function export(Request $request)
+    {
+        $format = $request->query('format', 'pdf');
+        $query = ActivityLog::with(['user']);
+
+        // Appliquer les mêmes filtres que dans index()
+        if ($request->filled('user_id')) {
+            $query->where('user_id', $request->user_id);
+        }
+
+        if ($request->filled('action')) {
+            $query->where('action', $request->action);
+        }
+
+        if ($request->filled('resource')) {
+            $query->where('resource', $request->resource);
+        }
+
+        if ($request->filled('date_from')) {
+            $query->whereDate('performed_at', '>=', $request->date_from);
+        }
+
+        if ($request->filled('date_to')) {
+            $query->whereDate('performed_at', '<=', $request->date_to);
+        }
+
+        $logs = $query->orderBy('performed_at', 'desc')->get();
+        $filtres = $request->only(['user_id', 'action', 'resource', 'date_from', 'date_to']);
+
+        // Export CSV/TXT
+        if (in_array($format, ['csv', 'txt'])) {
+            $delimiter = ";";
+            $mime = $format === 'csv' ? 'text/csv' : 'text/plain';
+
+            $headers = [
+                'Content-Type' => $mime,
+                'Content-Disposition' => 'attachment; filename="logs_activite_' . now()->format('Y-m-d_His') . '.' . $format . '"',
+                'Cache-Control' => 'no-store, no-cache',
+                'Pragma' => 'no-cache',
+            ];
+
+            $callback = function () use ($logs, $delimiter) {
+                $output = fopen("php://output", "w");
+
+                // Mentions légales
+                $mentionsLegales = [
+                    "=== EXCELTAX SAFE X I ===",
+                    "Système de Gestion d'Entreprise Intégré",
+                    "Version 1.0 - © " . date('Y') . " ",
+                    "Ce document est généré automatiquement par le logiciel Exceltax Safe X I",
+                    "Toute reproduction ou modification non autorisée est interdite",
+                    "================================",
+                    ""
+                ];
+
+                foreach ($mentionsLegales as $ligne) {
+                    fputcsv($output, [$ligne], $delimiter);
+                }
+
+                // En-têtes
+                $headers = [
+                    'Code',
+                    'ID',
+                    'Utilisateur',
+                    'Email',
+                    'Action',
+                    'Ressource',
+                    'Description',
+                    'IP',
+                    'Date/Heure'
+                ];
+                fputcsv($output, $headers, $delimiter);
+
+                // Données
+                foreach ($logs as $log) {
+                    $data = [
+                        $log->code ?? '',
+                        $log->id,
+                        $log->user ? $log->user->name : 'Système',
+                        $log->user ? $log->user->email : '',
+                        $log->action,
+                        $log->resource ?? '',
+                        $log->description ?? '',
+                        $log->ip_address ?? '',
+                        $log->performed_at->format('d/m/Y H:i:s')
+                    ];
+                    fputcsv($output, $data, $delimiter);
+                }
+                fclose($output);
+            };
+
+            // Log de l'exportation
+            ActivityLog::log(
+                action: 'exported',
+                user: auth()->user(),
+                description: "Export des logs d'activité ($format)",
+                properties: [
+                    'format' => $format,
+                    'filters' => $filtres,
+                    'total_logs' => $logs->count(),
+                    'exported_at' => now()->toISOString()
+                ]
+            );
+
+            return response()->stream($callback, 200, $headers);
+        }
+
+        // Export PDF
+        $entreprise = \App\Models\ParametreSociete::first();
+        
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.activity_logs', [
+            'logs' => $logs,
+            'date_export' => now()->format('d/m/Y H:i'),
+            'filtres' => $filtres,
+            'entreprise' => $entreprise,
+            'code_document' => 'LOG-' . now()->format('YmdHis')
+        ]);
+
+        // Log de l'exportation
+        ActivityLog::log(
+            action: 'exported',
+            user: auth()->user(),
+            description: 'Export des logs d\'activité (PDF)',
+            properties: [
+                'format' => 'pdf',
+                'filters' => $filtres,
+                'total_logs' => $logs->count(),
+                'exported_at' => now()->toISOString()
+            ]
+        );
+
+        return $pdf->download('logs_activite_' . now()->format('Y-m-d_His') . '.pdf');
+    }
+
+    /**
+     * Nettoyer les anciens logs
+     */
+    public function cleanup(Request $request)
+    {
+        $days = $request->get('days', 90); // Par défaut, garder 90 jours
+
+        $deletedCount = ActivityLog::where('performed_at', '<', now()->subDays($days))->delete();
+
+        // Log du nettoyage
+        ActivityLog::log(
+            action: 'deleted',
+            user: auth()->user(),
+            description: "Nettoyage des logs d'activité",
+            properties: [
+                'days_kept' => $days,
+                'deleted_count' => $deletedCount,
+                'cleaned_at' => now()->toISOString()
+            ]
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => "{$deletedCount} logs supprimés (conservation de {$days} jours)",
+            'deleted_count' => $deletedCount
+        ]);
+    }
+
+    /**
+     * Obtenir le label d'une action
+     */
+    private function getActionLabel(string $action): string
+    {
+        $labels = [
+            'created' => '🆕 Créé',
+            'updated' => '✏️ Modifié',
+            'deleted' => '🗑️ Supprimé',
+            'viewed' => '👁️ Consulté',
+            'exported' => '📤 Exporté',
+            'imported' => '📥 Importé',
+            'restored' => '🔄 Restauré',
+            'accessed' => '🔍 Accédé',
+            'validated' => '✅ Validé',
+            'approved' => '👍 Approuvé',
+            'rejected' => '👎 Rejeté',
+            'archived' => '📦 Archivé',
+            'logged_in' => '🔐 Connexion',
+            'logged_out' => '🚪 Déconnexion',
+            'password_changed' => '🔑 Mot de passe modifié',
+            'role_assigned' => '👤 Rôle attribué',
+            'permission_granted' => '🔓 Permission accordée',
+            'data_backup' => '💾 Sauvegarde',
+            'system_maintenance' => '🔧 Maintenance',
+        ];
+
+        return $labels[$action] ?? '📋 ' . ucfirst($action);
+    }
+
+    /**
+     * Obtenir le label d'une ressource
+     */
+    private function getResourceLabel(?string $resource): string
+    {
+        if (empty($resource)) {
+            return 'Ressource inconnue';
+        }
+
+        $labels = [
+            'user' => '👤 Utilisateur',
+            'commercial' => '👨‍💼 Commercial',
+            'agence' => '🏢 Agence',
+            'article' => '📦 Article',
+            'client' => '👥 Client',
+            'facture' => '🧾 Facture',
+            'proforma' => '📄 Proforma',
+            'creance' => '📋 Créance',
+            'bon_commande' => '📋 Bon de commande',
+            'boncommande' => '📋 Bon de commande',
+            'stock' => '📊 Stock',
+            'caisse' => '💰 Caisse',
+            'banque' => '🏦 Banque',
+            'role' => '👤 Rôle',
+            'permission' => '🔑 Permission',
+            'commande' => '📋 Commande',
+            'livraison' => '🚚 Livraison',
+            'paiement' => '💳 Paiement',
+            'rapport' => '📈 Rapport',
+            'configuration' => '⚙️ Configuration',
+        ];
+
+        return $labels[$resource] ?? ucfirst($resource);
+    }
+
+    /**
+     * Obtenir l'identifiant affichable de l'entité concernée par le log (nom client, code facture, n° livraison, etc.)
+     */
+    private function getEntityIdentifier(ActivityLog $log): ?string
+    {
+        $props = $log->properties ?? [];
+        $resource = $log->resource;
+
+        // Quand le log vient du middleware, resource peut être null ; le déduire depuis l'URL si possible
+        if (empty($resource) && !empty($props['url'])) {
+            $resource = $this->inferResourceFromUrl($props['url']);
+        }
+
+        // 1) Si on a model_type + model_id, tenter de charger le modèle et récupérer le libellé
+        if ($log->model_type && $log->model_id) {
+            $label = $this->getIdentifierFromModel($log->model_type, $log->model_id);
+            if ($label !== null) {
+                return $label;
+            }
+            // Modèle supprimé ou introuvable : essayer properties.old ou properties.attributes
+            $label = $this->getIdentifierFromProperties($resource, $props['old'] ?? $props['attributes'] ?? []);
+            if ($label !== null) {
+                return $label;
+            }
+        }
+
+        // 2) Log sans modèle (ex. middleware) : extraire depuis properties.data (body de la requête)
+        $data = $props['data'] ?? [];
+        if (is_array($data)) {
+            $label = $this->getIdentifierFromProperties($resource, $data);
+            if ($label !== null) {
+                return $label;
+            }
+        }
+
+        // 3) Champs connus dans properties à la racine (export, etc.)
+        $label = $this->getIdentifierFromProperties($resource, $props);
+        return $label;
+    }
+
+    /**
+     * Déduire le nom de ressource depuis l'URL (ex. /api/clients -> clients)
+     */
+    private function inferResourceFromUrl(string $url): ?string
+    {
+        $path = parse_url($url, PHP_URL_PATH);
+        if (!$path) {
+            return null;
+        }
+        $segments = array_values(array_filter(explode('/', $path), fn ($s) => $s !== '' && !in_array($s, ['api', 'admin'], true)));
+        return $segments[0] ?? null;
+    }
+
+    /**
+     * Récupérer le libellé depuis un modèle chargé (Client->nom, Facture->code_facture, etc.)
+     */
+    private function getIdentifierFromModel(string $modelType, $modelId): ?string
+    {
+        try {
+            if (!class_exists($modelType)) {
+                return null;
+            }
+            $model = $modelType::withoutGlobalScopes()->find($modelId);
+            if (!$model) {
+                return null;
+            }
+            return $this->getLabelFromModelInstance($model);
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
+     * Champs d'identification par ressource (nom de table/URL ou type de modèle)
+     */
+    private function getIdentifierFieldsForResource(?string $resource): array
+    {
+        $resource = $resource ? str_replace('-', '_', strtolower($resource)) : '';
+        $map = [
+            'client' => ['nom', 'name', 'code'],
+            'clients' => ['nom', 'name', 'code'],
+            'facture' => ['code_facture', 'code'],
+            'factures' => ['code_facture', 'code'],
+            'factureventedirect' => ['code_facture', 'code_proforma', 'code'],
+            'livraison' => ['code_livraison', 'code'],
+            'livraisons' => ['code_livraison', 'code'],
+            'bon_commande' => ['code_bon_commande', 'code'],
+            'bons_commande' => ['code_bon_commande', 'code'],
+            'boncommande' => ['code_bon_commande', 'code'],
+            'proforma' => ['code_proforma', 'code'],
+            'proformas' => ['code_proforma', 'code'],
+            'creance' => ['code_creance', 'numero', 'code'],
+            'creances' => ['code_creance', 'numero', 'code'],
+            'mouvement_caisse' => ['reference', 'description', 'id'],
+            'mouvements_caisse' => ['reference', 'description', 'id'],
+            'bordereaulivraison' => ['numero_bordereau', 'code'],
+            'bordereaux' => ['numero_bordereau', 'code'],
+            'bordereaux_livraison' => ['numero_bordereau', 'code'],
+            'article' => ['libelle', 'designation', 'code', 'name'],
+            'articles' => ['libelle', 'designation', 'code', 'name'],
+            'login' => ['email', 'name'],
+            'agence' => ['nom', 'name', 'code'],
+            'agences' => ['nom', 'name', 'code'],
+            'commercial' => ['name', 'email'],
+            'commerciaux' => ['name', 'email'],
+        ];
+        return $map[$resource] ?? ['nom', 'name', 'code', 'numero', 'libelle', 'code_facture', 'code_livraison', 'code_bon_commande'];
+    }
+
+    /**
+     * Extraire un libellé depuis un tableau (old, attributes, data)
+     */
+    private function getIdentifierFromProperties(?string $resource, array $arr): ?string
+    {
+        if (empty($arr)) {
+            return null;
+        }
+        $fields = $this->getIdentifierFieldsForResource($resource);
+        foreach ($fields as $field) {
+            if (isset($arr[$field]) && (string) $arr[$field] !== '') {
+                return (string) $arr[$field];
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Libellé affichable depuis une instance de modèle
+     */
+    private function getLabelFromModelInstance($model): ?string
+    {
+        $base = strtolower(class_basename($model));
+        $fields = $this->getIdentifierFieldsForResource($base);
+        foreach ($fields as $field) {
+            if (isset($model->$field) && (string) $model->$field !== '') {
+                return (string) $model->$field;
+            }
+        }
+        return 'ID ' . $model->id;
+    }
+
+    /**
+     * Obtenir les actions disponibles
+     */
+    private function getAvailableActions(): array
+    {
+        return ActivityLog::select('action')
+            ->distinct()
+            ->orderBy('action')
+            ->pluck('action')
+            ->map(function ($action) {
+                return [
+                    'value' => $action,
+                    'label' => $this->getActionLabel($action)
+                ];
+            })
+            ->toArray();
+    }
+
+    /**
+     * Obtenir les ressources disponibles
+     */
+    private function getAvailableResources(): array
+    {
+        return ActivityLog::select('resource')
+            ->distinct()
+            ->whereNotNull('resource')
+            ->orderBy('resource')
+            ->pluck('resource')
+            ->map(function ($resource) {
+                return [
+                    'value' => $resource,
+                    'label' => $this->getResourceLabel($resource)
+                ];
+            })
+            ->toArray();
+    }
+
+    /**
+     * Obtenir les utilisateurs disponibles
+     */
+    private function getAvailableUsers(): array
+    {
+        return User::select('id', 'name', 'email')
+            ->orderBy('name')
+            ->get()
+            ->map(function ($user) {
+                return [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                ];
+            })
+            ->toArray();
+    }
+}

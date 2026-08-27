@@ -1,0 +1,117 @@
+# LICENCE PROPRIÉTAIRE — LOGICIEL NON LIBRE
+
+## Titulaire des droits / Copyright Holder
+
+**RAYAN Durace Massoda**  
+*(ci-après dénommé « le Titulaire » ou « l’Auteur »)*
+
+---
+
+## 1. OBJET ET DÉFINITIONS
+
+Le présent document constitue la **licence d’utilisation** et la **déclaration de propriété intellectuelle** du logiciel, incluant l’ensemble du code source, des interfaces, des bases de données, de la documentation et de tout élément créé dans le cadre de ce projet (ci-après « le Logiciel »).
+
+**Logiciel concerné :** Système de gestion d’entreprise intégré (stock, ventes, caisse, comptabilité, facturation, etc.).
+
+---
+
+## 2. RÉSERVATION TOTALE DES DROITS — ALL RIGHTS RESERVED
+
+Le Logiciel est un **logiciel propriétaire**. **Tous droits réservés** au Titulaire.
+
+Aucune partie du Logiciel n’est placée sous licence libre (open source). Toute utilisation, reproduction, représentation, modification, distribution, mise à disposition du public ou exploitation du Logiciel, en tout ou en partie, est **strictement interdite** sans autorisation écrite préalable et explicite du Titulaire.
+
+---
+
+## 3. DROITS COUVERTS
+
+Sont notamment réservés au Titulaire, sans exhaustivité :
+
+- Le **droit d’auteur** (copyright) sur tout le code source, les scripts, les modèles (templates), les feuilles de style, les assets et la documentation ;
+- Les **droits patrimoniaux** : reproduction, représentation, adaptation, traduction, arrangement, distribution, location, communication au public ;
+- Les **droits moraux** reconnus à l’auteur (paternité, intégrité de l’œuvre) ;
+- Toute **marque**, **nom commercial** et **signe distinctif** associés au Logiciel ;
+- Le **savoir-faire** et les **secrets afférents** à la conception et au fonctionnement du Logiciel.
+
+Toute personne physique ou morale qui utiliserait, copierait, modifierait ou distribuerait le Logiciel sans autorisation s’expose aux **sanctions civiles et pénales** prévues par les lois applicables.
+
+---
+
+## 4. UTILISATION AUTORISÉE
+
+L’utilisation du Logiciel n’est autorisée que dans le cadre :
+
+- d’un **contrat de licence** ou d’un **accord écrit** signé avec le Titulaire, ou  
+- d’une **autorisation écrite** du Titulaire précisant le périmètre (usage, durée, nombre d’utilisateurs, etc.).
+
+En l’absence de tel contrat ou autorisation, **aucun droit d’utilisation n’est concédé**.
+
+---
+
+## 5. INTERDICTIONS EXPRESSES
+
+Sans autorisation écrite du Titulaire, il est **interdit** notamment de :
+
+- copier, dupliquer ou reproduire le Logiciel ou une partie substantielle de celui-ci ;
+- modifier, adapter, décompiler, désassembler ou effectuer toute ingénierie inverse du Logiciel ;
+- distribuer, vendre, louer, prêter ou mettre à disposition le Logiciel à des tiers ;
+- créer des œuvres dérivées à partir du Logiciel ;
+- retirer ou altérer toute mention de propriété intellectuelle, de copyright ou d’identification du Titulaire ;
+- utiliser le Logiciel pour fournir un service ou un produit concurrent sans accord du Titulaire.
+
+Toute violation de ces interdictions peut donner lieu à des poursuites judiciaires et à des dommages et intérêts.
+
+---
+
+## 6. CADRE JURIDIQUE APPLICABLE
+
+Le Logiciel est protégé par le droit de la propriété intellectuelle et le droit d’auteur en vigueur notamment dans les textes et traités suivants (liste non exhaustive) :
+
+### 6.1 Traités et conventions internationales
+
+- **Convention de Berne** pour la protection des œuvres littéraires et artistiques (révisée à Paris le 24 juillet 1971) — protection des œuvres dès leur création, sans formalité ;
+- **Convention universelle sur le droit d’auteur** (révisée à Paris le 24 juillet 1971) ;
+- **Accord sur les aspects des droits de propriété intellectuelle qui touchent au commerce (ADPIC/TRIPS)** — Accord de l’OMC (1994) ;
+- **Traité de l’OMPI sur le droit d’auteur (WCT)** — Genève, 1996 ;
+- **Convention instituant l’Organisation Mondiale de la Propriété Intellectuelle (OMPI)** — Stockholm, 1967.
+
+### 6.2 Cadre régional africain
+
+- **Accord de Bangui** révisé (1999) instituant l’**Organisation Africaine de la Propriété Intellectuelle (OAPI)** — applicable notamment au Cameroun ; protection des œuvres littéraires et artistiques, y compris les logiciels.
+
+### 6.3 Droit camerounais
+
+- **Loi n° 2000/011 du 19 décembre 2000** relative au droit d’auteur et aux droits voisins au Cameroun ;
+- **Loi n° 2010/012 du 21 décembre 2010** portant régime de sécurité des informations et des communications électroniques au Cameroun (pour les aspects numériques et preuves).
+
+Ces textes confirment que l’auteur d’une œuvre (y compris un logiciel) jouit de droits exclusifs sur celle-ci et que toute exploitation non autorisée constitue une contrefaçon.
+
+### 6.4 Loi applicable et tribunaux
+
+Pour toute contestation relative au Logiciel ou à la présente licence, les parties conviennent que le **droit camerounais** et, à titre complémentaire, les conventions internationales ratifiées par le Cameroun sont applicables. Les tribunaux compétents sont ceux du **Cameroun**, sans préjudice des dispositions impératives de droit international privé.
+
+---
+
+## 7. IDENTIFICATION ET PREUVE
+
+- **Auteur et titulaire :** RAYAN Durace Massoda  
+- **Œuvre :** Logiciel (système de gestion d’entreprise intégré)  
+- **Nature :** Logiciel de gestion d’entreprise (œuvre de l’esprit au sens des conventions et lois précitées)
+
+La présente LICENCE est déposée avec le projet et constitue un élément d’identification et de revendication de la propriété. Le Titulaire se réserve le droit de procéder à tout dépôt ou enregistrement complémentaire auprès des autorités ou organismes compétents (OAPI, OMPI, notaire, etc.) pour renforcer la preuve de sa paternité et de ses droits.
+
+---
+
+## 8. DISPOSITIONS GÉNÉRALES
+
+- **Intégralité de l’accord :** La présente licence, jointe aux éventuels contrats de licence d’utilisation signés avec le Titulaire, définit l’intégralité des droits et obligations relatifs à la propriété et à l’utilisation du Logiciel.
+- **Non-renonciation :** Le fait pour le Titulaire de ne pas exercer un droit à un moment donné ne vaut pas renonciation à l’exercer ultérieurement.
+- **Validité :** Si une clause de la présente licence était jugée inapplicable, les autres clauses conserveraient leur pleine validité.
+- **Modification :** Toute modification de la présente licence ne peut résulter que d’un écrit signé par le Titulaire.
+
+---
+
+**© [Année en cours] RAYAN Durace Massoda. Tous droits réservés.**  
+**© [Current year] RAYAN Durace Massoda. All rights reserved.**
+
+*Document établi à titre de licence propriétaire et déclaration de droits d’auteur — Non libre, usage soumis à autorisation écrite du titulaire.*

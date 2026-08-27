@@ -1,0 +1,11 @@
+# Tentative d'activation PDO via .htaccess (peut ne pas fonctionner avec PHP-FPM)
+<IfModule mod_php.c>
+    php_value extension /opt/alt/php84/usr/lib64/php/modules/pdo.so
+    php_value extension /opt/alt/php84/usr/lib64/php/modules/pdo_mysql.so
+</IfModule>
+
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^(.*)$ public/$1 [L]
+

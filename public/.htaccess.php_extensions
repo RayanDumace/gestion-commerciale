@@ -1,0 +1,15 @@
+# Configuration alternative pour activer PDO via .htaccess
+# ATTENTION : Cette méthode ne fonctionne que si mod_php est utilisé (pas PHP-FPM)
+# À ajouter dans le fichier .htaccess à la racine (pas dans public/)
+
+# Activer PDO via php_value (si mod_php)
+<IfModule mod_php.c>
+    php_value extension pdo.so
+    php_value extension pdo_mysql.so
+</IfModule>
+
+# Alternative avec php_flag (si disponible)
+<IfModule mod_php.c>
+    php_flag pdo.enabled On
+    php_flag pdo_mysql.enabled On
+</IfModule>

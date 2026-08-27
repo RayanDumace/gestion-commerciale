@@ -1,0 +1,56 @@
+Module,Sous-Module,Document,PDF,CSV,TXT,Contrôleur,Méthode,Route,Composant Vue,Statut
+Gestion Commerciale,Documents de Vente,Factures,✅,❌,❌,FactureController,pdf($id),/api/factures/{id}/pdf,ConsultFacture.vue,Disponible
+Gestion Commerciale,Documents de Vente,Factures - Export Créances,✅,❌,❌,FactureController,exporterCreances(),/api/factures/creances/export,GestionCreances.vue,Disponible
+Gestion Commerciale,Documents de Vente,Factures Vente Directe,✅,❌,❌,FactureVenteDirectController,pdf($id),/api/factures-vente-directe/{id}/pdf,,Disponible
+Gestion Commerciale,Documents de Vente,Factures VD - Export Créances,✅,❌,❌,FactureVenteDirectController,exportCreances(),/api/factures-vente-directe/creances/export,,Disponible
+Gestion Commerciale,Documents de Vente,Proformas,✅,❌,❌,ProformaController,pdf($id),/api/proformas/{id}/pdf,ConsultProforma.vue,Disponible
+Gestion Commerciale,Documents de Vente,Bon de Commande,✅,❌,❌,BonCommandeController,pdf($id),/api/bon-commandes/{id}/pdf,ConsultBonCommande.vue,Disponible
+Gestion Commerciale,Documents de Vente,Bordereau de Livraison,✅,❌,❌,BordereauLivraisonController,pdf($bordereau),/api/bordereaux/{bordereau}/pdf,BordereauLivraisonPartielle.vue,Disponible
+Gestion Commerciale,Documents de Vente,Livraison,✅,❌,❌,LivraisonController,pdf($livraison),/api/livraisons/{livraison}/pdf,GestionLivraisons.vue,Disponible
+Gestion Commerciale,Documents de Vente,Avoir,✅,❌,❌,AvoirController,pdf($id),/api/avoirs/{id}/pdf,ConsultAvoir.vue,Disponible
+Gestion Commerciale,Clients,Liste des Clients,✅,✅,✅,ClientController,export($format),/api/export/clients.{format},ListeClient.vue,Disponible
+Gestion Commerciale,Clients,Suivi Créances - Paiements,✅,❌,❌,SuiviCreancesController,exporter(),/api/creances/export/excel,GestionCreances.vue,Disponible
+Gestion Commerciale,Clients,Suivi Créances - Recouvrement,✅,❌,❌,SuiviCreancesController,exporter(),/api/creances/export/excel,GestionCreances.vue,Disponible
+Gestion Commerciale,Clients,Suivi Créances - Soldées,✅,❌,❌,SuiviCreancesController,exporter(),/api/creances/export/excel,GestionCreances.vue,Disponible
+Gestion Commerciale,Force de Vente,Commerciaux,✅,✅,✅,CommerciauxController,export($format),/api/export/commerciaux.{format},Commerciaux.vue,Disponible
+Gestion Commerciale,Force de Vente,Vendeurs,✅,✅,✅,VendeurController,export($format),/api/export/vendeurs.{format},ParamVendeur.vue,Disponible
+Gestion Commerciale,Force de Vente,Commissions - Rapport PDF,✅,❌,❌,CommissionController,exporterRapportPDF(),/api/commissions/export/pdf,,Disponible
+Gestion Commerciale,Force de Vente,Commissions - Rapport CSV,❌,✅,❌,CommissionController,exporterRapportCSV(),/api/commissions/export/csv,,Disponible
+Gestion Commerciale,Force de Vente,Tableau de Bord Commercial,✅,❌,❌,DashboardCommercialController,,/api/dashboard-commercial/export,TableauBordCommercial.vue,Disponible
+Gestion Commerciale,Force de Vente,Chiffres d'Affaires,✅,✅,❌,ChiffresAffairesController,exportPDF() / export(),/api/chiffres-affaires/pdf,ChiffreAffaire.vue,Disponible
+Gestion Stocks,Articles,Liste des Articles,✅,✅,✅,ArticleController,export($format),/api/articles/export/{format},ListeArticle.vue,Disponible
+Gestion Stocks,Articles,Catégories d'Articles,✅,✅,✅,CategorieArticleController,export($format),/api/categories-articles/export/{format},CategoriesArticlesForm.vue,Disponible
+Gestion Stocks,Articles,Séries/Lots,✅,✅,✅,SerieLotController,export($format),/api/series-lots/export/{format},,Disponible
+Gestion Stocks,Mouvements,Mouvements de Stock,✅,✅,✅,MouvementStockController,export($format),/api/mouvements-stock/export/{format},ListeMouvementsEntreeSortieStock.vue,Disponible
+Gestion Stocks,Mouvements,Fiche de Mouvements PDF,✅,❌,❌,MouvementStockController,fichePdf(),/api/mouvements-stock/fiche-pdf,StockMovementsModal.vue,Disponible
+Gestion Stocks,Mouvements,Entrées de Stock,✅,✅,✅,EntreeStockController,export($format),/api/entrees-stock/export/{format},,Disponible
+Gestion Stocks,Mouvements,Sorties de Stock,⏳,⏳,⏳,SortieStockController,export($format),/api/sorties-stock/export/{format},SortieStock.vue,En développement
+Gestion Stocks,Mouvements,Stocks par Entrepôt,✅,✅,✅,StockParEntrepotController,export($format),/api/stocks-entrepot/export/{format},StocksParEntrepot.vue,Disponible
+Gestion Stocks,Mouvements,Mouvements Stock par Entrepôt,✅,❌,❌,StockParEntrepotController,exporterMouvementsStockPDF($id),/api/stocks-entrepot/{id}/mouvements/export-pdf,,Disponible
+Gestion Stocks,Mouvements,Inventaires,⏳,⏳,⏳,InventaireController,exporter(),/api/inventaires/exporter,,À implémenter
+Production,Marchandises,Marchandises,✅,✅,❌,MarchandiseController,export($format),/api/marchandises/export/{format},,Disponible
+Production,Marchandises,Catégories Marchandises,✅,✅,❌,CategorieMarchandiseController,export($format),/api/categories-marchandises/export/{format},,Disponible
+Production,Marchandises,Marchandises Produites,✅,✅,❌,MarchandiseProduiteController,export(),/api/marchandises-produites/export,,Disponible
+Production,Marchandises,Ordre Production Marchandise,✅,✅,❌,OrdreProductionMarchandiseController,export(),/api/ordres-production-marchandises/export,,Disponible
+Production,Matières Premières,Matières Premières,✅,✅,✅,MatierePremiereController,export($format),/api/matieres-premieres/export/{format},,Disponible
+Production,Matières Premières,Catégories MP,✅,✅,✅,CategorieMPController,export($format),/api/categories-mp/export/{format},,Disponible
+Production,Matières Premières,Matières Premières Produites,✅,✅,❌,MatierePremiereProduiteController,export(),/api/matieres-premieres-produites/export,,Disponible
+Production,Matières Premières,Sortie Stock MP,✅,✅,✅,SortieStockMPController,export($format),/api/sorties-stock-mp/export/{format},SortieStockMP.vue,Disponible
+Production,Général,Ordre de Production,❌,✅,❌,OrdreProductionController,exportCSV(),/api/ordres-production/export/csv,OrdreProduction.vue,Disponible
+Production,Général,Production (liste),❌,✅,❌,ProductionController,exportCSV(),/api/productions/export/csv,Production.vue,Disponible
+Comptabilité,Écritures Comptables,Écritures Comptables Production,❌,✅,❌,EcritureComptableProductionController,exportCSV(),/api/ecritures-comptables-production/export/csv,EcrituresComptablesProduction.vue,Disponible
+Comptabilité,Écritures Comptables,Écritures Production MP,✅,✅,❌,EcritureComptableProductionController,exportMP(),/api/ecritures-production-mp/export,,Disponible
+Comptabilité,Écritures Comptables,Écritures Production Marchandise,✅,✅,❌,EcritureComptableProductionController,exportMarchandise(),/api/ecritures-production-marchandises/export,,Disponible
+Comptabilité,Écritures Comptables,Export FEC,❌,✅,❌,EcritureComptableController,exportFEC(),/api/ecritures-comptables/export-fec,,Disponible
+Comptabilité,Trésorerie,Banques,✅,✅,❌,BanqueController,export(),/api/banques/export,,Disponible
+Comptabilité,Trésorerie,Comptes Comptables Trésorerie,✅,✅,❌,CompteComptableTresorerieController,export(),/api/comptes-comptables-tresorerie/export,,Disponible
+Comptabilité,Trésorerie,Mouvements de Caisse,✅,⏳,⏳,MouvementCaisseController,,/api/mouvements-caisse/export,GestionMouvementsCaisse.vue,En développement
+Comptabilité,Paramètres,Paramètres Comptables MP,✅,✅,✅,ParametreComptableMPController,export($format),/api/parametres-comptables-mp/export/{format},,Disponible
+Comptabilité,Paramètres,Paramètres Comptables GesCom,⏳,⏳,⏳,ParametreComptableGesComController,export($format),,ParamComptablesForm.vue,À implémenter
+Configuration,Localisation,Villes,✅,✅,✅,VilleController,export(),/api/villes/export,Villes.vue,Disponible
+Configuration,Localisation,Agences,✅,✅,✅,AgenceController,export(),/api/agences/export,Agence.vue,Disponible
+Configuration,Référentiels,Transporteurs,✅,✅,❌,TransporteurController,export(),/api/transporteurs/export,,Disponible
+Configuration,Référentiels,Taux de Remise,✅,✅,✅,TauxRemiseController,export($format),/api/taux-remise/export/{format},ListeTauxRemise.vue,Disponible
+Administration,Sécurité,Journal des Activités,✅,✅,❌,ActivityLogController,export(),/api/activity-logs/export,,Disponible
+Administration,Utilisateurs,Caissiers,⏳,⏳,⏳,CaissierController,export($format),/api/caissiers/export/{format},GestionCaissiers.vue,À implémenter
+

@@ -1,0 +1,40 @@
+# Modèles de factures complètes
+
+Placez ici vos modèles de factures complets (templates Blade).
+
+Chaque modèle doit être un fichier .blade.php qui contient la structure complète de la facture.
+
+## Structure d'un modèle complet
+
+Un modèle complet doit :
+1. Inclure les styles nécessaires
+2. Utiliser les variables disponibles : $facture, $entreprise, $code_document
+3. Utiliser les partials réutilisables si nécessaire (optionnel)
+
+## Variables disponibles
+
+- `$facture` : Objet facture complet avec toutes ses relations
+- `$entreprise` : Informations de l'entreprise
+- `$code_document` : Code du document
+- `$document` : Alias de $facture pour compatibilité
+
+## Exemple de structure minimale
+
+```blade
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Facture - {{ $facture->code_facture }}</title>
+    @include('pdf.partials.styles')
+    <style>
+        /* Vos styles personnalisés ici */
+    </style>
+</head>
+<body>
+    <!-- Votre design personnalisé ici -->
+    <!-- Utilisez les variables $facture, $entreprise, etc. -->
+</body>
+</html>
+```
+

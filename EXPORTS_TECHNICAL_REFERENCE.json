@@ -1,0 +1,465 @@
+{
+  "metadata": {
+    "version": "X-I",
+    "date_generated": "2025-10-17",
+    "project": "ExcelTax Safe",
+    "total_exports": 62,
+    "formats": {
+      "pdf": 45,
+      "csv": 42,
+      "txt": 20
+    }
+  },
+  "exports": {
+    "gestion_commerciale": {
+      "documents_vente": [
+        {
+          "name": "Factures",
+          "formats": ["pdf"],
+          "controller": "FactureController",
+          "method": "pdf($id)",
+          "route": "/api/factures/{id}/pdf",
+          "component": "ConsultFacture.vue"
+        },
+        {
+          "name": "Factures - Export Créances",
+          "formats": ["pdf"],
+          "controller": "FactureController",
+          "method": "exporterCreances()",
+          "route": "/api/factures/creances/export",
+          "component": "GestionCreances.vue"
+        },
+        {
+          "name": "Factures Vente Directe",
+          "formats": ["pdf"],
+          "controller": "FactureVenteDirectController",
+          "method": "pdf($id)",
+          "route": "/api/factures-vente-directe/{id}/pdf",
+          "component": null
+        },
+        {
+          "name": "Proformas",
+          "formats": ["pdf"],
+          "controller": "ProformaController",
+          "method": "pdf($id)",
+          "route": "/api/proformas/{id}/pdf",
+          "component": "ConsultProforma.vue"
+        },
+        {
+          "name": "Bon de Commande",
+          "formats": ["pdf"],
+          "controller": "BonCommandeController",
+          "method": "pdf($id)",
+          "route": "/api/bon-commandes/{id}/pdf",
+          "component": "ConsultBonCommande.vue"
+        },
+        {
+          "name": "Bordereau de Livraison",
+          "formats": ["pdf"],
+          "controller": "BordereauLivraisonController",
+          "method": "pdf($bordereau)",
+          "route": "/api/bordereaux/{bordereau}/pdf",
+          "component": "BordereauLivraisonPartielle.vue"
+        },
+        {
+          "name": "Livraison",
+          "formats": ["pdf"],
+          "controller": "LivraisonController",
+          "method": "pdf($livraison)",
+          "route": "/api/livraisons/{livraison}/pdf",
+          "component": "GestionLivraisons.vue"
+        }
+      ],
+      "clients": [
+        {
+          "name": "Liste des Clients",
+          "formats": ["pdf", "csv", "txt"],
+          "controller": "ClientController",
+          "method": "export($format)",
+          "route": "/api/export/clients.{format}",
+          "component": "ListeClient.vue"
+        },
+        {
+          "name": "Suivi Créances - Paiements",
+          "formats": ["pdf"],
+          "controller": "SuiviCreancesController",
+          "method": "exporter()",
+          "route": "/api/creances/export/excel",
+          "component": "GestionCreances.vue",
+          "function": "exporterPDFPaiements"
+        },
+        {
+          "name": "Suivi Créances - Recouvrement",
+          "formats": ["pdf"],
+          "controller": "SuiviCreancesController",
+          "method": "exporter()",
+          "route": "/api/creances/export/excel",
+          "component": "GestionCreances.vue",
+          "function": "exporterPDFRecouvrement"
+        },
+        {
+          "name": "Suivi Créances - Soldées",
+          "formats": ["pdf"],
+          "controller": "SuiviCreancesController",
+          "method": "exporter()",
+          "route": "/api/creances/export/excel",
+          "component": "GestionCreances.vue",
+          "function": "exporterPDFSoldees"
+        }
+      ],
+      "force_vente": [
+        {
+          "name": "Commerciaux",
+          "formats": ["pdf", "csv", "txt"],
+          "controller": "CommerciauxController",
+          "method": "export($format)",
+          "route": "/api/export/commerciaux.{format}",
+          "component": "Commerciaux.vue"
+        },
+        {
+          "name": "Vendeurs",
+          "formats": ["pdf", "csv", "txt"],
+          "controller": "VendeurController",
+          "method": "export($format)",
+          "route": "/api/export/vendeurs.{format}",
+          "component": "ParamVendeur.vue"
+        },
+        {
+          "name": "Commissions - Rapport PDF",
+          "formats": ["pdf"],
+          "controller": "CommissionController",
+          "method": "exporterRapportPDF()",
+          "route": "/api/commissions/export/pdf",
+          "component": null
+        },
+        {
+          "name": "Commissions - Rapport CSV",
+          "formats": ["csv"],
+          "controller": "CommissionController",
+          "method": "exporterRapportCSV()",
+          "route": "/api/commissions/export/csv",
+          "component": null
+        },
+        {
+          "name": "Tableau de Bord Commercial",
+          "formats": ["pdf"],
+          "controller": "DashboardCommercialController",
+          "method": null,
+          "route": null,
+          "component": "TableauBordCommercial.vue",
+          "function": "exporterPDF"
+        },
+        {
+          "name": "Chiffres d'Affaires",
+          "formats": ["pdf", "csv"],
+          "controller": "ChiffresAffairesController",
+          "method": "exportPDF() / export($format)",
+          "route": "/api/chiffres-affaires/pdf ou /api/chiffres-affaires/export/{format}",
+          "component": "ChiffreAffaire.vue"
+        }
+      ]
+    },
+    "gestion_stocks": {
+      "articles": [
+        {
+          "name": "Liste des Articles",
+          "formats": ["pdf", "csv", "txt"],
+          "controller": "ArticleController",
+          "method": "export($format)",
+          "route": "/api/articles/export/{format}",
+          "component": "ListeArticle.vue"
+        },
+        {
+          "name": "Catégories d'Articles",
+          "formats": ["pdf", "csv", "txt"],
+          "controller": "CategorieArticleController",
+          "method": "export($format)",
+          "route": "/api/categories-articles/export/{format}",
+          "component": "CategoriesArticlesForm.vue"
+        },
+        {
+          "name": "Séries/Lots",
+          "formats": ["pdf", "csv", "txt"],
+          "controller": "SerieLotController",
+          "method": "export($format)",
+          "route": "/api/series-lots/export/{format}",
+          "component": null
+        }
+      ],
+      "mouvements": [
+        {
+          "name": "Mouvements de Stock",
+          "formats": ["pdf", "csv", "txt"],
+          "controller": "MouvementStockController",
+          "method": "export($format)",
+          "route": "/api/mouvements-stock/export/{format}",
+          "component": "ListeMouvementsEntreeSortieStock.vue"
+        },
+        {
+          "name": "Fiche de Mouvements PDF",
+          "formats": ["pdf"],
+          "controller": "MouvementStockController",
+          "method": "fichePdf()",
+          "route": "/api/mouvements-stock/fiche-pdf",
+          "component": "StockMovementsModal.vue"
+        },
+        {
+          "name": "Entrées de Stock",
+          "formats": ["pdf", "csv", "txt"],
+          "controller": "EntreeStockController",
+          "method": "export($format)",
+          "route": "/api/entrees-stock/export/{format}",
+          "component": null
+        },
+        {
+          "name": "Stocks par Entrepôt",
+          "formats": ["pdf", "csv", "txt"],
+          "controller": "StockParEntrepotController",
+          "method": "export($format)",
+          "route": "/api/stocks-entrepot/export/{format}",
+          "component": "StocksParEntrepot.vue"
+        },
+        {
+          "name": "Mouvements Stock par Entrepôt",
+          "formats": ["pdf"],
+          "controller": "StockParEntrepotController",
+          "method": "exporterMouvementsStockPDF($id)",
+          "route": "/api/stocks-entrepot/{id}/mouvements/export-pdf",
+          "component": null
+        },
+        {
+          "name": "Inventaires",
+          "formats": [],
+          "controller": "InventaireController",
+          "method": "exporter()",
+          "route": "/api/inventaires/exporter",
+          "component": null,
+          "status": "À implémenter"
+        }
+      ]
+    },
+    "production": {
+      "marchandises": [
+        {
+          "name": "Marchandises",
+          "formats": ["pdf", "csv"],
+          "controller": "MarchandiseController",
+          "method": "export($format)",
+          "route": "/api/marchandises/export/{format}",
+          "component": null
+        },
+        {
+          "name": "Catégories Marchandises",
+          "formats": ["pdf", "csv"],
+          "controller": "CategorieMarchandiseController",
+          "method": "export($format)",
+          "route": "/api/categories-marchandises/export/{format}",
+          "component": null
+        },
+        {
+          "name": "Marchandises Produites",
+          "formats": ["pdf", "csv"],
+          "controller": "MarchandiseProduiteController",
+          "method": "export()",
+          "route": "/api/marchandises-produites/export",
+          "component": null
+        },
+        {
+          "name": "Ordre Production Marchandise",
+          "formats": ["pdf", "csv"],
+          "controller": "OrdreProductionMarchandiseController",
+          "method": "export()",
+          "route": "/api/ordres-production-marchandises/export",
+          "component": null
+        }
+      ],
+      "matieres_premieres": [
+        {
+          "name": "Matières Premières",
+          "formats": ["pdf", "csv", "txt"],
+          "controller": "MatierePremiereController",
+          "method": "export($format)",
+          "route": "/api/matieres-premieres/export/{format}",
+          "component": null
+        },
+        {
+          "name": "Catégories MP",
+          "formats": ["pdf", "csv", "txt"],
+          "controller": "CategorieMPController",
+          "method": "export($format)",
+          "route": "/api/categories-mp/export/{format}",
+          "component": null
+        },
+        {
+          "name": "Matières Premières Produites",
+          "formats": ["pdf", "csv"],
+          "controller": "MatierePremiereProduiteController",
+          "method": "export()",
+          "route": "/api/matieres-premieres-produites/export",
+          "component": null
+        },
+        {
+          "name": "Sortie Stock MP",
+          "formats": ["pdf", "csv", "txt"],
+          "controller": "SortieStockMPController",
+          "method": "export($format)",
+          "route": "/api/sorties-stock-mp/export/{format}",
+          "component": "SortieStockMP.vue"
+        }
+      ],
+      "general": [
+        {
+          "name": "Ordre de Production",
+          "formats": ["csv"],
+          "controller": "OrdreProductionController",
+          "method": "exportCSV()",
+          "route": "/api/ordres-production/export/csv",
+          "component": "OrdreProduction.vue"
+        },
+        {
+          "name": "Production",
+          "formats": ["csv"],
+          "controller": "ProductionController",
+          "method": "exportCSV()",
+          "route": "/api/productions/export/csv",
+          "component": "Production.vue"
+        }
+      ]
+    },
+    "comptabilite": {
+      "ecritures": [
+        {
+          "name": "Écritures Comptables Production",
+          "formats": ["csv"],
+          "controller": "EcritureComptableProductionController",
+          "method": "exportCSV()",
+          "route": "/api/ecritures-comptables-production/export/csv",
+          "component": "EcrituresComptablesProduction.vue"
+        },
+        {
+          "name": "Écritures Comptables Production MP",
+          "formats": ["pdf", "csv"],
+          "controller": "EcritureComptableProductionController",
+          "method": "exportMP()",
+          "route": "/api/ecritures-production-mp/export",
+          "component": null
+        },
+        {
+          "name": "Écritures Comptables Production Marchandise",
+          "formats": ["pdf", "csv"],
+          "controller": "EcritureComptableProductionController",
+          "method": "exportMarchandise()",
+          "route": "/api/ecritures-production-marchandises/export",
+          "component": null
+        },
+        {
+          "name": "Export FEC",
+          "formats": ["csv"],
+          "controller": "EcritureComptableController",
+          "method": "exportFEC()",
+          "route": "/api/ecritures-comptables/export-fec",
+          "component": null
+        }
+      ],
+      "tresorerie": [
+        {
+          "name": "Banques",
+          "formats": ["pdf", "csv"],
+          "controller": "BanqueController",
+          "method": "export()",
+          "route": "/api/banques/export ou /api/banques/{banque}/export",
+          "component": null
+        },
+        {
+          "name": "Comptes Comptables Trésorerie",
+          "formats": ["pdf", "csv"],
+          "controller": "CompteComptableTresorerieController",
+          "method": "export()",
+          "route": "/api/comptes-comptables-tresorerie/{compte}/export",
+          "component": null
+        },
+        {
+          "name": "Mouvements de Caisse",
+          "formats": ["pdf"],
+          "controller": "MouvementCaisseController",
+          "method": null,
+          "route": null,
+          "component": "GestionMouvementsCaisse.vue",
+          "status": "En développement"
+        }
+      ],
+      "parametres": [
+        {
+          "name": "Paramètres Comptables MP",
+          "formats": ["pdf", "csv", "txt"],
+          "controller": "ParametreComptableMPController",
+          "method": "export($format)",
+          "route": "/api/parametres-comptables-mp/export/{format}",
+          "component": null
+        }
+      ]
+    },
+    "configuration": {
+      "localisation": [
+        {
+          "name": "Villes",
+          "formats": ["pdf", "csv", "txt"],
+          "controller": "VilleController",
+          "method": "export()",
+          "route": "/api/villes/export",
+          "component": "Villes.vue"
+        },
+        {
+          "name": "Agences",
+          "formats": ["pdf", "csv", "txt"],
+          "controller": "AgenceController",
+          "method": "export()",
+          "route": "/api/agences/export",
+          "component": "Agence.vue"
+        }
+      ],
+      "referentiels": [
+        {
+          "name": "Transporteurs",
+          "formats": ["pdf", "csv"],
+          "controller": "TransporteurController",
+          "method": "export()",
+          "route": "/api/transporteurs/export",
+          "component": null
+        },
+        {
+          "name": "Taux de Remise",
+          "formats": ["pdf", "csv", "txt"],
+          "controller": "TauxRemiseController",
+          "method": "export($format)",
+          "route": null,
+          "component": "ListeTauxRemise.vue"
+        }
+      ]
+    },
+    "administration": [
+      {
+        "name": "Journal des Activités",
+        "formats": ["pdf", "csv"],
+        "controller": "ActivityLogController",
+        "method": "export()",
+        "route": "/api/activity-logs/export",
+        "component": null
+      }
+    ]
+  },
+  "libraries": {
+    "pdf": "Barryvdh\\DomPDF\\Facade\\Pdf",
+    "csv": "Native PHP (fputcsv)",
+    "txt": "Native PHP"
+  },
+  "naming_convention": {
+    "pattern": "{module}_{date}.{extension}",
+    "examples": [
+      "commerciaux_2025-10-17.pdf",
+      "vendeurs_2025-10-17_14-30-45.csv",
+      "articles_2025-10-17.txt"
+    ]
+  }
+}
+

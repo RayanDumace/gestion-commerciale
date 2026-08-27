@@ -1,0 +1,31 @@
+# Configuration MySQL pour .env
+# Copiez ces lignes dans votre fichier .env et adaptez les valeurs
+
+# ============================================
+# CONFIGURATION POUR WAMP/XAMPP (LOCAL)
+# ============================================
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=exsafe_360_manager
+DB_USERNAME=root
+DB_PASSWORD=
+
+# ============================================
+# CONFIGURATION POUR O2SWITCH (HÉBERGÉ)
+# ============================================
+# DB_CONNECTION=mysql
+# DB_HOST=localhost
+# DB_PORT=3306
+# DB_DATABASE=votre_nom_de_base_o2switch
+# DB_USERNAME=votre_utilisateur_o2switch
+# DB_PASSWORD=votre_mot_de_passe_o2switch
+
+# ============================================
+# NOTES IMPORTANTES
+# ============================================
+# - Remplacez les valeurs par vos propres identifiants
+# - Pour O2Switch, utilisez les informations fournies dans votre espace client
+# - Assurez-vous que MySQL est démarré avant de tester la connexion
+# - Testez la connexion avec : php artisan db:show
+

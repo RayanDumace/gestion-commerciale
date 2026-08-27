@@ -1,0 +1,67 @@
+<?php
+
+namespace App\Http\Requests;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class EncaissementRequest extends FormRequest
+{
+    /**
+     * Determine if the user is authorized to make this request.
+     */
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /**
+     * Get the validation rules that apply to the request.
+     *
+     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     */
+    public function rules(): array
+    {
+        return [
+            'caisse_id' => ['required', 'exists:caisses,id'],
+            'montant' => ['required', 'numeric', 'min:0.01'],
+            'description' => ['required', 'string', 'max:1000'],
+            'caissier_id' => ['required', 'exists:caissiers,id'],
+            'date_operation' => ['required', 'date'],
+            'document' => ['nullable', 'string', 'max:255'],
+            'motif' => ['nullable', 'string', 'max:500'],
+            'statut' => ['nullable', 'in:en_attente,valide,annule'],
+            'type_mouvement' => ['required', 'in:encaissement'],
+        ];
+    }
+
+    /**
+     * Messages de validation personnalisés
+     */
+    public function messages(): array
+    {
+        return [
+            'caisse_id.required' => 'La caisse est obligatoire.',
+            'caisse_id.exists' => 'La caisse sélectionnée n\'existe pas.',
+            'montant.required' => 'Le montant de l\'encaissement est obligatoire.',
+            'montant.numeric' => 'Le montant doit être un nombre.',
+            'montant.min' => 'Le montant doit être supérieur à 0.',
+            'description.required' => 'La description de l\'encaissement est obligatoire.',
+            'caissier_id.required' => 'Le caissier est obligatoire.',
+            'caissier_id.exists' => 'Le caissier sélectionné n\'existe pas.',
+            'date_operation.required' => 'La date d\'opération est obligatoire.',
+            'date_operation.date' => 'La date d\'opération doit être une date valide.',
+            'document.string' => 'Le document doit être une chaîne de caractères.',
+            'document.max' => 'Le document ne peut pas dépasser 255 caractères.',
+        ];
+    }
+
+    /**
+     * Préparer les données pour la validation
+     */
+    protected function prepareForValidation(): void
+    {
+        $this->merge([
+            'type_mouvement' => 'encaissement',
+        ]);
+    }
+}

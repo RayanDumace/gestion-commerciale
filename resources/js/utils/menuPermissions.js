@@ -1,0 +1,170 @@
+/**
+ * Configuration centralisée des permissions pour les éléments de menu
+ * Utilise la génération automatique quand possible, avec des cas spéciaux pour les exceptions
+ */
+
+import { generatePermissionFromMenuLabel } from './permissionGenerator';
+
+/**
+ * Mapping spécial pour les éléments de menu qui nécessitent des permissions personnalisées
+ * ou multiples. Pour les autres, la génération automatique est utilisée.
+ */
+const specialMappings = {
+    // Général
+    'Tableau de Bord': ['view.tableau_de_bord'],
+    'Vue d\'ensemble': ['view.vue_ensemble'],
+    'Indicateurs détaillés': ['view.tableau_de_bord'],
+    'Alertes critiques': ['view.tableau_de_bord'],
+    
+    // Paramétrage
+    'Villes': ['view.villes', 'create.villes'],
+    'Agence': ['view.agence', 'create.agence'],
+    'Paramètre société': ['view.parametre_societe', 'edit.parametre_societe'],
+    'Paramètres utilisateurs': ['view.utilisateurs', 'create.utilisateurs'],
+    'Configuration système': ['view.parametre_societe'],
+    'Configurations commerciales': ['view.parametre_societe'],
+    'Configurations de stocks': ['view.parametre_societe'],
+    
+    // Commercial
+    'Commerciaux': ['view.commerciaux', 'create.commerciaux'],
+    'Chiffre d\'affaire': ['view.chiffre_affaire'],
+    
+    // Gestion Financière - Créances
+    'Gestion des Créances': ['view.gestion_creances'],
+    'Saisie créance manuelle': ['view.saisie_creance_manuelle'],
+    
+    // Stock - Autres
+    'Saisie inventaire': ['create.saisie_inventaire'],
+    'Liste inventaires': ['view.liste_inventaires'],
+    'Stocks par Entrepôt': ['view.stocks_par_entrepot'],
+    'Stocks par entrepôt': ['view.stocks_par_entrepot'],
+    'Suivi des articles': ['view.stock_follow'],
+    'Inventaire': ['create.saisie_inventaire'], // Utilise la permission de création pour l'inventaire
+    
+    // Ventes - Créer
+    'Facture vente direct': ['facture_vente_direct.create'],
+    'Facture avoir': ['facture_avoir.create'],
+    'Créer Proforma': ['proforma.create'],
+    'B. commande': ['bon_commande.create'],
+    
+    // Ventes - Action
+    'Action Facture': ['facture_vente_direct.action'],
+    'Action Proforma': ['proforma.action'],
+    'Action Avoir': ['facture_avoir.action'],
+    'Action Bon de commande': ['bon_commande.action'],
+    
+    // Ventes - Afficher
+    'Afficher Facture': ['facture_vente_direct.view'],
+    'Afficher Proforma': ['proforma.view'],
+    'Afficher Avoir': ['facture_avoir.view'],
+    'Afficher Bon de commande': ['bon_commande.view'],
+    
+    // Note: Les permissions de consultation ont été supprimées car obsolètes
+    // Les consultations utilisent maintenant les permissions de la sous-catégorie "Ventes"
+    // (facture_vente_direct.view, proforma.view, facture_avoir.view, bon_commande.view)
+    
+    // Livraisons (une seule permission par élément)
+    'Gestion des Livraisons': ['view.gestion_livraisons'],
+    'Conversion bordereau → facture': ['view.conversion_bl_facture'],
+    'Transporteurs': ['view.transporteurs'],
+    
+    // Paramètres facturation
+    'Paramètres facturation': ['view.parametres_facturation'],
+    'Format de facturation': ['manage.billing_formats'],
+    
+    // Comptabilité
+    'Écritures comptables GesCom': ['view.ecritures_comptables_gescom'],
+    'Paramètres comptables GesCom': ['view.parametres_comptables_gescom', 'create.parametres_comptables_gescom'],
+    'Paramètres comptables': ['view.parametres_comptables', 'edit.parametres_comptables'],
+    'Gestion Comptes Standards': ['view.comptes_standards', 'create.comptes_standards'],
+    'Écritures Comptables': ['view.ecritures_comptables', 'create.ecritures_comptables'],
+    
+    // Gestion Financière
+    'Trésorerie': ['view.tresorerie'],
+    
+    // Trésorerie
+    'Banque': ['view.banque', 'create.banque'],
+    'Clôture journalière': ['view.cloture_journaliere', 'create.cloture_journaliere'],
+    'Saisie avance sur achat': ['view.saisie_avance_achat', 'create.saisie_avance_achat'],
+    'Saisie encaissement': ['view.saisie_encaissement', 'create.saisie_encaissement'],
+    'Saisie décaissement': ['view.saisie_decaissement', 'create.saisie_decaissement'],
+    'Gestion mouvements caisse': ['view.gestion_mouvements_caisse', 'create.gestion_mouvements_caisse'],
+    'Paramètres trésorerie': ['view.configuration_caisses'],
+    'Configuration caisses': ['view.configuration_caisses', 'create.configuration_caisses'],
+    
+    // Production
+    'Ordre de production': ['view.ordre_production', 'create.ordre_production'],
+    'Production': ['view.production', 'create.production'],
+    'Écritures comptables de production': ['view.ecritures_comptables_production'],
+    'Paramètres comptables GesPro': ['view.parametres_comptables_gespro', 'edit.parametres_comptables_gespro'],
+    
+    // Rapports
+    'Chiffre mensuel comptable': ['view.chiffre_mensuel_comptable'],
+    'Rapport de trésorerie': ['view.tresorerie'],
+    'Analyse des créances': ['view.analyse_creances'],
+    'Rapport de caisse': ['view.configuration_caisses'],
+    'État des stocks': ['view.mouvements_stock'],
+    'Mouvements de stock': ['view.mouvements_stock'],
+    'Valeur du stock': ['view.valeur_stock'],
+    
+    // Utilitaires
+    'Import': ['view.import', 'execute.import'],
+    'Export': ['view.export', 'execute.export'],
+    'Correction mappings': ['view.import_mapping'],
+    'Sauvegarde': ['view.export'],
+    'Restauration': ['view.import'],
+    'Logs système': ['view.gestion_acces'],
+};
+
+/**
+ * Obtient les permissions pour un élément de menu
+ * Utilise le mapping spécial si disponible, sinon génère automatiquement
+ * 
+ * @param {string} menuLabel - Le label de l'élément de menu
+ * @returns {string[]} - Tableau de permissions
+ */
+export function getPermissionsForMenuLabel(menuLabel) {
+    // Vérifier d'abord les mappings spéciaux
+    if (specialMappings[menuLabel]) {
+        return specialMappings[menuLabel];
+    }
+    
+    // Génération automatique pour les éléments standardisés (Créer/Action/Afficher)
+    const autoPermissions = generatePermissionFromMenuLabel(menuLabel);
+    if (autoPermissions.length > 0) {
+        return autoPermissions;
+    }
+    
+    // Fallback: retourner un tableau vide si aucune permission n'est trouvée
+    console.warn(`Aucune permission trouvée pour le menu: "${menuLabel}"`);
+    return [];
+}
+
+/**
+ * Génère le mapping complet des permissions depuis la structure du menu
+ * @param {Array} menuStructure - Structure du menu depuis Accueil.vue
+ * @returns {Object} - Mapping des labels vers les permissions
+ */
+export function generateMenuPermissions(menuStructure) {
+    const mapping = {};
+    
+    function processMenuItems(items) {
+        if (!Array.isArray(items)) {
+            return;
+        }
+        
+        items.forEach((item) => {
+            if (typeof item === 'string') {
+                // C'est un élément de menu simple
+                mapping[item] = getPermissionsForMenuLabel(item);
+            } else if (item.label && item.children) {
+                // C'est un élément avec des enfants
+                processMenuItems(item.children);
+            }
+        });
+    }
+    
+    processMenuItems(menuStructure);
+    
+    return mapping;
+}

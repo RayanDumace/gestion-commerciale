@@ -1,0 +1,121 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules;
+
+class AutresUtilisateursController extends Controller
+{
+    /**
+     * Récupérer la liste de tous les utilisateurs "autres" (sans authenticatable_type)
+     */
+    public function index()
+    {
+        $utilisateurs = User::whereNull('authenticatable_type')
+            ->select('id', 'name', 'email', 'role', 'created_at')
+            ->orderBy('created_at', 'desc')
+            ->get();
+
+        return response()->json($utilisateurs);
+    }
+
+    /**
+     * Récupérer la liste des rôles existants (pour l'autocomplétion)
+     */
+    public function getRoles()
+    {
+        $roles = User::whereNull('authenticatable_type')
+            ->whereNotNull('role')
+            ->distinct()
+            ->pluck('role')
+            ->filter()
+            ->values();
+
+        return response()->json($roles);
+    }
+
+    /**
+     * Créer un nouvel utilisateur
+     */
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => 'required|string|email|max:255|unique:users',
+            'password' => ['required', 'string', 'min:8'],
+            'role' => 'nullable|string|max:255',
+        ]);
+
+        $utilisateur = User::create([
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'password' => Hash::make($validated['password']),
+            'role' => $validated['role'] ?? null,
+            'authenticatable_type' => null,
+            'authenticatable_id' => null,
+        ]);
+
+        return response()->json([
+            'message' => 'Utilisateur créé avec succès',
+            'utilisateur' => $utilisateur
+        ], 201);
+    }
+
+    /**
+     * Afficher un utilisateur spécifique
+     */
+    public function show($id)
+    {
+        $utilisateur = User::whereNull('authenticatable_type')
+            ->findOrFail($id);
+
+        return response()->json($utilisateur);
+    }
+
+    /**
+     * Mettre à jour un utilisateur
+     */
+    public function update(Request $request, $id)
+    {
+        $utilisateur = User::whereNull('authenticatable_type')
+            ->findOrFail($id);
+
+        $validated = $request->validate([
+            'name' => 'sometimes|required|string|max:255',
+            'email' => 'sometimes|required|string|email|max:255|unique:users,email,' . $id,
+            'password' => ['nullable', 'string', 'min:8'],
+            'role' => 'nullable|string|max:255',
+        ]);
+
+        if (!empty($validated['password'])) {
+            $validated['password'] = Hash::make($validated['password']);
+        } else {
+            unset($validated['password']);
+        }
+
+        $utilisateur->update($validated);
+
+        return response()->json([
+            'message' => 'Utilisateur mis à jour avec succès',
+            'utilisateur' => $utilisateur
+        ]);
+    }
+
+    /**
+     * Supprimer un utilisateur
+     */
+    public function destroy($id)
+    {
+        $utilisateur = User::whereNull('authenticatable_type')
+            ->findOrFail($id);
+
+        $utilisateur->delete();
+
+        return response()->json([
+            'message' => 'Utilisateur supprimé avec succès'
+        ]);
+    }
+}

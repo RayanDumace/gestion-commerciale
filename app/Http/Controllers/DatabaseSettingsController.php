@@ -1,0 +1,599 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Services\DatabaseConfigService;
+use App\Services\DatabaseMigrationService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Validator;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class DatabaseSettingsController extends Controller
+{
+    public function __construct(
+        private DatabaseConfigService $configService,
+        private DatabaseMigrationService $migrationService
+    ) {
+        $this->middleware('auth');
+    }
+
+    /**
+     * Afficher la page de configuration de la base de données
+     */
+    public function index(): Response
+    {
+        $config = $this->configService->getConfig();
+
+        // Vérifier si un mot de passe est sauvegardé (même s'il est vide)
+        $hasPassword = isset($config['password']) && $config['password'] !== null && $config['password'] !== '';
+        
+        // Masquer le mot de passe avec des points s'il existe
+        if ($hasPassword) {
+            $config['password'] = str_repeat('•', 8);
+            $config['has_password'] = true; // Indicateur que le mot de passe est sauvegardé
+        } else {
+            $config['password'] = '';
+            $config['has_password'] = false;
+        }
+
+        return Inertia::render('viewsExSafe/ParametreReseau', [
+            'config' => $config,
+        ]);
+    }
+
+    /**
+     * Obtenir la configuration actuelle
+     */
+    public function show(): JsonResponse
+    {
+        $config = $this->configService->getConfig();
+
+        // Obtenir le type de connexion réellement utilisé par Laravel
+        // (peut différer du JSON si la connexion MySQL a échoué)
+        $actualConnectionType = $this->configService->getActualConnectionType();
+
+        // Vérifier si un mot de passe est sauvegardé (même s'il est vide)
+        $hasPassword = isset($config['password']) && $config['password'] !== null && $config['password'] !== '';
+        
+        // Masquer le mot de passe avec des points s'il existe
+        if ($hasPassword) {
+            $config['password'] = str_repeat('•', 8);
+            $config['has_password'] = true; // Indicateur que le mot de passe est sauvegardé
+        } else {
+            $config['password'] = '';
+            $config['has_password'] = false;
+        }
+
+        // Remplacer le type du JSON par le type réel de connexion
+        // Cela garantit que le frontend affiche le bon statut même si
+        // la connexion MySQL a échoué et que Laravel utilise SQLite
+        $config['type'] = $actualConnectionType;
+        $config['config_type'] = $this->configService->getCurrentType(); // Type dans le JSON (pour info)
+        $config['actual_type'] = $actualConnectionType; // Type réellement utilisé
+
+        // Log pour déboguer
+        \Log::info('Configuration retournée à l\'API:', [
+            'config_type' => $config['config_type'],
+            'actual_type' => $config['actual_type'],
+            'type' => $config['type'],
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'config' => $config,
+        ]);
+    }
+
+    /**
+     * Tester la connexion à la base de données
+     */
+    public function testConnection(Request $request): JsonResponse
+    {
+        $data = $request->all();
+        
+        // Nettoyer les valeurs null pour MySQL
+        if ($data['type'] === 'mysql') {
+            // Utiliser les valeurs par défaut si null
+            if (empty($data['host'])) {
+                $data['host'] = '127.0.0.1';
+            }
+            if (empty($data['port']) || $data['port'] === null) {
+                $data['port'] = 3306;
+            }
+        }
+        
+        $validator = Validator::make($data, [
+            'type' => 'required|in:sqlite,mysql',
+            'host' => 'required_if:type,mysql|string|max:255',
+            'port' => 'required_if:type,mysql|integer|min:1|max:65535',
+            'database' => 'required_if:type,mysql|string|max:255',
+            'username' => 'required_if:type,mysql|string|max:255',
+            'password' => 'nullable|string|max:255',
+            'charset' => 'nullable|string|max:50',
+            'collation' => 'nullable|string|max:50',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Données invalides: ' . $validator->errors()->first(),
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $result = $this->configService->testConnection($data);
+
+        return response()->json($result, $result['success'] ? 200 : 400);
+    }
+
+    /**
+     * Sauvegarder la configuration
+     */
+    public function store(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'type' => 'required|in:sqlite,mysql',
+            'host' => 'required_if:type,mysql|nullable|string|max:255',
+            'port' => 'required_if:type,mysql|nullable|integer|min:1|max:65535',
+            'database' => 'required_if:type,mysql|nullable|string|max:255',
+            'username' => 'required_if:type,mysql|nullable|string|max:255',
+            'password' => 'nullable|string|max:255',
+            'charset' => 'nullable|string|max:50',
+            'collation' => 'nullable|string|max:50',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Données invalides',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        try {
+            // Sauvegarder la configuration
+            // Le test de connexion est fait côté frontend avant d'appeler cette méthode
+            $this->configService->saveConfig($request->all());
+
+            // Retourner la configuration avec le mot de passe masqué
+            $savedConfig = $this->configService->getConfig();
+            $hasPassword = isset($savedConfig['password']) && $savedConfig['password'] !== null && $savedConfig['password'] !== '';
+            
+            if ($hasPassword) {
+                $savedConfig['password'] = str_repeat('•', 8);
+                $savedConfig['has_password'] = true;
+            } else {
+                $savedConfig['password'] = '';
+                $savedConfig['has_password'] = false;
+            }
+
+            // Obtenir le type de connexion réellement utilisé par Laravel
+            // (peut différer du JSON si la connexion MySQL n'est pas activée)
+            // Utiliser try-catch pour éviter les erreurs si la base de données n'est pas accessible
+            try {
+                $actualConnectionType = $this->configService->getActualConnectionType();
+                $savedConfig['type'] = $actualConnectionType;
+                $savedConfig['actual_type'] = $actualConnectionType;
+            } catch (\Exception $e) {
+                // Si on ne peut pas déterminer le type réel, utiliser celui de la config
+                \Log::warning('Impossible de déterminer le type de connexion réel: ' . $e->getMessage());
+                $actualConnectionType = $savedConfig['type'] ?? 'sqlite';
+                $savedConfig['type'] = $actualConnectionType;
+                $savedConfig['actual_type'] = $actualConnectionType;
+            }
+            
+            $savedConfig['config_type'] = $this->configService->getCurrentType(); // Type dans le JSON (pour info)
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Configuration sauvegardée avec succès',
+                'config' => $savedConfig,
+            ]);
+        } catch (\Exception $e) {
+            \Log::error('Erreur lors de la sauvegarde de la configuration de la base de données: ' . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+                'request_data' => $request->all()
+            ]);
+            
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur lors de la sauvegarde: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Obtenir le mot de passe déchiffré (pour affichage uniquement)
+     */
+    public function getPassword(): JsonResponse
+    {
+        try {
+            $config = $this->configService->getConfig();
+            
+            // Retourner le mot de passe déchiffré s'il existe
+            $password = $config['password'] ?? '';
+            
+            return response()->json([
+                'success' => true,
+                'password' => $password,
+                'has_password' => !empty($password),
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur lors de la récupération du mot de passe: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Passer en ligne (MySQL) avec test de connexion
+     */
+    public function switchToOnline(Request $request): JsonResponse
+    {
+        try {
+            // Récupérer la configuration actuelle
+            $config = $this->configService->getConfig();
+            
+            // Vérifier si la connexion MySQL est RÉELLEMENT active (pas juste le type dans le JSON)
+            $actualConnectionType = $this->configService->getActualConnectionType();
+            $connectionActive = $config['connection_active'] ?? false;
+            
+            // Si MySQL est déjà activé ET la connexion est réellement utilisée, retourner un message
+            if ($actualConnectionType === 'mysql' && $connectionActive === true) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Déjà en mode MySQL (En ligne)',
+                ]);
+            }
+            
+            // Si le type dans le JSON est mysql mais connection_active est false, on doit activer
+            // (c'est le cas quand on a sauvegardé les paramètres mais pas encore activé)
+
+            // Vérifier que les paramètres MySQL sont disponibles et complets (sans valeurs par défaut)
+            // Ne pas utiliser de valeurs par défaut - les données doivent être explicitement configurées
+            if (empty($config['host']) || $config['host'] === '127.0.0.1' && !isset($config['host'])) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Les paramètres MySQL ne sont pas configurés. Veuillez d\'abord configurer et sauvegarder les paramètres MySQL (host, database, username).',
+                ], 400);
+            }
+            
+            if (empty($config['database'])) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Le nom de la base de données MySQL n\'est pas configuré. Veuillez d\'abord configurer et sauvegarder les paramètres MySQL.',
+                ], 400);
+            }
+            
+            if (empty($config['username'])) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Le nom d\'utilisateur MySQL n\'est pas configuré. Veuillez d\'abord configurer et sauvegarder les paramètres MySQL.',
+                ], 400);
+            }
+
+            // S'assurer que nous utilisons uniquement les valeurs de la config, pas de valeurs par défaut
+            // Créer un tableau strict avec uniquement les valeurs explicitement définies
+            $strictConfig = [
+                'type' => 'mysql',
+                'host' => $config['host'],
+                'port' => isset($config['port']) && $config['port'] !== null ? (int) $config['port'] : 3306,
+                'database' => $config['database'],
+                'username' => $config['username'],
+                'password' => $config['password'] ?? '',
+                'charset' => $config['charset'] ?? 'utf8mb4',
+                'collation' => $config['collation'] ?? 'utf8mb4_unicode_ci',
+            ];
+
+            // Tester la connexion avec la configuration stricte (sans valeurs par défaut automatiques)
+            // Passer true pour $strict afin d'éviter d'utiliser des valeurs par défaut incorrectes
+            $testResult = $this->configService->testConnection($strictConfig, true);
+            
+            if (!$testResult['success']) {
+                // Si la connexion échoue, rester en mode SQLite
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Impossible de se connecter à la base de données MySQL. ' . $testResult['message'] . ' Le système reste en mode hors ligne (SQLite).',
+                ], 400);
+            }
+
+            // Si la connexion réussit, passer en mode MySQL
+            $mysqlConfig = [
+                'type' => 'mysql',
+                'host' => $config['host'],
+                'port' => $config['port'] ?? 3306,
+                'database' => $config['database'],
+                'username' => $config['username'],
+                'password' => $config['password'], // Le mot de passe est déjà déchiffré dans getConfig()
+                'charset' => $config['charset'] ?? 'utf8mb4',
+                'collation' => $config['collation'] ?? 'utf8mb4_unicode_ci',
+            ];
+
+            // Sauvegarder ET activer la connexion en une seule opération
+            // saveConfig avec $activate=true va :
+            // 1. Mettre connection_active=true dans le JSON
+            // 2. Activer la connexion Laravel immédiatement
+            \Log::info('switchToOnline: Appel de saveConfig avec activate=true', ['config' => $mysqlConfig]);
+            $this->configService->saveConfig($mysqlConfig, true);
+            
+            // Vérifier que le flag a bien été sauvegardé
+            $verifyConfig = $this->configService->getConfig();
+            \Log::info('switchToOnline: Vérification après saveConfig', [
+                'connection_active' => $verifyConfig['connection_active'] ?? 'NON DÉFINI',
+                'type' => $verifyConfig['type'] ?? 'NON DÉFINI'
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Passage en mode MySQL (En ligne) réussi',
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur lors du passage en ligne: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Migrer les données de SQLite vers MySQL
+     */
+    public function migrate(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'confirm' => 'required',
+            'agence_id' => 'nullable|integer',
+            'agence_identifiant' => 'nullable|string|max:255',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Vous devez confirmer la migration',
+            ], 422);
+        }
+
+        try {
+            $agenceId = $request->input('agence_id');
+            $agenceIdentifiant = $request->input('agence_identifiant');
+
+            $result = $this->migrationService->migrateSqliteToMysql($agenceId, $agenceIdentifiant);
+
+            return response()->json([
+                'success' => $result['success'],
+                'message' => $result['message'],
+                'details' => $result['details'] ?? [],
+            ], $result['success'] ? 200 : 500);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur lors de la migration: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Obtenir l'historique des migrations
+     */
+    public function getMigrationHistory(Request $request): JsonResponse
+    {
+        try {
+            // Récupérer la configuration (peut être en mode SQLite, mais contient les paramètres MySQL)
+            $config = $this->configService->getConfig();
+            
+            // Vérifier que les paramètres MySQL sont présents
+            if (empty($config['host']) || empty($config['database']) || empty($config['username'])) {
+                return response()->json([
+                    'success' => true,
+                    'history' => [],
+                ]);
+            }
+
+            // Créer une connexion MySQL temporaire pour accéder à l'historique
+            $mysqlConfig = [
+                'type' => 'mysql',
+                'host' => $config['host'],
+                'port' => $config['port'] ?? 3306,
+                'database' => $config['database'],
+                'username' => $config['username'],
+                'password' => $config['password'] ?? '',
+                'charset' => $config['charset'] ?? 'utf8mb4',
+                'collation' => $config['collation'] ?? 'utf8mb4_unicode_ci',
+            ];
+
+            // Configurer la connexion MySQL temporaire
+            $connectionConfig = [
+                'driver' => 'mysql',
+                'host' => $mysqlConfig['host'],
+                'port' => $mysqlConfig['port'],
+                'database' => $mysqlConfig['database'],
+                'username' => $mysqlConfig['username'],
+                'password' => $mysqlConfig['password'],
+                'charset' => $mysqlConfig['charset'],
+                'collation' => $mysqlConfig['collation'],
+                'prefix' => '',
+                'prefix_indexes' => true,
+                'strict' => true,
+                'engine' => null,
+            ];
+            config(["database.connections.mysql_migration" => $connectionConfig]);
+            
+            // Purger la connexion pour forcer la reconnexion avec la nouvelle config
+            DB::purge('mysql_migration');
+
+            // Vérifier si la table existe dans MySQL
+            try {
+                // Tester la connexion
+                DB::connection('mysql_migration')->getPdo();
+                
+                // Vérifier si la table existe
+                if (!DB::connection('mysql_migration')->getSchemaBuilder()->hasTable('database_migrations_history')) {
+                    return response()->json([
+                        'success' => true,
+                        'history' => [],
+                    ]);
+                }
+            } catch (\Throwable $e) {
+                // Si la connexion ou la table n'existe pas, retourner un tableau vide
+                \Log::warning('Erreur lors de la vérification de la connexion MySQL: ' . $e->getMessage());
+                return response()->json([
+                    'success' => true,
+                    'history' => [],
+                ]);
+            }
+
+            $agenceId = $request->input('agence_id');
+            $agenceIdentifiant = $request->input('agence_identifiant');
+            $limit = $request->input('limit', 50);
+
+            try {
+                $query = \App\Models\DatabaseMigrationHistory::on('mysql_migration')
+                    ->orderBy('date_execution', 'desc')
+                    ->orderBy('created_at', 'desc');
+
+                if ($agenceId) {
+                    $query->where('agence_id', $agenceId);
+                } elseif ($agenceIdentifiant) {
+                    $query->where('agence_identifiant', $agenceIdentifiant);
+                }
+
+                $history = $query->limit($limit)->get();
+            } catch (\Exception $e) {
+                // Si l'accès au modèle échoue, retourner un tableau vide
+                return response()->json([
+                    'success' => true,
+                    'history' => [],
+                ]);
+            }
+
+            return response()->json([
+                'success' => true,
+                'history' => $history,
+            ]);
+        } catch (\Exception $e) {
+            \Log::error('Erreur lors de la récupération de l\'historique: ' . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            // En cas d'erreur, retourner un tableau vide plutôt qu'une erreur 500
+            return response()->json([
+                'success' => true,
+                'history' => [],
+            ]);
+        }
+    }
+
+    /**
+     * Obtenir la dernière date de migration
+     */
+    public function getLastMigrationDate(Request $request): JsonResponse
+    {
+        try {
+            // Récupérer la configuration (peut être en mode SQLite, mais contient les paramètres MySQL)
+            $config = $this->configService->getConfig();
+            
+            // Vérifier que les paramètres MySQL sont présents
+            if (empty($config['host']) || empty($config['database']) || empty($config['username'])) {
+                return response()->json([
+                    'success' => true,
+                    'last_migration_date' => null,
+                    'has_migration_today' => false,
+                ]);
+            }
+
+            // Créer une connexion MySQL temporaire pour accéder à l'historique
+            $mysqlConfig = [
+                'type' => 'mysql',
+                'host' => $config['host'],
+                'port' => $config['port'] ?? 3306,
+                'database' => $config['database'],
+                'username' => $config['username'],
+                'password' => $config['password'] ?? '',
+                'charset' => $config['charset'] ?? 'utf8mb4',
+                'collation' => $config['collation'] ?? 'utf8mb4_unicode_ci',
+            ];
+
+            // Configurer la connexion MySQL temporaire
+            $connectionConfig = [
+                'driver' => 'mysql',
+                'host' => $mysqlConfig['host'],
+                'port' => $mysqlConfig['port'],
+                'database' => $mysqlConfig['database'],
+                'username' => $mysqlConfig['username'],
+                'password' => $mysqlConfig['password'],
+                'charset' => $mysqlConfig['charset'],
+                'collation' => $mysqlConfig['collation'],
+                'prefix' => '',
+                'prefix_indexes' => true,
+                'strict' => true,
+                'engine' => null,
+            ];
+            config(["database.connections.mysql_migration" => $connectionConfig]);
+            
+            // Purger la connexion pour forcer la reconnexion avec la nouvelle config
+            DB::purge('mysql_migration');
+
+            // Vérifier si la table existe dans MySQL
+            try {
+                // Tester la connexion
+                DB::connection('mysql_migration')->getPdo();
+                
+                // Vérifier si la table existe
+                if (!DB::connection('mysql_migration')->getSchemaBuilder()->hasTable('database_migrations_history')) {
+                    return response()->json([
+                        'success' => true,
+                        'last_migration_date' => null,
+                        'has_migration_today' => false,
+                    ]);
+                }
+            } catch (\Throwable $e) {
+                // Si la connexion ou la table n'existe pas, retourner des valeurs par défaut
+                \Log::warning('Erreur lors de la vérification de la connexion MySQL: ' . $e->getMessage());
+                return response()->json([
+                    'success' => true,
+                    'last_migration_date' => null,
+                    'has_migration_today' => false,
+                ]);
+            }
+
+            $agenceId = $request->input('agence_id');
+            $agenceIdentifiant = $request->input('agence_identifiant');
+
+            try {
+                $lastDate = \App\Models\DatabaseMigrationHistory::getLastMigrationDate($agenceId, $agenceIdentifiant, 'mysql_migration');
+                $hasToday = \App\Models\DatabaseMigrationHistory::hasMigrationToday($agenceId, $agenceIdentifiant, 'mysql_migration');
+            } catch (\Throwable $e) {
+                // Si l'accès au modèle échoue, retourner des valeurs par défaut
+                \Log::warning('Erreur lors de l\'accès au modèle de migration: ' . $e->getMessage());
+                return response()->json([
+                    'success' => true,
+                    'last_migration_date' => null,
+                    'has_migration_today' => false,
+                ]);
+            }
+
+            return response()->json([
+                'success' => true,
+                'last_migration_date' => $lastDate?->toDateString(),
+                'has_migration_today' => $hasToday,
+            ]);
+        } catch (\Throwable $e) {
+            \Log::error('Erreur lors de la récupération de la date: ' . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+            ]);
+            // En cas d'erreur, retourner des valeurs par défaut plutôt qu'une erreur 500
+            return response()->json([
+                'success' => true,
+                'last_migration_date' => null,
+                'has_migration_today' => false,
+            ]);
+        }
+    }
+}
+
