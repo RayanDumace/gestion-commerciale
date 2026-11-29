@@ -4,6 +4,9 @@ type ArticleConditionne = {
     unite?: string | null;
     conditionnement_libelle?: string | null;
     conditionnement_multiplicateur?: number | string | null;
+    sous_conditionnement_nom?: string | null;
+    sous_conditionnement_libelle?: string | null;
+    sous_conditionnement_multiplicateur?: number | string | null;
     categorie?: { conditionnement?: string | null } | null;
 };
 
@@ -11,6 +14,11 @@ export type ConditionnementArticle = {
     conditionnement: string;
     libelle: string;
     multiplicateur: number;
+    sousConditionnement: {
+        conditionnement: string;
+        libelle: string;
+        multiplicateur: number;
+    } | null;
 };
 
 export function conditionnementArticle(article?: ArticleConditionne | null): ConditionnementArticle {
@@ -19,20 +27,35 @@ export function conditionnementArticle(article?: ArticleConditionne | null): Con
     const libelle = article?.conditionnement_libelle || conditionnement;
     const multiplicateurConfigure = Number(article?.conditionnement_multiplicateur);
 
+    const sousNom = article?.sous_conditionnement_nom || '';
+    const sousLibelle = article?.sous_conditionnement_libelle || sousNom;
+    const sousMultiplicateur = Number(article?.sous_conditionnement_multiplicateur);
+    const sousConditionnement =
+        sousNom && Number.isFinite(sousMultiplicateur) && sousMultiplicateur >= 1
+            ? { conditionnement: sousNom, libelle: sousLibelle, multiplicateur: sousMultiplicateur }
+            : null;
+
+    // Si le sous-conditionnement a multiplicateur 1, c'est l'unité de base réelle
+    const libelleEffectif =
+        sousConditionnement && sousConditionnement.multiplicateur === 1 && sousConditionnement.libelle
+            ? sousConditionnement.libelle
+            : libelle;
+
     if (Number.isFinite(multiplicateurConfigure) && multiplicateurConfigure >= 1) {
-        return { conditionnement, libelle, multiplicateur: multiplicateurConfigure };
+        return { conditionnement, libelle: libelleEffectif, multiplicateur: multiplicateurConfigure, sousConditionnement };
     }
 
     const multiplicateurHistorique = Number(
-        String(libelle)
+        String(libelleEffectif)
             .match(/(?:^|\D)(\d+(?:[.,]\d+)?)\s*$/)?.[1]
             ?.replace(',', '.'),
     );
 
     return {
         conditionnement,
-        libelle,
+        libelle: libelleEffectif,
         multiplicateur: Number.isFinite(multiplicateurHistorique) && multiplicateurHistorique >= 1 ? multiplicateurHistorique : 1,
+        sousConditionnement,
     };
 }
 

@@ -274,7 +274,7 @@ class EntreeStockController extends Controller
             'lignes.*.article_id' => 'required|exists:articles,id',
             'lignes.*.quantite' => 'required|numeric|min:0',
             'lignes.*.unite' => 'required|string',
-            'lignes.*.type_saisie' => 'required|string|in:piece,pack',
+            'lignes.*.type_saisie' => 'required|string|in:piece,pack,sous_pack',
             'lignes.*.multiplicateur' => 'nullable|numeric|min:0.0001',
             'lignes.*.conditionnement' => 'nullable|string|max:255',
             'lignes.*.prix_achat' => 'nullable|numeric|min:0',
@@ -416,7 +416,7 @@ class EntreeStockController extends Controller
             'lignes.*.article_id' => 'required|exists:articles,id',
             'lignes.*.quantite' => 'required|numeric|min:0',
             'lignes.*.unite' => 'required|string',
-            'lignes.*.type_saisie' => 'required|string|in:piece,pack',
+            'lignes.*.type_saisie' => 'required|string|in:piece,pack,sous_pack',
             'lignes.*.multiplicateur' => 'nullable|numeric|min:0.0001',
             'lignes.*.conditionnement' => 'nullable|string|max:255',
             'lignes.*.prix_achat' => 'nullable|numeric|min:0',
@@ -541,13 +541,22 @@ class EntreeStockController extends Controller
     private function normaliserUniteDeSaisie(array $ligne, ?Article $article): array
     {
         $ligne['categorie_id'] = $article?->categorie_id;
+        $typeSaisie = $ligne['type_saisie'] ?? 'piece';
+        $conditionnement = $this->conditionnementResolver->forArticle($article);
 
-        if (($ligne['type_saisie'] ?? 'piece') === 'pack') {
-            $conditionnement = $this->conditionnementResolver->forArticle($article);
-
+        if ($typeSaisie === 'pack') {
             $ligne['conditionnement'] = $conditionnement['libelle'];
             $ligne['unite'] = $conditionnement['libelle'];
             $ligne['multiplicateur'] = $conditionnement['multiplicateur'];
+
+            return $ligne;
+        }
+
+        if ($typeSaisie === 'sous_pack' && ! empty($conditionnement['sous_conditionnement'])) {
+            $sous = $conditionnement['sous_conditionnement'];
+            $ligne['conditionnement'] = $sous['libelle'];
+            $ligne['unite'] = $sous['libelle'];
+            $ligne['multiplicateur'] = $sous['multiplicateur'];
 
             return $ligne;
         }

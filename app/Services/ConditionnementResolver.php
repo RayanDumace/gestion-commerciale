@@ -13,7 +13,7 @@ class ConditionnementResolver
     private static ?Collection $references = null;
 
     /**
-     * @return array{conditionnement: string, libelle: string, multiplicateur: float}
+     * @return array{conditionnement: string, libelle: string, multiplicateur: float, sous_conditionnement?: array{conditionnement: string, libelle: string, multiplicateur: float}|null}
      */
     public function forArticle(?Article $article): array
     {
@@ -41,23 +41,35 @@ class ConditionnementResolver
     }
 
     /**
-     * @return array{conditionnement: string, libelle: string, multiplicateur: float}
+     * @return array{conditionnement: string, libelle: string, multiplicateur: float, sous_conditionnement: array{conditionnement: string, libelle: string, multiplicateur: float}|null}
      */
     public function fromLabel(?string $label): array
     {
         $label = trim((string) $label);
 
         if ($label === '') {
-            return ['conditionnement' => 'Pack', 'libelle' => 'Pack', 'multiplicateur' => 1.0];
+            return ['conditionnement' => 'Pack', 'libelle' => 'Pack', 'multiplicateur' => 1.0, 'sous_conditionnement' => null];
         }
 
         $reference = $this->references()->get($this->normaliser($label));
 
         if ($reference) {
+            $sous = $reference->sousConditionnement;
+            $sousData = $sous ? [
+                'conditionnement' => $sous->conditionnement,
+                'libelle' => $sous->libelle,
+                'multiplicateur' => max(1, (float) $sous->multiplicateur),
+            ] : null;
+            $libelle = $reference->libelle;
+            if ($sousData && $sousData['multiplicateur'] === 1.0 && ! empty($sousData['libelle'])) {
+                $libelle = $sousData['libelle'];
+            }
+
             return [
                 'conditionnement' => $reference->conditionnement,
-                'libelle' => $reference->libelle,
+                'libelle' => $libelle,
                 'multiplicateur' => max(1, (float) $reference->multiplicateur),
+                'sous_conditionnement' => $sousData,
             ];
         }
 
@@ -69,6 +81,7 @@ class ConditionnementResolver
             'multiplicateur' => isset($matches[1])
                 ? max(1, (float) str_replace(',', '.', $matches[1]))
                 : 1.0,
+            'sous_conditionnement' => null,
         ];
     }
 

@@ -220,8 +220,9 @@ class MouvementStockController extends Controller
                 'entrepot' => StockPayload::agence($mouvement->agence),
                 'entrepot_id' => $mouvement->agence_id,
                 'entrepot_uuid' => $this->identite('agences', $mouvement->agence_id, $mouvement->agence_uuid),
-                'motif' => null,
-                'client' => null,
+                'motif' => $mouvement->motif ?? null,
+                'client' => $mouvement->client ?? null,
+                'fournisseur' => $mouvement->fournisseur ?? null,
                 'source' => 'mouvement_direct',
             ]);
         }
@@ -324,6 +325,7 @@ class MouvementStockController extends Controller
                         'entrepot_uuid' => $this->identite('agences', $sortie->entrepot_id, $sortie->entrepot_uuid),
                         'motif' => $sortie->motif,
                         'client' => $sortie->client,
+                        'fournisseur' => $sortie->fournisseur ?? null,
                         'source' => 'sortie_stock',
                     ]);
                 }
@@ -409,7 +411,8 @@ class MouvementStockController extends Controller
                         'entrepot_id' => $entree->entrepot_id,
                         'entrepot_uuid' => $this->identite('agences', $entree->entrepot_id, $entree->entrepot_uuid),
                         'motif' => $entree->motif,
-                        'client' => null,
+                        'client' => $entree->client ?? null,
+                        'fournisseur' => $entree->fournisseur ?? $entree->fournisseur_nom ?? null,
                         'source' => 'entree_stock',
                     ]);
                 }
@@ -543,6 +546,8 @@ class MouvementStockController extends Controller
                 'qte_max' => $request->qte_max,
                 'recherche' => $request->recherche,
                 'numero_bon' => $request->numero_bon,
+                'client_id' => $request->client_id,
+                'client_nom' => null,
             ];
 
             // Récupérer le nom de l'entrepôt si entrepot_id est fourni
@@ -555,6 +560,11 @@ class MouvementStockController extends Controller
             if ($request->article_id) {
                 $article = \App\Models\Article::find($request->article_id);
                 $filtres['article_nom'] = $article ? $article->nom : null;
+            }
+
+            if ($request->client_id) {
+                $client = \App\Models\Client::find($request->client_id);
+                $filtres['client_nom'] = $client?->nom;
             }
 
             // Calculer les statistiques
@@ -686,6 +696,10 @@ class MouvementStockController extends Controller
                         $filtresTexte[] = 'N° Bon : '.$filtres['numero_bon'];
                         $hasFiltres = true;
                     }
+                    if (! empty($filtres['client_nom'])) {
+                        $filtresTexte[] = 'Client : '.$filtres['client_nom'];
+                        $hasFiltres = true;
+                    }
                     if (! empty($filtres['qte_min']) || ! empty($filtres['qte_max'])) {
                         $qte = 'Quantité : ';
                         if (! empty($filtres['qte_min']) && ! empty($filtres['qte_max'])) {
@@ -713,8 +727,9 @@ class MouvementStockController extends Controller
                     fprintf($file, chr(0xEF).chr(0xBB).chr(0xBF));
 
                     fputcsv($file, [
-                        'Type', 'Date', 'N° Bon', 'Article',
-                        'Quantité', 'Entrepôt', 'Solde',
+                        'Type', 'Date', 'N° Bon', 'Article', 'Catégorie',
+                        'Quantité', 'Entrepôt', 'Motif', 'Client', 'Fournisseur',
+                        'Prix unitaire HT', 'Montant HT', 'TVA %', 'Solde',
                     ], ';');
 
                     // Calculer les soldes cumulés
@@ -730,10 +745,17 @@ class MouvementStockController extends Controller
                         fputcsv($file, [
                             $mouvement['type'] === 'entree' ? 'Entrée' : 'Sortie',
                             \Carbon\Carbon::parse($mouvement['date'])->format('d/m/Y H:i'),
-                            $mouvement['numero'],
+                            $mouvement['numero'] ?? '-',
                             $mouvement['article']['nom'] ?? '-',
-                            \App\Support\DocumentUnitFormatter::quantiteDeStock($mouvement, (float) $mouvement['quantite']),
+                            $mouvement['article']['categorie']['libelle'] ?? '-',
+                            \App\Support\DocumentUnitFormatter::quantiteDeStock($mouvement, (float) ($mouvement['quantite'] ?? 0)),
                             $mouvement['entrepot']['libelle'] ?? '-',
+                            $mouvement['motif'] ?? '-',
+                            $mouvement['client'] ?? '-',
+                            $mouvement['fournisseur'] ?? '-',
+                            number_format((float) ($mouvement['prix_unitaire'] ?? 0), 2, ',', ' '),
+                            number_format((float) ($mouvement['montant_ht'] ?? 0), 2, ',', ' '),
+                            $mouvement['taux_tva'] ?? '-',
                             \App\Support\DocumentUnitFormatter::quantiteDeStock($mouvement, (float) $solde),
                         ], ';');
                     }
@@ -819,6 +841,10 @@ class MouvementStockController extends Controller
                     $filtresTexte[] = 'N° Bon : '.$filtres['numero_bon'];
                     $hasFiltres = true;
                 }
+                if (! empty($filtres['client_nom'])) {
+                    $filtresTexte[] = 'Client : '.$filtres['client_nom'];
+                    $hasFiltres = true;
+                }
                 if (! empty($filtres['qte_min']) || ! empty($filtres['qte_max'])) {
                     $qte = 'Quantité : ';
                     if (! empty($filtres['qte_min']) && ! empty($filtres['qte_max'])) {
@@ -860,8 +886,15 @@ class MouvementStockController extends Controller
                     $content .= str_repeat('-', 80)."\n";
                     $content .= '   Date             : '.\Carbon\Carbon::parse($mouvement['date'])->format('d/m/Y H:i')."\n";
                     $content .= '   Article          : '.($mouvement['article']['nom'] ?? '-')."\n";
+                    $content .= '   Catégorie        : '.($mouvement['article']['categorie']['libelle'] ?? '-')."\n";
                     $content .= '   Quantité         : '.\App\Support\DocumentUnitFormatter::quantiteDeStock($mouvement, (float) $mouvement['quantite'])."\n";
                     $content .= '   Entrepôt         : '.($mouvement['entrepot']['libelle'] ?? '-')."\n";
+                    $content .= '   Motif            : '.($mouvement['motif'] ?? '-')."\n";
+                    $content .= '   Client           : '.($mouvement['client'] ?? '-')."\n";
+                    $content .= '   Fournisseur      : '.($mouvement['fournisseur'] ?? '-')."\n";
+                    $content .= '   Prix unitaire HT : '.number_format((float) ($mouvement['prix_unitaire'] ?? 0), 2, ',', ' ')." FCFA\n";
+                    $content .= '   Montant HT       : '.number_format((float) ($mouvement['montant_ht'] ?? 0), 2, ',', ' ')." FCFA\n";
+                    $content .= '   TVA              : '.($mouvement['taux_tva'] ?? '-')."%\n";
                     $content .= '   Solde cumulé     : '.\App\Support\DocumentUnitFormatter::quantiteDeStock($mouvement, (float) $solde)."\n";
                     $content .= "\n";
                 }

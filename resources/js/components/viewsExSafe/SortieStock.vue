@@ -1091,7 +1091,7 @@
                         </span>
                     </template>
 
-                    <div class="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_180px_160px]">
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_170px_130px]">
                         <div>
                             <label class="mb-1 block text-xs font-medium text-slate-700">Article <span class="text-rose-500">*</span></label>
                             <div class="relative">
@@ -1147,7 +1147,8 @@
                                 @change="changerTypeSaisie"
                                 class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
                             >
-                                <option value="piece">Pièce</option>
+                                <option value="piece">{{ conditionnementSelectionne.libelle || 'Pièce' }}</option>
+                                <option v-if="conditionnementSelectionne.sousConditionnement" value="sous_pack">{{ conditionnementSelectionne.sousConditionnement.conditionnement }}</option>
                                 <option value="pack">{{ conditionnementSelectionne.conditionnement }}</option>
                             </select>
                         </div>
@@ -1188,9 +1189,12 @@
                             v-if="form.quantite && Number(form.quantite) > 0"
                             class="font-semibold text-indigo-700"
                         >
-                            {{ displayNumber(form.quantite) }} {{ typeSaisie === 'pack' ? conditionnementSelectionne.conditionnement : 'pièce(s)' }}
+                            {{ displayNumber(form.quantite) }} {{ typeSaisie === 'pack' ? conditionnementSelectionne.conditionnement : typeSaisie === 'sous_pack' ? conditionnementSelectionne.sousConditionnement?.conditionnement : (conditionnementSelectionne.libelle || 'pièce(s)') }}
                             <template v-if="typeSaisie === 'pack' && form.multiplicateur">
                                 × {{ displayNumber(conditionnementSelectionne.multiplicateur) }} {{ conditionnementSelectionne.libelle }} — total : {{ trimDecimalZeros(quantiteEnPieces.toFixed(2)) }} {{ conditionnementSelectionne.libelle }}
+                            </template>
+                            <template v-else-if="typeSaisie === 'sous_pack' && form.multiplicateur">
+                                × {{ displayNumber(conditionnementSelectionne.sousConditionnement?.multiplicateur || form.multiplicateur) }} {{ conditionnementSelectionne.sousConditionnement?.libelle || conditionnementSelectionne.libelle }} — total : {{ trimDecimalZeros(quantiteEnPieces.toFixed(2)) }} {{ conditionnementSelectionne.sousConditionnement?.libelle || conditionnementSelectionne.libelle }}
                             </template>
                         </div>
 
@@ -3269,7 +3273,13 @@ function selectArticle(article) {
 const conditionnementSelectionne = computed(() => conditionnementArticle(selectedArticle.value));
 
 function changerTypeSaisie() {
-    form.value.multiplicateur = typeSaisie.value === 'pack' ? conditionnementSelectionne.value.multiplicateur : 1;
+    if (typeSaisie.value === 'pack') {
+        form.value.multiplicateur = conditionnementSelectionne.value.multiplicateur;
+    } else if (typeSaisie.value === 'sous_pack') {
+        form.value.multiplicateur = conditionnementSelectionne.value.sousConditionnement?.multiplicateur || 1;
+    } else {
+        form.value.multiplicateur = 1;
+    }
 }
 
 // Fonction pour gérer la fermeture du dropdown

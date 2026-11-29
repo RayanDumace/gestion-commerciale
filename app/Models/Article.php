@@ -19,6 +19,9 @@ class Article extends Model
         'conditionnement_libelle',
         'conditionnement_nom',
         'conditionnement_multiplicateur',
+        'sous_conditionnement_nom',
+        'sous_conditionnement_libelle',
+        'sous_conditionnement_multiplicateur',
     ];
 
     protected $fillable = [
@@ -249,6 +252,22 @@ class Article extends Model
     public function getConditionnementMultiplicateurAttribute(): float
     {
         return app(ConditionnementResolver::class)->forArticle($this)['multiplicateur'];
+    }
+
+    public function getSousConditionnementNomAttribute(): ?string
+    {
+        return app(ConditionnementResolver::class)->forArticle($this)['sous_conditionnement']['conditionnement'] ?? null;
+    }
+
+    public function getSousConditionnementLibelleAttribute(): ?string
+    {
+        return app(ConditionnementResolver::class)->forArticle($this)['sous_conditionnement']['libelle'] ?? null;
+    }
+
+    public function getSousConditionnementMultiplicateurAttribute(): ?float
+    {
+        $sous = app(ConditionnementResolver::class)->forArticle($this)['sous_conditionnement'] ?? null;
+        return $sous ? (float) $sous['multiplicateur'] : null;
     }
 
     protected function uuidForeignKeyMap(): array
