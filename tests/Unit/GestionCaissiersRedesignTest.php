@@ -50,6 +50,24 @@ it('splits caisse identifiers by uuid instead of by string type', function (): v
         ->toContain('caisse_principale_uuid: principaleEstUuid ? principaleId : null');
 });
 
+it('groups caissier actions in a dropdown and shows the assigned caisses', function (): void {
+    $vue = gestionCaissiersSource('resources/js/components/viewsExSafe/GestionCaissiers.vue');
+
+    expect($vue)
+        ->toContain('<th class="px-4 py-3">Caisses rattachées</th>')
+        ->not->toContain('<th class="px-4 py-3">Statut</th>')
+        ->not->toContain('<th class="px-4 py-3 text-right">Limite journalière</th>')
+        ->toContain('v-for="colonne in 6"')
+        ->toContain('colspan="6"')
+        ->toContain('classeLigneStatut(caissier.statut)')
+        ->toContain("suspendu: 'bg-amber-50/80 hover:bg-amber-50'")
+        ->toContain('caissier.caisses?.length')
+        ->toContain('caisse.is_principale')
+        ->toContain('<DropdownMenuTrigger as-child>')
+        ->toContain('variant="destructive"')
+        ->not->toContain('title="Réinitialiser le mot de passe"');
+});
+
 it('serves the redesigned list with shared formatting and server statistics', function (): void {
     $controleur = gestionCaissiersSource('app/Http/Controllers/CaissierController.php');
 

@@ -642,7 +642,7 @@ class BonCommande extends Model
      */
     public function isValide()
     {
-        return $this->statut === 'valide';
+        return in_array($this->statut, ['valide', 'validee', 'validé', 'validée'], true);
     }
 
     /**
@@ -650,7 +650,7 @@ class BonCommande extends Model
      */
     public function isAnnule()
     {
-        return $this->statut === 'annule';
+        return in_array($this->statut, ['annule', 'annulee', 'annulé', 'annulée'], true);
     }
 
     /**

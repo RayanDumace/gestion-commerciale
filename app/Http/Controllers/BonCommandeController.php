@@ -17,9 +17,34 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 class BonCommandeController extends Controller
 {
+    private const STATUTS_ANNULE = ['annule', 'annulee', 'annulé', 'annulée'];
+
+    private const STATUTS_VALIDE = ['valide', 'validee', 'validé', 'validée'];
+
+    private const STATUTS_CONFIRME = ['confirme', 'confirmé'];
+
+    /**
+     * Normalise les statuts du filtre : l'interface envoie "annule" alors que
+     * la base stocke "annulee" (même logique pour "valide" et "confirme").
+     *
+     * @return array<int, string>
+     */
+    public static function statutsPourFiltre(string $statut): array
+    {
+        $statutNormalise = Str::lower(Str::ascii($statut));
+
+        return match ($statutNormalise) {
+            'annule', 'annulee', 'annuler' => self::STATUTS_ANNULE,
+            'valide', 'validee', 'valider' => self::STATUTS_VALIDE,
+            'confirme', 'confirmer' => self::STATUTS_CONFIRME,
+            default => [$statut],
+        };
+    }
+
     /**
      * Afficher la liste des bons de commande
      */
@@ -96,7 +121,7 @@ class BonCommandeController extends Controller
             }
 
             if ($request->filled('statut')) {
-                $query->where('statut', $request->statut);
+                $query->whereIn('statut', self::statutsPourFiltre((string) $request->statut));
             }
 
             if ($request->filled('date_debut')) {
@@ -871,12 +896,12 @@ class BonCommandeController extends Controller
             $stats = [
                 'total_bons_commande' => $query->count(),
                 'total_brouillon' => (clone $query)->where('statut', 'brouillon')->count(),
-                'total_confirme' => (clone $query)->where('statut', 'confirme')->count(),
-                'total_valide' => (clone $query)->where('statut', 'valide')->count(),
-                'total_annule' => (clone $query)->where('statut', 'annule')->count(),
+                'total_confirme' => (clone $query)->whereIn('statut', self::STATUTS_CONFIRME)->count(),
+                'total_valide' => (clone $query)->whereIn('statut', self::STATUTS_VALIDE)->count(),
+                'total_annule' => (clone $query)->whereIn('statut', self::STATUTS_ANNULE)->count(),
                 'total_convertis' => (clone $query)->where('converti', true)->count(),
-                'montant_total_ht' => (clone $query)->where('statut', '!=', 'annule')->sum('montant_ht'),
-                'montant_total_ttc' => (clone $query)->where('statut', '!=', 'annule')->sum('montant_ttc'),
+                'montant_total_ht' => (clone $query)->whereNotIn('statut', self::STATUTS_ANNULE)->sum('montant_ht'),
+                'montant_total_ttc' => (clone $query)->whereNotIn('statut', self::STATUTS_ANNULE)->sum('montant_ttc'),
             ];
 
             return response()->json($stats);
@@ -1161,7 +1186,7 @@ class BonCommandeController extends Controller
             }
 
             if ($request->filled('statut') && $request->statut !== '') {
-                $query->where('statut', $request->statut);
+                $query->whereIn('statut', self::statutsPourFiltre((string) $request->statut));
             }
 
             if ($request->filled('reference_externe')) {
@@ -1182,10 +1207,10 @@ class BonCommandeController extends Controller
             $statistiques = [
                 'total' => $bonsCommande->count(),
                 'brouillon' => $bonsCommande->where('statut', 'brouillon')->count(),
-                'confirme' => $bonsCommande->where('statut', 'confirme')->count(),
-                'valide' => $bonsCommande->where('statut', 'valide')->count(),
-                'annule' => $bonsCommande->where('statut', 'annule')->count(),
-                'montant_total' => $bonsCommande->whereNotIn('statut', ['annule'])->sum('total_ttc'),
+                'confirme' => $bonsCommande->whereIn('statut', self::STATUTS_CONFIRME)->count(),
+                'valide' => $bonsCommande->whereIn('statut', self::STATUTS_VALIDE)->count(),
+                'annule' => $bonsCommande->whereIn('statut', self::STATUTS_ANNULE)->count(),
+                'montant_total' => $bonsCommande->whereNotIn('statut', self::STATUTS_ANNULE)->sum('total_ttc'),
             ];
 
             $note = $request->input('note');

@@ -91,6 +91,7 @@ it('returns paginated caissiers and fresh statistics for the redesigned view', f
                     'date_affectation',
                     'date_affectation_formatee',
                     'notes',
+                    'caisses',
                 ],
             ],
             'statistiques' => [

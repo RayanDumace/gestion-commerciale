@@ -265,7 +265,7 @@
                             :key="bc.id"
                             :class="[
                                 'border-b',
-                                bc.statut === 'annule' || bc.statut === 'annulé' || bc.statut === 'annulee' || bc.statut === 'annulée'
+                                estAnnule(bc)
                                     ? 'border-red-200 bg-red-50 hover:bg-red-100'
                                     : 'border-gray-100 hover:bg-gray-50',
                             ]"
@@ -273,7 +273,7 @@
                             <td
                                 :class="[
                                     'px-4 py-3 text-sm',
-                                    bc.statut === 'annule' || bc.statut === 'annulé' || bc.statut === 'annulee' || bc.statut === 'annulée'
+                                    estAnnule(bc)
                                         ? 'text-red-600'
                                         : 'text-gray-600',
                                 ]"
@@ -283,7 +283,7 @@
                             <td
                                 :class="[
                                     'px-4 py-3 font-mono text-sm',
-                                    bc.statut === 'annule' || bc.statut === 'annulé' || bc.statut === 'annulee' || bc.statut === 'annulée'
+                                    estAnnule(bc)
                                         ? 'text-red-600'
                                         : 'text-blue-600',
                                 ]"
@@ -293,7 +293,7 @@
                             <td
                                 :class="[
                                     'px-4 py-3 text-sm',
-                                    bc.statut === 'annule' || bc.statut === 'annulé' || bc.statut === 'annulee' || bc.statut === 'annulée'
+                                    estAnnule(bc)
                                         ? 'text-red-600'
                                         : 'text-gray-900',
                                 ]"
@@ -303,7 +303,7 @@
                             <td
                                 :class="[
                                     'px-4 py-3 text-right text-sm font-semibold',
-                                    bc.statut === 'annule' || bc.statut === 'annulé' || bc.statut === 'annulee' || bc.statut === 'annulée'
+                                    estAnnule(bc)
                                         ? 'text-red-600'
                                         : 'text-gray-900',
                                 ]"
@@ -314,6 +314,13 @@
                                 <div class="flex flex-col items-center gap-1">
                                     <span :class="getStatutClass(bc.statut)" class="rounded-full px-3 py-1 text-xs font-semibold">
                                         {{ getStatutLabel(bc.statut) }}
+                                    </span>
+                                    <span
+                                        v-if="estMasque(bc)"
+                                        class="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-700"
+                                        title="Ce document a été retiré de l'affichage par défaut"
+                                    >
+                                        Masqué de la liste
                                     </span>
                                     <span
                                         v-if="bc.est_livre || bc.statut_livraison === 'livre'"
@@ -355,14 +362,7 @@
                                         {{ bc.confirme_par_nom }}
                                     </span>
                                     <span
-                                        v-if="
-                                            (bc.statut === 'annule' ||
-                                                bc.statut === 'annulé' ||
-                                                bc.statut === 'annulee' ||
-                                                bc.statut === 'annulée') &&
-                                            bc.annule_par_nom &&
-                                            bc.annule_par_nom !== '-'
-                                        "
+                                        v-if="estAnnule(bc) && bc.annule_par_nom && bc.annule_par_nom !== '-'"
                                         class="mt-1 text-xs font-semibold text-red-600"
                                         title="Annulé par"
                                     >
@@ -373,7 +373,7 @@
                             <td
                                 :class="[
                                     'px-4 py-3 text-sm',
-                                    bc.statut === 'annule' || bc.statut === 'annulé' || bc.statut === 'annulee' || bc.statut === 'annulée'
+                                    estAnnule(bc)
                                         ? 'text-red-600'
                                         : 'text-gray-900',
                                 ]"
@@ -438,12 +438,18 @@
 
                                         <!-- Supprimer de l'affichage uniquement (aucune suppression en base) -->
                                         <button
+                                            v-if="!estMasque(bc)"
                                             :disabled="!peutMasquerBC(bc)"
                                             @click="ouvrirSuppressionBC(bc)"
                                             :class="itemClass"
                                             title="Retirer de la liste"
                                         >
                                             <span aria-hidden="true">🗑️</span><span>Supprimer</span>
+                                        </button>
+
+                                        <!-- Réafficher un document masqué (présent quand un filtre est actif) -->
+                                        <button v-else @click="reafficherBC(bc)" :class="itemClass" title="Réafficher dans la liste">
+                                            <span aria-hidden="true">↩️</span><span>Réafficher</span>
                                         </button>
                                     </template>
                                 </DocumentActionsMenu>
@@ -458,11 +464,11 @@
             </div>
 
             <!-- Pagination serveur -->
-            <div v-if="pagination.total > 0" class="mt-4 flex flex-col items-center justify-between gap-3 border-t border-gray-200 pt-4 sm:flex-row">
+            <div class="mt-4 flex flex-col items-center justify-between gap-3 border-t border-gray-200 pt-4 sm:flex-row">
                 <p class="text-sm text-gray-600">
                     Affichage de {{ pagination.from || 0 }} à {{ pagination.to || 0 }} sur {{ pagination.total }} bon(s) de commande
                 </p>
-                <div class="flex items-center gap-2">
+                <div v-if="pagination.total > 0" class="flex items-center gap-2">
                     <button
                         @click="pagePrecedente"
                         :disabled="pagination.current_page <= 1"
@@ -1419,7 +1425,12 @@ const lireBonsCommandesMasques = () => {
 
 const bonsCommandesMasques = ref(lireBonsCommandesMasques());
 
-const filtrerBonsCommandesMasques = (liste) => (liste || []).filter((bc) => !bonsCommandesMasques.value.has(Number(bc.id)));
+const estAnnule = (bc) => ['annule', 'annulee', 'annulé', 'annulée'].includes(bc?.statut);
+
+const estMasque = (bc) => bonsCommandesMasques.value.has(Number(bc?.id));
+
+const filtrerBonsCommandesMasques = (liste, afficherMasques = false) =>
+    (liste || []).filter((bc) => afficherMasques || !bonsCommandesMasques.value.has(Number(bc.id)));
 
 const persisterBonsCommandesMasques = () => {
     try {
@@ -1429,7 +1440,10 @@ const persisterBonsCommandesMasques = () => {
     }
 };
 
-const peutMasquerBC = (bc) => ['brouillon', 'en_attente'].includes(bc?.statut) && bc?.statut !== 'en_cours' && bc?.statut_livraison !== 'en_cours';
+const peutMasquerBC = (bc) =>
+    (estAnnule(bc) || ['brouillon', 'en_attente'].includes(bc?.statut)) &&
+    bc?.statut !== 'en_cours' &&
+    bc?.statut_livraison !== 'en_cours';
 const modalModification = ref(false);
 const bcEnModification = ref(null);
 const enregistrementModification = ref(false);
@@ -1508,6 +1522,10 @@ const filtres = reactive({
     date_debut: '',
     date_fin: '',
 });
+
+// Une recherche explicite doit pouvoir retrouver les documents retirés de l'affichage.
+const filtreRechercheActif = () =>
+    Object.entries(filtres).some(([cle, valeur]) => cle !== 'agence_uuid' && valeur !== '' && valeur !== null && valeur !== undefined);
 
 // Fonctions
 const formatMontant = (montant) => {
@@ -1609,13 +1627,19 @@ const getStatutLabel = (statut) => {
     return labels[statut] || statut;
 };
 
+// Evite qu'une réponse ancienne écrase la pagination d'une recherche plus récente.
+let derniereRequeteDonnees = 0;
+
 const chargerDonnees = async () => {
     // En mode Créer, ne pas charger les données (pas de liste à afficher)
     if (isCreateMode.value) {
         return;
     }
 
+    const identifiantRequete = ++derniereRequeteDonnees;
+
     try {
+        const afficherMasques = filtreRechercheActif();
         const requeteDonneesStatiques = agences.value.length === 0 ? axiosInstance.get('/api/bons-commande/data') : Promise.resolve(null);
 
         const [bcsResponse, statsResponse, agencesResponse] = await Promise.all([
@@ -1626,10 +1650,10 @@ const chargerDonnees = async () => {
 
         // Gérer à la fois les réponses paginées et les tableaux simples
         if (bcsResponse.data && Array.isArray(bcsResponse.data)) {
-            bonsCommande.value = filtrerBonsCommandesMasques(bcsResponse.data);
+            bonsCommande.value = filtrerBonsCommandesMasques(bcsResponse.data, afficherMasques);
         } else if (bcsResponse.data && bcsResponse.data.data && Array.isArray(bcsResponse.data.data)) {
             // Si c'est une réponse paginée
-            bonsCommande.value = filtrerBonsCommandesMasques(bcsResponse.data.data);
+            bonsCommande.value = filtrerBonsCommandesMasques(bcsResponse.data.data, afficherMasques);
             Object.assign(pagination, {
                 current_page: bcsResponse.data.current_page ?? 1,
                 last_page: bcsResponse.data.last_page ?? 1,
@@ -1958,6 +1982,17 @@ const supprimerBCDeLaListe = () => {
     showSuppressionModal.value = false;
     bcSuppression.value = null;
     window.$toast?.success('Bon de commande retiré de la liste. Aucune donnée n’a été supprimée.');
+};
+
+const reafficherBC = (bc) => {
+    if (!bc?.id) {
+        return;
+    }
+
+    const id = Number(bc.id);
+    bonsCommandesMasques.value = new Set([...bonsCommandesMasques.value].filter((masque) => masque !== id));
+    persisterBonsCommandesMasques();
+    window.$toast?.success('Bon de commande réaffiché dans la liste.');
 };
 
 // Fonction validerBC supprimée - La validation des bons de commande se fait maintenant uniquement via les bordereaux de livraison

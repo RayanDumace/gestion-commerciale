@@ -126,24 +126,28 @@
                                         <th class="px-4 py-3">Contact</th>
                                         <th class="px-4 py-3">Agence</th>
                                         <th class="px-4 py-3">Rôle</th>
-                                        <th class="px-4 py-3">Statut</th>
-                                        <th class="px-4 py-3 text-right">Limite journalière</th>
+                                        <th class="px-4 py-3">Caisses rattachées</th>
                                         <th class="px-4 py-3 text-right">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-100">
                                     <template v-if="chargementListe">
                                         <tr v-for="index in 6" :key="`squelette-${index}`">
-                                            <td v-for="colonne in 7" :key="colonne" class="px-4 py-4">
+                                            <td v-for="colonne in 6" :key="colonne" class="px-4 py-4">
                                                 <div
                                                     class="h-3 animate-pulse rounded bg-slate-100"
-                                                    :class="colonne === 7 ? 'ml-auto w-16' : 'w-3/4'"
+                                                    :class="colonne === 6 ? 'ml-auto w-16' : 'w-3/4'"
                                                 ></div>
                                             </td>
                                         </tr>
                                     </template>
                                     <template v-else>
-                                        <tr v-for="caissier in caissiers" :key="caissier.id" class="transition hover:bg-slate-50/70">
+                                        <tr
+                                            v-for="caissier in caissiers"
+                                            :key="caissier.id"
+                                            class="transition"
+                                            :class="classeLigneStatut(caissier.statut)"
+                                        >
                                             <td class="px-4 py-3">
                                                 <div class="flex items-center gap-3">
                                                     <span
@@ -170,67 +174,61 @@
                                                 </span>
                                             </td>
                                             <td class="px-4 py-3">
-                                                <span class="rounded-full px-2 py-1 text-[10px] font-bold" :class="classeStatut(caissier.statut)">
-                                                    {{ libelleStatut(caissier.statut) }}
-                                                </span>
-                                            </td>
-                                            <td class="px-4 py-3 text-right text-xs font-bold text-slate-800">
-                                                {{ formatMontant(caissier.limite_journaliere) }}
-                                            </td>
-                                            <td class="px-4 py-3">
-                                                <div class="flex items-center justify-end gap-1">
-                                                    <button
-                                                        type="button"
-                                                        :class="boutonIcone"
-                                                        title="Réinitialiser le mot de passe"
-                                                        aria-label="Réinitialiser le mot de passe"
-                                                        @click="ouvrirMotDePasse(caissier)"
+                                                <div v-if="caissier.caisses?.length" class="flex flex-wrap gap-1">
+                                                    <span
+                                                        v-for="caisse in caissier.caisses"
+                                                        :key="caisse.uuid ?? caisse.id"
+                                                        class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-semibold"
+                                                        :class="
+                                                            caisse.is_principale ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'
+                                                        "
+                                                        :title="caisse.is_principale ? 'Caisse principale' : 'Caisse rattachée'"
                                                     >
-                                                        <KeyRound class="h-3.5 w-3.5" />
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        :class="boutonIcone"
-                                                        title="Modifier"
-                                                        aria-label="Modifier"
-                                                        @click="ouvrirFormulaire(caissier)"
-                                                    >
-                                                        <Pencil class="h-3.5 w-3.5" />
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        :class="boutonIcone"
-                                                        title="Voir détails"
-                                                        aria-label="Voir détails"
-                                                        @click="voirDetails(caissier)"
-                                                    >
-                                                        <Eye class="h-3.5 w-3.5" />
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        :class="boutonIcone"
-                                                        :title="caissier.statut === 'suspendu' ? 'Réactiver' : 'Suspendre'"
-                                                        :aria-label="caissier.statut === 'suspendu' ? 'Réactiver' : 'Suspendre'"
-                                                        :disabled="traitementId === caissier.id"
-                                                        @click="suspendreCaissier(caissier)"
-                                                    >
-                                                        <CirclePlay v-if="caissier.statut === 'suspendu'" class="h-3.5 w-3.5" />
-                                                        <CirclePause v-else class="h-3.5 w-3.5" />
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        :class="[boutonIcone, 'hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600']"
-                                                        title="Supprimer"
-                                                        aria-label="Supprimer"
-                                                        @click="demanderSuppression(caissier)"
-                                                    >
-                                                        <Trash2 class="h-3.5 w-3.5" />
-                                                    </button>
+                                                        <CircleCheck v-if="caisse.is_principale" class="h-3 w-3 shrink-0" />
+                                                        {{ caisse.nom_caisse || caisse.nom }}
+                                                    </span>
                                                 </div>
+                                                <span v-else class="text-[11px] text-slate-400">Aucune caisse</span>
+                                            </td>
+                                            <td class="px-4 py-3 text-right">
+                                                <DropdownMenu>
+                                                    <DropdownMenuTrigger as-child>
+                                                        <button type="button" :class="boutonIcone" title="Actions" aria-label="Actions">
+                                                            <MoreHorizontal class="h-3.5 w-3.5" />
+                                                        </button>
+                                                    </DropdownMenuTrigger>
+                                                    <DropdownMenuContent align="end" class="w-56">
+                                                        <DropdownMenuItem @select="voirDetails(caissier)">
+                                                            <Eye class="h-3.5 w-3.5" />
+                                                            Voir détails
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuItem @select="ouvrirFormulaire(caissier)">
+                                                            <Pencil class="h-3.5 w-3.5" />
+                                                            Modifier
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuItem @select="ouvrirMotDePasse(caissier)">
+                                                            <KeyRound class="h-3.5 w-3.5" />
+                                                            Réinitialiser le mot de passe
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuSeparator />
+                                                        <DropdownMenuItem
+                                                            :disabled="traitementId === caissier.id"
+                                                            @select="suspendreCaissier(caissier)"
+                                                        >
+                                                            <CirclePlay v-if="caissier.statut === 'suspendu'" class="h-3.5 w-3.5" />
+                                                            <CirclePause v-else class="h-3.5 w-3.5" />
+                                                            {{ caissier.statut === 'suspendu' ? 'Réactiver' : 'Suspendre' }}
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuItem variant="destructive" @select="demanderSuppression(caissier)">
+                                                            <Trash2 class="h-3.5 w-3.5" />
+                                                            Supprimer
+                                                        </DropdownMenuItem>
+                                                    </DropdownMenuContent>
+                                                </DropdownMenu>
                                             </td>
                                         </tr>
                                         <tr v-if="caissiers.length === 0">
-                                            <td colspan="7" class="px-4 py-14 text-center">
+                                            <td colspan="6" class="px-4 py-14 text-center">
                                                 <Users class="mx-auto h-8 w-8 text-slate-300" />
                                                 <p class="mt-2 text-sm font-semibold text-slate-600">Aucun caissier trouvé</p>
                                                 <p class="mt-1 text-xs text-slate-400">Modifiez les filtres ou ajoutez un nouveau caissier.</p>
@@ -696,6 +694,7 @@ import PasswordResetModal from '@/components/shared/PasswordResetModal.vue';
 import SummaryPanel from '@/components/shared/SummaryPanel.vue';
 import SummaryRow from '@/components/shared/SummaryRow.vue';
 import PaginationSimple from '@/components/ui/PaginationSimple.vue';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import axiosInstance from '@/lib/axios';
 import { formatMontant } from '@/utils/formatCaisse';
 import { routeIdentifier } from '@/utils/uuidForeignKeys';
@@ -710,6 +709,7 @@ import {
     KeyRound,
     LoaderCircle,
     Mail,
+    MoreHorizontal,
     Pencil,
     Phone,
     RefreshCw,
@@ -875,10 +875,10 @@ const ROLE_CLASSES: Record<string, string> = {
     chef_caisse: 'bg-violet-50 text-violet-700',
 };
 
-const STATUT_CLASSES: Record<string, string> = {
-    actif: 'bg-emerald-50 text-emerald-700',
-    inactif: 'bg-slate-100 text-slate-500',
-    suspendu: 'bg-amber-50 text-amber-700',
+const LIGNE_STATUT_CLASSES: Record<string, string> = {
+    actif: 'hover:bg-slate-50/70',
+    inactif: 'bg-slate-50/40 hover:bg-slate-50/70',
+    suspendu: 'bg-amber-50/80 hover:bg-amber-50',
 };
 
 const kpis = computed(() => [
@@ -936,8 +936,8 @@ function classeRole(role: string | null | undefined): string {
     return (role && ROLE_CLASSES[role]) || 'bg-slate-100 text-slate-600';
 }
 
-function classeStatut(statut: string | null | undefined): string {
-    return (statut && STATUT_CLASSES[statut]) || 'bg-slate-100 text-slate-600';
+function classeLigneStatut(statut: string | null | undefined): string {
+    return (statut && LIGNE_STATUT_CLASSES[statut]) || 'hover:bg-slate-50/70';
 }
 
 function initiales(caissier: any): string {
