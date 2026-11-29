@@ -1648,6 +1648,10 @@ const chargerDonnees = async () => {
             requeteDonneesStatiques,
         ]);
 
+        if (identifiantRequete !== derniereRequeteDonnees) {
+            return;
+        }
+
         // Gérer à la fois les réponses paginées et les tableaux simples
         if (bcsResponse.data && Array.isArray(bcsResponse.data)) {
             bonsCommande.value = filtrerBonsCommandesMasques(bcsResponse.data, afficherMasques);
@@ -1676,7 +1680,9 @@ const chargerDonnees = async () => {
             articlesDisponibles.value = agencesResponse.data.articles || [];
         }
     } catch (error) {
-        console.error('Erreur lors du chargement des données:', error);
+        if (identifiantRequete === derniereRequeteDonnees) {
+            console.error('Erreur lors du chargement des données:', error);
+        }
     }
 };
 
@@ -2126,6 +2132,7 @@ watch(
     filtres,
     () => {
         if (!isCreateMode.value) {
+            pagination.current_page = 1;
             chargerDonnees();
         }
     },
