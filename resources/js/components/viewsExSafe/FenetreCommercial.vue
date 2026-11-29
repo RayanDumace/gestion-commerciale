@@ -1,80 +1,80 @@
 <template>
-    <div class="p-6 bg-white rounded-2xl shadow-2xl">
-        <h2 class="text-xl font-semibold text-indigo-700 mb-4">
+    <div class="rounded-2xl bg-white p-6 shadow-2xl">
+        <h2 class="mb-4 text-xl font-semibold text-indigo-700">
             {{ mode === 'add' ? '🆕 Nouveau commercial' : '✏️ Modifier commercial' }}
         </h2>
 
         <form @submit.prevent="enregistrer" class="space-y-4">
             <div>
-                <label class="block text-gray-700 font-medium mb-1">Code</label>
+                <label class="mb-1 block font-medium text-gray-700">Code</label>
                 <input v-model="form.code" type="text" class="input-style" required />
             </div>
             <div>
-                <label class="block text-gray-700 font-medium mb-1">Nom</label>
+                <label class="mb-1 block font-medium text-gray-700">Nom</label>
                 <input v-model="form.nom" type="text" class="input-style" required />
             </div>
 
-            <div class="flex justify-end gap-3 mt-6">
-                <button type="submit" class="btn-primary">{{ mode === 'add' ? 'Enregistrer' : 'Mettre à jour'
-                    }}</button>
+            <div class="mt-6 flex justify-end gap-3">
+                <button type="submit" class="btn-primary">{{ mode === 'add' ? 'Enregistrer' : 'Mettre à jour' }}</button>
             </div>
         </form>
     </div>
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
-import axiosInstance from '@/lib/axios'
+import axiosInstance from '@/lib/axios';
+import { routeIdentifier } from '@/utils/uuidForeignKeys';
+import { ref, watch } from 'vue';
 
 const props = defineProps({
     mode: String,
-    commercial: Object
-})
+    commercial: Object,
+});
 
-const emit = defineEmits(['updated'])
+const emit = defineEmits(['updated']);
 
 const form = ref({
     code: '',
-    nom: ''
-})
+    nom: '',
+});
 
 watch(
     () => props.commercial,
     () => {
         if (props.mode === 'edition' && props.commercial) {
-            form.value = { ...props.commercial }
+            form.value = { ...props.commercial };
         }
     },
-    { immediate: true }
-)
+    { immediate: true },
+);
 
 const enregistrer = async () => {
     if (props.mode === 'add') {
-        await axiosInstance.post('/commerciaux', form.value)
+        await axiosInstance.post('/commerciaux', form.value);
         // Réinitialiser le formulaire après l'ajout d'un nouveau commercial
         form.value = {
             code: '',
-            nom: ''
-        }
+            nom: '',
+        };
     } else {
-        await axiosInstance.put(`/commerciaux/${props.commercial.id}`, form.value)
+        await axiosInstance.put(`/commerciaux/${routeIdentifier(props.commercial)}`, form.value);
     }
-    emit('updated')
-}
+    emit('updated');
+};
 </script>
 
 <style module>
 @layer utilities {
     .input-style {
-        @apply w-full px-4 py-2 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:border-indigo-400 transition-all duration-200;
+        @apply w-full rounded-xl border border-gray-300 px-4 py-2 shadow-sm transition-all duration-200 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400 focus:outline-none;
     }
 
     .btn-secondary {
-        @apply px-4 py-2 rounded-xl bg-gray-200 hover:bg-gray-300 text-gray-700 transition-all shadow;
+        @apply rounded-xl bg-gray-200 px-4 py-2 text-gray-700 shadow transition-all hover:bg-gray-300;
     }
 
     .btn-primary {
-        @apply px-6 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-lg transition-all;
+        @apply rounded-xl bg-indigo-600 px-6 py-2 font-semibold text-white shadow-lg transition-all hover:bg-indigo-700;
     }
 }
 </style>

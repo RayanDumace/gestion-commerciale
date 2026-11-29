@@ -5,7 +5,6 @@ namespace App\Observers;
 use App\Models\Caissier;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 
 class CaissierObserver
 {
@@ -16,29 +15,27 @@ class CaissierObserver
     {
         // Générer un email si manquant
         $email = $caissier->email;
-        if (!$email) {
+        if (! $email) {
             // Générer un email temporaire basé sur le matricule ou l'ID
-            $email = $caissier->matricule 
-                ? strtolower($caissier->matricule) . '@exsafe.cm'
-                : 'caissier-' . $caissier->id . '@exsafe.cm';
-            
+            $email = $caissier->matricule
+                ? strtolower($caissier->matricule).'@exsafe.cm'
+                : 'caissier-'.$caissier->id.'@exsafe.cm';
+
             // Mettre à jour le caissier avec l'email généré
             $caissier->update(['email' => $email]);
         }
-        
+
         // Créer le User si n'existe pas déjà
-        if (!$caissier->user) {
+        if (! $caissier->user) {
             // Générer un mot de passe initial
-            $passwordInitial = $caissier->matricule ?: 'caissier' . $caissier->id;
-            
-            User::create([
+            $passwordInitial = $caissier->matricule ?: 'caissier'.$caissier->id;
+
+            User::create(array_merge([
                 'name' => $caissier->nom_complet,
                 'email' => $email,
                 'password' => Hash::make($passwordInitial),
-                'authenticatable_type' => Caissier::class,
-                'authenticatable_id' => $caissier->id,
-            ]);
-            
+            ], User::authenticatableAttributes(Caissier::class, $caissier->id)));
+
             // TODO: Envoyer un email avec les identifiants
             // Mail::to($email)->send(new CompteCreeMail($caissier, $passwordInitial));
         }
@@ -55,7 +52,7 @@ class CaissierObserver
                 'email' => $caissier->email,
             ]);
         }
-        
+
         // Si le nom a changé, mettre à jour le User
         if (($caissier->isDirty('nom') || $caissier->isDirty('prenom')) && $caissier->user) {
             $caissier->user->update([

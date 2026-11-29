@@ -40,7 +40,7 @@
     };
 
     $formatMontant = function($montant) {
-        return number_format($montant ?? 0, 2, ',', ' ') . ' FCFA';
+        return \App\Support\NumberDisplay::format($montant ?? 0, 2, ',', ' ') . ' FCFA';
     };
 
     $formatDate = function($date) {
@@ -96,7 +96,7 @@
         <div class="section-title">💰 Informations Financières</div>
         <div class="info-row">
             <span class="info-label">Remise:</span>
-            <span class="info-value">{{ number_format($client->remise ?? 0, 2) }}%</span>
+            <span class="info-value">{{ \App\Support\NumberDisplay::format($client->remise ?? 0, 2) }}%</span>
         </div>
         <div class="info-row">
             <span class="info-label">Taux TVA:</span>

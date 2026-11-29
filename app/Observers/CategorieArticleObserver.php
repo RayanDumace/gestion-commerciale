@@ -2,8 +2,8 @@
 
 namespace App\Observers;
 
-use App\Models\CategorieArticle;
 use App\Models\Article;
+use App\Models\CategorieArticle;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -16,7 +16,7 @@ class CategorieArticleObserver
         'produit_fini' => '373',     // Produits finis
         'emballage' => '374',        // Emballages
         'service' => '706',          // Services
-        'autre' => '375'             // Autres
+        'autre' => '375',             // Autres
     ];
 
     /**
@@ -41,10 +41,11 @@ class CategorieArticleObserver
         $nouveauCompte = $categorie->compte_comptable;
 
         // Récupérer les articles liés
-        $articles = Article::where('categorie_id', $categorie->id)->get();
+        $articles = Article::where('categorie_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('categories_mp', $categorie->id))->get();
 
         if ($articles->isEmpty()) {
             Log::info("Aucun article à mettre à jour pour la catégorie {$categorie->libelle}");
+
             return;
         }
 
@@ -86,7 +87,7 @@ class CategorieArticleObserver
         } catch (\Exception $e) {
             // Annuler la transaction en cas d'erreur
             DB::rollBack();
-            Log::error("❌ Erreur lors de la mise à jour des articles: " . $e->getMessage());
+            Log::error('❌ Erreur lors de la mise à jour des articles: '.$e->getMessage());
             throw $e;
         }
     }
@@ -101,8 +102,10 @@ class CategorieArticleObserver
         $parties = explode('-', $ancienCodeArticle);
         if (count($parties) >= 2) {
             $reference = $parties[1];
-            return $nouveauCodeCategorie . '-' . $reference . '-0001';
+
+            return $nouveauCodeCategorie.'-'.$reference.'-0001';
         }
+
         return $ancienCodeArticle; // Fallback si format incorrect
     }
 
@@ -112,7 +115,8 @@ class CategorieArticleObserver
     private function genererNouveauCompteArticle(string $nouveauCompteCategorie, int $numeroArticle): string
     {
         $suffixe = str_pad($numeroArticle, 3, '0', STR_PAD_LEFT);
-        return $nouveauCompteCategorie . $suffixe;
+
+        return $nouveauCompteCategorie.$suffixe;
     }
 
     /**

@@ -2,13 +2,18 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\NormalizesSyncColumns;
+use App\Models\Concerns\ResolvesSyncPivotKeys;
+use App\Models\Concerns\SyncsUuidForeignKeys;
+use App\Services\UuidForeignKeyResolver;
 use App\Traits\FiltersByAgency;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 
 class Caissier extends Model
 {
-    use HasFactory, FiltersByAgency;
+    use FiltersByAgency, HasFactory, HasSyncUuid, NormalizesSyncColumns, ResolvesSyncPivotKeys, SyncsUuidForeignKeys;
 
     protected $table = 'caissiers';
 
@@ -24,7 +29,8 @@ class Caissier extends Model
         'limite_journaliere',
         'date_affectation',
         'notes',
-    ];
+
+        'agence_uuid', ];
 
     protected $casts = [
         'date_affectation' => 'date',
@@ -42,7 +48,7 @@ class Caissier extends Model
      */
     public function agence()
     {
-        return $this->belongsTo(Agence::class, 'agence_id');
+        return $this->belongsTo(Agence::class, 'agence_uuid', 'uuid');
     }
 
     /**
@@ -50,15 +56,66 @@ class Caissier extends Model
      */
     public function user()
     {
-        return $this->morphOne(User::class, 'authenticatable');
+        $columns = User::authenticatableColumns();
+
+        return $this->morphOne(User::class, 'authenticatable', 'authenticatable_type', $columns['key'], $columns['owner_key']);
     }
 
     /**
-     * Relation avec la caisse du caissier
+     * Relation historique 1-1 conservée pour compatibilité.
+     * La source de vérité est désormais la relation many-to-many `caisses()`.
      */
     public function caisse()
     {
-        return $this->hasOne(Caisse::class, 'caissier_id');
+        return $this->hasOne(Caisse::class, 'caissier_uuid', 'uuid');
+    }
+
+    /**
+     * Caisses attribuées au caissier.
+     */
+    public function caisses()
+    {
+        return $this->syncBelongsToMany(
+            Caisse::class,
+            'caissier_caisse',
+            'caissier_uuid',
+            'caisse_uuid',
+            ['is_principale']
+        )->withTimestamps();
+    }
+
+    /**
+     * Caisse principale du caissier.
+     */
+    public function caissePrincipale()
+    {
+        return $this->caisses()->wherePivot('is_principale', true);
+    }
+
+    /**
+     * IDs des caisses attribuées.
+     *
+     * @return array<int, int>
+     */
+    public function getAssignedCaisseIds(): array
+    {
+        if ($this->relationLoaded('caisses')) {
+            return $this->caisses->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+        }
+
+        return $this->caisses()->pluck('caisses.id')->map(fn ($id) => (int) $id)->values()->all();
+    }
+
+    /**
+     * Vérifie si le caissier a au moins une caisse attribuée.
+     */
+    public function hasAssignedCaisses(): bool
+    {
+        if ($this->relationLoaded('caisses')) {
+            return $this->caisses->isNotEmpty();
+        }
+
+        return $this->caisses()->exists();
     }
 
     /**
@@ -66,7 +123,7 @@ class Caissier extends Model
      */
     public function getNomCompletAttribute()
     {
-        return trim($this->nom . ' ' . $this->prenom);
+        return trim($this->nom.' '.$this->prenom);
     }
 
     /**
@@ -76,7 +133,8 @@ class Caissier extends Model
     {
         $nom = strtoupper(substr($this->nom, 0, 1));
         $prenom = $this->prenom ? strtoupper(substr($this->prenom, 0, 1)) : '';
-        return $nom . $prenom;
+
+        return $nom.$prenom;
     }
 
     /**
@@ -92,7 +150,12 @@ class Caissier extends Model
      */
     public function scopeParAgence($query, $agenceId)
     {
-        return $query->where('agence_id', $agenceId);
+        $column = UuidForeignKeyResolver::columnFor('caissiers', 'agence_id');
+        $value = str_ends_with($column, '_uuid')
+            ? UuidForeignKeyResolver::pivotValue('caissiers', $column, 'agences', $agenceId)
+            : UuidForeignKeyResolver::idForUuid('agences', $agenceId);
+
+        return $query->where($column, $value);
     }
 
     /**
@@ -101,5 +164,12 @@ class Caissier extends Model
     public function scopeParStatut($query, $statut)
     {
         return $query->where('statut', $statut);
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'agence_id' => ['uuid' => 'agence_uuid', 'table' => 'agences'],
+        ];
     }
 }

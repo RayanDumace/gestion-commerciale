@@ -6,6 +6,7 @@ use App\Models\Avoir;
 use App\Models\BonCommande;
 use App\Models\FactureVenteDirect;
 use App\Models\Proforma;
+use App\Support\DataChanges;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
@@ -14,6 +15,8 @@ use Illuminate\Validation\ValidationException;
 
 class DocumentDuplicationController extends Controller
 {
+    public function __construct(private readonly DataChanges $dataChanges) {}
+
     public function __invoke(string $type, int $id): JsonResponse
     {
         $document = match ($type) {
@@ -27,6 +30,13 @@ class DocumentDuplicationController extends Controller
         };
 
         $copie = DB::transaction(fn () => $this->dupliquer($type, $document));
+
+        $this->dataChanges->touch(match ($type) {
+            'facture' => 'factures',
+            'proforma' => 'proformas',
+            'avoir' => 'avoirs',
+            'bon-commande' => 'bons-commandes',
+        });
 
         return response()->json([
             'message' => 'Document dupliqué. La copie est disponible dans les actions et peut être modifiée.',
@@ -91,7 +101,7 @@ class DocumentDuplicationController extends Controller
         $compteur = 1;
 
         while (Avoir::where('code_avoir', $code)->exists()) {
-            $code = $base . '-' . str_pad((string) $compteur, 2, '0', STR_PAD_LEFT);
+            $code = $base.'-'.str_pad((string) $compteur, 2, '0', STR_PAD_LEFT);
             $compteur++;
         }
 
@@ -104,7 +114,7 @@ class DocumentDuplicationController extends Controller
         $compteur = 1;
 
         while ($model::where($colonne, $code)->exists()) {
-            $code = $base . '-' . str_pad((string) $compteur, 2, '0', STR_PAD_LEFT);
+            $code = $base.'-'.str_pad((string) $compteur, 2, '0', STR_PAD_LEFT);
             $compteur++;
         }
 
@@ -114,7 +124,7 @@ class DocumentDuplicationController extends Controller
     private function prochainCodeCopieProforma(string $codeSource): string
     {
         $base = preg_replace('/-C\d{3}$/', '', $codeSource) ?: $codeSource;
-        $dernierNumero = Proforma::where('code_proforma', 'like', $base . '-C%')
+        $dernierNumero = Proforma::where('code_proforma', 'like', $base.'-C%')
             ->pluck('code_proforma')
             ->map(function (string $code): int {
                 return preg_match('/-C(\d{3})$/', $code, $correspondance)
@@ -123,6 +133,6 @@ class DocumentDuplicationController extends Controller
             })
             ->max() ?? 0;
 
-        return $base . '-C' . str_pad((string) ($dernierNumero + 1), 3, '0', STR_PAD_LEFT);
+        return $base.'-C'.str_pad((string) ($dernierNumero + 1), 3, '0', STR_PAD_LEFT);
     }
 }

@@ -2,12 +2,13 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use App\Models\User;
-use App\Models\Commercial;
-use App\Models\Vendeur;
 use App\Models\Caissier;
+use App\Models\Commercial;
 use App\Models\Magasinier;
+use App\Models\User;
+use App\Models\Vendeur;
+use App\Services\UuidForeignKeyResolver;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -32,7 +33,8 @@ class UserPasswordController extends Controller
                     'name' => $user->name,
                     'email' => $user->email,
                     'type' => $user->user_type,
-                    'authenticatable_id' => $user->authenticatable_id,
+                    'authenticatable_id' => $user->authenticatableIdentifier(),
+                    'authenticatable_uuid' => $user->authenticatableIdentifier(),
                     'created_at' => $user->created_at,
                     'has_logged_in' => false, // TODO: ajouter un système de tracking de connexion
                 ];
@@ -47,14 +49,17 @@ class UserPasswordController extends Controller
      */
     public function resetPassword(Request $request)
     {
+        if ($request->filled('user_uuid') && ! $request->filled('user_id')) {
+            $request->merge(['user_id' => \App\Services\UuidForeignKeyResolver::value($request, 'user', 'users')]);
+        }
         // Log pour debug
         Log::info('Route resetPassword appelée', [
             'url' => $request->fullUrl(),
             'method' => $request->method(),
             'path' => $request->path(),
-            'all' => $request->all()
+            'all' => $request->all(),
         ]);
-        
+
         $request->validate([
             'user_type' => 'required|in:commercial,vendeur,caissier,magasinier',
             'user_id' => 'required|integer',
@@ -65,53 +70,51 @@ class UserPasswordController extends Controller
         // Trouver l'utilisateur selon son type
         $authenticatable = $this->findAuthenticatable($request->user_type, $request->user_id);
 
-        if (!$authenticatable) {
+        if (! $authenticatable) {
             return response()->json(['error' => 'Utilisateur non trouvé'], 404);
         }
 
         // Si l'utilisateur n'a pas de compte User, le créer automatiquement
-        if (!$authenticatable->user) {
+        if (! $authenticatable->user) {
             try {
                 // Générer un email si nécessaire
                 $email = $authenticatable->email;
-                if (!$email) {
+                if (! $email) {
                     $identifiant = $authenticatable->matricule ?? $authenticatable->code ?? strtolower(str_replace(' ', '-', $authenticatable->nom_complet ?? 'user'));
-                    $email = $identifiant . '@exsafe.cm';
-                    
+                    $email = $identifiant.'@exsafe.cm';
+
                     // Vérifier que l'email n'existe pas déjà
                     $counter = 1;
                     while (User::where('email', $email)->exists()) {
-                        $email = $identifiant . '-' . $counter . '@exsafe.cm';
+                        $email = $identifiant.'-'.$counter.'@exsafe.cm';
                         $counter++;
                     }
                 }
-                
+
                 // Vérifier que l'email n'existe pas déjà dans la table users
                 if (User::where('email', $email)->exists()) {
                     return response()->json([
                         'error' => 'Un compte avec cet email existe déjà. Veuillez utiliser la fonctionnalité de réinitialisation de mot de passe existante.',
-                        'email' => $email
+                        'email' => $email,
                     ], 400);
                 }
-                
+
                 // Générer un mot de passe initial (sera remplacé par celui fourni si présent)
                 $passwordInitial = $this->generatePassword($authenticatable);
-                
+
                 // Utiliser le mot de passe fourni s'il existe, sinon utiliser le mot de passe initial
                 $passwordToUse = $request->new_password ?: $passwordInitial;
-                
+
                 // Créer le compte User
-                $user = User::create([
+                $user = User::create(array_merge([
                     'name' => $authenticatable->nom_complet ?? $authenticatable->nom ?? 'Utilisateur',
                     'email' => $email,
                     'password' => Hash::make($passwordToUse),
-                    'authenticatable_type' => get_class($authenticatable),
-                    'authenticatable_id' => $authenticatable->id,
-                ]);
-                
+                ], User::authenticatableAttributes(get_class($authenticatable), $authenticatable->id)));
+
                 // Recharger la relation user
                 $authenticatable->load('user');
-                
+
                 // Si le compte vient d'être créé et qu'un mot de passe a été fourni, le retourner
                 if ($request->new_password) {
                     return response()->json([
@@ -126,29 +129,29 @@ class UserPasswordController extends Controller
                         ],
                     ]);
                 }
-                
+
                 Log::info('Compte User créé automatiquement', [
                     'user_type' => $request->user_type,
-                    'user_id' => $request->user_id,
+                    'user_id' => $request->user_id, 'user_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', $request->user_id),
                     'email' => $email,
-                    'user_id_created' => $user->id
+                    'user_id_created' => $user->id,
                 ]);
             } catch (\Exception $e) {
                 Log::error('Erreur lors de la création automatique du compte User', [
                     'user_type' => $request->user_type,
-                    'user_id' => $request->user_id,
-                    'error' => $e->getMessage()
+                    'user_id' => $request->user_id, 'user_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', $request->user_id),
+                    'error' => $e->getMessage(),
                 ]);
-                
+
                 return response()->json([
                     'error' => 'Impossible de créer le compte utilisateur automatiquement. Veuillez créer le compte manuellement.',
-                    'details' => $e->getMessage()
+                    'details' => $e->getMessage(),
                 ], 500);
             }
         }
 
         // Générer ou utiliser le mot de passe fourni
-        $newPassword = $request->auto_generate || !$request->new_password
+        $newPassword = $request->auto_generate || ! $request->new_password
             ? $this->generatePassword($authenticatable)
             : $request->new_password;
 
@@ -226,7 +229,7 @@ class UserPasswordController extends Controller
                 ->whereNotNull('email')
                 ->where('email', '!=', '')
                 ->get();
-            
+
             foreach ($vendeursSansCompte as $vendeur) {
                 try {
                     // Vérifier que l'email n'existe pas déjà dans la table users
@@ -234,20 +237,19 @@ class UserPasswordController extends Controller
                     if ($emailExists) {
                         continue;
                     }
-                    
+
                     // Générer un mot de passe initial
                     $passwordInitial = $vendeur->matricule ?: $vendeur->code ?: Str::random(10);
-                    
-                    User::create([
+
+                    User::create(array_merge([
                         'name' => $vendeur->nom_complet,
                         'email' => $vendeur->email,
                         'password' => Hash::make($passwordInitial),
-                        'authenticatable_type' => Vendeur::class,
-                        'authenticatable_id' => $vendeur->id,
-                    ]);
+                    ], User::authenticatableAttributes(Vendeur::class, $vendeur->id)));
                 } catch (\Exception $e) {
                     // Ignorer les erreurs individuelles et continuer
-                    \Log::warning("Erreur lors de la création du compte pour le vendeur {$vendeur->id}: " . $e->getMessage());
+                    \Log::warning("Erreur lors de la création du compte pour le vendeur {$vendeur->id}: ".$e->getMessage());
+
                     continue;
                 }
             }
@@ -281,9 +283,9 @@ class UserPasswordController extends Controller
                 ],
             ]);
         } catch (\Exception $e) {
-            \Log::error("Erreur dans statistics(): " . $e->getMessage());
+            \Log::error('Erreur dans statistics(): '.$e->getMessage());
             \Log::error($e->getTraceAsString());
-            
+
             return response()->json([
                 'error' => 'Erreur lors du chargement des statistiques',
                 'message' => $e->getMessage(),
@@ -361,15 +363,21 @@ class UserPasswordController extends Controller
     /**
      * Trouver l'entité authentifiable selon le type
      */
-    private function findAuthenticatable($type, $id)
+    private function findAuthenticatable($type, mixed $identifier)
     {
-        return match($type) {
-            'commercial' => Commercial::find($id),
-            'vendeur' => Vendeur::find($id),
-            'caissier' => Caissier::find($id),
-            'magasinier' => Magasinier::find($id),
+        $modelClass = match ($type) {
+            'commercial' => Commercial::class,
+            'vendeur' => Vendeur::class,
+            'caissier' => Caissier::class,
+            'magasinier' => Magasinier::class,
             default => null,
         };
+
+        if ($modelClass === null) {
+            return null;
+        }
+
+        return UuidForeignKeyResolver::findModel($modelClass, $identifier);
     }
 
     /**
@@ -404,17 +412,17 @@ class UserPasswordController extends Controller
             try {
                 // Générer un email si le vendeur n'en a pas
                 $email = $vendeur->email;
-                if (!$email) {
-                    $identifiant = $vendeur->code ?: $vendeur->matricule ?: 'vendeur-' . $vendeur->id;
-                    $email = strtolower(str_replace([' ', '_'], ['-', '-'], $identifiant)) . '@exsafe.cm';
-                    
+                if (! $email) {
+                    $identifiant = $vendeur->code ?: $vendeur->matricule ?: 'vendeur-'.$vendeur->id;
+                    $email = strtolower(str_replace([' ', '_'], ['-', '-'], $identifiant)).'@exsafe.cm';
+
                     // Vérifier que l'email n'existe pas déjà
                     $counter = 1;
                     while (User::where('email', $email)->exists()) {
-                        $email = strtolower(str_replace([' ', '_'], ['-', '-'], $identifiant)) . '-' . $counter . '@exsafe.cm';
+                        $email = strtolower(str_replace([' ', '_'], ['-', '-'], $identifiant)).'-'.$counter.'@exsafe.cm';
                         $counter++;
                     }
-                    
+
                     // Mettre à jour l'email du vendeur
                     $vendeur->update(['email' => $email]);
                 } else {
@@ -423,22 +431,21 @@ class UserPasswordController extends Controller
                         continue;
                     }
                 }
-                
+
                 // Générer un mot de passe initial
                 $passwordInitial = $vendeur->matricule ?: $vendeur->code ?: Str::random(10);
-                
-                User::create([
+
+                User::create(array_merge([
                     'name' => $vendeur->nom_complet,
                     'email' => $email,
                     'password' => Hash::make($passwordInitial),
-                    'authenticatable_type' => Vendeur::class,
-                    'authenticatable_id' => $vendeur->id,
-                ]);
-                
+                ], User::authenticatableAttributes(Vendeur::class, $vendeur->id)));
+
                 $created++;
                 $details['vendeurs']++;
             } catch (\Exception $e) {
-                \Log::warning("Erreur lors de la création du compte pour le vendeur {$vendeur->id}: " . $e->getMessage());
+                \Log::warning("Erreur lors de la création du compte pour le vendeur {$vendeur->id}: ".$e->getMessage());
+
                 continue;
             }
         }
@@ -448,31 +455,30 @@ class UserPasswordController extends Controller
             ->whereNotNull('email')
             ->where('email', '!=', '')
             ->get();
-        
+
         foreach ($commerciauxSansCompte as $commercial) {
             try {
                 $email = $commercial->email;
-                
+
                 // Vérifier que l'email n'existe pas déjà dans la table users
                 if (User::where('email', $email)->exists()) {
                     continue;
                 }
-                
+
                 // Générer un mot de passe initial
                 $passwordInitial = $commercial->matricule ?: Str::random(10);
-                
-                User::create([
+
+                User::create(array_merge([
                     'name' => $commercial->nom_complet,
                     'email' => $email,
                     'password' => Hash::make($passwordInitial),
-                    'authenticatable_type' => Commercial::class,
-                    'authenticatable_id' => $commercial->id,
-                ]);
-                
+                ], User::authenticatableAttributes(Commercial::class, $commercial->id)));
+
                 $created++;
                 $details['commerciaux']++;
             } catch (\Exception $e) {
-                \Log::warning("Erreur lors de la création du compte pour le commercial {$commercial->id}: " . $e->getMessage());
+                \Log::warning("Erreur lors de la création du compte pour le commercial {$commercial->id}: ".$e->getMessage());
+
                 continue;
             }
         }
@@ -483,17 +489,17 @@ class UserPasswordController extends Controller
             try {
                 // Générer un email si le caissier n'en a pas
                 $email = $caissier->email;
-                if (!$email) {
-                    $identifiant = $caissier->matricule ?: 'caissier-' . $caissier->id;
-                    $email = strtolower(str_replace([' ', '_'], ['-', '-'], $identifiant)) . '@exsafe.cm';
-                    
+                if (! $email) {
+                    $identifiant = $caissier->matricule ?: 'caissier-'.$caissier->id;
+                    $email = strtolower(str_replace([' ', '_'], ['-', '-'], $identifiant)).'@exsafe.cm';
+
                     // Vérifier que l'email n'existe pas déjà
                     $counter = 1;
                     while (User::where('email', $email)->exists()) {
-                        $email = strtolower(str_replace([' ', '_'], ['-', '-'], $identifiant)) . '-' . $counter . '@exsafe.cm';
+                        $email = strtolower(str_replace([' ', '_'], ['-', '-'], $identifiant)).'-'.$counter.'@exsafe.cm';
                         $counter++;
                     }
-                    
+
                     // Mettre à jour l'email du caissier
                     $caissier->update(['email' => $email]);
                 } else {
@@ -502,22 +508,21 @@ class UserPasswordController extends Controller
                         continue;
                     }
                 }
-                
+
                 // Générer un mot de passe initial
-                $passwordInitial = $caissier->matricule ?: 'caissier' . $caissier->id;
-                
-                User::create([
+                $passwordInitial = $caissier->matricule ?: 'caissier'.$caissier->id;
+
+                User::create(array_merge([
                     'name' => $caissier->nom_complet,
                     'email' => $email,
                     'password' => Hash::make($passwordInitial),
-                    'authenticatable_type' => Caissier::class,
-                    'authenticatable_id' => $caissier->id,
-                ]);
-                
+                ], User::authenticatableAttributes(Caissier::class, $caissier->id)));
+
                 $created++;
                 $details['caissiers']++;
             } catch (\Exception $e) {
-                \Log::warning("Erreur lors de la création du compte pour le caissier {$caissier->id}: " . $e->getMessage());
+                \Log::warning("Erreur lors de la création du compte pour le caissier {$caissier->id}: ".$e->getMessage());
+
                 continue;
             }
         }
@@ -528,17 +533,17 @@ class UserPasswordController extends Controller
             try {
                 // Générer un email si le magasinier n'en a pas
                 $email = $magasinier->email;
-                if (!$email) {
-                    $identifiant = $magasinier->matricule ?: 'magasinier-' . $magasinier->id;
-                    $email = strtolower(str_replace([' ', '_'], ['-', '-'], $identifiant)) . '@exsafe.cm';
-                    
+                if (! $email) {
+                    $identifiant = $magasinier->matricule ?: 'magasinier-'.$magasinier->id;
+                    $email = strtolower(str_replace([' ', '_'], ['-', '-'], $identifiant)).'@exsafe.cm';
+
                     // Vérifier que l'email n'existe pas déjà
                     $counter = 1;
                     while (User::where('email', $email)->exists()) {
-                        $email = strtolower(str_replace([' ', '_'], ['-', '-'], $identifiant)) . '-' . $counter . '@exsafe.cm';
+                        $email = strtolower(str_replace([' ', '_'], ['-', '-'], $identifiant)).'-'.$counter.'@exsafe.cm';
                         $counter++;
                     }
-                    
+
                     // Mettre à jour l'email du magasinier
                     $magasinier->update(['email' => $email]);
                 } else {
@@ -547,32 +552,39 @@ class UserPasswordController extends Controller
                         continue;
                     }
                 }
-                
+
                 // Générer un mot de passe initial
-                $passwordInitial = $magasinier->matricule ?: 'magasinier' . $magasinier->id;
-                
-                User::create([
+                $passwordInitial = $magasinier->matricule ?: 'magasinier'.$magasinier->id;
+
+                User::create(array_merge([
                     'name' => $magasinier->nom_complet,
                     'email' => $email,
                     'password' => Hash::make($passwordInitial),
-                    'authenticatable_type' => Magasinier::class,
-                    'authenticatable_id' => $magasinier->id,
-                ]);
-                
+                ], User::authenticatableAttributes(Magasinier::class, $magasinier->id)));
+
                 $created++;
                 $details['magasiniers']++;
             } catch (\Exception $e) {
-                \Log::warning("Erreur lors de la création du compte pour le magasinier {$magasinier->id}: " . $e->getMessage());
+                \Log::warning("Erreur lors de la création du compte pour le magasinier {$magasinier->id}: ".$e->getMessage());
+
                 continue;
             }
         }
 
         $message = "{$created} compte(s) créé(s) : ";
         $parts = [];
-        if ($details['vendeurs'] > 0) $parts[] = "{$details['vendeurs']} vendeur(s)";
-        if ($details['commerciaux'] > 0) $parts[] = "{$details['commerciaux']} commercial(aux)";
-        if ($details['caissiers'] > 0) $parts[] = "{$details['caissiers']} caissier(s)";
-        if ($details['magasiniers'] > 0) $parts[] = "{$details['magasiniers']} magasinier(s)";
+        if ($details['vendeurs'] > 0) {
+            $parts[] = "{$details['vendeurs']} vendeur(s)";
+        }
+        if ($details['commerciaux'] > 0) {
+            $parts[] = "{$details['commerciaux']} commercial(aux)";
+        }
+        if ($details['caissiers'] > 0) {
+            $parts[] = "{$details['caissiers']} caissier(s)";
+        }
+        if ($details['magasiniers'] > 0) {
+            $parts[] = "{$details['magasiniers']} magasinier(s)";
+        }
         $message .= implode(', ', $parts);
 
         return response()->json([
@@ -585,7 +597,7 @@ class UserPasswordController extends Controller
 
     /**
      * Nettoyer les comptes orphelins (Users sans authenticatable valide)
-     * 
+     *
      * IMPORTANT : Cette méthode ne supprime QUE les comptes avec authenticatable_type non null
      * Les comptes super admin (authenticatable_type = NULL) sont PROTÉGÉS et ne seront JAMAIS supprimés
      */
@@ -601,7 +613,7 @@ class UserPasswordController extends Controller
             });
 
         $count = $orphanedUsers->count();
-        
+
         foreach ($orphanedUsers as $user) {
             // Vérification finale de sécurité : ne jamais supprimer un compte sans authenticatable_type
             if ($user->authenticatable_type !== null) {

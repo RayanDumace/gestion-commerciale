@@ -2,13 +2,13 @@
 
 namespace App\Services;
 
-use App\Models\DatabaseMigrationHistory;
 use App\Models\Agence;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\Log;
+use App\Models\DatabaseMigrationHistory;
 use Carbon\Carbon;
 use Exception;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 class DatabaseMigrationService
 {
@@ -65,8 +65,7 @@ class DatabaseMigrationService
 
     public function __construct(
         private DatabaseConfigService $configService
-    ) {
-    }
+    ) {}
 
     /**
      * Migrer les données de SQLite vers MySQL de manière incrémentale
@@ -79,7 +78,7 @@ class DatabaseMigrationService
         try {
             // Récupérer la configuration (peut être en mode SQLite, mais contient les paramètres MySQL)
             $config = $this->configService->getConfig();
-            
+
             // Vérifier que les paramètres MySQL sont présents (même si on est en mode SQLite)
             if (empty($config['host']) || empty($config['database']) || empty($config['username'])) {
                 return [
@@ -102,10 +101,10 @@ class DatabaseMigrationService
 
             // Tester la connexion MySQL
             $testResult = $this->configService->testConnection($mysqlConfig);
-            if (!$testResult['success']) {
+            if (! $testResult['success']) {
                 return [
                     'success' => false,
-                    'message' => 'Impossible de se connecter à MySQL: ' . $testResult['message'],
+                    'message' => 'Impossible de se connecter à MySQL: '.$testResult['message'],
                 ];
             }
 
@@ -124,26 +123,26 @@ class DatabaseMigrationService
                 'strict' => true,
                 'engine' => null,
             ];
-            config(["database.connections.mysql_migration" => $connectionConfig]);
-            
+            config(['database.connections.mysql_migration' => $connectionConfig]);
+
             // Se connecter aux bases de données
             DB::connection('sqlite')->getPdo();
             DB::connection('mysql_migration')->getPdo();
-            
+
             // Vérifier si la table d'historique existe, sinon la créer
-            if (!Schema::connection('mysql_migration')->hasTable('database_migrations_history')) {
+            if (! Schema::connection('mysql_migration')->hasTable('database_migrations_history')) {
                 \Artisan::call('migrate', [
                     '--path' => 'database/migrations/2025_12_25_154006_create_database_migrations_history_table.php',
                     '--database' => 'mysql_migration',
                     '--force' => true,
                 ]);
             }
-            
+
             // Changer temporairement la connexion par défaut du modèle
             // On va utiliser on() pour chaque requête au lieu de changer la propriété statique
 
             // Identifier l'agence
-            if (!$agenceId && !$agenceIdentifiant) {
+            if (! $agenceId && ! $agenceIdentifiant) {
                 $agenceInfo = $this->identifyAgence();
                 $agenceId = $agenceInfo['id'] ?? null;
                 $agenceIdentifiant = $agenceInfo['identifiant'] ?? null;
@@ -165,14 +164,19 @@ class DatabaseMigrationService
             $dateFin = Carbon::today();
 
             // Créer l'enregistrement d'historique (utiliser la connexion mysql_migration)
-            $migrationHistory = DatabaseMigrationHistory::on('mysql_migration')->create([
-                'agence_id' => $agenceId,
-                'agence_identifiant' => $agenceIdentifiant,
-                'date_migration' => $dateFin,
-                'date_execution' => today(),
-                'statut' => 'en_cours',
-                'debut_migration' => $debutMigration,
-            ]);
+            $migrationHistory = DatabaseMigrationHistory::on('mysql_migration')->create(array_merge(
+                UuidForeignKeyResolver::pivotAttributes('database_migrations_history', [
+                    'agence_id' => $agenceId,
+                    'agence_uuid' => UuidForeignKeyResolver::uuidForId('agences', $agenceId),
+                ]),
+                [
+                    'agence_identifiant' => $agenceIdentifiant,
+                    'date_migration' => $dateFin,
+                    'date_execution' => today(),
+                    'statut' => 'en_cours',
+                    'debut_migration' => $debutMigration,
+                ]
+            ));
 
             // Migrer les tables de référence d'abord (si nécessaire)
             $this->migrateReferenceTables($agenceId, $agenceIdentifiant);
@@ -205,7 +209,7 @@ class DatabaseMigrationService
                 ]),
             ];
         } catch (Exception $e) {
-            Log::error('Erreur lors de la migration: ' . $e->getMessage(), [
+            Log::error('Erreur lors de la migration: '.$e->getMessage(), [
                 'trace' => $e->getTraceAsString(),
             ]);
 
@@ -219,7 +223,7 @@ class DatabaseMigrationService
 
             return [
                 'success' => false,
-                'message' => 'Erreur lors de la migration: ' . $e->getMessage(),
+                'message' => 'Erreur lors de la migration: '.$e->getMessage(),
             ];
         }
     }
@@ -255,7 +259,7 @@ class DatabaseMigrationService
                 ];
             }
         } catch (Exception $e) {
-            Log::warning('Impossible d\'identifier l\'agence depuis SQLite: ' . $e->getMessage());
+            Log::warning('Impossible d\'identifier l\'agence depuis SQLite: '.$e->getMessage());
         }
 
         return [];
@@ -268,12 +272,12 @@ class DatabaseMigrationService
     {
         foreach (self::REFERENCE_TABLES as $table) {
             try {
-                if (!Schema::connection('sqlite')->hasTable($table)) {
+                if (! Schema::connection('sqlite')->hasTable($table)) {
                     continue;
                 }
 
                 // Vérifier si la table existe dans MySQL
-                if (!Schema::connection('mysql_migration')->hasTable($table)) {
+                if (! Schema::connection('mysql_migration')->hasTable($table)) {
                     // Exécuter les migrations Laravel pour créer la structure
                     \Artisan::call('migrate', [
                         '--database' => 'mysql_migration',
@@ -304,11 +308,11 @@ class DatabaseMigrationService
                             array_keys($records[0] ?? []) // Colonnes à mettre à jour
                         );
                     } catch (Exception $e) {
-                        Log::warning("Erreur lors de la migration de la table de référence {$table}: " . $e->getMessage());
+                        Log::warning("Erreur lors de la migration de la table de référence {$table}: ".$e->getMessage());
                     }
                 }
             } catch (Exception $e) {
-                Log::warning("Erreur lors de la migration de la table de référence {$table}: " . $e->getMessage());
+                Log::warning("Erreur lors de la migration de la table de référence {$table}: ".$e->getMessage());
             }
         }
     }
@@ -324,12 +328,12 @@ class DatabaseMigrationService
 
         foreach (self::OPERATION_TABLES as $table) {
             try {
-                if (!Schema::connection('sqlite')->hasTable($table)) {
+                if (! Schema::connection('sqlite')->hasTable($table)) {
                     continue;
                 }
 
                 // Vérifier si la table existe dans MySQL
-                if (!Schema::connection('mysql_migration')->hasTable($table)) {
+                if (! Schema::connection('mysql_migration')->hasTable($table)) {
                     // Exécuter les migrations Laravel pour créer la structure
                     \Artisan::call('migrate', [
                         '--database' => 'mysql_migration',
@@ -349,13 +353,13 @@ class DatabaseMigrationService
                     'table' => $table,
                     'error' => $e->getMessage(),
                 ];
-                Log::error("Erreur lors de la migration de la table {$table}: " . $e->getMessage());
+                Log::error("Erreur lors de la migration de la table {$table}: ".$e->getMessage());
             }
         }
 
         return [
             'success' => count($errors) === 0,
-            'message' => count($migratedTables) . ' table(s) migrée(s) avec succès, ' . $totalRecords . ' enregistrement(s)',
+            'message' => count($migratedTables).' table(s) migrée(s) avec succès, '.$totalRecords.' enregistrement(s)',
             'details' => [
                 'migrated_tables' => array_column($migratedTables, 'table'),
                 'total_records' => $totalRecords,
@@ -376,7 +380,7 @@ class DatabaseMigrationService
         $dateColumns = $this->getDateColumnsForTable($tableName);
 
         // Appliquer le filtrage par date
-        if ($dateDebut && !empty($dateColumns)) {
+        if ($dateDebut && ! empty($dateColumns)) {
             $query->where(function ($q) use ($dateColumns, $dateDebut, $dateFin) {
                 foreach ($dateColumns as $column) {
                     $q->orWhereBetween($column, [$dateDebut->copy()->startOfDay(), $dateFin->copy()->endOfDay()]);
@@ -387,7 +391,7 @@ class DatabaseMigrationService
             $query->whereBetween('created_at', [$dateDebut->copy()->startOfDay(), $dateFin->copy()->endOfDay()]);
         } else {
             // Première migration : migrer toutes les données
-            if (!empty($dateColumns)) {
+            if (! empty($dateColumns)) {
                 $query->where(function ($q) use ($dateColumns, $dateFin) {
                     foreach ($dateColumns as $column) {
                         $q->orWhere($column, '<=', $dateFin->copy()->endOfDay());
@@ -400,7 +404,7 @@ class DatabaseMigrationService
 
         // Filtrer par agence si spécifiée
         if ($agenceId && Schema::connection('sqlite')->hasColumn($tableName, 'agence_id')) {
-            $query->where('agence_id', $agenceId);
+            $query->where('agence_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $agenceId));
         }
 
         $data = $query->get();
@@ -431,7 +435,7 @@ class DatabaseMigrationService
                 );
                 $totalInserted += count($chunk);
             } catch (Exception $e) {
-                Log::error("Erreur lors de l'insertion dans {$tableName}: " . $e->getMessage());
+                Log::error("Erreur lors de l'insertion dans {$tableName}: ".$e->getMessage());
                 throw $e;
             }
         }
@@ -471,7 +475,7 @@ class DatabaseMigrationService
         return array_map(function ($record) use ($prefix, $tableName) {
             // Préfixer l'ID principal
             if (isset($record['id'])) {
-                $record['id'] = $prefix . $record['id'];
+                $record['id'] = $prefix.$record['id'];
             }
 
             // Préfixer les clés étrangères qui pointent vers des tables d'opérations
@@ -482,7 +486,7 @@ class DatabaseMigrationService
                     $fkValue = (string) $record[$fkColumn];
                     $prefixStr = (string) $prefix;
                     if (strpos($fkValue, $prefixStr) !== 0) {
-                        $record[$fkColumn] = $prefix . $record[$fkColumn];
+                        $record[$fkColumn] = $prefix.$record[$fkColumn];
                     }
                 }
             }

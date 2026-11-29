@@ -558,6 +558,7 @@
 
 <script setup>
 import axiosInstance from '@/lib/axios';
+import { routeIdentifier } from '@/utils/uuidForeignKeys';
 import { computed, onMounted, ref } from 'vue';
 
 // Références réactives
@@ -665,7 +666,7 @@ async function sauvegarderRemise() {
         };
 
         if (editedRemise.value) {
-            await axiosInstance.put(`/remises/${editedRemise.value.id}`, dataToSend);
+            await axiosInstance.put(`/remises/${routeIdentifier(editedRemise.value)}`, dataToSend);
         } else {
             await axiosInstance.post('/remises', dataToSend);
         }
@@ -830,7 +831,6 @@ function reinitialiserFiltres() {
 
 function exportData() {
     // Logique d'export des données
-    console.log('Export des taux de remise');
 }
 
 function refreshData() {
@@ -882,7 +882,7 @@ async function chargerMotifOptions() {
 async function ajouterMotif() {
     try {
         if (editedMotif.value) {
-            await axiosInstance.put(`/motifs-remise/${editedMotif.value.id}`, motifForm.value);
+            await axiosInstance.put(`/motifs-remise/${routeIdentifier(editedMotif.value)}`, motifForm.value);
         } else {
             await axiosInstance.post('/motifs-remise', motifForm.value);
         }

@@ -2,15 +2,24 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\NormalizesSyncColumns;
+use App\Models\Concerns\ResolvesSyncRelationKeys;
+use App\Models\Concerns\SyncsUuidForeignKeys;
+use App\Services\ConditionnementResolver;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use App\Models\CategorieArticle;
-use App\Models\Agence;
 
 class Article extends Model
 {
     //
-    use HasFactory;
+    use HasFactory, HasSyncUuid, NormalizesSyncColumns, ResolvesSyncRelationKeys, SyncsUuidForeignKeys;
+
+    protected $appends = [
+        'conditionnement_libelle',
+        'conditionnement_nom',
+        'conditionnement_multiplicateur',
+    ];
 
     protected $fillable = [
         'code',
@@ -50,42 +59,50 @@ class Article extends Model
         'marchandise_id',
         'last_sync_at',
         'created_by',
-        'updated_by'
-    ];
+        'updated_by',
+
+        'categorie_uuid',
+        'categorie_mp_uuid',
+        'responsable_uuid',
+        'localisation_uuid',
+        'matiere_premiere_uuid',
+        'marchandise_uuid',
+        'created_by_uuid',
+        'updated_by_uuid', ];
 
     public function categorie()
     {
-        return $this->belongsTo(CategorieArticle::class);
+        return $this->syncBelongsTo(CategorieArticle::class, 'categorie_uuid', 'categorie_id');
     }
 
     public function categorieMP()
     {
-        return $this->belongsTo(CategorieMP::class, 'categorie_mp_id');
+        return $this->syncBelongsTo(CategorieMP::class, 'categorie_mp_uuid', 'categorie_mp_id');
     }
 
     public function matierePremiere()
     {
-        return $this->belongsTo(MatierePremiere::class, 'matiere_premiere_id');
+        return $this->syncBelongsTo(MatierePremiere::class, 'matiere_premiere_uuid', 'matiere_premiere_id');
     }
 
     public function marchandise()
     {
-        return $this->belongsTo(Marchandise::class, 'marchandise_id');
+        return $this->syncBelongsTo(Marchandise::class, 'marchandise_uuid', 'marchandise_id');
     }
 
     public function responsable()
     {
-        return $this->belongsTo(User::class, 'responsable_id');
+        return $this->syncBelongsTo(User::class, 'responsable_uuid', 'responsable_id');
     }
 
     public function createdBy()
     {
-        return $this->belongsTo(User::class, 'created_by');
+        return $this->syncBelongsTo(User::class, 'created_by_uuid', 'created_by');
     }
 
     public function updatedBy()
     {
-        return $this->belongsTo(User::class, 'updated_by');
+        return $this->syncBelongsTo(User::class, 'updated_by_uuid', 'updated_by');
     }
 
     protected $casts = [
@@ -103,28 +120,29 @@ class Article extends Model
         'remise' => 'decimal:2',
         // Nouveaux champs
         'seuil_alerte' => 'decimal:3',
-        'stock_maximum' => 'decimal:3'
+        'stock_maximum' => 'decimal:3',
     ];
 
     public function agence()
     {
-        return $this->belongsTo(Agence::class, 'localisation');
+        return $this->syncBelongsTo(Agence::class, 'localisation_uuid', 'localisation');
     }
 
     public function stocksParEntrepot()
     {
-        return $this->hasMany(StockParEntrepot::class, 'article_id');
+        return $this->syncHasMany(StockParEntrepot::class, 'article_uuid', 'article_id');
     }
 
     public function stocks()
     {
-        return $this->hasMany(StockParEntrepot::class, 'article_id');
+        return $this->syncHasMany(StockParEntrepot::class, 'article_uuid', 'article_id');
     }
 
     public function getStockCalcule()
     {
-        $entrees = \App\Models\LigneEntreeStock::where('article_id', $this->id)->sum('quantite');
-        $sorties = \App\Models\LigneSortieStock::where('article_id', $this->id)->sum('quantite');
+        $entrees = \App\Models\LigneEntreeStock::where('article_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('articles', $this->id))->sum('quantite');
+        $sorties = \App\Models\LigneSortieStock::where('article_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('articles', $this->id))->sum('quantite');
+
         return $entrees - $sorties;
     }
 
@@ -216,5 +234,34 @@ class Article extends Model
     public function getUpdatedByNameAttribute()
     {
         return $this->updatedBy ? $this->updatedBy->name : null;
+    }
+
+    public function getConditionnementLibelleAttribute(): string
+    {
+        return app(ConditionnementResolver::class)->forArticle($this)['libelle'];
+    }
+
+    public function getConditionnementNomAttribute(): string
+    {
+        return app(ConditionnementResolver::class)->forArticle($this)['conditionnement'];
+    }
+
+    public function getConditionnementMultiplicateurAttribute(): float
+    {
+        return app(ConditionnementResolver::class)->forArticle($this)['multiplicateur'];
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'categorie_id' => ['uuid' => 'categorie_uuid', 'table' => 'categorie_articles'],
+            'categorie_mp_id' => ['uuid' => 'categorie_mp_uuid', 'table' => 'categories_mp'],
+            'responsable_id' => ['uuid' => 'responsable_uuid', 'table' => 'users'],
+            'localisation' => ['uuid' => 'localisation_uuid', 'table' => 'agences'],
+            'matiere_premiere_id' => ['uuid' => 'matiere_premiere_uuid', 'table' => 'matieres_premieres'],
+            'marchandise_id' => ['uuid' => 'marchandise_uuid', 'table' => 'marchandises'],
+            'created_by' => ['uuid' => 'created_by_uuid', 'table' => 'users'],
+            'updated_by' => ['uuid' => 'updated_by_uuid', 'table' => 'users'],
+        ];
     }
 }

@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -9,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class TypeAvoir extends Model
 {
-    use HasFactory;
+    use HasFactory, HasSyncUuid, SyncsUuidForeignKeys;
 
     protected $table = 'types_avoir';
 
@@ -32,8 +34,10 @@ class TypeAvoir extends Model
         'parametres_specifiques',
         'notes_internes',
         'created_by',
-        'updated_by'
-    ];
+        'updated_by',
+
+        'updated_by_uuid',
+        'created_by_uuid', ];
 
     protected $casts = [
         'actif' => 'boolean',
@@ -43,7 +47,7 @@ class TypeAvoir extends Model
         'montant_minimum' => 'decimal:2',
         'montant_maximum' => 'decimal:2',
         'ordre_affichage' => 'integer',
-        'parametres_specifiques' => 'array'
+        'parametres_specifiques' => 'array',
     ];
 
     // Relations
@@ -54,12 +58,12 @@ class TypeAvoir extends Model
 
     public function createur(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'created_by');
+        return $this->belongsTo(User::class, 'created_by_uuid', 'uuid');
     }
 
     public function modificateur(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'updated_by');
+        return $this->belongsTo(User::class, 'updated_by_uuid', 'uuid');
     }
 
     // Scopes
@@ -96,8 +100,9 @@ class TypeAvoir extends Model
             'erreur_facturation' => '❌ Erreur facturation',
             'remise_commerciale' => '💰 Remise commerciale',
             'erreur_prix' => '💸 Erreur prix',
-            'autre' => '📝 Autre'
+            'autre' => '📝 Autre',
         ];
+
         return $labels[$this->categorie] ?? $this->categorie;
     }
 
@@ -108,8 +113,9 @@ class TypeAvoir extends Model
             'erreur_facturation' => 'bg-red-100 text-red-800',
             'remise_commerciale' => 'bg-green-100 text-green-800',
             'erreur_prix' => 'bg-yellow-100 text-yellow-800',
-            'autre' => 'bg-gray-100 text-gray-800'
+            'autre' => 'bg-gray-100 text-gray-800',
         ];
+
         return $classes[$this->categorie] ?? 'bg-gray-100 text-gray-800';
     }
 
@@ -161,11 +167,11 @@ class TypeAvoir extends Model
         $limites = [];
 
         if ($this->montant_minimum) {
-            $limites[] = 'Min: ' . number_format($this->montant_minimum, 2, ',', ' ') . ' FCFA';
+            $limites[] = 'Min: '.number_format($this->montant_minimum, 2, ',', ' ').' FCFA';
         }
 
         if ($this->montant_maximum) {
-            $limites[] = 'Max: ' . number_format($this->montant_maximum, 2, ',', ' ') . ' FCFA';
+            $limites[] = 'Max: '.number_format($this->montant_maximum, 2, ',', ' ').' FCFA';
         }
 
         return empty($limites) ? 'Aucune limite' : implode(' - ', $limites);
@@ -174,7 +180,7 @@ class TypeAvoir extends Model
     public function getDelaiFormateAttribute(): string
     {
         if ($this->delai_maximum_jours) {
-            return $this->delai_maximum_jours . ' jours maximum';
+            return $this->delai_maximum_jours.' jours maximum';
         }
 
         return 'Aucune limite';
@@ -190,5 +196,13 @@ class TypeAvoir extends Model
         $parametres = $this->parametres_specifiques ?? [];
         $parametres[$cle] = $valeur;
         $this->parametres_specifiques = $parametres;
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'updated_by' => ['uuid' => 'updated_by_uuid', 'table' => 'users'],
+            'created_by' => ['uuid' => 'created_by_uuid', 'table' => 'users'],
+        ];
     }
 }

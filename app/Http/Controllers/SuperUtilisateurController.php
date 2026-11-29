@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\UuidForeignKeyResolver;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -36,9 +37,9 @@ class SuperUtilisateurController extends Controller
         // Hasher le mot de passe
         $validated['password'] = Hash::make($validated['password']);
 
-        // S'assurer que authenticatable_type et authenticatable_id sont NULL
+        // S'assurer que l'utilisateur n'est lié à aucune entité métier
         $validated['authenticatable_type'] = null;
-        $validated['authenticatable_id'] = null;
+        $validated['authenticatable_uuid'] = null;
 
         $user = User::create($validated);
 
@@ -52,9 +53,9 @@ class SuperUtilisateurController extends Controller
     /**
      * Mettre à jour un super utilisateur
      */
-    public function update(Request $request, $id)
+    public function update(Request $request, mixed $id)
     {
-        $user = User::whereNull('authenticatable_type')->findOrFail($id);
+        $user = User::whereNull('authenticatable_type')->findOrFail($this->resolveUserKey($id));
 
         $validated = $request->validate([
             'name' => 'sometimes|required|string|max:255',
@@ -79,7 +80,7 @@ class SuperUtilisateurController extends Controller
     /**
      * Supprimer un super utilisateur avec protection
      */
-    public function destroy($id)
+    public function destroy(mixed $id)
     {
         // Vérifier s'il y a plus d'un super utilisateur
         $totalSuperUsers = User::whereNull('authenticatable_type')->count();
@@ -91,7 +92,7 @@ class SuperUtilisateurController extends Controller
             ], 403);
         }
 
-        $user = User::whereNull('authenticatable_type')->findOrFail($id);
+        $user = User::whereNull('authenticatable_type')->findOrFail($this->resolveUserKey($id));
         $user->delete();
 
         return response()->json([
@@ -103,9 +104,9 @@ class SuperUtilisateurController extends Controller
     /**
      * Mettre à jour le mot de passe d'un super utilisateur
      */
-    public function updatePassword(Request $request, $id)
+    public function updatePassword(Request $request, mixed $id)
     {
-        $user = User::whereNull('authenticatable_type')->findOrFail($id);
+        $user = User::whereNull('authenticatable_type')->findOrFail($this->resolveUserKey($id));
 
         $validated = $request->validate([
             'password' => 'required|string|min:6',
@@ -121,6 +122,20 @@ class SuperUtilisateurController extends Controller
         ]);
     }
 
+    private function resolveUserKey(mixed $identifier): mixed
+    {
+        if (! UuidForeignKeyResolver::isUuid($identifier)) {
+            return $identifier;
+        }
+
+        $user = UuidForeignKeyResolver::findModel(User::class, $identifier);
+        if ($user === null || $user->authenticatable_type !== null) {
+            abort(404, 'Super utilisateur introuvable');
+        }
+
+        return $user->getKey();
+    }
+
     /**
      * Obtenir les statistiques des super utilisateurs
      */
@@ -133,4 +148,3 @@ class SuperUtilisateurController extends Controller
         ]);
     }
 }
-

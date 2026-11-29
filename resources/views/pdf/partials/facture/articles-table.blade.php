@@ -19,11 +19,10 @@
     @foreach(($facture->lignes ?? []) as $ligne)
         @php
             $quantite = $ligne->quantite ?? 0;
-            // Déterminer le type d'unité: utiliser type_unite si disponible, sinon prix_pour, sinon 'piece' par défaut
-            $typeUnite = $ligne->type_unite ?? $ligne->prix_pour ?? 'piece';
-            $multiplicateur = floatval($ligne->multiplicateur ?? 1);
+            $typeUnite = \App\Support\DocumentUnitFormatter::type($ligne);
+            $multiplicateur = \App\Support\DocumentUnitFormatter::multiplicateur($ligne);
             $quantitePieces = ($typeUnite === 'pack' && $multiplicateur > 1) ? ($quantite * $multiplicateur) : null;
-            $uniteAffichage = $typeUnite === 'pack' ? 'pack' : 'pièce';
+            $uniteAffichage = \App\Support\DocumentUnitFormatter::unitePourQuantite($ligne, (float) $quantite);
         @endphp
         <tr>
             <td class="text-center">{{ $index++ }}</td>
@@ -37,18 +36,18 @@
                 <div>
                     <strong>{{ number_format($quantite, 0, ',', ' ') }}</strong>
                     <span style="font-size: 9px; color: #64748b;">
-                        {{ $uniteAffichage }}{{ $quantite > 1 ? 's' : '' }}
+                        {{ $uniteAffichage }}
                     </span>
                 </div>
                 @if($quantitePieces)
                     <div style="font-size: 8px; color: #94a3b8; margin-top: 2px;">
-                        ({{ number_format($quantitePieces, 0, ',', ' ') }} pièces)
+                        {{ \App\Support\DocumentUnitFormatter::conversion($ligne, (float) $quantite) }}
                     </div>
                 @endif
             </td>
-            <td class="text-center">{{ $ligne->unite ?? '-' }}</td>
+            <td class="text-center">{{ $uniteAffichage }}</td>
             <td class="text-right">{{ number_format($ligne->prix_vente_ht, 0, ',', ' ') }} FCFA</td>
-            <td class="text-right">{{ number_format($ligne->taux_tva, 2, ',', ' ') }}%</td>
+            <td class="text-right">{{ \App\Support\NumberDisplay::format($ligne->taux_tva, 2, ',', ' ') }}%</td>
             <td class="text-right">{{ number_format($ligne->total_ligne_ttc ?? 0, 0, ',', ' ') }} FCFA</td>
         </tr>
     @endforeach

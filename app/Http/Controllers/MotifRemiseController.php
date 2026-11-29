@@ -3,11 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\MotifRemise;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Validation\ValidationException;
 
 class MotifRemiseController extends Controller
 {
@@ -73,7 +72,7 @@ class MotifRemiseController extends Controller
     public function update(Request $request, MotifRemise $motifRemise): JsonResponse
     {
         $validated = $request->validate([
-            'code' => 'required|string|max:20|unique:motifs_remise,code,' . $motifRemise->id . ',id',
+            'code' => 'required|string|max:20|unique:motifs_remise,code,'.$motifRemise->id.',id',
             'libelle' => 'required|string|max:255',
             'description' => 'nullable|string',
             'categorie' => 'required|string|max:50',
@@ -102,11 +101,12 @@ class MotifRemiseController extends Controller
         // Vérifier si le motif est utilisé
         if ($motifRemise->estUtilise()) {
             return response()->json([
-                'message' => 'Impossible de supprimer ce motif car il est utilisé par des remises'
+                'message' => 'Impossible de supprimer ce motif car il est utilisé par des remises',
             ], 422);
         }
 
         $motifRemise->delete();
+
         return response()->json(['message' => 'Motif supprimé avec succès']);
     }
 
@@ -116,15 +116,16 @@ class MotifRemiseController extends Controller
     public function toggleStatut(MotifRemise $motifRemise): JsonResponse
     {
         $motifRemise->update([
-            'actif' => !$motifRemise->actif,
-            'updated_by' => Auth::id()
+            'actif' => ! $motifRemise->actif,
+            'updated_by' => Auth::id(),
+            'updated_by_uuid' => auth()->user()?->uuid,
         ]);
 
         $message = $motifRemise->actif ? 'Motif activé' : 'Motif désactivé';
 
         return response()->json([
             'data' => $motifRemise,
-            'message' => $message . ' avec succès'
+            'message' => $message.' avec succès',
         ]);
     }
 
@@ -147,12 +148,12 @@ class MotifRemiseController extends Controller
                 } catch (\Exception $e) {
                     Log::error('Erreur lors du calcul des accesseurs pour motif', [
                         'motif_id' => $motif->id,
-                        'error' => $e->getMessage()
+                        'error' => $e->getMessage(),
                     ]);
                     // Valeurs par défaut en cas d'erreur
                     $motif->categorie_label = $motif->categorie ?? 'Autre';
                     $motif->couleur_class = 'bg-gray-100 text-gray-800 border-gray-200';
-                    $motif->affichage_complet = ($motif->icone ?? '') . ' ' . ($motif->libelle ?? '');
+                    $motif->affichage_complet = ($motif->icone ?? '').' '.($motif->libelle ?? '');
                 }
             });
 
@@ -160,12 +161,12 @@ class MotifRemiseController extends Controller
         } catch (\Exception $e) {
             Log::error('Erreur lors de la récupération des motifs actifs', [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
-            
+
             return response()->json([
                 'error' => 'Erreur lors de la récupération des motifs de remise',
-                'message' => $e->getMessage()
+                'message' => $e->getMessage(),
             ], 500);
         }
     }
@@ -213,7 +214,7 @@ class MotifRemiseController extends Controller
             'actifs' => $actifs,
             'inactifs' => $inactifs,
             'par_categorie' => $parCategorie,
-            'plus_utilises' => $plusUtilises
+            'plus_utilises' => $plusUtilises,
         ]);
     }
 

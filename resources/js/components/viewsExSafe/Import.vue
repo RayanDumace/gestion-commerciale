@@ -380,7 +380,8 @@
                         <h3 class="mb-3 text-lg font-medium text-yellow-900">⚠️ Avertissements - Dépendances circulaires</h3>
                         <div class="rounded-lg border border-yellow-300 bg-yellow-50 p-4">
                             <div class="mb-3 text-sm font-medium text-yellow-800">
-                                Certaines références entre tables ont été temporairement mises à null car les données référencées n'existaient pas encore lors de l'import.
+                                Certaines références entre tables ont été temporairement mises à null car les données référencées n'existaient pas
+                                encore lors de l'import.
                             </div>
                             <div class="space-y-2">
                                 <div v-for="(warning, index) in filteredWarnings.slice(0, 10)" :key="index" class="text-sm text-yellow-800">
@@ -393,7 +394,8 @@
                             <div class="mt-4 rounded-lg border border-yellow-400 bg-yellow-100 p-3">
                                 <div class="text-sm font-semibold text-yellow-900">💡 Action recommandée :</div>
                                 <div class="mt-2 text-sm text-yellow-800">
-                                    Après avoir importé toutes les tables concernées, vous pouvez mettre à jour ces références manuellement via l'interface de gestion ou en réimportant les données concernées.
+                                    Après avoir importé toutes les tables concernées, vous pouvez mettre à jour ces références manuellement via
+                                    l'interface de gestion ou en réimportant les données concernées.
                                 </div>
                             </div>
                         </div>
@@ -412,11 +414,11 @@
                                 </div>
                             </div>
                         </div>
-                        
+
                         <!-- Bouton pour corriger les catégories manquantes -->
                         <div v-if="hasCategoryWarnings" class="mt-4">
-                            <button 
-                                @click="openIdMappingModal" 
+                            <button
+                                @click="openIdMappingModal"
                                 class="rounded-lg bg-yellow-600 px-6 py-2 text-white transition-colors hover:bg-yellow-700"
                             >
                                 🔧 Corriger les catégories manquantes
@@ -428,15 +430,16 @@
                     <div v-if="warningsCorrected" class="mt-6">
                         <div class="rounded-lg border border-green-200 bg-green-50 p-4">
                             <div class="flex items-start space-x-3">
-                                <svg class="h-6 w-6 text-green-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <svg class="mt-0.5 h-6 w-6 flex-shrink-0 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
                                 </svg>
                                 <div>
-                                    <p class="text-sm font-semibold text-green-800 mb-1">
+                                    <p class="mb-1 text-sm font-semibold text-green-800">
                                         ✅ Les catégories manquantes ont été corrigées avec succès !
                                     </p>
                                     <p class="text-xs text-green-700">
-                                        Les références de catégories ont été mappées correctement lors du réimport. {{ importResults.imported }} enregistrement(s) importé(s).
+                                        Les références de catégories ont été mappées correctement lors du réimport.
+                                        {{ importResults.imported }} enregistrement(s) importé(s).
                                     </p>
                                 </div>
                             </div>
@@ -456,11 +459,11 @@
                                 </div>
                             </div>
                         </div>
-                        
+
                         <!-- Bouton pour corriger les IDs manquants -->
                         <div v-if="hasForeignKeyErrors || hasCategoryWarnings" class="mt-4">
-                            <button 
-                                @click="openIdMappingModal" 
+                            <button
+                                @click="openIdMappingModal"
                                 class="rounded-lg bg-blue-600 px-6 py-2 text-white transition-colors hover:bg-blue-700"
                             >
                                 🔧 Corriger les IDs manquants
@@ -478,8 +481,8 @@
         </div>
 
         <!-- Modale de mapping des IDs -->
-        <div v-if="showIdMappingModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
-            <div class="mx-4 w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-2xl">
+        <div v-if="showIdMappingModal" class="bg-opacity-50 fixed inset-0 z-50 flex items-center justify-center bg-black">
+            <div class="mx-4 max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
                 <div class="sticky top-0 border-b border-gray-200 bg-white p-6" :class="mappingModalType === 'warnings' ? 'bg-yellow-50' : ''">
                     <div class="flex items-center justify-between">
                         <h2 class="text-2xl font-bold" :class="mappingModalType === 'warnings' ? 'text-yellow-900' : 'text-gray-900'">
@@ -492,38 +495,53 @@
                         </button>
                     </div>
                     <p class="mt-2 text-sm" :class="mappingModalType === 'warnings' ? 'text-yellow-700' : 'text-gray-600'">
-                        {{ mappingModalType === 'warnings' 
-                            ? 'Mappez les catégories manquantes vers les catégories disponibles dans votre base de données' 
-                            : 'Mappez les anciens IDs vers les nouveaux IDs disponibles dans votre base de données' }}
+                        {{
+                            mappingModalType === 'warnings'
+                                ? 'Mappez les catégories manquantes vers les catégories disponibles dans votre base de données'
+                                : 'Mappez les anciens IDs vers les nouveaux IDs disponibles dans votre base de données'
+                        }}
                     </p>
                 </div>
 
                 <div class="p-6">
-                    <div v-if="idMappingLoading" class="text-center py-8">
-                        <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600"></div>
+                    <div v-if="idMappingLoading" class="py-8 text-center">
+                        <div class="inline-block h-8 w-8 animate-spin rounded-full border-b-2 border-purple-600"></div>
                         <p class="mt-2 text-gray-600">Chargement des IDs disponibles...</p>
                     </div>
 
                     <div v-else class="space-y-6">
                         <div v-for="(mappingGroup, tableName) in idMappingGroups" :key="tableName" class="rounded-lg border border-gray-200 p-4">
-                            <h3 class="mb-4 text-lg font-semibold text-gray-900">
-                                Table: {{ tableName }}
-                            </h3>
-                            
+                            <h3 class="mb-4 text-lg font-semibold text-gray-900">Table: {{ tableName }}</h3>
+
                             <div class="space-y-3">
-                                <div v-for="mapping in mappingGroup" :key="mapping.oldId" class="flex items-center space-x-4 rounded-lg border border-gray-200 bg-gray-50 p-4">
+                                <div
+                                    v-for="mapping in mappingGroup"
+                                    :key="mapping.oldId"
+                                    class="flex items-center space-x-4 rounded-lg border border-gray-200 bg-gray-50 p-4"
+                                >
                                     <div class="flex-1">
-                                        <label class="block text-sm font-medium text-gray-700 mb-1">
-                                            <span v-if="typeof mapping.oldId === 'number'">Ancien ID: <span class="font-bold text-red-600">{{ mapping.oldId }}</span></span>
-                                            <span v-else>Ancien Code: <span class="font-bold text-red-600">{{ mapping.oldId }}</span></span>
+                                        <label class="mb-1 block text-sm font-medium text-gray-700">
+                                            <span v-if="typeof mapping.oldId === 'number'"
+                                                >Ancien ID: <span class="font-bold text-red-600">{{ mapping.oldId }}</span></span
+                                            >
+                                            <span v-else
+                                                >Ancien Code: <span class="font-bold text-red-600">{{ mapping.oldId }}</span></span
+                                            >
                                         </label>
-                                        <select 
-                                            v-model="mapping.newId" 
+                                        <select
+                                            v-model="mapping.newId"
                                             class="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-purple-500 focus:ring-2 focus:ring-purple-500"
                                         >
                                             <option :value="null">Sélectionner une catégorie...</option>
                                             <option v-for="availableId in mapping.availableIds" :key="availableId.id" :value="availableId.id">
-                                                ID {{ availableId.id }} - {{ availableId.identifiers || availableId.name || availableId.display_name || availableId.libelle || 'Sans nom' }}
+                                                ID {{ availableId.id }} -
+                                                {{
+                                                    availableId.identifiers ||
+                                                    availableId.name ||
+                                                    availableId.display_name ||
+                                                    availableId.libelle ||
+                                                    'Sans nom'
+                                                }}
                                             </option>
                                         </select>
                                     </div>
@@ -536,21 +554,16 @@
                             </div>
                         </div>
 
-                        <div class="flex justify-end space-x-4 pt-4 border-t border-gray-200">
-                            <button 
-                                @click="closeIdMappingModal" 
-                                class="rounded-lg border border-gray-300 px-6 py-2 text-gray-700 hover:bg-gray-50"
-                            >
+                        <div class="flex justify-end space-x-4 border-t border-gray-200 pt-4">
+                            <button @click="closeIdMappingModal" class="rounded-lg border border-gray-300 px-6 py-2 text-gray-700 hover:bg-gray-50">
                                 Annuler
                             </button>
-                            <button 
-                                @click="applyIdMappingAndReimport" 
+                            <button
+                                @click="applyIdMappingAndReimport"
                                 :disabled="!isIdMappingComplete || isReimporting"
                                 :class="[
                                     'rounded-lg px-6 py-2 text-white transition-colors',
-                                    isIdMappingComplete && !isReimporting
-                                        ? 'bg-purple-600 hover:bg-purple-700'
-                                        : 'bg-gray-400 cursor-not-allowed'
+                                    isIdMappingComplete && !isReimporting ? 'bg-purple-600 hover:bg-purple-700' : 'cursor-not-allowed bg-gray-400',
                                 ]"
                             >
                                 <span v-if="isReimporting">Réimport en cours...</span>
@@ -620,24 +633,21 @@ export default {
         },
         hasForeignKeyErrors() {
             if (!this.importResults?.errorDetails) return false;
-            return this.importResults.errorDetails.some(error => 
-                error.message?.includes('Clé étrangère invalide') || 
-                error.message?.includes('FOREIGN KEY constraint')
+            return this.importResults.errorDetails.some(
+                (error) => error.message?.includes('Clé étrangère invalide') || error.message?.includes('FOREIGN KEY constraint'),
             );
         },
         hasCategoryWarnings() {
             if (!this.importResults?.warnings) return false;
-            return this.importResults.warnings.some(warning => 
-                warning.type === 'missing_category' ||
-                warning.message?.includes('Catégorie introuvable')
+            return this.importResults.warnings.some(
+                (warning) => warning.type === 'missing_category' || warning.message?.includes('Catégorie introuvable'),
             );
         },
         filteredWarnings() {
             // Si les warnings ont été corrigés, ne retourner que les warnings non liés aux catégories
             if (this.warningsCorrected && this.importResults?.warnings) {
-                return this.importResults.warnings.filter(warning => 
-                    warning.type !== 'missing_category' &&
-                    !warning.message?.includes('Catégorie introuvable')
+                return this.importResults.warnings.filter(
+                    (warning) => warning.type !== 'missing_category' && !warning.message?.includes('Catégorie introuvable'),
                 );
             }
             // Sinon, retourner tous les warnings
@@ -675,7 +685,6 @@ export default {
             this.catalogError = null;
             try {
                 const response = await axiosInstance.get('/api/import/catalog');
-                console.log('Réponse du catalogue:', response.data);
                 if (response?.data?.success) {
                     this.tables = response.data.tables ?? [];
                     this.formats = response.data.formats ?? [];
@@ -720,8 +729,6 @@ export default {
             return icons[tableName] ?? icons.default;
         },
         selectTable(table) {
-            console.log('Table sélectionnée:', table.table);
-            console.log('Colonnes de la table:', table.columns?.map(c => c.name));
             this.selectedTable = table;
             this.fieldMapping = {};
             this.selectedFile = null;
@@ -767,8 +774,6 @@ export default {
             this.fileExtension = this.getFileExtension(file.name);
 
             try {
-                console.log('Traitement du fichier:', file.name, 'Extension:', this.fileExtension, 'Taille:', file.size, 'octets');
-
                 let data = [];
 
                 if (this.fileExtension === 'csv') {
@@ -782,10 +787,10 @@ export default {
                 } else if (this.fileExtension === 'sql') {
                     data = await this.parseSql(file);
                 } else {
-                    throw new Error(`Format de fichier non supporté (${this.fileExtension}). Formats acceptés: CSV, Excel (XLSX/XLS), JSON, XML, SQL`);
+                    throw new Error(
+                        `Format de fichier non supporté (${this.fileExtension}). Formats acceptés: CSV, Excel (XLSX/XLS), JSON, XML, SQL`,
+                    );
                 }
-
-                console.log('Données parsées:', data.length, 'lignes');
 
                 if (!Array.isArray(data)) {
                     throw new Error(`Le fichier n'a pas pu être parsé correctement. Type de données reçu: ${typeof data}`);
@@ -793,19 +798,21 @@ export default {
 
                 if (data.length === 0) {
                     let errorMessage = 'Le fichier ne contient aucune donnée exploitable.';
-                    
+
                     if (this.fileExtension === 'csv') {
-                        errorMessage += ' Vérifiez que le fichier contient des lignes de données (en plus de l\'en-tête) et que le séparateur est une virgule.';
+                        errorMessage +=
+                            " Vérifiez que le fichier contient des lignes de données (en plus de l'en-tête) et que le séparateur est une virgule.";
                     } else if (['xlsx', 'xls'].includes(this.fileExtension)) {
                         errorMessage += ' Vérifiez que la première feuille contient des données.';
                     } else if (this.fileExtension === 'json') {
-                        errorMessage += ' Vérifiez que le fichier contient un tableau JSON ou un objet avec une propriété "data" contenant un tableau.';
+                        errorMessage +=
+                            ' Vérifiez que le fichier contient un tableau JSON ou un objet avec une propriété "data" contenant un tableau.';
                     } else if (this.fileExtension === 'xml') {
                         errorMessage += ' Vérifiez que le fichier XML contient des éléments de données.';
                     } else if (this.fileExtension === 'sql') {
                         errorMessage += ' Vérifiez que le fichier contient des instructions INSERT INTO pour la table sélectionnée.';
                     }
-                    
+
                     throw new Error(errorMessage);
                 }
 
@@ -813,8 +820,6 @@ export default {
                 this.fileHeaders = this.extractHeaders(data);
                 this.previewData = data.slice(0, 5);
                 this.autoMapFields();
-                
-                console.log('Fichier traité avec succès:', data.length, 'lignes,', this.fileHeaders.length, 'colonnes');
             } catch (error) {
                 console.error('Erreur lors du traitement du fichier:', error);
                 console.error('Détails:', {
@@ -822,9 +827,9 @@ export default {
                     fileSize: file.size,
                     extension: this.fileExtension,
                     errorMessage: error?.message,
-                    errorStack: error?.stack
+                    errorStack: error?.stack,
                 });
-                
+
                 this.fileData = null;
                 this.fileHeaders = [];
                 this.previewData = [];
@@ -851,28 +856,28 @@ export default {
                 reader.onload = (e) => {
                     try {
                         const text = e.target.result;
-                        
+
                         if (!text || text.trim().length === 0) {
                             reject(new Error('Le fichier CSV est vide'));
                             return;
                         }
-                        
+
                         const lines = text.split(/\r?\n/).filter((line) => line.trim() !== '');
-                        
+
                         if (!lines.length) {
                             reject(new Error('Le fichier CSV ne contient aucune ligne'));
                             return;
                         }
 
                         if (lines.length === 1) {
-                            reject(new Error('Le fichier CSV ne contient que l\'en-tête, aucune donnée à importer'));
+                            reject(new Error("Le fichier CSV ne contient que l'en-tête, aucune donnée à importer"));
                             return;
                         }
 
                         const headers = lines[0].split(',').map((h) => h.trim().replace(/^"|"$/g, ''));
-                        
-                        if (!headers.length || headers.every(h => !h)) {
-                            reject(new Error('Le fichier CSV ne contient pas d\'en-têtes valides'));
+
+                        if (!headers.length || headers.every((h) => !h)) {
+                            reject(new Error("Le fichier CSV ne contient pas d'en-têtes valides"));
                             return;
                         }
 
@@ -881,7 +886,7 @@ export default {
                         for (let i = 1; i < lines.length; i++) {
                             const values = lines[i].split(',').map((v) => v.trim().replace(/^"|"$/g, ''));
                             // Ignorer les lignes complètement vides
-                            if (values.every(v => !v)) {
+                            if (values.every((v) => !v)) {
                                 continue;
                             }
                             const row = {};
@@ -892,7 +897,7 @@ export default {
                         }
 
                         if (data.length === 0) {
-                            reject(new Error('Le fichier CSV ne contient que des lignes vides après l\'en-tête'));
+                            reject(new Error("Le fichier CSV ne contient que des lignes vides après l'en-tête"));
                             return;
                         }
 
@@ -917,12 +922,12 @@ export default {
                             cellNF: false,
                             cellText: false,
                         });
-                        
+
                         if (!workbook.SheetNames || workbook.SheetNames.length === 0) {
                             reject(new Error('Le fichier Excel ne contient aucune feuille'));
                             return;
                         }
-                        
+
                         const sheetName = workbook.SheetNames[0];
                         const worksheet = workbook.Sheets[sheetName];
 
@@ -942,19 +947,20 @@ export default {
                         }
 
                         if (jsonData.length === 1) {
-                            reject(new Error('Le fichier Excel ne contient que l\'en-tête, aucune donnée à importer'));
+                            reject(new Error("Le fichier Excel ne contient que l'en-tête, aucune donnée à importer"));
                             return;
                         }
 
                         const headers = jsonData[0].map((header) => String(header).trim());
-                        
-                        if (!headers.length || headers.every(h => !h)) {
-                            reject(new Error('Le fichier Excel ne contient pas d\'en-têtes valides'));
+
+                        if (!headers.length || headers.every((h) => !h)) {
+                            reject(new Error("Le fichier Excel ne contient pas d'en-têtes valides"));
                             return;
                         }
 
-                        const rows = jsonData.slice(1)
-                            .filter(row => row && row.some(cell => cell !== '' && cell !== null && cell !== undefined))
+                        const rows = jsonData
+                            .slice(1)
+                            .filter((row) => row && row.some((cell) => cell !== '' && cell !== null && cell !== undefined))
                             .map((row) => {
                                 const obj = {};
                                 headers.forEach((header, index) => {
@@ -964,7 +970,7 @@ export default {
                             });
 
                         if (rows.length === 0) {
-                            reject(new Error('Le fichier Excel ne contient que des lignes vides après l\'en-tête'));
+                            reject(new Error("Le fichier Excel ne contient que des lignes vides après l'en-tête"));
                             return;
                         }
 
@@ -983,12 +989,12 @@ export default {
                 reader.onload = (e) => {
                     try {
                         const content = e.target.result;
-                        
+
                         if (!content || content.trim().length === 0) {
                             reject(new Error('Le fichier JSON est vide'));
                             return;
                         }
-                        
+
                         const parsed = JSON.parse(content);
                         let rows = [];
 
@@ -1040,12 +1046,12 @@ export default {
                 reader.onload = (e) => {
                     try {
                         const content = e.target.result;
-                        
+
                         if (!content || content.trim().length === 0) {
                             reject(new Error('Le fichier XML est vide'));
                             return;
                         }
-                        
+
                         const parser = new DOMParser();
                         const doc = parser.parseFromString(content, 'application/xml');
 
@@ -1062,7 +1068,7 @@ export default {
 
                         const rows = Array.from(doc.documentElement.children)
                             .map((node) => this.xmlNodeToObject(node))
-                            .filter(row => row && Object.keys(row).length > 0);
+                            .filter((row) => row && Object.keys(row).length > 0);
 
                         if (rows.length === 0) {
                             reject(new Error('Le fichier XML ne contient que des éléments vides'));
@@ -1106,17 +1112,14 @@ export default {
                 reader.onload = (e) => {
                     try {
                         const content = e.target.result;
-                        
+
                         if (!content || content.trim().length === 0) {
                             reject(new Error('Le fichier SQL est vide'));
                             return;
                         }
-                        
-                        console.log('Contenu SQL (premiers 500 caractères):', content.substring(0, 500));
-                        
+
                         const targetTable = this.selectedTable?.table?.toLowerCase();
-                        console.log('Table cible:', targetTable);
-                        
+
                         // Patterns plus flexibles pour différents formats SQL
                         const patterns = [
                             // Pattern standard avec point-virgule
@@ -1128,7 +1131,7 @@ export default {
                             // Pattern SQLite avec format différent
                             /INSERT\s+INTO\s+`?([a-zA-Z0-9_\-]+)`?\s*\(([^)]+)\)\s*VALUES\s*(.+?);/gims,
                         ];
-                        
+
                         const rows = [];
                         let foundAnyInsert = false;
                         let foundTableInserts = false;
@@ -1136,27 +1139,22 @@ export default {
                         for (const regex of patterns) {
                             regex.lastIndex = 0; // Reset regex
                             let match;
-                            
+
                             while ((match = regex.exec(content)) !== null) {
                                 foundAnyInsert = true;
                                 const tableName = match[1].toLowerCase().trim();
-                                
-                                console.log('Instruction INSERT trouvée pour la table:', tableName);
-                                
+
                                 if (targetTable && tableName !== targetTable) {
-                                    console.log(`Table "${tableName}" ignorée (attendu: "${targetTable}")`);
                                     continue;
                                 }
-                                
+
                                 foundTableInserts = true;
-                                
+
                                 // Nettoyer les colonnes
                                 const columns = match[2]
                                     .split(',')
                                     .map((column) => column.trim().replace(/[`"\s]/g, ''))
-                                    .filter(col => col.length > 0);
-                                
-                                console.log('Colonnes trouvées:', columns);
+                                    .filter((col) => col.length > 0);
 
                                 // Extraire les valeurs - gérer le cas où le point-virgule peut être absent
                                 let valuesPart = match[3].trim();
@@ -1164,16 +1162,12 @@ export default {
                                 if (valuesPart.endsWith(';')) {
                                     valuesPart = valuesPart.slice(0, -1).trim();
                                 }
-                                
+
                                 const valueSets = this.splitSqlValueSets(valuesPart);
-                                console.log('Ensembles de valeurs trouvés:', valueSets.length);
-                                console.log('Premier ensemble de valeurs (premiers 200 caractères):', valueSets[0]?.substring(0, 200));
-                                
+
                                 valueSets.forEach((valueSet, idx) => {
                                     const values = this.parseSqlValues(valueSet);
-                                    console.log(`Ligne ${idx + 1}: ${values.length} valeurs, ${columns.length} colonnes`);
-                                    console.log('Valeurs parsées:', values);
-                                    
+
                                     if (values.length === columns.length) {
                                         const row = {};
                                         columns.forEach((column, index) => {
@@ -1181,7 +1175,9 @@ export default {
                                         });
                                         rows.push(row);
                                     } else {
-                                        console.warn(`Nombre de valeurs (${values.length}) ne correspond pas au nombre de colonnes (${columns.length})`);
+                                        console.warn(
+                                            `Nombre de valeurs (${values.length}) ne correspond pas au nombre de colonnes (${columns.length})`,
+                                        );
                                         console.warn('Ensemble de valeurs complet:', valueSet);
                                         console.warn('Valeurs individuelles:', values);
                                     }
@@ -1189,15 +1185,20 @@ export default {
                             }
                         }
 
-                        console.log(`Total de lignes parsées: ${rows.length}`);
-                        console.log(`Instructions INSERT trouvées: ${foundAnyInsert}, pour la table cible: ${foundTableInserts}`);
-
                         if (!foundAnyInsert) {
                             // Vérifier si le fichier contient au moins "INSERT" quelque part
                             if (!content.toUpperCase().includes('INSERT')) {
-                                reject(new Error('Le fichier SQL ne contient aucune instruction INSERT. Vérifiez que le fichier est un fichier SQL d\'import valide.'));
+                                reject(
+                                    new Error(
+                                        "Le fichier SQL ne contient aucune instruction INSERT. Vérifiez que le fichier est un fichier SQL d'import valide.",
+                                    ),
+                                );
                             } else {
-                                reject(new Error('Aucune instruction INSERT INTO valide trouvée dans le fichier SQL. Le format pourrait ne pas être supporté.'));
+                                reject(
+                                    new Error(
+                                        'Aucune instruction INSERT INTO valide trouvée dans le fichier SQL. Le format pourrait ne pas être supporté.',
+                                    ),
+                                );
                             }
                             return;
                         }
@@ -1213,17 +1214,23 @@ export default {
                                     allTables.push(table);
                                 }
                             }
-                            
-                            const tablesInfo = allTables.length > 0 
-                                ? ` Tables trouvées dans le fichier: ${allTables.join(', ')}.` 
-                                : '';
-                            
-                            reject(new Error(`Aucune instruction INSERT INTO trouvée pour la table "${targetTable}" dans le fichier SQL.${tablesInfo} Vérifiez que vous avez sélectionné la bonne table.`));
+
+                            const tablesInfo = allTables.length > 0 ? ` Tables trouvées dans le fichier: ${allTables.join(', ')}.` : '';
+
+                            reject(
+                                new Error(
+                                    `Aucune instruction INSERT INTO trouvée pour la table "${targetTable}" dans le fichier SQL.${tablesInfo} Vérifiez que vous avez sélectionné la bonne table.`,
+                                ),
+                            );
                             return;
                         }
 
                         if (rows.length === 0) {
-                            reject(new Error('Aucune donnée valide extraite des instructions INSERT INTO. Vérifiez le format des valeurs dans le fichier SQL.'));
+                            reject(
+                                new Error(
+                                    'Aucune donnée valide extraite des instructions INSERT INTO. Vérifiez le format des valeurs dans le fichier SQL.',
+                                ),
+                            );
                             return;
                         }
 
@@ -1422,8 +1429,7 @@ export default {
             }
 
             // Enlever les guillemets simples ou doubles autour des chaînes
-            if ((trimmed.startsWith("'") && trimmed.endsWith("'")) || 
-                (trimmed.startsWith('"') && trimmed.endsWith('"'))) {
+            if ((trimmed.startsWith("'") && trimmed.endsWith("'")) || (trimmed.startsWith('"') && trimmed.endsWith('"'))) {
                 trimmed = trimmed.slice(1, -1);
                 // Remplacer les guillemets échappés
                 trimmed = trimmed.replace(/''/g, "'").replace(/""/g, '"');
@@ -1566,18 +1572,21 @@ export default {
                         errorDetails: data.errorDetails ?? [],
                         warnings: data.warnings ?? [],
                     };
-                    
+
                     // Réinitialiser le flag de correction pour un nouvel import
                     this.warningsCorrected = false;
 
                     if (window.$toast) {
-                        const warningMsg = this.importResults.warnings?.length > 0 
-                            ? ` (${this.importResults.warnings.length} avertissement${this.importResults.warnings.length > 1 ? 's' : ''})`
-                            : '';
+                        const warningMsg =
+                            this.importResults.warnings?.length > 0
+                                ? ` (${this.importResults.warnings.length} avertissement${this.importResults.warnings.length > 1 ? 's' : ''})`
+                                : '';
                         if (this.importResults.errors === 0) {
                             window.$toast.success(`Import terminé: ${this.importResults.imported} enregistrements importés${warningMsg}`);
                         } else {
-                            window.$toast.warning(`Import terminé: ${this.importResults.imported} importés, ${this.importResults.errors} erreur${this.importResults.errors > 1 ? 's' : ''}${warningMsg}`);
+                            window.$toast.warning(
+                                `Import terminé: ${this.importResults.imported} importés, ${this.importResults.errors} erreur${this.importResults.errors > 1 ? 's' : ''}${warningMsg}`,
+                            );
                         }
                     }
                 } else {
@@ -1615,36 +1624,32 @@ export default {
         async openIdMappingModal() {
             // Déterminer le type de modal (erreurs ou avertissements)
             this.mappingModalType = this.hasCategoryWarnings && !this.hasForeignKeyErrors ? 'warnings' : 'errors';
-            
+
             this.showIdMappingModal = true;
             this.idMappingLoading = true;
-            
+
             try {
                 // Extraire les IDs manquants des erreurs et des warnings
                 const missingIds = this.extractMissingIds();
-                console.log('IDs manquants extraits:', missingIds);
-                
+
                 // Charger les IDs disponibles pour chaque table
                 this.idMappingGroups = {};
-                
+
                 for (const [tableName, oldIds] of Object.entries(missingIds)) {
                     if (!oldIds || oldIds.length === 0) {
                         console.warn(`Aucun ID manquant pour la table ${tableName}`);
                         continue;
                     }
-                    
+
                     try {
-                        console.log(`Chargement des IDs pour ${tableName}...`);
                         const response = await axiosInstance.get(`/api/import/mapping/${tableName}`);
-                        console.log(`Réponse pour ${tableName}:`, response.data);
-                        
+
                         if (response.data?.success && response.data?.data) {
-                            this.idMappingGroups[tableName] = oldIds.map(oldId => ({
+                            this.idMappingGroups[tableName] = oldIds.map((oldId) => ({
                                 oldId,
                                 newId: null,
                                 availableIds: response.data.data,
                             }));
-                            console.log(`Mapping créé pour ${tableName}:`, this.idMappingGroups[tableName]);
                         } else {
                             console.error(`Réponse invalide pour ${tableName}:`, response.data);
                             if (window.$toast) {
@@ -1658,10 +1663,8 @@ export default {
                         }
                     }
                 }
-                
-                console.log('Groupes de mapping finaux:', this.idMappingGroups);
             } catch (error) {
-                console.error('Erreur lors de l\'ouverture de la modale de mapping:', error);
+                console.error("Erreur lors de l'ouverture de la modale de mapping:", error);
                 if (window.$toast) {
                     window.$toast.error('Erreur lors du chargement des IDs disponibles');
                 }
@@ -1671,7 +1674,7 @@ export default {
         },
         extractMissingIds() {
             const missingIds = {};
-            
+
             // Extraire les IDs manquants des erreurs
             if (this.importResults?.errorDetails) {
                 for (const error of this.importResults.errorDetails) {
@@ -1682,7 +1685,7 @@ export default {
                         const column = match[1];
                         const oldId = parseInt(match[2]);
                         const table = match[3];
-                        
+
                         if (!missingIds[table]) {
                             missingIds[table] = [];
                         }
@@ -1691,7 +1694,7 @@ export default {
                         }
                         continue;
                     }
-                    
+
                     // Format générique pour FOREIGN KEY constraint failed
                     // Exemple: "FOREIGN KEY constraint failed (Connection: sqlite, SQL: INSERT INTO "caisses" ("id", "agence_id", "caissier_id", ...) VALUES (7, 7, 8, ...))"
                     if (message.includes('FOREIGN KEY constraint failed')) {
@@ -1700,8 +1703,8 @@ export default {
                         if (sqlMatch) {
                             const tableName = sqlMatch[1];
                             const columnsStr = sqlMatch[2];
-                            const columns = columnsStr.split(',').map(c => c.trim().replace(/"/g, ''));
-                            
+                            const columns = columnsStr.split(',').map((c) => c.trim().replace(/"/g, ''));
+
                             // Extraire les valeurs de la requête
                             const valuesMatch = message.match(/VALUES\s*\(([^)]+)\)/i);
                             if (valuesMatch) {
@@ -1709,17 +1712,42 @@ export default {
                                 // Parser les valeurs (attention aux valeurs avec virgules dans les chaînes)
                                 // Pour simplifier, on divise par virgules mais on doit gérer les chaînes
                                 const values = this.parseSqlValues(valuesStr);
-                                
+
                                 // Identifier les colonnes de clés étrangères communes
                                 const fkColumns = [
-                                    'agence_id', 'caissier_id', 'user_id', 'utilisateur_id', 'role_id', 'permission_id',
-                                    'client_id', 'commercial_id', 'vendeur_id', 'ville_id', 'taux_tva_id', 'taux_precompte_id',
-                                    'mode_paiement_id', 'transporteur_id', 'fournisseur_id', 'caisse_id', 'caisse_destination_id',
-                                    'facture_id', 'facture_vente_direct_id', 'facture_normale_id', 'bordereau_id', 'proforma_id',
-                                    'bon_commande_id', 'confirme_par', 'valide_par', 'annule_par', 'assigned_by', 'parent_id',
-                                    'source_bordereau_id', 'source_proforma_id', 'source_bon_commande_id'
+                                    'agence_id',
+                                    'caissier_id',
+                                    'user_id',
+                                    'utilisateur_id',
+                                    'role_id',
+                                    'permission_id',
+                                    'client_id',
+                                    'commercial_id',
+                                    'vendeur_id',
+                                    'ville_id',
+                                    'taux_tva_id',
+                                    'taux_precompte_id',
+                                    'mode_paiement_id',
+                                    'transporteur_id',
+                                    'fournisseur_id',
+                                    'caisse_id',
+                                    'caisse_destination_id',
+                                    'facture_id',
+                                    'facture_vente_direct_id',
+                                    'facture_normale_id',
+                                    'bordereau_id',
+                                    'proforma_id',
+                                    'bon_commande_id',
+                                    'confirme_par',
+                                    'valide_par',
+                                    'annule_par',
+                                    'assigned_by',
+                                    'parent_id',
+                                    'source_bordereau_id',
+                                    'source_proforma_id',
+                                    'source_bon_commande_id',
                                 ];
-                                
+
                                 // Créer un mapping colonne -> valeur
                                 const columnValueMap = {};
                                 columns.forEach((col, index) => {
@@ -1735,16 +1763,24 @@ export default {
                                         }
                                     }
                                 });
-                                
+
                                 // Pour chaque colonne de clé étrangère, déterminer la table référencée
                                 for (const fkCol of fkColumns) {
                                     if (columnValueMap[fkCol] !== undefined && typeof columnValueMap[fkCol] === 'number') {
                                         let referencedTable = null;
-                                        
+
                                         // Déterminer la table référencée selon la colonne
                                         if (fkCol === 'agence_id') referencedTable = 'agences';
                                         else if (fkCol === 'caissier_id') referencedTable = 'caissiers';
-                                        else if (fkCol === 'user_id' || fkCol === 'utilisateur_id' || fkCol === 'confirme_par' || fkCol === 'valide_par' || fkCol === 'annule_par' || fkCol === 'assigned_by') referencedTable = 'users';
+                                        else if (
+                                            fkCol === 'user_id' ||
+                                            fkCol === 'utilisateur_id' ||
+                                            fkCol === 'confirme_par' ||
+                                            fkCol === 'valide_par' ||
+                                            fkCol === 'annule_par' ||
+                                            fkCol === 'assigned_by'
+                                        )
+                                            referencedTable = 'users';
                                         else if (fkCol === 'role_id') referencedTable = 'roles';
                                         else if (fkCol === 'permission_id') referencedTable = 'permissions';
                                         else if (fkCol === 'client_id') referencedTable = 'clients';
@@ -1759,11 +1795,12 @@ export default {
                                         else if (fkCol === 'caisse_id' || fkCol === 'caisse_destination_id') referencedTable = 'caisses';
                                         else if (fkCol === 'facture_id' || fkCol === 'facture_normale_id') referencedTable = 'factures';
                                         else if (fkCol === 'facture_vente_direct_id') referencedTable = 'facture_vente_directs';
-                                        else if (fkCol === 'bordereau_id' || fkCol === 'source_bordereau_id') referencedTable = 'bordereaux_livraison';
+                                        else if (fkCol === 'bordereau_id' || fkCol === 'source_bordereau_id')
+                                            referencedTable = 'bordereaux_livraison';
                                         else if (fkCol === 'proforma_id' || fkCol === 'source_proforma_id') referencedTable = 'proformas';
                                         else if (fkCol === 'bon_commande_id' || fkCol === 'source_bon_commande_id') referencedTable = 'bons_commande';
                                         else if (fkCol === 'parent_id') referencedTable = 'roles';
-                                        
+
                                         if (referencedTable && columnValueMap[fkCol]) {
                                             if (!missingIds[referencedTable]) {
                                                 missingIds[referencedTable] = [];
@@ -1779,7 +1816,7 @@ export default {
                     }
                 }
             }
-            
+
             // Extraire les IDs manquants des warnings (catégories manquantes)
             if (this.importResults?.warnings) {
                 for (const warning of this.importResults.warnings) {
@@ -1798,7 +1835,7 @@ export default {
                                 oldId = codeMatch[1];
                             }
                         }
-                        
+
                         if (oldId) {
                             if (!missingIds['categorie_articles']) {
                                 missingIds['categorie_articles'] = [];
@@ -1812,7 +1849,7 @@ export default {
                     }
                 }
             }
-            
+
             return missingIds;
         },
         parseSqlValues(valuesStr) {
@@ -1821,10 +1858,10 @@ export default {
             let current = '';
             let inQuotes = false;
             let quoteChar = null;
-            
+
             for (let i = 0; i < valuesStr.length; i++) {
                 const char = valuesStr[i];
-                
+
                 if ((char === '"' || char === "'") && (i === 0 || valuesStr[i - 1] !== '\\')) {
                     if (!inQuotes) {
                         inQuotes = true;
@@ -1841,11 +1878,11 @@ export default {
                     current += char;
                 }
             }
-            
+
             if (current.trim()) {
                 values.push(current.trim());
             }
-            
+
             return values;
         },
         closeIdMappingModal() {
@@ -1860,14 +1897,14 @@ export default {
                 }
                 return;
             }
-            
+
             this.isReimporting = true;
-            
+
             try {
                 // Mémoriser si c'était une correction d'avertissements avant le réimport
                 const wasCorrectingWarnings = this.mappingModalType === 'warnings' || this.hasCategoryWarnings;
                 const previousWarningsCount = this.importResults?.warnings?.length ?? 0;
-                
+
                 // Créer le mapping au format attendu
                 const idMapping = {};
                 for (const group of Object.values(this.idMappingGroups)) {
@@ -1875,11 +1912,11 @@ export default {
                         idMapping[mapping.oldId] = mapping.newId;
                     }
                 }
-                
+
                 // Créer un fichier JSON avec le mapping
                 const mappingBlob = new Blob([JSON.stringify(idMapping)], { type: 'application/json' });
                 const mappingFile = new File([mappingBlob], 'id_mapping.json', { type: 'application/json' });
-                
+
                 // Réimporter avec le mapping
                 const formData = new FormData();
                 formData.append('file', this.selectedFile);
@@ -1887,23 +1924,22 @@ export default {
                 formData.append('mode', this.importMode);
                 formData.append('mapping', JSON.stringify(this.fieldMapping));
                 formData.append('id_mapping', mappingFile);
-                
+
                 const response = await axiosInstance.post('/api/import', formData, {
                     headers: {
                         'Content-Type': 'multipart/form-data',
                     },
                 });
-                
+
                 if (response?.status === 200 && response.data?.success) {
                     const data = response.data;
-                    
+
                     // Si c'était une correction d'avertissements, marquer comme corrigé
                     // car l'utilisateur a effectué le mapping et réimporté
                     if (wasCorrectingWarnings) {
                         this.warningsCorrected = true;
-                        console.log('Warnings marqués comme corrigés après réimport avec mapping');
                     }
-                    
+
                     this.importResults = {
                         total: data.total ?? 0,
                         imported: data.imported ?? 0,
@@ -1911,12 +1947,14 @@ export default {
                         errorDetails: data.errorDetails ?? [],
                         warnings: data.warnings ?? [],
                     };
-                    
+
                     this.closeIdMappingModal();
-                    
+
                     if (window.$toast) {
                         if (wasCorrectingWarnings && this.warningsCorrected) {
-                            window.$toast.success(`✅ Correction réussie ! ${this.importResults.imported} enregistrement(s) importé(s). Les catégories manquantes ont été mappées.`);
+                            window.$toast.success(
+                                `✅ Correction réussie ! ${this.importResults.imported} enregistrement(s) importé(s). Les catégories manquantes ont été mappées.`,
+                            );
                         } else if (this.importResults.errors === 0) {
                             window.$toast.success(`Import réussi: ${this.importResults.imported} enregistrements importés`);
                         } else {
@@ -1927,9 +1965,9 @@ export default {
                     throw new Error(response?.data?.message ?? "Échec de l'importation");
                 }
             } catch (error) {
-                console.error("Erreur lors du réimport:", error);
+                console.error('Erreur lors du réimport:', error);
                 const message = error?.response?.data?.message ?? error?.message ?? 'Erreur inconnue';
-                
+
                 if (window.$toast) {
                     window.$toast.error(`Erreur lors du réimport: ${message}`);
                 } else {

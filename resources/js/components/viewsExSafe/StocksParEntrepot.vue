@@ -288,10 +288,35 @@
                                 <div v-if="stock.entrepot?.ville" class="text-sm text-gray-500">{{ stock.entrepot.ville }}</div>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
-                                <div class="text-sm font-medium text-gray-900">
-                                    {{ Math.floor(stock.stock_actuel / 24) }} packs ({{ Math.floor(stock.stock_actuel) }} pièces)
+                                <div class="space-y-1">
+                                    <template v-if="stock.decomposition_stock?.niveaux?.length">
+                                        <div
+                                            v-for="(niveau, idx) in stock.decomposition_stock.niveaux"
+                                            :key="idx"
+                                            v-show="Number(niveau.quantite) > 0"
+                                            class="text-sm font-semibold text-gray-900"
+                                        >
+                                            {{ formatNumber(niveau.quantite) }}
+                                            {{ niveau.conditionnement }}
+                                        </div>
+                                    </template>
+                                    <div
+                                        v-else-if="Number(stock.decomposition_stock?.conditionnements ?? 0) > 0"
+                                        class="text-sm font-semibold text-gray-900"
+                                    >
+                                        {{ formatNumber(stock.decomposition_stock.conditionnements) }}
+                                        {{ stock.decomposition_stock.conditionnement }}
+                                    </div>
+                                    <div class="text-xs text-amber-700">
+                                        {{ formatNumber(stock.decomposition_stock?.pieces_restantes ?? stock.stock_actuel) }}
+                                        {{ libelleUnite(stock, stock.decomposition_stock?.pieces_restantes ?? stock.stock_actuel) }}
+                                        restante{{ Number(stock.decomposition_stock?.pieces_restantes ?? stock.stock_actuel) !== 1 ? 's' : '' }}
+                                    </div>
+                                    <div class="text-xs font-medium text-gray-500">
+                                        Total : {{ formatNumber(stock.decomposition_stock?.total_pieces ?? stock.stock_actuel) }}
+                                        {{ libelleUnite(stock, stock.decomposition_stock?.total_pieces ?? stock.stock_actuel) }}
+                                    </div>
                                 </div>
-                                <div v-if="stock.article?.unite" class="text-sm text-gray-500">{{ stock.article.unite }}</div>
                             </td>
                             <td class="px-6 py-4 text-sm whitespace-nowrap text-gray-900">
                                 <span v-if="stock.stock_min != null && stock.stock_min !== 0">{{ formatNumber(stock.stock_min) }}</span>
@@ -367,6 +392,7 @@
 </template>
 
 <script setup lang="ts">
+import { useDataRefresh } from '@/composables/useDataRefresh';
 import axiosInstance from '@/lib/axios';
 import { getDownloadUrl } from '@/utils/url';
 import { onMounted, reactive, ref } from 'vue';
@@ -410,16 +436,12 @@ const loadData = async () => {
     loading.value = true;
     try {
         // Debug: afficher les filtres envoyés
-        console.log('🔍 Filtres envoyés:', filters);
 
         const [stocksResponse, statsResponse, optionsResponse] = await Promise.all([
             axiosInstance.get('/api/stocks-par-entrepot', { params: filters }),
             axiosInstance.get('/api/stocks-par-entrepot/statistiques', { params: filters }),
             axiosInstance.get('/api/stocks-par-entrepot/filter-options'),
         ]);
-
-        console.log('📊 Réponse stocks:', stocksResponse.data.length, 'éléments');
-        console.log('📈 Statistiques:', statsResponse.data);
 
         stocks.value = stocksResponse.data;
         statistics.value = statsResponse.data;
@@ -432,7 +454,6 @@ const loadData = async () => {
 };
 
 const applyFilters = () => {
-    console.log('🔄 Application des filtres:', filters);
     loadData();
 };
 
@@ -486,7 +507,39 @@ const exportData = (format: string) => {
 
 const formatNumber = (value) => {
     if (value === null || value === undefined) return '0';
-    return parseFloat(value).toFixed(2);
+    const number = Number(value);
+    return Number.isInteger(number) ? number.toFixed(0) : number.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+};
+
+const libelleUnite = (stock, quantite) => {
+    const brut = String(stock?.decomposition_stock?.libelle_piece ?? '').trim();
+    const conditionnement = String(stock?.decomposition_stock?.conditionnement ?? '').trim();
+    const valeur = Number(quantite ?? 0);
+    const pluriel = Math.abs(valeur - 1) > 0.0001;
+
+    if (!brut) {
+        return pluriel ? 'pièces' : 'pièce';
+    }
+
+    const normalise = brut
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
+    const condNormalise = conditionnement
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
+
+    // Si l'unité de base est identique au conditionnement, on évite un affichage confus.
+    if (normalise && condNormalise && normalise === condNormalise) {
+        return pluriel ? 'unités' : 'unité';
+    }
+
+    if (['piece', 'pieces', 'unite', 'unites'].includes(normalise)) {
+        return pluriel ? 'pièces' : 'pièce';
+    }
+
+    return brut;
 };
 
 const getStatusBadgeClass = (status) => {
@@ -541,6 +594,10 @@ const onStockSaved = (updatedStock) => {
 };
 
 // Lifecycle
+useDataRefresh(['stock', 'entrees-stock', 'sorties-stock', 'inventaires', 'articles', 'categories-articles', 'agences'], async () => {
+    await loadData();
+});
+
 onMounted(() => {
     loadData();
 });

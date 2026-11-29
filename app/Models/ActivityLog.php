@@ -2,14 +2,18 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\ResolvesSyncRelationKeys;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Support\Facades\Schema;
 
 class ActivityLog extends Model
 {
-    use HasFactory;
+    use HasFactory, HasSyncUuid, ResolvesSyncRelationKeys, SyncsUuidForeignKeys;
 
     protected $table = 'activity_logs';
 
@@ -19,6 +23,7 @@ class ActivityLog extends Model
         'action',
         'model_type',
         'model_id',
+        'model_uuid',
         'resource',
         'description',
         'properties',
@@ -27,7 +32,8 @@ class ActivityLog extends Model
         'route',
         'method',
         'performed_at',
-    ];
+
+        'user_uuid', ];
 
     protected $casts = [
         'properties' => 'array',
@@ -42,7 +48,7 @@ class ActivityLog extends Model
         parent::boot();
 
         static::creating(function ($log) {
-            if (!$log->code) {
+            if (! $log->code) {
                 $log->code = static::generateCode($log);
             }
         });
@@ -57,19 +63,19 @@ class ActivityLog extends Model
     {
         // Récupérer l'ID (en attente ou déjà défini)
         $id = $log->id ?? static::max('id') + 1;
-        
+
         // Récupérer le USER_ID (0 si null)
         $userId = $log->user_id ?? 0;
-        
+
         // Récupérer la date complète au format AAMMJJHHMMSS
         $dateTime = $log->performed_at ?? now();
         $datePart = $dateTime->format('ymdHis'); // AA MM JJ HH MM SS
-        
+
         // Formater chaque partie sur 2 caractères
-        $idPart = str_pad(substr((string)$id, -2), 2, '0', STR_PAD_LEFT);
-        $userIdPart = str_pad(substr((string)$userId, -2), 2, '0', STR_PAD_LEFT);
-        
-        return $idPart . $userIdPart . $datePart;
+        $idPart = str_pad(substr((string) $id, -2), 2, '0', STR_PAD_LEFT);
+        $userIdPart = str_pad(substr((string) $userId, -2), 2, '0', STR_PAD_LEFT);
+
+        return $idPart.$userIdPart.$datePart;
     }
 
     /**
@@ -79,6 +85,7 @@ class ActivityLog extends Model
     {
         $this->code = static::generateCode($this);
         $this->saveQuietly(); // Sauvegarder sans déclencher les événements
+
         return $this->code;
     }
 
@@ -95,7 +102,38 @@ class ActivityLog extends Model
      */
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->syncBelongsTo(User::class, 'user_uuid', 'user_id');
+    }
+
+    public static function userFilterColumn(): string
+    {
+        return Schema::hasColumn('activity_logs', 'user_uuid') ? 'user_uuid' : 'user_id';
+    }
+
+    public static function filterValueForUser(mixed $user): mixed
+    {
+        $column = self::userFilterColumn();
+
+        if ($column === 'user_uuid') {
+            return \App\Services\UuidForeignKeyResolver::uuidForId('users', $user);
+        }
+
+        if (\App\Services\UuidForeignKeyResolver::isUuid($user)) {
+            return \App\Services\UuidForeignKeyResolver::idForUuid('users', $user);
+        }
+
+        return $user;
+    }
+
+    /**
+     * @param  mixed  $query
+     */
+    public static function applyUserFilter($query, mixed $user): void
+    {
+        $value = self::filterValueForUser($user);
+        if ($value !== null && $value !== '') {
+            $query->where(self::userFilterColumn(), $value);
+        }
     }
 
     /**
@@ -103,7 +141,38 @@ class ActivityLog extends Model
      */
     public function model(): MorphTo
     {
-        return $this->morphTo('model');
+        $columns = self::modelColumns();
+
+        return $this->morphTo('model', 'model_type', $columns['key'], $columns['owner_key']);
+    }
+
+    /**
+     * @return array{key: string, owner_key: string}
+     */
+    public static function modelColumns(): array
+    {
+        if (Schema::hasColumn('activity_logs', 'model_uuid')) {
+            return ['key' => 'model_uuid', 'owner_key' => 'uuid'];
+        }
+
+        return ['key' => 'model_id', 'owner_key' => 'id'];
+    }
+
+    public static function applyModelFilter($query, string $modelType, mixed $identifier): void
+    {
+        $columns = self::modelColumns();
+        $value = $identifier;
+
+        if ($columns['key'] === 'model_uuid' && ! \App\Services\UuidForeignKeyResolver::isUuid($identifier)) {
+            $table = \App\Services\UuidForeignKeyResolver::tableForModelType($modelType);
+            $value = $table
+                ? \App\Services\UuidForeignKeyResolver::uuidForId($table, $identifier)
+                : $identifier;
+        }
+
+        if ($value !== null && $value !== '') {
+            $query->where('model_type', $modelType)->where($columns['key'], $value);
+        }
     }
 
     /**
@@ -111,7 +180,9 @@ class ActivityLog extends Model
      */
     public function scopeForUser($query, $userId)
     {
-        return $query->where('user_id', $userId);
+        self::applyUserFilter($query, $userId);
+
+        return $query;
     }
 
     /**
@@ -135,11 +206,7 @@ class ActivityLog extends Model
      */
     public function scopeByModel($query, string $modelType, $modelId = null)
     {
-        $query = $query->where('model_type', $modelType);
-
-        if ($modelId) {
-            $query->where('model_id', $modelId);
-        }
+        self::applyModelFilter($query, $modelType, $modelId);
 
         return $query;
     }
@@ -177,7 +244,7 @@ class ActivityLog extends Model
      */
     public function getFormattedPropertiesAttribute(): array
     {
-        if (!$this->properties) {
+        if (! $this->properties) {
             return [];
         }
 
@@ -205,28 +272,17 @@ class ActivityLog extends Model
         string $action,
         ?User $user = null,
         $model = null,
-        string $description = null,
+        ?string $description = null,
         array $properties = [],
-        string $ipAddress = null,
-        string $userAgent = null,
-        string $route = null,
-        string $method = null
+        ?string $ipAddress = null,
+        ?string $userAgent = null,
+        ?string $route = null,
+        ?string $method = null
     ): self {
-        $resource = null;
-        $modelType = null;
-        $modelId = null;
+        $resource = $model ? strtolower(class_basename($model)) : null;
 
-        if ($model) {
-            $modelType = get_class($model);
-            $modelId = $model->id;
-            $resource = strtolower(class_basename($model));
-        }
-
-        return static::create([
-            'user_id' => $user?->id,
+        return static::create(array_merge(self::userAttributesForLog($user), self::modelAttributesForLog($model), [
             'action' => $action,
-            'model_type' => $modelType,
-            'model_id' => $modelId,
             'resource' => $resource,
             'description' => $description ?? static::generateDescription($action, $resource, $user),
             'properties' => $properties,
@@ -235,7 +291,39 @@ class ActivityLog extends Model
             'route' => $route ?? request()?->route()?->getName(),
             'method' => $method ?? request()?->method(),
             'performed_at' => now(),
-        ]);
+        ]));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function userAttributesForLog(?User $user): array
+    {
+        if (self::userFilterColumn() === 'user_uuid') {
+            return ['user_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', $user?->id)];
+        }
+
+        return ['user_id' => $user?->id];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function modelAttributesForLog(mixed $model): array
+    {
+        if (! $model) {
+            $columns = self::modelColumns();
+
+            return ['model_type' => null, $columns['key'] => null];
+        }
+
+        $type = get_class($model);
+
+        if (Schema::hasColumn('activity_logs', 'model_uuid')) {
+            return ['model_type' => $type, 'model_uuid' => $model->uuid];
+        }
+
+        return ['model_type' => $type, 'model_id' => $model->id];
     }
 
     /**
@@ -313,5 +401,12 @@ class ActivityLog extends Model
             default:
                 return "📋 {$userName} a {$actionText} {$resourceName}";
         }
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'user_id' => ['uuid' => 'user_uuid', 'table' => 'users'],
+        ];
     }
 }

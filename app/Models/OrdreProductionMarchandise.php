@@ -2,6 +2,9 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\SyncsUuidForeignKeys;
+use App\Services\UuidForeignKeyResolver;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -10,7 +13,7 @@ use Illuminate\Support\Facades\Log;
 
 class OrdreProductionMarchandise extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory, HasSyncUuid, SoftDeletes, SyncsUuidForeignKeys;
 
     protected $table = 'ordre_production_marchandises';
 
@@ -36,7 +39,12 @@ class OrdreProductionMarchandise extends Model
         'observations',
         'responsable_id',
         'created_by',
-        'updated_by'
+        'updated_by',
+
+        'marchandise_uuid',
+        'responsable_uuid',
+        'created_by_uuid',
+        'updated_by_uuid',
     ];
 
     protected $casts = [
@@ -54,44 +62,42 @@ class OrdreProductionMarchandise extends Model
         'qualite_prevue' => 'decimal:2',
         'qualite_reelle' => 'decimal:2',
         'statut' => 'string',
-        'priorite' => 'string'
+        'priorite' => 'string',
     ];
 
-    // Relations
     public function marchandise()
     {
-        return $this->belongsTo(Marchandise::class);
+        return $this->belongsTo(Marchandise::class, 'marchandise_uuid', 'uuid');
     }
 
     public function lignes()
     {
-        return $this->hasMany(LigneOrdreProductionMarchandise::class);
+        return $this->hasMany(LigneOrdreProductionMarchandise::class, 'ordre_production_marchandise_uuid', 'uuid');
     }
 
     public function responsable()
     {
-        return $this->belongsTo(User::class, 'responsable_id');
+        return $this->belongsTo(User::class, 'responsable_uuid', 'uuid');
     }
 
     public function createdBy()
     {
-        return $this->belongsTo(User::class, 'created_by');
+        return $this->belongsTo(User::class, 'created_by_uuid', 'uuid');
     }
 
     public function updatedBy()
     {
-        return $this->belongsTo(User::class, 'updated_by');
+        return $this->belongsTo(User::class, 'updated_by_uuid', 'uuid');
     }
 
     public function productions()
     {
-        return $this->hasMany(MarchandiseProduite::class);
+        return $this->hasMany(MarchandiseProduite::class, 'ordre_production_uuid', 'uuid');
     }
 
-    // Scopes
     public function scopeActifs($query)
     {
-        return $query->whereIn('statut', ['en_cours', 'planifie']);
+        return $query->whereIn('statut', ['en_cours', 'planifie', 'en_attente']);
     }
 
     public function scopeTermines($query)
@@ -109,46 +115,50 @@ class OrdreProductionMarchandise extends Model
         return $query->where('priorite', $priorite);
     }
 
-    public function scopeParResponsable($query, $responsableId)
+    public function scopeParResponsable($query, $responsable)
     {
-        return $query->where('responsable_id', $responsableId);
+        return $query->where('responsable_uuid', UuidForeignKeyResolver::uuidForId('users', $responsable));
     }
 
-    public function scopeParMarchandise($query, $marchandiseId)
+    public function scopeParMarchandise($query, $marchandise)
     {
-        return $query->where('marchandise_id', $marchandiseId);
+        return $query->where('marchandise_uuid', UuidForeignKeyResolver::uuidForId('marchandises', $marchandise));
     }
 
     public function scopeParDate($query, $dateDebut, $dateFin = null)
     {
         if ($dateFin) {
-            return $query->whereBetween('date_debut_prevue', [$dateDebut, $dateFin]);
+            return $query->whereBetween('date_debut', [$dateDebut, $dateFin]);
         }
-        return $query->whereDate('date_debut_prevue', $dateDebut);
+
+        return $query->whereDate('date_debut', $dateDebut);
     }
 
-    // Accesseurs
     public function getStatutLabelAttribute()
     {
         $statuts = [
+            'en_attente' => 'En attente',
             'planifie' => 'Planifié',
             'en_cours' => 'En cours',
             'termine' => 'Terminé',
             'annule' => 'Annulé',
-            'en_pause' => 'En pause'
+            'en_pause' => 'En pause',
         ];
+
         return $statuts[$this->statut] ?? $this->statut;
     }
 
     public function getStatutClassAttribute()
     {
         $classes = [
+            'en_attente' => 'bg-yellow-100 text-yellow-800',
             'planifie' => 'bg-blue-100 text-blue-800',
             'en_cours' => 'bg-yellow-100 text-yellow-800',
             'termine' => 'bg-green-100 text-green-800',
             'annule' => 'bg-red-100 text-red-800',
-            'en_pause' => 'bg-orange-100 text-orange-800'
+            'en_pause' => 'bg-orange-100 text-orange-800',
         ];
+
         return $classes[$this->statut] ?? 'bg-gray-100 text-gray-800';
     }
 
@@ -158,8 +168,9 @@ class OrdreProductionMarchandise extends Model
             'basse' => 'Basse',
             'normale' => 'Normale',
             'haute' => 'Haute',
-            'urgente' => 'Urgente'
+            'urgente' => 'Urgente',
         ];
+
         return $priorites[$this->priorite] ?? $this->priorite;
     }
 
@@ -169,14 +180,18 @@ class OrdreProductionMarchandise extends Model
             'basse' => 'bg-green-100 text-green-800',
             'normale' => 'bg-blue-100 text-blue-800',
             'haute' => 'bg-orange-100 text-orange-800',
-            'urgente' => 'bg-red-100 text-red-800'
+            'urgente' => 'bg-red-100 text-red-800',
         ];
+
         return $classes[$this->priorite] ?? 'bg-gray-100 text-gray-800';
     }
 
     public function getProgressionAttribute()
     {
-        if ($this->quantite_a_produire <= 0) return 0;
+        if ($this->quantite_a_produire <= 0) {
+            return 0;
+        }
+
         return min(100, ($this->quantite_produite / $this->quantite_a_produire) * 100);
     }
 
@@ -197,156 +212,154 @@ class OrdreProductionMarchandise extends Model
 
     public function getRendementAttribute()
     {
-        if ($this->quantite_a_produire <= 0) return 0;
+        if ($this->quantite_a_produire <= 0) {
+            return 0;
+        }
+
         return ($this->quantite_produite / $this->quantite_a_produire) * 100;
     }
 
-    // Méthodes
-    public static function genererNumero()
+    public static function genererNumero(): string
     {
         $prefix = 'OPM';
         $annee = date('Y');
         $mois = date('m');
 
-        $dernierNumero = self::where('numero', 'like', $prefix . $annee . $mois . '%')
+        $dernierNumero = self::where('numero', 'like', $prefix.$annee.$mois.'%')
             ->orderBy('numero', 'desc')
             ->value('numero');
 
-        if ($dernierNumero) {
-            $sequence = intval(substr($dernierNumero, -4)) + 1;
-        } else {
-            $sequence = 1;
-        }
+        $sequence = $dernierNumero ? intval(substr($dernierNumero, -4)) + 1 : 1;
 
-        return $prefix . $annee . $mois . str_pad($sequence, 4, '0', STR_PAD_LEFT);
+        return $prefix.$annee.$mois.str_pad((string) $sequence, 4, '0', STR_PAD_LEFT);
     }
 
-    public function terminer($donneesProduction = [])
+    /**
+     * @param  array<string, mixed>  $donneesProduction
+     */
+    public function terminer(array $donneesProduction = []): MarchandiseProduite
     {
         DB::beginTransaction();
 
         try {
-            // Mettre à jour l'ordre avec les données de production réelles
-            $this->update([
+            $quantiteProduite = $donneesProduction['quantite_produite'] ?? $this->quantite_produite;
+            $coutReel = $donneesProduction['cout_reel'] ?? $this->cout_reel;
+            $coutTotal = $donneesProduction['cout_total'] ?? $this->cout_total;
+
+            $this->update(UuidForeignKeyResolver::pivotAttributes($this->getTable(), [
                 'statut' => 'termine',
-                'quantite_produite' => $donneesProduction['quantite_produite'] ?? $this->quantite_produite,
+                'quantite_produite' => $quantiteProduite,
                 'date_fin_reelle' => now(),
-                'cout_reel' => $donneesProduction['cout_reel'] ?? $this->cout_reel,
-                'cout_total' => $donneesProduction['cout_total'] ?? $this->cout_total,
+                'cout_reel' => $coutReel,
+                'cout_total' => $coutTotal,
                 'temps_reel_heures' => $donneesProduction['temps_reel_heures'] ?? $this->temps_reel_heures,
                 'qualite_reelle' => $donneesProduction['qualite_reelle'] ?? $this->qualite_reelle,
-                'notes' => $donneesProduction['notes'] ?? $this->notes
-            ]);
+                'observations' => $donneesProduction['observations'] ?? $this->observations,
+            ]));
 
-            // Créer un enregistrement de marchandise produite
-            $marchandiseProduite = MarchandiseProduite::create([
+            $marchandiseProduite = MarchandiseProduite::create(UuidForeignKeyResolver::pivotAttributes('marchandises_produites', [
                 'numero' => MarchandiseProduite::genererNumero(),
-                'ordre_production_id' => $this->id,
-                'marchandise_id' => $this->marchandise_id,
+                'ordre_production_uuid' => UuidForeignKeyResolver::routeIdentifier($this),
+                'marchandise_uuid' => $this->marchandise_uuid,
                 'quantite_prevue' => $this->quantite_a_produire,
-                'quantite_produite' => $donneesProduction['quantite_produite'] ?? $this->quantite_produite,
+                'quantite_produite' => $quantiteProduite,
                 'cout_prevue' => $this->cout_prevue,
-                'cout_reel' => $donneesProduction['cout_reel'] ?? $this->cout_reel,
-                'cout_total' => $donneesProduction['cout_total'] ?? $this->cout_total,
+                'cout_reel' => $coutReel,
+                'cout_total' => $coutTotal,
                 'temps_prevue_heures' => $this->temps_prevue_heures,
                 'temps_reel_heures' => $donneesProduction['temps_reel_heures'] ?? $this->temps_reel_heures,
                 'qualite_prevue' => $this->qualite_prevue,
                 'qualite_reelle' => $donneesProduction['qualite_reelle'] ?? $this->qualite_reelle,
                 'date_production' => now(),
-                'operateur_id' => $donneesProduction['operateur_id'] ?? null,
-                'notes' => $donneesProduction['notes'] ?? null
-            ]);
+                'operateur_uuid' => $donneesProduction['operateur_uuid'] ?? null,
+                'notes' => $donneesProduction['observations'] ?? null,
+            ]));
 
-            // Mettre à jour le stock de la marchandise produite
             $marchandise = $this->marchandise;
-            $ancienStock = $marchandise->stock_actuel ?? 0;
-            $quantiteProduite = $donneesProduction['quantite_produite'] ?? $this->quantite_produite;
-            $nouveauStock = $ancienStock + $quantiteProduite;
+            if ($marchandise) {
+                $ancienStock = $marchandise->stock_actuel ?? 0;
+                $nouveauStock = $ancienStock + $quantiteProduite;
+                $marchandise->stock_actuel = $nouveauStock;
+                $marchandise->valeur_stock = $nouveauStock * ($marchandise->prix_achat_moyen ?? 0);
+                $marchandise->save();
 
-            $marchandise->stock_actuel = $nouveauStock;
-            // Mettre à jour la valeur du stock
-            $marchandise->valeur_stock = $nouveauStock * ($marchandise->prix_achat_moyen ?? 0);
-            $marchandise->save();
+                Log::info('Mise à jour stock marchandise après production', [
+                    'marchandise_id' => $marchandise->getKey(),
+                    'ancien_stock' => $ancienStock,
+                    'quantite_produite' => $quantiteProduite,
+                    'nouveau_stock' => $nouveauStock,
+                ]);
+            }
 
-            // Log pour debug
-            Log::info('Mise à jour stock marchandise après production', [
-                'marchandise_id' => $marchandise->id,
-                'marchandise_nom' => $marchandise->libelle,
-                'ancien_stock' => $ancienStock,
-                'quantite_produite' => $quantiteProduite,
-                'nouveau_stock' => $nouveauStock,
-                'ordre_production_id' => $this->id
-            ]);
-
-            // Mettre à jour le stock des composants consommés
             foreach ($this->lignes as $ligne) {
-                $quantiteConsommee = $donneesProduction['composants_consommes'][$ligne->id] ?? $ligne->quantite_requise;
+                $quantiteConsommee = $donneesProduction['composants_consommes'][$ligne->getKey()]
+                    ?? $donneesProduction['composants_consommes'][$ligne->composant_id]
+                    ?? $ligne->quantite_requise;
 
-                // Pour l'instant, on suppose que tous les composants sont des matières premières
-                $composant = MatierePremiere::find($ligne->composant_id);
+                $composant = $ligne->composant_type === 'marchandise'
+                    ? Marchandise::find($ligne->composant_id)
+                    : MatierePremiere::find($ligne->composant_id);
 
                 if ($composant) {
                     $ancienStockComposant = $composant->stock_actuel ?? 0;
                     $nouveauStockComposant = max(0, $ancienStockComposant - $quantiteConsommee);
-
                     $composant->stock_actuel = $nouveauStockComposant;
                     $composant->valeur_stock = $nouveauStockComposant * ($composant->prix_achat_moyen ?? 0);
                     $composant->save();
-
-                    // Log pour debug
-                    Log::info('Mise à jour stock composant consommé', [
-                        'composant_id' => $composant->id,
-                        'composant_nom' => $composant->nom ?? $composant->libelle,
-                        'ancien_stock' => $ancienStockComposant,
-                        'quantite_consommee' => $quantiteConsommee,
-                        'nouveau_stock' => $nouveauStockComposant,
-                        'ordre_production_id' => $this->id
-                    ]);
                 }
 
-                // Mettre à jour la ligne avec les quantités réelles
-                $ligne->update([
+                $ligne->update(UuidForeignKeyResolver::pivotAttributes($ligne->getTable(), [
                     'quantite_consommee' => $quantiteConsommee,
-                    'cout_reel' => $donneesProduction['composants_couts'][$ligne->id] ?? $ligne->cout_prevue
-                ]);
+                    'cout_reel' => $donneesProduction['composants_couts'][$ligne->getKey()]
+                        ?? $donneesProduction['composants_couts'][$ligne->composant_id]
+                        ?? $ligne->cout_prevue,
+                ]));
             }
 
-            // Générer les écritures comptables
-            $controller = new \App\Http\Controllers\EcritureComptableProductionController();
-            $resultat = $controller->genererEcrituresProduction($marchandiseProduite->id, 'marchandise');
-
-            Log::info('Écritures comptables générées pour la production marchandise', [
-                'marchandise_produite_id' => $marchandiseProduite->id,
-                'resultat' => $resultat
-            ]);
+            $controller = new \App\Http\Controllers\EcritureComptableProductionController;
+            $controller->genererEcrituresProduction(
+                UuidForeignKeyResolver::routeIdentifier($marchandiseProduite),
+                'marchandise'
+            );
 
             DB::commit();
 
             Log::info('Ordre de production marchandise terminé', [
-                'ordre_id' => $this->id,
-                'marchandise_produite_id' => $marchandiseProduite->id
+                'ordre_id' => $this->getKey(),
+                'marchandise_produite_id' => $marchandiseProduite->getKey(),
             ]);
 
             return $marchandiseProduite;
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Erreur lors de la finalisation de l\'ordre de production marchandise', [
-                'ordre_id' => $this->id,
-                'erreur' => $e->getMessage()
+                'ordre_id' => $this->getKey(),
+                'erreur' => $e->getMessage(),
             ]);
+
             throw $e;
         }
     }
 
-    public function annuler()
+    public function annuler(): void
     {
         $this->update(['statut' => 'annule']);
-        Log::info('Ordre de production marchandise annulé', ['ordre_id' => $this->id]);
+        Log::info('Ordre de production marchandise annulé', ['ordre_id' => $this->getKey()]);
     }
 
-    public function reprendre()
+    public function reprendre(): void
     {
         $this->update(['statut' => 'en_cours']);
-        Log::info('Ordre de production marchandise repris', ['ordre_id' => $this->id]);
+        Log::info('Ordre de production marchandise repris', ['ordre_id' => $this->getKey()]);
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'marchandise_id' => ['uuid' => 'marchandise_uuid', 'table' => 'marchandises'],
+            'responsable_id' => ['uuid' => 'responsable_uuid', 'table' => 'users'],
+            'created_by' => ['uuid' => 'created_by_uuid', 'table' => 'users'],
+            'updated_by' => ['uuid' => 'updated_by_uuid', 'table' => 'users'],
+        ];
     }
 }

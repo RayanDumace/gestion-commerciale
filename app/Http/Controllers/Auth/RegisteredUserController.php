@@ -46,26 +46,26 @@ class RegisteredUserController extends Controller
             'password' => Hash::make($request->password),
             // Le premier utilisateur n'a pas d'authenticatable_type (root user)
             'authenticatable_type' => $isFirstUser ? null : null,
-            'authenticatable_id' => $isFirstUser ? null : null,
+            'authenticatable_uuid' => $isFirstUser ? null : null,
         ]);
 
         // Si c'est le premier utilisateur, assigner automatiquement le rôle super_admin
         if ($isFirstUser) {
             $superAdminRole = Role::where('name', 'super_admin')->first();
-            
+
             // Si le rôle n'existe pas encore, le créer
-            if (!$superAdminRole) {
+            if (! $superAdminRole) {
                 $superAdminRole = Role::create([
                     'name' => 'super_admin',
                     'display_name' => 'Super Administrateur',
                     'description' => 'Accès total à l\'application, gestion des rôles et permissions',
-                    'parent_id' => null,
+                    'parent_id' => null, 'parent_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('roles', null),
                     'level' => 0,
                     'is_system' => true,
                     'is_active' => true,
                 ]);
             }
-            
+
             // Assigner le rôle au premier utilisateur
             $user->assignRole($superAdminRole);
         }

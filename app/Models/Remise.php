@@ -2,13 +2,18 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\ResolvesSyncPivotKeys;
+use App\Models\Concerns\SyncsUuidForeignKeys;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Illuminate\Database\Eloquent\Builder;
 
 class Remise extends Model
 {
+    use HasSyncUuid, ResolvesSyncPivotKeys, SyncsUuidForeignKeys;
+
     protected $fillable = [
         'code',
         'libelle',
@@ -28,6 +33,8 @@ class Remise extends Model
         'notes',
         'created_by',
         'updated_by',
+        'created_by_uuid',
+        'updated_by_uuid',
     ];
 
     protected $casts = [
@@ -43,21 +50,33 @@ class Remise extends Model
     // Relations
     public function createdBy(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'created_by');
+        return $this->belongsTo(User::class, 'created_by_uuid', 'uuid');
     }
 
     public function updatedBy(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'updated_by');
+        return $this->belongsTo(User::class, 'updated_by_uuid', 'uuid');
     }
 
     public function motifs(): BelongsToMany
     {
-        return $this->belongsToMany(MotifRemise::class, 'remise_motif', 'remise_id', 'motif_remise_id')
-            ->withTimestamps();
+        return $this->syncBelongsToMany(
+            MotifRemise::class,
+            'remise_motif',
+            'remise_uuid',
+            'motif_remise_uuid'
+        )->withTimestamps();
     }
 
     // Scopes
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'created_by' => ['uuid' => 'created_by_uuid', 'table' => 'users'],
+            'updated_by' => ['uuid' => 'updated_by_uuid', 'table' => 'users'],
+        ];
+    }
+
     public function scopeActifs(Builder $query): Builder
     {
         return $query->where('actif', true);
@@ -131,7 +150,7 @@ class Remise extends Model
 
     public function getStatutAttribute(): string
     {
-        if (!$this->actif) {
+        if (! $this->actif) {
             return 'Inactif';
         }
 
@@ -160,7 +179,7 @@ class Remise extends Model
     // Méthodes métier
     public function estValide(): bool
     {
-        if (!$this->actif) {
+        if (! $this->actif) {
             return false;
         }
 
@@ -177,7 +196,7 @@ class Remise extends Model
 
     public function calculerRemise(float $montantHT, int $quantite = 1): float
     {
-        if (!$this->estValide()) {
+        if (! $this->estValide()) {
             return 0;
         }
 
@@ -211,9 +230,9 @@ class Remise extends Model
     public function getMontantRemiseFormateAttribute(): string
     {
         return match ($this->type_remise) {
-            'pourcentage' => $this->taux_remise . '%',
-            'montant_fixe' => number_format($this->taux_remise, 2) . ' FCFA',
-            'quantite' => $this->taux_remise . ' FCFA/unité',
+            'pourcentage' => $this->taux_remise.'%',
+            'montant_fixe' => number_format($this->taux_remise, 2).' FCFA',
+            'quantite' => $this->taux_remise.' FCFA/unité',
             default => $this->taux_remise
         };
     }
@@ -226,7 +245,7 @@ class Remise extends Model
     public function getMotifsAffichageAttribute(): string
     {
         return $this->motifs->map(function ($motif) {
-            return $motif->icone . ' ' . $motif->libelle;
+            return $motif->icone.' '.$motif->libelle;
         })->implode(', ');
     }
 }

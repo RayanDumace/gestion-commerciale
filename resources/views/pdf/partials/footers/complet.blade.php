@@ -17,9 +17,9 @@
             </td>
             <td style="width: 50%; vertical-align: top; text-align: right; padding-left: 15px;">
                 <div style="color: #64748b; line-height: 1.4;">
-                    <div style="margin-bottom: 3px;">© {{ date('Y') }} <strong>ExcelTax Safe X-I</strong></div>
-                    <div>Développé par <a href="https://bizgroupsarl.com" style="color: #3b82f6; text-decoration: none;">bizgroupsarl.com</a></div>
-                    <div>Support: <a href="mailto:direction@bizgroupsarl.com" style="color: #3b82f6; text-decoration: none;">direction@bizgroupsarl.com</a></div>
+                    <div style="margin-bottom: 3px;">© {{ date('Y') }} <strong>Exceltax&nbsp; X-I</strong><br>Support : direction@bizgroupsarl.com</div>
+
+
                 </div>
             </td>
         </tr>

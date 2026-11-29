@@ -2,12 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class ParametreComptableMP extends Model
 {
-    use HasFactory;
+    use HasFactory, HasSyncUuid;
 
     protected $table = 'parametres_comptables_mp';
 
@@ -48,12 +49,12 @@ class ParametreComptableMP extends Model
 
         // Audit
         'created_by',
-        'updated_by'
+        'updated_by',
     ];
 
     protected $casts = [
         'seuil_alerte_jours' => 'integer',
-        'taux_tva_defaut' => 'decimal:2'
+        'taux_tva_defaut' => 'decimal:2',
     ];
 
     // Relations
@@ -70,7 +71,7 @@ class ParametreComptableMP extends Model
     // Méthodes utilitaires
     public static function getParametres()
     {
-        return static::first() ?? new static();
+        return static::first() ?? new static;
     }
 
     public function getCompteAchatsMP()
@@ -149,7 +150,7 @@ class ParametreComptableMP extends Model
             'methode_valorisation' => 'nullable|in:fifo,lifo,cmup,standard',
             'seuil_alerte_jours' => 'nullable|integer|min:1|max:365',
             'taux_tva_defaut' => 'nullable|numeric|min:0|max:100',
-            'devise_principale' => 'nullable|string|max:3'
+            'devise_principale' => 'nullable|string|max:3',
         ];
     }
 
@@ -158,7 +159,7 @@ class ParametreComptableMP extends Model
     {
         return [
             'production_cours' => $this->production_cours,
-            'produits_finis' => $this->produits_finis
+            'produits_finis' => $this->produits_finis,
         ];
     }
 
@@ -182,7 +183,7 @@ class ParametreComptableMP extends Model
             'vente_articles_finis' => $this->vente_articles_finis,
             'stock_mp_produites' => $this->stock_mp_produites,
             'cout_mp_produites' => $this->cout_mp_produites,
-            'vente_mp_produites' => $this->vente_mp_produites
+            'vente_mp_produites' => $this->vente_mp_produites,
         ];
     }
 
@@ -215,7 +216,7 @@ class ParametreComptableMP extends Model
             'compte' => $this->getCompteAchatsMP(),
             'debit' => $montant,
             'credit' => 0,
-            'libelle' => 'Achat matières premières'
+            'libelle' => 'Achat matières premières',
         ];
 
         // Débit TVA si applicable
@@ -224,7 +225,7 @@ class ParametreComptableMP extends Model
                 'compte' => $this->getCompteTvaDeductible(),
                 'debit' => $tva,
                 'credit' => 0,
-                'libelle' => 'TVA déductible MP'
+                'libelle' => 'TVA déductible MP',
             ];
         }
 
@@ -233,7 +234,7 @@ class ParametreComptableMP extends Model
             'compte' => $this->getCompteFournisseurs(),
             'debit' => 0,
             'credit' => $montant + $tva,
-            'libelle' => 'Fournisseur MP'
+            'libelle' => 'Fournisseur MP',
         ];
 
         return $ecritures;
@@ -246,14 +247,14 @@ class ParametreComptableMP extends Model
                 'compte' => $this->getCompteConsommationMP(),
                 'debit' => $montant,
                 'credit' => 0,
-                'libelle' => 'Consommation MP production'
+                'libelle' => 'Consommation MP production',
             ],
             [
                 'compte' => $this->getCompteStockMP(),
                 'debit' => 0,
                 'credit' => $montant,
-                'libelle' => 'Sortie stock MP'
-            ]
+                'libelle' => 'Sortie stock MP',
+            ],
         ];
     }
 
@@ -264,14 +265,14 @@ class ParametreComptableMP extends Model
                 'compte' => $this->getCompteStockMP(),
                 'debit' => $montant,
                 'credit' => 0,
-                'libelle' => 'Entrée stock MP'
+                'libelle' => 'Entrée stock MP',
             ],
             [
                 'compte' => $this->getCompteAchatsMP(),
                 'debit' => 0,
                 'credit' => $montant,
-                'libelle' => 'Achat MP'
-            ]
+                'libelle' => 'Achat MP',
+            ],
         ];
     }
 }

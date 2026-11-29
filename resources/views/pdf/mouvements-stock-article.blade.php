@@ -12,6 +12,13 @@
         .text-center { text-align: center; }
         @page { margin: 10mm 25mm 20mm 25mm; }
     </style>
+    <style>
+        table.table th, table.table td,
+        table.items-table th, table.items-table td {
+            text-align: center !important;
+            vertical-align: middle !important;
+        }
+    </style>
 </head>
 <body>
 @php
@@ -33,7 +40,7 @@
     @if(isset($article))
     <div class="article-header">
         <h3>{{ $article->nom }}</h3>
-        <p style="font-size: 8px;"><strong>Code:</strong> {{ $article->code }} | <strong>Stock:</strong> {{ number_format($article->stock_actuel ?? 0, 2, ',', ' ') }} {{ $article->unite ?? 'pce' }}</p>
+        <p style="font-size: 8px;"><strong>Code:</strong> {{ $article->code }} | <strong>Stock:</strong> {{ \App\Support\NumberDisplay::format($article->stock_actuel ?? 0, 2, ',', ' ') }} {{ $article->unite ?? 'pce' }}</p>
     </div>
     @endif
     
@@ -55,8 +62,8 @@
                 <tr style="{{ $mvt->type === 'entree' ? 'background-color: #d1fae5;' : 'background-color: #fee2e2;' }}">
                     <td style="padding: 5px; border: 1px solid #000; font-size: 7px;">{{ $mvt->date_mouvement ? $mvt->date_mouvement->format('d/m/Y') : 'N/A' }}</td>
                     <td style="padding: 5px; border: 1px solid #000; font-size: 7px; font-weight: bold;">{{ $mvt->type === 'entree' ? '▲ E' : '▼ S' }}</td>
-                    <td style="padding: 5px; border: 1px solid #000; font-size: 7px; text-align: right; font-weight: bold;">{{ number_format($mvt->quantite, 2, ',', ' ') }}</td>
-                    <td style="padding: 5px; border: 1px solid #000; font-size: 7px; text-align: right;">{{ number_format($mvt->stock_apres ?? 0, 2, ',', ' ') }}</td>
+                    <td style="padding: 5px; border: 1px solid #000; font-size: 7px; text-align: right; font-weight: bold;">{{ \App\Support\DocumentUnitFormatter::formaterNombre((float) ($mvt->quantite)) }}</td>
+                    <td style="padding: 5px; border: 1px solid #000; font-size: 7px; text-align: right;">{{ \App\Support\NumberDisplay::format($mvt->stock_apres ?? 0, 2, ',', ' ') }}</td>
                     <td style="padding: 5px; border: 1px solid #000; font-size: 7px;">{{ $mvt->entrepot->nom ?? 'N/A' }}</td>
                     <td style="padding: 5px; border: 1px solid #000; font-size: 6px;">{{ $mvt->reference ?? '-' }}</td>
                     <td style="padding: 5px; border: 1px solid #000; font-size: 6px;">{{ $mvt->user->name ?? '-' }}</td>

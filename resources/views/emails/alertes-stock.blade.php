@@ -116,7 +116,7 @@
                         <strong>{{ $stock->article->nom }}</strong> ({{ $stock->article->code }})<br>
                         <small>
                             Catégorie: {{ $stock->article->categorie->libelle ?? 'Non définie' }}<br>
-                            Stock actuel: <strong>{{ $stock->stock_actuel }} {{ $stock->article->unite }}</strong><br>
+                            Stock actuel: <strong>{{ \App\Support\NumberDisplay::format($stock->stock_actuel, 4, ',', ' ') }} {{ $stock->article->unite }}</strong><br>
                             Seuil d'alerte: {{ $stock->seuil_alerte ?? 'Non défini' }} {{ $stock->article->unite }}
                         </small>
                     </div>
@@ -134,7 +134,7 @@
                         <strong>{{ $stock->article->nom }}</strong> ({{ $stock->article->code }})<br>
                         <small>
                             Catégorie: {{ $stock->article->categorie->libelle ?? 'Non définie' }}<br>
-                            Stock actuel: <strong>{{ $stock->stock_actuel }} {{ $stock->article->unite }}</strong><br>
+                            Stock actuel: <strong>{{ \App\Support\NumberDisplay::format($stock->stock_actuel, 4, ',', ' ') }} {{ $stock->article->unite }}</strong><br>
                             Seuil d'alerte: {{ $stock->seuil_alerte }} {{ $stock->article->unite }}
                         </small>
                     </div>

@@ -2,13 +2,13 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Marchandise;
 use App\Models\CategorieMarchandise;
+use App\Models\Marchandise;
 use App\Models\User;
+use App\Services\UuidForeignKeyResolver;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
 
 class MarchandiseController extends Controller
 {
@@ -52,7 +52,9 @@ class MarchandiseController extends Controller
             'code' => 'required|string|max:20|unique:marchandises',
             'libelle' => 'required|string|max:255',
             'description' => 'nullable|string',
-            'categorie_id' => 'required|exists:categorie_marchandises,id',
+            'categorie_id' => 'required_without:categorie_uuid|nullable|exists:categorie_marchandises,id',
+
+            'categorie_uuid' => 'required_without:categorie_id|nullable|exists:categorie_marchandises,uuid',
             'unite_mesure' => 'required|string|max:20',
             'stock_actuel' => 'nullable|numeric|min:0',
             'seuil_alerte' => 'nullable|numeric|min:0',
@@ -66,6 +68,8 @@ class MarchandiseController extends Controller
             'conditions_stockage' => 'nullable|string',
             'compte_comptable' => 'nullable|string|max:20',
             'responsable_id' => 'nullable|exists:users,id',
+
+            'responsable_uuid' => 'nullable|exists:users,uuid',
             'rotation_stocks' => 'nullable|numeric|min:0',
             'consommation_mensuelle' => 'nullable|numeric|min:0',
             'cout_possession' => 'nullable|numeric|min:0',
@@ -73,7 +77,7 @@ class MarchandiseController extends Controller
             'delai_production_jours' => 'required|integer|min:1',
             'cout_production_standard' => 'nullable|numeric|min:0',
             'marge_beneficiaire' => 'required|numeric|min:0|max:100',
-            'actif' => 'boolean'
+            'actif' => 'boolean',
         ]);
 
         if ($validator->fails()) {
@@ -90,7 +94,7 @@ class MarchandiseController extends Controller
             $marchandise->valeur_stock = $marchandise->calculerValeurStock();
 
             // Synchroniser automatiquement vers la table articles
-            $syncService = new \App\Services\ArticleSyncService();
+            $syncService = new \App\Services\ArticleSyncService;
             $syncService->syncMarchandise($marchandise);
 
             DB::commit();
@@ -98,9 +102,10 @@ class MarchandiseController extends Controller
             return response()->json($marchandise, 201);
         } catch (\Exception $e) {
             DB::rollBack();
+
             return response()->json([
                 'message' => 'Erreur lors de la création de la marchandise',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -113,10 +118,12 @@ class MarchandiseController extends Controller
         $marchandise = Marchandise::findOrFail($id);
 
         $validator = Validator::make($request->all(), [
-            'code' => 'required|string|max:20|unique:marchandises,code,' . $id,
+            'code' => 'required|string|max:20|unique:marchandises,code,'.$id,
             'libelle' => 'required|string|max:255',
             'description' => 'nullable|string',
-            'categorie_id' => 'required|exists:categorie_marchandises,id',
+            'categorie_id' => 'required_without:categorie_uuid|nullable|exists:categorie_marchandises,id',
+
+            'categorie_uuid' => 'required_without:categorie_id|nullable|exists:categorie_marchandises,uuid',
             'unite_mesure' => 'required|string|max:20',
             'stock_actuel' => 'nullable|numeric|min:0',
             'seuil_alerte' => 'nullable|numeric|min:0',
@@ -130,6 +137,8 @@ class MarchandiseController extends Controller
             'conditions_stockage' => 'nullable|string',
             'compte_comptable' => 'nullable|string|max:20',
             'responsable_id' => 'nullable|exists:users,id',
+
+            'responsable_uuid' => 'nullable|exists:users,uuid',
             'rotation_stocks' => 'nullable|numeric|min:0',
             'consommation_mensuelle' => 'nullable|numeric|min:0',
             'cout_possession' => 'nullable|numeric|min:0',
@@ -137,7 +146,7 @@ class MarchandiseController extends Controller
             'delai_production_jours' => 'required|integer|min:1',
             'cout_production_standard' => 'nullable|numeric|min:0',
             'marge_beneficiaire' => 'required|numeric|min:0|max:100',
-            'actif' => 'boolean'
+            'actif' => 'boolean',
         ]);
 
         if ($validator->fails()) {
@@ -154,7 +163,7 @@ class MarchandiseController extends Controller
             $marchandise->valeur_stock = $marchandise->calculerValeurStock();
 
             // Synchroniser automatiquement vers la table articles
-            $syncService = new \App\Services\ArticleSyncService();
+            $syncService = new \App\Services\ArticleSyncService;
             $syncService->syncMarchandise($marchandise);
 
             DB::commit();
@@ -162,9 +171,10 @@ class MarchandiseController extends Controller
             return response()->json($marchandise);
         } catch (\Exception $e) {
             DB::rollBack();
+
             return response()->json([
                 'message' => 'Erreur lors de la mise à jour de la marchandise',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -186,10 +196,10 @@ class MarchandiseController extends Controller
     public function genererCode()
     {
         $annee = date('Y');
-        $prefixe = 'M' . $annee; // M pour Marchandise
+        $prefixe = 'M'.$annee; // M pour Marchandise
 
         // Trouver le dernier numéro séquentiel pour cette année
-        $derniereMarchandise = Marchandise::where('code', 'like', $prefixe . '%')
+        $derniereMarchandise = Marchandise::where('code', 'like', $prefixe.'%')
             ->orderBy('code', 'desc')
             ->first();
 
@@ -201,7 +211,7 @@ class MarchandiseController extends Controller
         }
 
         // Formater le numéro sur 4 chiffres
-        $code = $prefixe . str_pad($nouveauNumero, 4, '0', STR_PAD_LEFT);
+        $code = $prefixe.str_pad($nouveauNumero, 4, '0', STR_PAD_LEFT);
 
         return response()->json(['code' => $code]);
     }
@@ -224,6 +234,7 @@ class MarchandiseController extends Controller
     public function getUtilisateurs()
     {
         $utilisateurs = User::select('id', 'name')->orderBy('name')->get();
+
         return response()->json($utilisateurs);
     }
 
@@ -232,6 +243,8 @@ class MarchandiseController extends Controller
      */
     public function getStatistiques()
     {
+        $colonneCategorie = UuidForeignKeyResolver::columnFor('marchandises', 'categorie_uuid');
+
         $stats = [
             'total' => Marchandise::count(),
             'actives' => Marchandise::where('actif', true)->count(),
@@ -242,10 +255,10 @@ class MarchandiseController extends Controller
             'par_criticite' => Marchandise::selectRaw('niveau_criticite, count(*) as count')
                 ->groupBy('niveau_criticite')
                 ->get(),
-            'par_categorie' => Marchandise::selectRaw('categorie_id, count(*) as count')
+            'par_categorie' => Marchandise::selectRaw($colonneCategorie.', count(*) as count')
                 ->with('categorie:id,libelle')
-                ->groupBy('categorie_id')
-                ->get()
+                ->groupBy($colonneCategorie)
+                ->get(),
         ];
 
         return response()->json($stats);
@@ -293,10 +306,10 @@ class MarchandiseController extends Controller
 
     private function exportCsv($marchandises)
     {
-        $filename = 'marchandises_' . date('Y-m-d_H-i-s') . '.csv';
+        $filename = 'marchandises_'.date('Y-m-d_H-i-s').'.csv';
         $headers = [
             'Content-Type' => 'text/csv',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
         ];
 
         $callback = function () use ($marchandises) {
@@ -315,7 +328,7 @@ class MarchandiseController extends Controller
                 'Fournisseur',
                 'Emplacement',
                 'Criticité',
-                'Statut'
+                'Statut',
             ]);
 
             foreach ($marchandises as $marchandise) {
@@ -333,7 +346,7 @@ class MarchandiseController extends Controller
                     $marchandise->fournisseur_principal,
                     $marchandise->emplacement,
                     $marchandise->niveau_criticite,
-                    $marchandise->actif ? 'Actif' : 'Inactif'
+                    $marchandise->actif ? 'Actif' : 'Inactif',
                 ]);
             }
 

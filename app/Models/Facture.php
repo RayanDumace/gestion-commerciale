@@ -2,29 +2,40 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\NormalizesSyncColumns;
+use App\Models\Concerns\ResolvesSyncRelationKeys;
+use App\Models\Concerns\SyncsUuidForeignKeys;
+use App\Services\ConditionnementResolver;
+use App\Traits\FiltersByAgency;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use App\Traits\FiltersByAgency;
-use Carbon\Carbon;
 
 class Facture extends Model
 {
-    use FiltersByAgency;
+    use FiltersByAgency, HasSyncUuid, NormalizesSyncColumns, ResolvesSyncRelationKeys, SyncsUuidForeignKeys;
+
     protected $fillable = [
         'code_facture',
         'reference_externe',
         'client_id',
+        'client_uuid',
         'client_detail',
         'agence_id',
+        'agence_uuid',
         'commercial_id',
+        'commercial_uuid',
         'acheteur',
         'vendeur_id',
+        'vendeur_uuid',
         'vendeur',
         'mode_paiement',
         'mode_paiement_id',
+        'mode_paiement_uuid',
         'remise',
         'escompte',
         'tva',
@@ -45,11 +56,16 @@ class Facture extends Model
         'commentaire_impression',
         'conditions_paiement',
         'source_bordereau_id',
+        'source_bordereau_uuid',
         'source_proforma_id',
+        'source_proforma_uuid',
         'source_bon_commande_id',
+        'source_bon_commande_uuid',
+        'source_location_id',
+        'source_location_uuid',
         'statut',
         'motif_annulation',
-        'date_annulation'
+        'date_annulation',
     ];
 
     protected $casts = [
@@ -61,15 +77,15 @@ class Facture extends Model
         'escompte' => 'decimal:2',
         'tva' => 'decimal:2',
         'precompte' => 'decimal:2',
-        'acompte' => 'decimal:2',
-        'avance' => 'decimal:2',
-        'dernier_versement' => 'decimal:2',
-        'total_ht' => 'decimal:2',
-        'montant_ht' => 'decimal:2',
-        'montant_tva' => 'decimal:2',
-        'montant_precompte' => 'decimal:2',
-        'montant_ttc' => 'decimal:2',
-        'total_ttc' => 'decimal:2',
+        'acompte' => \App\Casts\FcfaAmount::class,
+        'avance' => \App\Casts\FcfaAmount::class,
+        'dernier_versement' => \App\Casts\FcfaAmount::class,
+        'total_ht' => \App\Casts\FcfaAmount::class,
+        'montant_ht' => \App\Casts\FcfaAmount::class,
+        'montant_tva' => \App\Casts\FcfaAmount::class,
+        'montant_precompte' => \App\Casts\FcfaAmount::class,
+        'montant_ttc' => \App\Casts\FcfaAmount::class,
+        'total_ttc' => \App\Casts\FcfaAmount::class,
     ];
 
     /**
@@ -119,7 +135,14 @@ class Facture extends Model
         // Date et heure: MM JJ HH MM SS
         $dateHeure = $now->format('mdHis');
 
-        return $prefix . '-' . $villeId . $codeAgence . $annee . '-' . $dateHeure;
+        $code = $prefix.'-'.$villeId.$codeAgence.$annee.'-'.$dateHeure;
+        $i = 1;
+        while (self::where('code_facture', $code)->exists()) {
+            $code = $prefix.'-'.$villeId.$codeAgence.$annee.'-'.$dateHeure.$i;
+            $i++;
+        }
+
+        return $code;
     }
 
     /**
@@ -127,7 +150,7 @@ class Facture extends Model
      */
     public function client(): BelongsTo
     {
-        return $this->belongsTo(Client::class);
+        return $this->syncBelongsTo(Client::class, 'client_uuid', 'client_id');
     }
 
     /**
@@ -135,7 +158,7 @@ class Facture extends Model
      */
     public function agence(): BelongsTo
     {
-        return $this->belongsTo(Agence::class);
+        return $this->syncBelongsTo(Agence::class, 'agence_uuid', 'agence_id');
     }
 
     /**
@@ -143,7 +166,7 @@ class Facture extends Model
      */
     public function commercial(): BelongsTo
     {
-        return $this->belongsTo(Commercial::class);
+        return $this->syncBelongsTo(Commercial::class, 'commercial_uuid', 'commercial_id');
     }
 
     /**
@@ -151,7 +174,7 @@ class Facture extends Model
      */
     public function vendeur(): BelongsTo
     {
-        return $this->belongsTo(Vendeur::class);
+        return $this->syncBelongsTo(Vendeur::class, 'vendeur_uuid', 'vendeur_id');
     }
 
     /**
@@ -159,7 +182,7 @@ class Facture extends Model
      */
     public function modePaiement(): BelongsTo
     {
-        return $this->belongsTo(ModePaiement::class);
+        return $this->syncBelongsTo(ModePaiement::class, 'mode_paiement_uuid', 'mode_paiement_id');
     }
 
     /**
@@ -167,7 +190,7 @@ class Facture extends Model
      */
     public function bordereauSource(): BelongsTo
     {
-        return $this->belongsTo(BordereauLivraison::class, 'source_bordereau_id');
+        return $this->syncBelongsTo(BordereauLivraison::class, 'source_bordereau_uuid', 'source_bordereau_id');
     }
 
     /**
@@ -175,7 +198,7 @@ class Facture extends Model
      */
     public function proformaSource(): BelongsTo
     {
-        return $this->belongsTo(Proforma::class, 'source_proforma_id');
+        return $this->syncBelongsTo(Proforma::class, 'source_proforma_uuid', 'source_proforma_id');
     }
 
     /**
@@ -183,7 +206,12 @@ class Facture extends Model
      */
     public function bonCommandeSource(): BelongsTo
     {
-        return $this->belongsTo(BonCommande::class, 'source_bon_commande_id');
+        return $this->syncBelongsTo(BonCommande::class, 'source_bon_commande_uuid', 'source_bon_commande_id');
+    }
+
+    public function locationSource(): BelongsTo
+    {
+        return $this->syncBelongsTo(Location::class, 'source_location_uuid', 'source_location_id');
     }
 
     /**
@@ -191,7 +219,7 @@ class Facture extends Model
      */
     public function lignes(): HasMany
     {
-        return $this->hasMany(LigneFacture::class);
+        return $this->syncHasMany(LigneFacture::class, 'facture_uuid', 'facture_id');
     }
 
     /**
@@ -207,7 +235,7 @@ class Facture extends Model
      */
     public function paiements(): HasMany
     {
-        return $this->hasMany(Paiement::class, 'facture_id');
+        return $this->syncHasMany(Paiement::class, 'facture_uuid', 'facture_id');
     }
 
     /**
@@ -215,7 +243,7 @@ class Facture extends Model
      */
     public function suiviCreance(): HasMany
     {
-        return $this->hasMany(SuiviCreance::class, 'facture_id');
+        return $this->syncHasMany(SuiviCreance::class, 'facture_uuid', 'facture_id');
     }
 
     /**
@@ -242,6 +270,7 @@ class Facture extends Model
         if ($this->relationLoaded('avoirsValides')) {
             return (float) $this->avoirsValides->sum('montant_ttc');
         }
+
         return (float) $this->avoirs()->where('statut', 'valide')->sum('montant_ttc');
     }
 
@@ -252,8 +281,11 @@ class Facture extends Model
     {
         $totalTtc = (float) ($this->total_ttc ?? 0);
         $acompte = (float) ($this->acompte ?? 0);
-        $paiements = (float) $this->paiements()->sum('montant');
+        $paiements = $this->relationLoaded('paiements')
+            ? (float) $this->paiements->sum('montant')
+            : (float) $this->paiements()->sum('montant');
         $avoirsValides = $this->avoirs_valides_montant_ttc;
+
         return $totalTtc - $acompte - $paiements - $avoirsValides;
     }
 
@@ -270,7 +302,11 @@ class Facture extends Model
      */
     public function getTotalPayeAttribute()
     {
-        return $this->acompte + $this->paiements()->sum('montant');
+        $paiements = $this->relationLoaded('paiements')
+            ? (float) $this->paiements->sum('montant')
+            : (float) $this->paiements()->sum('montant');
+
+        return (float) ($this->acompte ?? 0) + $paiements;
     }
 
     /**
@@ -288,35 +324,38 @@ class Facture extends Model
                     // Calculer la quantité réelle à déduire en tenant compte du type d'unité
                     $quantiteADeduire = $ligne->quantite;
                     if (isset($ligne->type_unite) && $ligne->type_unite === 'pack') {
-                        $quantiteADeduire = $ligne->quantite * 24; // Pack de 24 pièces
+                        $multiplicateur = (float) $ligne->multiplicateur > 1
+                            ? (float) $ligne->multiplicateur
+                            : app(ConditionnementResolver::class)->forArticle($ligne->article)['multiplicateur'];
+                        $quantiteADeduire = $ligne->quantite * $multiplicateur;
                     }
-                    
-                    $stockParEntrepot = StockParEntrepot::where('article_id', $ligne->article_id)
-                        ->where('entrepot_id', $this->agence_id)
+
+                    $stockParEntrepot = StockParEntrepot::where('article_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('articles', $ligne->article_id))
+                        ->where('entrepot_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $this->agence_id))
                         ->first();
 
                     if ($stockParEntrepot) {
                         // Vérifier le stock disponible
                         if ($stockParEntrepot->stock_actuel < $quantiteADeduire) {
-                            $uniteAffichage = $ligne->type_unite === 'pack' 
-                                ? "{$ligne->quantite} packs ({$quantiteADeduire} pièces)" 
+                            $uniteAffichage = $ligne->type_unite === 'pack'
+                                ? "{$ligne->quantite} packs ({$quantiteADeduire} pièces)"
                                 : "{$quantiteADeduire} pièces";
                             throw new \Exception(
-                                "Stock insuffisant pour l'article '{$ligne->nom}'. " .
-                                "Stock disponible: {$stockParEntrepot->stock_actuel} pièces, " .
+                                "Stock insuffisant pour l'article '{$ligne->nom}'. ".
+                                "Stock disponible: {$stockParEntrepot->stock_actuel} pièces, ".
                                 "Quantité demandée: {$uniteAffichage}"
                             );
                         }
-                        
+
                         $stockParEntrepot->retirerStock($quantiteADeduire);
-                        
+
                         Log::info('Stock déduit pour validation facture', [
                             'facture_id' => $this->id,
                             'article_id' => $ligne->article_id,
                             'quantite_facture' => $ligne->quantite,
                             'type_unite' => $ligne->type_unite ?? 'pack',
                             'quantite_deduite' => $quantiteADeduire,
-                            'stock_restant' => $stockParEntrepot->stock_actuel
+                            'stock_restant' => $stockParEntrepot->stock_actuel,
                         ]);
                     }
                 }
@@ -326,13 +365,14 @@ class Facture extends Model
             $this->creerEncaissement();
 
             DB::commit();
+
             return $this;
 
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Erreur lors de la validation de la facture', [
                 'facture_id' => $this->id,
-                'erreur' => $e->getMessage()
+                'erreur' => $e->getMessage(),
             ]);
             throw $e;
         }
@@ -346,7 +386,7 @@ class Facture extends Model
         $this->update([
             'statut' => 'annulee',
             'motif_annulation' => $motif,
-            'date_annulation' => now()
+            'date_annulation' => now(),
         ]);
 
         return $this;
@@ -357,43 +397,47 @@ class Facture extends Model
      */
     protected function creerEncaissement()
     {
-        if (!$this->agence_id) {
+        if (! $this->agence_id) {
             return;
         }
 
-        $caisse = Caisse::where('agence_id', $this->agence_id)
+        $caisse = Caisse::where('agence_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $this->agence_id))
             ->where('statut', 'active')
             ->where('type', 'principale')
             ->first();
 
-        if (!$caisse) {
-            $caisse = Caisse::where('agence_id', $this->agence_id)
+        if (! $caisse) {
+            $caisse = Caisse::where('agence_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $this->agence_id))
                 ->where('statut', 'active')
                 ->first();
         }
 
-        if (!$caisse) {
+        if (! $caisse) {
             return;
         }
 
-        $caissier = $caisse->caissier ?? Caissier::where('agence_id', $this->agence_id)
+        $caissier = $caisse->caissier ?? Caissier::where('agence_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $this->agence_id))
             ->where('statut', 'actif')
             ->first();
 
-        if (!$caissier) {
+        if (! $caissier) {
             return;
         }
 
         MouvementCaisse::create([
             'caisse_id' => $caisse->id,
+
+            'caisse_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('caisses', $caisse->id),
             'caissier_id' => $caissier->id,
+
+            'caissier_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('caissiers', $caissier->id),
             'type_mouvement' => 'entree',
             'montant' => $this->total_ttc ?? 0,
             'description' => "Encaissement facture {$this->code_facture}",
             'date_operation' => now(),
             'statut' => 'valide',
             'motif' => 'Validation de facture',
-            'document' => $this->code_facture
+            'document' => $this->code_facture,
         ]);
     }
 
@@ -420,5 +464,19 @@ class Facture extends Model
     {
         return $this->statut === 'annulee';
     }
-}
 
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'client_id' => ['uuid' => 'client_uuid', 'table' => 'clients'],
+            'agence_id' => ['uuid' => 'agence_uuid', 'table' => 'agences'],
+            'commercial_id' => ['uuid' => 'commercial_uuid', 'table' => 'commerciaux'],
+            'vendeur_id' => ['uuid' => 'vendeur_uuid', 'table' => 'vendeurs'],
+            'mode_paiement_id' => ['uuid' => 'mode_paiement_uuid', 'table' => 'mode_paiements'],
+            'source_bordereau_id' => ['uuid' => 'source_bordereau_uuid', 'table' => 'bordereaux_livraison'],
+            'source_proforma_id' => ['uuid' => 'source_proforma_uuid', 'table' => 'proformas'],
+            'source_bon_commande_id' => ['uuid' => 'source_bon_commande_uuid', 'table' => 'bons_commande'],
+            'source_location_id' => ['uuid' => 'source_location_uuid', 'table' => 'locations'],
+        ];
+    }
+}

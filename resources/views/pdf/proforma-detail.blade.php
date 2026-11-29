@@ -118,6 +118,13 @@
             line-height:  1.2;
         }
     </style>
+    <style>
+        table.table th, table.table td,
+        table.items-table th, table.items-table td {
+            text-align: center !important;
+            vertical-align: middle !important;
+        }
+    </style>
 </head>
 <body>
 @php
@@ -177,6 +184,10 @@
                 <span style="color: #6b7280;">|</span>
                 <strong style="color: #374151;">NUI:</strong> {{ $proforma->client->nui }}
                 @endif
+                @if($proforma->client && $proforma->client->rcc)
+                <span style="color: #6b7280;">|</span>
+                <strong style="color: #374151;">RCC:</strong> {{ $proforma->client->rcc }}
+                @endif
             </span>
         </div>
 
@@ -201,9 +212,10 @@
                 @forelse(($proforma->lignes ?? []) as $ligne)
                 @php
                     $quantite = $ligne->quantite ?? 0;
-                    $prixPour = $ligne->prix_pour ?? 'pack';
-                    $multiplicateur = floatval($ligne->multiplicateur ?? 1);
+                    $prixPour = \App\Support\DocumentUnitFormatter::type($ligne);
+                    $multiplicateur = \App\Support\DocumentUnitFormatter::multiplicateur($ligne);
                     $quantitePieces = ($prixPour === 'pack' && $multiplicateur > 1) ? ($quantite * $multiplicateur) : null;
+                    $uniteAffichage = \App\Support\DocumentUnitFormatter::unitePourQuantite($ligne, (float) $quantite);
                 @endphp
                 <tr>
                     <td class="text-center">{{ $index++ }}</td>
@@ -212,17 +224,17 @@
                         <div>
                             <strong>{{ number_format($quantite, 0, ',', ' ') }}</strong>
                             <span style="font-size: 8px; color: #64748b;">
-                                {{ $prixPour === 'pack' ? ' pack' : ' pièce' }}{{ $quantite > 1 ? 's' : '' }}
+                                {{ $uniteAffichage }}
                             </span>
                         </div>
                         @if($quantitePieces)
                             <div style="font-size: 8px; color: #94a3b8; margin-top: 2px;">
-                                ({{ number_format($quantitePieces, 0, ',', ' ') }} pièces)
+                                {{ \App\Support\DocumentUnitFormatter::conversion($ligne, (float) $quantite) }}
                             </div>
                         @endif
                     </td>
                     <td class="text-right">{{ number_format($ligne->prix_vente_ht ?? 0, 0, ',', ' ') }} FCFA</td>
-                    <td class="text-right">{{ number_format($ligne->taux_tva ?? 0, 2, ',', ' ') }}%</td>
+                    <td class="text-right">{{ \App\Support\NumberDisplay::format($ligne->taux_tva ?? 0, 2, ',', ' ') }}%</td>
                     <td class="text-right" style="font-weight: bold;">{{ number_format($ligne->total_ligne_ttc ?? 0, 0, ',', ' ') }} FCFA</td>
                 </tr>
                 @empty
@@ -275,7 +287,6 @@
         </div>
         @endif
 
-        @include('pdf.partials.sales-filled-fields', ['document' => $proforma])
 
         @include("pdf.partials.footers.{$modeleFooter}", ['entreprise' => $entreprise])
 </body>

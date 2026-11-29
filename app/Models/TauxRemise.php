@@ -2,13 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class TauxRemise extends Model
 {
-    use HasFactory;
+    use HasFactory, HasSyncUuid, SyncsUuidForeignKeys;
 
     protected $table = 'remises';
 
@@ -27,8 +29,10 @@ class TauxRemise extends Model
         'compte_comptable',
         'notes',
         'created_by',
-        'updated_by'
-    ];
+        'updated_by',
+
+        'updated_by_uuid',
+        'created_by_uuid', ];
 
     protected $casts = [
         'taux_remise' => 'decimal:2',
@@ -36,18 +40,18 @@ class TauxRemise extends Model
         'montant_maximum' => 'decimal:2',
         'actif' => 'boolean',
         'date_debut' => 'date',
-        'date_fin' => 'date'
+        'date_fin' => 'date',
     ];
 
     // Relations
     public function createur(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'created_by');
+        return $this->belongsTo(User::class, 'created_by_uuid', 'uuid');
     }
 
     public function modificateur(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'updated_by');
+        return $this->belongsTo(User::class, 'updated_by_uuid', 'uuid');
     }
 
     // Scopes
@@ -69,6 +73,7 @@ class TauxRemise extends Model
     public function scopeValides($query)
     {
         $now = now()->toDateString();
+
         return $query->where(function ($q) use ($now) {
             $q->whereNull('date_debut')
                 ->orWhere('date_debut', '<=', $now);
@@ -84,8 +89,9 @@ class TauxRemise extends Model
         $labels = [
             'pourcentage' => '📊 Pourcentage',
             'montant_fixe' => '💰 Montant fixe',
-            'quantite' => '📦 Par quantité'
+            'quantite' => '📦 Par quantité',
         ];
+
         return $labels[$this->type_remise] ?? $this->type_remise;
     }
 
@@ -94,8 +100,9 @@ class TauxRemise extends Model
         $classes = [
             'pourcentage' => 'bg-blue-100 text-blue-800',
             'montant_fixe' => 'bg-green-100 text-green-800',
-            'quantite' => 'bg-purple-100 text-purple-800'
+            'quantite' => 'bg-purple-100 text-purple-800',
         ];
+
         return $classes[$this->type_remise] ?? 'bg-gray-100 text-gray-800';
     }
 
@@ -106,14 +113,15 @@ class TauxRemise extends Model
             'professionnel' => '🏢 Professionnel',
             'gros_client' => '📦 Gros Client',
             'distributeur' => '🛒 Distributeur',
-            'tous' => '🌍 Tous'
+            'tous' => '🌍 Tous',
         ];
+
         return $labels[$this->categorie_client] ?? $this->categorie_client;
     }
 
     public function getStatutAttribute(): string
     {
-        if (!$this->actif) {
+        if (! $this->actif) {
             return '🔴 Inactif';
         }
 
@@ -132,7 +140,7 @@ class TauxRemise extends Model
 
     public function getStatutClassAttribute(): string
     {
-        if (!$this->actif) {
+        if (! $this->actif) {
             return 'bg-red-100 text-red-800';
         }
 
@@ -152,7 +160,7 @@ class TauxRemise extends Model
     // Méthodes métier
     public function estValide(): bool
     {
-        if (!$this->actif) {
+        if (! $this->actif) {
             return false;
         }
 
@@ -171,7 +179,7 @@ class TauxRemise extends Model
 
     public function calculerRemise(float $montant, int $quantite = 1): float
     {
-        if (!$this->estValide()) {
+        if (! $this->estValide()) {
             return 0;
         }
 
@@ -212,16 +220,24 @@ class TauxRemise extends Model
     {
         switch ($this->type_remise) {
             case 'pourcentage':
-                return $this->taux_remise . '%';
+                return $this->taux_remise.'%';
 
             case 'montant_fixe':
-                return number_format($this->taux_remise, 2, ',', ' ') . ' FCFA';
+                return number_format($this->taux_remise, 2, ',', ' ').' FCFA';
 
             case 'quantite':
-                return number_format($this->taux_remise, 2, ',', ' ') . ' FCFA/unité';
+                return number_format($this->taux_remise, 2, ',', ' ').' FCFA/unité';
 
             default:
                 return $this->taux_remise;
         }
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'updated_by' => ['uuid' => 'updated_by_uuid', 'table' => 'users'],
+            'created_by' => ['uuid' => 'created_by_uuid', 'table' => 'users'],
+        ];
     }
 }

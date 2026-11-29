@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Marchandise extends Model
 {
-    use HasFactory;
+    use HasFactory, HasSyncUuid, SyncsUuidForeignKeys;
 
     protected $table = 'marchandises';
 
@@ -37,8 +39,10 @@ class Marchandise extends Model
         'delai_production_jours',
         'cout_production_standard',
         'marge_beneficiaire',
-        'actif'
-    ];
+        'actif',
+
+        'responsable_uuid',
+        'categorie_uuid', ];
 
     protected $casts = [
         'stock_actuel' => 'decimal:2',
@@ -54,18 +58,18 @@ class Marchandise extends Model
         'delai_production_jours' => 'integer',
         'cout_production_standard' => 'decimal:2',
         'marge_beneficiaire' => 'decimal:2',
-        'actif' => 'boolean'
+        'actif' => 'boolean',
     ];
 
     // Relations
     public function categorie()
     {
-        return $this->belongsTo(CategorieMarchandise::class, 'categorie_id');
+        return $this->belongsTo(CategorieMarchandise::class, 'categorie_uuid', 'uuid');
     }
 
     public function responsable()
     {
-        return $this->belongsTo(User::class, 'responsable_id');
+        return $this->belongsTo(User::class, 'responsable_uuid', 'uuid');
     }
 
     // Scopes
@@ -76,7 +80,7 @@ class Marchandise extends Model
 
     public function scopeParCategorie($query, $categorieId)
     {
-        return $query->where('categorie_id', $categorieId);
+        return $query->where('categorie_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('categories_mp', $categorieId));
     }
 
     public function scopeEnRupture($query)
@@ -89,12 +93,12 @@ class Marchandise extends Model
     {
         $chemin = $this->libelle;
         $categorie = $this->categorie;
-        
+
         while ($categorie) {
-            $chemin = $categorie->libelle . ' > ' . $chemin;
+            $chemin = $categorie->libelle.' > '.$chemin;
             $categorie = $categorie->categorieParente;
         }
-        
+
         return $chemin;
     }
 
@@ -142,6 +146,7 @@ class Marchandise extends Model
         if ($this->prix_achat_moyen > 0) {
             return (($this->prix_vente - $this->prix_achat_moyen) / $this->prix_achat_moyen) * 100;
         }
+
         return 0;
     }
 
@@ -150,6 +155,15 @@ class Marchandise extends Model
         if ($this->prix_achat_moyen > 0) {
             return $this->prix_achat_moyen * (1 + ($this->marge_beneficiaire / 100));
         }
+
         return 0;
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'responsable_id' => ['uuid' => 'responsable_uuid', 'table' => 'users'],
+            'categorie_id' => ['uuid' => 'categorie_uuid', 'table' => 'categorie_marchandises'],
+        ];
     }
 }

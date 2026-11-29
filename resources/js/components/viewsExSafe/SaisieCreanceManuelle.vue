@@ -1,438 +1,512 @@
 <template>
-    <div class="min-h-screen bg-gradient-to-br from-blue-50 via-white to-indigo-50">
-        <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-            <!-- En-tête -->
-            <div class="mb-8 rounded-2xl border border-gray-100 bg-gradient-to-br from-white via-blue-50/30 to-indigo-50/30 p-8 shadow-xl">
-                <div class="flex items-center space-x-3">
-                    <div class="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 p-3">
-                        <svg class="h-8 w-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <div class="min-h-screen bg-[#f5f7fb] text-slate-900">
+        <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+            <!-- Header -->
+            <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                <div class="flex items-start gap-4">
+                    <div
+                        class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-lg shadow-indigo-600/20"
+                    >
+                        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path
                                 stroke-linecap="round"
                                 stroke-linejoin="round"
-                                stroke-width="2"
-                                d="M12 6v6m0 0v6m0-6h6m-6 0H6"
-                            ></path>
+                                stroke-width="1.8"
+                                d="M9 14l2 2 4-5m5 1a9 9 0 11-18 0 9 9 0 0118 0z"
+                            />
                         </svg>
                     </div>
                     <div>
-                        <h1 class="bg-gradient-to-r from-gray-800 to-gray-600 bg-clip-text text-3xl font-bold text-transparent">
-                            Enregistrer une Créance
-                        </h1>
-                        <p class="mt-1 text-gray-600">Saisie manuelle d'une nouvelle créance</p>
+                        <p class="text-xs font-semibold tracking-[0.2em] text-indigo-600 uppercase">Créances</p>
+                        <h1 class="mt-1 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">Nouvelle créance manuelle</h1>
+                        <p class="mt-1 max-w-2xl text-sm text-slate-500">
+                            Enregistrez une créance client, définissez l'échéance et suivez son statut depuis un seul endroit.
+                        </p>
                     </div>
                 </div>
+                <button
+                    type="button"
+                    @click="retourListe"
+                    class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50"
+                >
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                    </svg>
+                    Retour aux créances
+                </button>
             </div>
 
-            <!-- Formulaire -->
-            <div class="rounded-2xl border border-gray-100 bg-white p-8 shadow-xl">
-                <form @submit.prevent="enregistrerCreance" class="space-y-6">
-                    <!-- Informations Client -->
-                    <div class="form-section">
-                        <div class="form-section-header">
-                            <div class="form-section-icon">
-                                <svg class="h-6 w-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
-                                </svg>
-                            </div>
-                            <h2 class="form-section-title">Informations Client</h2>
-                        </div>
-
-                        <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
-                            <div class="relative">
-                                <label class="mb-2 block text-sm font-medium text-gray-700">
-                                    Client <span class="text-red-500">*</span>
-                                </label>
-                                <input
-                                    v-model="rechercheClient"
-                                    @input="rechercherClients"
-                                    @focus="showClientSuggestions = true; rechercherClients()"
-                                    @blur="masquerSuggestionsClient"
-                                    type="text"
-                                    :required="!form.client_id"
-                                    class="w-full rounded-lg border border-gray-300 px-4 py-2 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
-                                    placeholder="Rechercher un client..."
-                                />
-                                <!-- Suggestions de clients -->
-                                <div
-                                    v-if="showClientSuggestions && clientSuggestions.length > 0"
-                                    class="absolute z-[100] mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-2xl"
-                                    style="top: 100%; left: 0"
-                                >
-                                    <div
-                                        v-for="client in clientSuggestions"
-                                        :key="client.id"
-                                        @click="selectionnerClient(client)"
-                                        class="cursor-pointer px-4 py-2 hover:bg-blue-50 transition-colors"
-                                    >
-                                        <div class="font-medium text-gray-900">{{ client.nom }}</div>
-                                        <div class="text-sm text-gray-500">{{ client.code }}</div>
+            <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+                <!-- Form -->
+                <div class="min-w-0">
+                    <form @submit.prevent="enregistrerCreance" class="space-y-6">
+                        <!-- Client & contexte -->
+                        <section class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+                            <div class="border-b border-slate-100 px-5 py-4 sm:px-6">
+                                <div class="flex items-center gap-3">
+                                    <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                stroke-width="1.8"
+                                                d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+                                            />
+                                        </svg>
+                                    </span>
+                                    <div>
+                                        <h2 class="text-sm font-semibold text-slate-900">Client & contexte</h2>
+                                        <p class="text-xs text-slate-500">Identifiez le client et les acteurs liés à la créance.</p>
                                     </div>
                                 </div>
-                                <p v-if="errors.client_id" class="mt-1 text-sm text-red-600">{{ errors.client_id }}</p>
                             </div>
+                            <div class="grid gap-5 p-5 sm:grid-cols-2 sm:p-6">
+                                <div class="relative sm:col-span-2 lg:col-span-1">
+                                    <label class="field-label">Client <span class="text-rose-500">*</span></label>
+                                    <div class="relative">
+                                        <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">
+                                            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path
+                                                    stroke-linecap="round"
+                                                    stroke-linejoin="round"
+                                                    stroke-width="2"
+                                                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                                                />
+                                            </svg>
+                                        </span>
+                                        <input
+                                            v-model="rechercheClient"
+                                            @input="rechercherClients"
+                                            @focus="
+                                                showClientSuggestions = true;
+                                                rechercherClients();
+                                            "
+                                            @blur="masquerSuggestionsClient"
+                                            type="text"
+                                            :required="!form.client_id"
+                                            class="field-input pl-9"
+                                            placeholder="Rechercher par nom ou code..."
+                                        />
+                                    </div>
+                                    <div
+                                        v-if="showClientSuggestions && clientSuggestions.length > 0"
+                                        class="absolute z-30 mt-2 max-h-64 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xl shadow-slate-200/50"
+                                    >
+                                        <button
+                                            type="button"
+                                            v-for="client in clientSuggestions"
+                                            :key="client.id"
+                                            @click="selectionnerClient(client)"
+                                            class="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left transition hover:bg-indigo-50"
+                                        >
+                                            <div>
+                                                <div class="text-sm font-medium text-slate-900">{{ client.nom }}</div>
+                                                <div class="text-xs text-slate-500">{{ client.code }}</div>
+                                            </div>
+                                            <svg class="h-4 w-4 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                                            </svg>
+                                        </button>
+                                    </div>
+                                    <p v-if="errors.client_id" class="field-error">{{ errors.client_id }}</p>
+                                </div>
 
-                            <div>
-                                <label class="mb-2 block text-sm font-medium text-gray-700">
-                                    Agence
-                                </label>
-                                <select
-                                    v-model="form.agence_id"
-                                    class="w-full rounded-lg border border-gray-300 px-4 py-2 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
-                                >
-                                    <option value="">Sélectionner une agence</option>
-                                    <option v-for="agence in agences" :key="agence.id" :value="agence.id">
-                                        {{ agence.libelle }}
-                                    </option>
-                                </select>
+                                <div>
+                                    <label class="field-label">Agence</label>
+                                    <select v-model="form.agence_id" class="field-input">
+                                        <option value="">Sélectionner une agence</option>
+                                        <option v-for="agence in agences" :key="agence.id" :value="agence.id">{{ agence.libelle }}</option>
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label class="field-label">Vendeur <span class="text-rose-500">*</span></label>
+                                    <select v-model="form.vendeur_id" @change="onVendeurChange" required class="field-input">
+                                        <option value="">Sélectionner un vendeur</option>
+                                        <option v-for="vendeur in vendeurs" :key="vendeur.id" :value="vendeur.id">
+                                            {{ vendeur.nom }} {{ vendeur.prenom }}
+                                        </option>
+                                    </select>
+                                    <p v-if="errors.vendeur_id" class="field-error">{{ errors.vendeur_id }}</p>
+                                </div>
+
+                                <div>
+                                    <label class="field-label">Mode de paiement <span class="text-rose-500">*</span></label>
+                                    <select v-model="form.mode_paiement_id" required class="field-input">
+                                        <option value="">Sélectionner un mode</option>
+                                        <option v-for="mode in modesPaiement" :key="mode.id" :value="mode.id">{{ mode.libelle }}</option>
+                                    </select>
+                                    <p v-if="errors.mode_paiement_id" class="field-error">{{ errors.mode_paiement_id }}</p>
+                                </div>
+
+                                <div class="sm:col-span-2 lg:col-span-1">
+                                    <label class="field-label">Commercial</label>
+                                    <select v-model="form.commercial_id" class="field-input">
+                                        <option value="">Sélectionner un commercial</option>
+                                        <option v-for="commercial in commerciaux" :key="commercial.id" :value="commercial.id">
+                                            {{ commercial.nom }} {{ commercial.prenom }}
+                                        </option>
+                                    </select>
+                                </div>
                             </div>
+                        </section>
 
-                            <div>
-                                <label class="mb-2 block text-sm font-medium text-gray-700">
-                                    Vendeur <span class="text-red-500">*</span>
-                                </label>
-                                <select
-                                    v-model="form.vendeur_id"
-                                    @change="onVendeurChange"
-                                    required
-                                    class="w-full rounded-lg border border-gray-300 px-4 py-2 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
-                                >
-                                    <option value="">Sélectionner un vendeur</option>
-                                    <option v-for="vendeur in vendeurs" :key="vendeur.id" :value="vendeur.id">
-                                        {{ vendeur.nom }} {{ vendeur.prenom }}
-                                    </option>
-                                </select>
-                                <p v-if="errors.vendeur_id" class="mt-1 text-sm text-red-600">{{ errors.vendeur_id }}</p>
+                        <!-- Facture -->
+                        <section class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+                            <div class="border-b border-slate-100 px-5 py-4 sm:px-6">
+                                <div class="flex items-center gap-3">
+                                    <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
+                                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                stroke-width="1.8"
+                                                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                                            />
+                                        </svg>
+                                    </span>
+                                    <div>
+                                        <h2 class="text-sm font-semibold text-slate-900">Informations facture</h2>
+                                        <p class="text-xs text-slate-500">Références et dates de la créance.</p>
+                                    </div>
+                                </div>
                             </div>
-
-                            <div>
-                                <label class="mb-2 block text-sm font-medium text-gray-700">
-                                    Mode de paiement <span class="text-red-500">*</span>
-                                </label>
-                                <select
-                                    v-model="form.mode_paiement_id"
-                                    required
-                                    class="w-full rounded-lg border border-gray-300 px-4 py-2 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
-                                >
-                                    <option value="">Sélectionner un mode de paiement</option>
-                                    <option v-for="mode in modesPaiement" :key="mode.id" :value="mode.id">
-                                        {{ mode.libelle }}
-                                    </option>
-                                </select>
-                                <p v-if="errors.mode_paiement_id" class="mt-1 text-sm text-red-600">{{ errors.mode_paiement_id }}</p>
+                            <div class="grid gap-5 p-5 sm:grid-cols-2 sm:p-6">
+                                <div>
+                                    <label class="field-label">Numéro de facture externe</label>
+                                    <input v-model="form.numero_facture" type="text" placeholder="Ex: FAC-2024-001" class="field-input" />
+                                </div>
+                                <div>
+                                    <label class="field-label">Code facture existant</label>
+                                    <input v-model="form.code_facture" type="text" placeholder="Laisser vide pour créer" class="field-input" />
+                                    <p class="mt-1.5 text-xs text-slate-400">Si vide, une facture sera créée automatiquement.</p>
+                                </div>
+                                <div>
+                                    <label class="field-label">Date de facture <span class="text-rose-500">*</span></label>
+                                    <input v-model="form.date_facture" type="date" required class="field-input" />
+                                    <p v-if="errors.date_facture" class="field-error">{{ errors.date_facture }}</p>
+                                </div>
+                                <div>
+                                    <label class="field-label">Date d'échéance <span class="text-rose-500">*</span></label>
+                                    <input v-model="form.date_echeance" type="date" required class="field-input" />
+                                    <p v-if="errors.date_echeance" class="field-error">{{ errors.date_echeance }}</p>
+                                </div>
                             </div>
+                        </section>
 
-                            <div>
-                                <label class="mb-2 block text-sm font-medium text-gray-700">
-                                    Commercial
-                                </label>
-                                <select
-                                    v-model="form.commercial_id"
-                                    class="w-full rounded-lg border border-gray-300 px-4 py-2 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
-                                >
-                                    <option value="">Sélectionner un commercial</option>
-                                    <option v-for="commercial in commerciaux" :key="commercial.id" :value="commercial.id">
-                                        {{ commercial.nom }} {{ commercial.prenom }}
-                                    </option>
-                                </select>
+                        <!-- Montants -->
+                        <section class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+                            <div class="border-b border-slate-100 px-5 py-4 sm:px-6">
+                                <div class="flex items-center gap-3">
+                                    <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                stroke-width="1.8"
+                                                d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                                            />
+                                        </svg>
+                                    </span>
+                                    <div>
+                                        <h2 class="text-sm font-semibold text-slate-900">Montants</h2>
+                                        <p class="text-xs text-slate-500">Définissez le montant initial, l'acompte et le reste dû.</p>
+                                    </div>
+                                </div>
                             </div>
-                        </div>
-                    </div>
+                            <div class="p-5 sm:p-6">
+                                <div class="grid gap-5 sm:grid-cols-3">
+                                    <div>
+                                        <label class="field-label">Montant initial <span class="text-rose-500">*</span></label>
+                                        <div class="relative">
+                                            <input
+                                                v-model.number="form.montant_initial"
+                                                type="number"
+                                                step="0.01"
+                                                min="0"
+                                                required
+                                                @input="calculerMontantRestant"
+                                                class="field-input pr-14"
+                                            />
+                                            <span
+                                                class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-medium text-slate-400"
+                                                >FCFA</span
+                                            >
+                                        </div>
+                                        <p v-if="errors.montant_initial" class="field-error">{{ errors.montant_initial }}</p>
+                                    </div>
+                                    <div>
+                                        <label class="field-label">Acompte initial</label>
+                                        <div class="relative">
+                                            <input
+                                                v-model.number="form.acompte_initial"
+                                                type="number"
+                                                step="0.01"
+                                                min="0"
+                                                @input="calculerMontantRestant"
+                                                class="field-input pr-14"
+                                            />
+                                            <span
+                                                class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-medium text-slate-400"
+                                                >FCFA</span
+                                            >
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label class="field-label">Montant restant <span class="text-rose-500">*</span></label>
+                                        <div class="relative">
+                                            <input
+                                                v-model.number="form.montant_restant"
+                                                type="number"
+                                                step="0.01"
+                                                min="0"
+                                                required
+                                                readonly
+                                                class="field-input bg-slate-50 pr-14 text-slate-700"
+                                            />
+                                            <span
+                                                class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-medium text-slate-400"
+                                                >FCFA</span
+                                            >
+                                        </div>
+                                        <p v-if="errors.montant_restant" class="field-error">{{ errors.montant_restant }}</p>
+                                    </div>
+                                </div>
 
-                    <!-- Informations Facture -->
-                    <div class="form-section">
-                        <div class="form-section-header">
-                            <div class="form-section-icon">
-                                <svg class="h-6 w-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
-                                </svg>
+                                <div v-if="(form.acompte_initial || 0) > 0" class="mt-5 rounded-xl border border-amber-200 bg-amber-50/60 p-4">
+                                    <label class="field-label text-amber-900">Caisse pour l'acompte <span class="text-rose-500">*</span></label>
+                                    <select
+                                        v-model="form.caisse_id"
+                                        class="field-input mt-1 border-amber-200 bg-white focus:border-amber-400 focus:ring-amber-400/20"
+                                    >
+                                        <option value="">Sélectionner la caisse d'encaissement</option>
+                                        <option v-for="c in caisses" :key="c.id" :value="c.id">
+                                            {{ c.nom_caisse || c.nom }} ({{ c.agence || 'N/A' }})
+                                        </option>
+                                    </select>
+                                    <p class="mt-1.5 text-xs text-amber-700">
+                                        L'acompte sera enregistré en caisse et apparaîtra dans les mouvements.
+                                    </p>
+                                    <p v-if="errors.caisse_id" class="field-error">{{ errors.caisse_id }}</p>
+                                </div>
+
+                                <div class="mt-5 rounded-xl bg-slate-50 p-4">
+                                    <div class="flex items-center justify-between text-sm">
+                                        <span class="font-medium text-slate-600">Progression du paiement</span>
+                                        <span class="font-semibold text-indigo-600">{{ trimDecimalZeros(pourcentagePaye.toFixed(2)) }}%</span>
+                                    </div>
+                                    <div class="mt-2 h-2 overflow-hidden rounded-full bg-slate-200">
+                                        <div
+                                            class="h-full rounded-full bg-indigo-600 transition-all duration-300"
+                                            :style="{ width: Math.min(100, Math.max(0, pourcentagePaye)) + '%' }"
+                                        ></div>
+                                    </div>
+                                </div>
                             </div>
-                            <h2 class="form-section-title">Informations Facture</h2>
-                        </div>
+                        </section>
 
-                        <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
-                            <div>
-                                <label class="mb-2 block text-sm font-medium text-gray-700">
-                                    Numéro de facture externe
-                                </label>
-                                <input
-                                    v-model="form.numero_facture"
-                                    type="text"
-                                    placeholder="Ex: FAC-2024-001"
-                                    class="w-full rounded-lg border border-gray-300 px-4 py-2 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
-                                />
+                        <!-- Statut -->
+                        <section class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+                            <div class="border-b border-slate-100 px-5 py-4 sm:px-6">
+                                <div class="flex items-center gap-3">
+                                    <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
+                                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                stroke-width="1.8"
+                                                d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+                                            />
+                                        </svg>
+                                    </span>
+                                    <div>
+                                        <h2 class="text-sm font-semibold text-slate-900">Statut & commentaires</h2>
+                                        <p class="text-xs text-slate-500">Suivi interne de la créance.</p>
+                                    </div>
+                                </div>
                             </div>
-
-                            <div>
-                                <label class="mb-2 block text-sm font-medium text-gray-700">
-                                    Code facture (si existe déjà)
-                                </label>
-                                <input
-                                    v-model="form.code_facture"
-                                    type="text"
-                                    placeholder="Laissez vide pour créer une nouvelle facture"
-                                    class="w-full rounded-lg border border-gray-300 px-4 py-2 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
-                                />
-                                <p class="mt-1 text-xs text-gray-500">Si laissé vide, une nouvelle facture sera créée automatiquement</p>
+                            <div class="grid gap-5 p-5 sm:grid-cols-2 sm:p-6">
+                                <div>
+                                    <label class="field-label">Statut de suivi</label>
+                                    <select v-model="form.statut_suivi" class="field-input">
+                                        <option value="actif">Actif</option>
+                                        <option value="en_retard">En retard</option>
+                                        <option value="recouvrement">Recouvrement</option>
+                                        <option value="solde">Soldé</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="field-label">Date dernier paiement</label>
+                                    <input v-model="form.date_dernier_paiement" type="date" class="field-input" />
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <label class="field-label">Commentaires</label>
+                                    <textarea
+                                        v-model="form.commentaires_suivi"
+                                        rows="3"
+                                        placeholder="Ajoutez un contexte utile pour le suivi..."
+                                        class="field-input resize-y"
+                                    ></textarea>
+                                </div>
                             </div>
+                        </section>
 
-                            <div>
-                                <label class="mb-2 block text-sm font-medium text-gray-700">
-                                    Date de facture <span class="text-red-500">*</span>
-                                </label>
-                                <input
-                                    v-model="form.date_facture"
-                                    type="date"
-                                    required
-                                    class="w-full rounded-lg border border-gray-300 px-4 py-2 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
-                                />
-                                <p v-if="errors.date_facture" class="mt-1 text-sm text-red-600">{{ errors.date_facture }}</p>
-                            </div>
-
-                            <div>
-                                <label class="mb-2 block text-sm font-medium text-gray-700">
-                                    Date d'échéance <span class="text-red-500">*</span>
-                                </label>
-                                <input
-                                    v-model="form.date_echeance"
-                                    type="date"
-                                    required
-                                    class="w-full rounded-lg border border-gray-300 px-4 py-2 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
-                                />
-                                <p v-if="errors.date_echeance" class="mt-1 text-sm text-red-600">{{ errors.date_echeance }}</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Montants -->
-                    <div class="form-section">
-                        <div class="form-section-header">
-                            <div class="form-section-icon">
-                                <svg class="h-6 w-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                                </svg>
-                            </div>
-                            <h2 class="form-section-title">Montants</h2>
-                        </div>
-
-                        <div class="grid grid-cols-1 gap-6 md:grid-cols-3">
-                            <div>
-                                <label class="mb-2 block text-sm font-medium text-gray-700">
-                                    Montant initial (FCFA) <span class="text-red-500">*</span>
-                                </label>
-                                <input
-                                    v-model.number="form.montant_initial"
-                                    type="number"
-                                    step="0.01"
-                                    min="0"
-                                    required
-                                    @input="calculerMontantRestant"
-                                    class="w-full rounded-lg border border-gray-300 px-4 py-2 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
-                                />
-                                <p v-if="errors.montant_initial" class="mt-1 text-sm text-red-600">{{ errors.montant_initial }}</p>
-                            </div>
-
-                            <div>
-                                <label class="mb-2 block text-sm font-medium text-gray-700">
-                                    Acompte initial (FCFA)
-                                </label>
-                                <input
-                                    v-model.number="form.acompte_initial"
-                                    type="number"
-                                    step="0.01"
-                                    min="0"
-                                    @input="calculerMontantRestant"
-                                    class="w-full rounded-lg border border-gray-300 px-4 py-2 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
-                                />
-                            </div>
-
-                            <div>
-                                <label class="mb-2 block text-sm font-medium text-gray-700">
-                                    Montant restant (FCFA) <span class="text-red-500">*</span>
-                                </label>
-                                <input
-                                    v-model.number="form.montant_restant"
-                                    type="number"
-                                    step="0.01"
-                                    min="0"
-                                    required
-                                    class="w-full rounded-lg border border-gray-300 bg-gray-50 px-4 py-2 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
-                                    readonly
-                                />
-                                <p v-if="errors.montant_restant" class="mt-1 text-sm text-red-600">{{ errors.montant_restant }}</p>
-                            </div>
-                        </div>
-
-                        <div v-if="(form.acompte_initial || 0) > 0" class="mt-4">
-                            <label class="mb-2 block text-sm font-medium text-gray-700">
-                                Caisse pour l'acompte <span class="text-red-500">*</span>
-                            </label>
-                            <select
-                                v-model="form.caisse_id"
-                                class="w-full rounded-lg border border-gray-300 px-4 py-2 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
+                        <!-- Actions -->
+                        <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                            <button
+                                type="button"
+                                @click="retourListe"
+                                class="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
                             >
-                                <option value="">Sélectionner la caisse d'encaissement</option>
-                                <option v-for="c in caisses" :key="c.id" :value="c.id">
-                                    {{ c.nom_caisse || c.nom }} ({{ c.agence || 'N/A' }})
-                                </option>
-                            </select>
-                            <p class="mt-1 text-xs text-gray-500">L'acompte sera enregistré en caisse et apparaîtra dans les mouvements de caisse.</p>
-                            <p v-if="errors.caisse_id" class="mt-1 text-sm text-red-600">{{ errors.caisse_id }}</p>
-                        </div>
-
-                        <div class="mt-4 rounded-lg bg-blue-50 p-4">
-                            <div class="flex items-center justify-between">
-                                <span class="text-sm font-medium text-gray-700">Pourcentage payé:</span>
-                                <span class="text-lg font-bold text-blue-600">{{ pourcentagePaye }}%</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Statut et Commentaires -->
-                    <div class="form-section">
-                        <div class="form-section-header">
-                            <div class="form-section-icon">
-                                <svg class="h-6 w-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                Annuler
+                            </button>
+                            <button
+                                type="submit"
+                                :disabled="enregistrementEnCours"
+                                class="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                                <svg v-if="enregistrementEnCours" class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                                 </svg>
-                            </div>
-                            <h2 class="form-section-title">Statut et Commentaires</h2>
+                                {{ enregistrementEnCours ? 'Enregistrement...' : 'Enregistrer la créance' }}
+                            </button>
                         </div>
-
-                        <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
-                            <div>
-                                <label class="mb-2 block text-sm font-medium text-gray-700">
-                                    Statut de suivi
-                                </label>
-                                <select
-                                    v-model="form.statut_suivi"
-                                    class="w-full rounded-lg border border-gray-300 px-4 py-2 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
-                                >
-                                    <option value="actif">Actif</option>
-                                    <option value="en_retard">En retard</option>
-                                    <option value="recouvrement">Recouvrement</option>
-                                    <option value="solde">Soldé</option>
-                                </select>
-                            </div>
-
-                            <div>
-                                <label class="mb-2 block text-sm font-medium text-gray-700">
-                                    Date dernier paiement
-                                </label>
-                                <input
-                                    v-model="form.date_dernier_paiement"
-                                    type="date"
-                                    class="w-full rounded-lg border border-gray-300 px-4 py-2 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
-                                />
-                            </div>
-                        </div>
-
-                        <div class="mt-6">
-                            <label class="mb-2 block text-sm font-medium text-gray-700">
-                                Commentaires
-                            </label>
-                            <textarea
-                                v-model="form.commentaires_suivi"
-                                rows="4"
-                                placeholder="Ajoutez des commentaires sur cette créance..."
-                                class="w-full rounded-lg border border-gray-300 px-4 py-2 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
-                            ></textarea>
-                        </div>
-                    </div>
-
-                    <!-- Boutons d'action -->
-                    <div class="flex justify-end space-x-4 border-t pt-6">
-                        <button type="button" @click="retourListe" class="btn-action btn-action-secondary">
-                            Annuler
-                        </button>
-                        <button type="submit" :disabled="enregistrementEnCours" class="btn-action btn-action-primary">
-                            <span v-if="enregistrementEnCours">Enregistrement...</span>
-                            <span v-else>Enregistrer la créance</span>
-                        </button>
-                    </div>
-                </form>
-            </div>
-
-            <!-- Liste des créances manuelles -->
-            <div class="mt-10 rounded-2xl border border-gray-100 bg-white p-8 shadow-xl">
-                <div class="form-section-header mb-6">
-                    <div class="form-section-icon">
-                        <svg class="h-6 w-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path>
-                        </svg>
-                    </div>
-                    <h2 class="form-section-title">Liste des créances manuelles</h2>
+                    </form>
                 </div>
 
-                <div class="mb-6 flex flex-col gap-4">
-                    <label class="flex cursor-pointer items-center gap-2">
+                <!-- Summary aside -->
+                <aside class="xl:sticky xl:top-6 xl:self-start">
+                    <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
+                        <p class="text-xs font-semibold tracking-[0.18em] text-slate-400 uppercase">Résumé</p>
+                        <div class="mt-4 space-y-4">
+                            <div>
+                                <p class="text-xs text-slate-500">Client</p>
+                                <p class="mt-0.5 text-sm font-medium text-slate-900">{{ libelleClient }}</p>
+                            </div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <p class="text-xs text-slate-500">Montant initial</p>
+                                    <p class="mt-0.5 text-sm font-semibold text-slate-900">
+                                        {{ formatterMontant(form.montant_initial || 0) }} <span class="text-xs font-normal text-slate-400">FCFA</span>
+                                    </p>
+                                </div>
+                                <div>
+                                    <p class="text-xs text-slate-500">Reste à payer</p>
+                                    <p class="mt-0.5 text-sm font-semibold text-indigo-600">
+                                        {{ formatterMontant(form.montant_restant || 0) }} <span class="text-xs font-normal text-slate-400">FCFA</span>
+                                    </p>
+                                </div>
+                            </div>
+                            <div class="rounded-xl bg-slate-50 p-4">
+                                <div class="flex items-center justify-between text-xs">
+                                    <span class="text-slate-500">Payé</span>
+                                    <span class="font-semibold text-slate-700">{{ trimDecimalZeros(pourcentagePaye.toFixed(2)) }}%</span>
+                                </div>
+                                <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200">
+                                    <div
+                                        class="h-full rounded-full bg-indigo-600"
+                                        :style="{ width: Math.min(100, Math.max(0, pourcentagePaye)) + '%' }"
+                                    ></div>
+                                </div>
+                            </div>
+                            <div class="border-t border-slate-100 pt-4">
+                                <p class="text-xs text-slate-500">Échéance</p>
+                                <p class="mt-0.5 text-sm font-medium text-slate-900">
+                                    {{ form.date_echeance ? formatterDate(form.date_echeance) : 'Non définie' }}
+                                </p>
+                            </div>
+                            <div>
+                                <p class="text-xs text-slate-500">Statut</p>
+                                <span
+                                    class="mt-1 inline-flex rounded-full px-2.5 py-1 text-xs font-medium"
+                                    :class="statutCreanceClass(form.statut_suivi)"
+                                    >{{ libelleStatut }}</span
+                                >
+                            </div>
+                        </div>
+                    </div>
+                </aside>
+            </div>
+
+            <!-- Liste -->
+            <section class="mt-8 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+                <div class="flex flex-col gap-3 border-b border-slate-100 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+                    <div>
+                        <h2 class="text-base font-semibold text-slate-900">Créances manuelles enregistrées</h2>
+                        <p class="text-sm text-slate-500">Consultez et filtrez les créances déjà saisies.</p>
+                    </div>
+                    <span class="inline-flex w-fit items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600"
+                        >{{ paginationListe.total }} résultat(s)</span
+                    >
+                </div>
+
+                <div class="space-y-4 px-5 py-5 sm:px-6">
+                    <label class="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-600">
                         <input
                             v-model="afficherToutesCreances"
                             type="checkbox"
-                            class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                            class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
                             @change="chargerListeCreances(1)"
                         />
-                        <span class="text-sm font-medium text-gray-700">Afficher toutes les créances manuelles créées</span>
+                        Afficher toutes les créances
                     </label>
 
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                         <div class="relative">
-                            <label class="mb-1 block text-xs font-medium text-gray-600">Nom client</label>
+                            <label class="field-label-sm">Nom client</label>
                             <input
                                 v-model="filtresListe.nom_client"
                                 type="text"
-                                placeholder="Filtrer par nom..."
-                                class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
+                                placeholder="Filtrer..."
+                                class="field-input-sm"
                                 @focus="showSuggestionsNomClient = true"
                                 @input="appliquerFiltresDynamiqueDebounce()"
                                 @blur="masquerSuggestionsNomClientFiltre()"
                             />
                             <div
                                 v-if="showSuggestionsNomClient && suggestionsNomClientFiltre.length > 0"
-                                class="absolute z-[100] mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg"
+                                class="absolute z-20 mt-1 max-h-48 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg"
                             >
                                 <div
                                     v-for="client in suggestionsNomClientFiltre"
                                     :key="client.id"
                                     @mousedown.prevent="selectionnerNomClientFiltre(client)"
-                                    class="cursor-pointer px-3 py-2 text-sm hover:bg-blue-50"
+                                    class="cursor-pointer rounded-lg px-3 py-2 text-sm hover:bg-indigo-50"
                                 >
-                                    <span class="font-medium text-gray-900">{{ client.nom }}</span>
-                                    <span class="ml-2 text-gray-500">{{ client.code }}</span>
+                                    <span class="font-medium text-slate-900">{{ client.nom }}</span>
+                                    <span class="ml-2 text-slate-400">{{ client.code }}</span>
                                 </div>
                             </div>
                         </div>
                         <div class="relative">
-                            <label class="mb-1 block text-xs font-medium text-gray-600">Code facture</label>
+                            <label class="field-label-sm">Code facture</label>
                             <input
                                 v-model="filtresListe.code_facture"
                                 type="text"
-                                placeholder="Filtrer par code facture..."
-                                class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
+                                placeholder="Filtrer..."
+                                class="field-input-sm"
                                 @focus="showSuggestionsCodeFacture = true"
                                 @input="appliquerFiltresDynamiqueDebounce()"
                                 @blur="masquerSuggestionsCodeFactureFiltre()"
                             />
                             <div
                                 v-if="showSuggestionsCodeFacture && suggestionsCodeFactureFiltre.length > 0"
-                                class="absolute z-[100] mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg"
+                                class="absolute z-20 mt-1 max-h-48 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg"
                             >
                                 <div
                                     v-for="code in suggestionsCodeFactureFiltre"
                                     :key="code"
                                     @mousedown.prevent="selectionnerCodeFactureFiltre(code)"
-                                    class="cursor-pointer px-3 py-2 text-sm hover:bg-blue-50 text-gray-700"
+                                    class="cursor-pointer rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-indigo-50"
                                 >
                                     {{ code }}
                                 </div>
                             </div>
                         </div>
                         <div>
-                            <label class="mb-1 block text-xs font-medium text-gray-600">Statut</label>
-                            <select
-                                v-model="filtresListe.statut"
-                                class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
-                                @change="appliquerFiltresDynamique()"
-                            >
+                            <label class="field-label-sm">Statut</label>
+                            <select v-model="filtresListe.statut" class="field-input-sm" @change="appliquerFiltresDynamique()">
                                 <option value="">Tous</option>
                                 <option value="actif">Actif</option>
                                 <option value="en_retard">En retard</option>
@@ -441,363 +515,252 @@
                             </select>
                         </div>
                         <div>
-                            <label class="mb-1 block text-xs font-medium text-gray-600">Agence</label>
-                            <select
-                                v-model="filtresListe.agence_id"
-                                class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
-                                @change="appliquerFiltresDynamique()"
-                            >
+                            <label class="field-label-sm">Agence</label>
+                            <select v-model="filtresListe.agence_id" class="field-input-sm" @change="appliquerFiltresDynamique()">
                                 <option value="">Toutes</option>
                                 <option v-for="a in agences" :key="a.id" :value="a.id">{{ a.libelle }}</option>
                             </select>
                         </div>
                         <div>
-                            <label class="mb-1 block text-xs font-medium text-gray-600">Caisse</label>
-                            <select
-                                v-model="filtresListe.caisse_id"
-                                class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
-                                @change="appliquerFiltresDynamique()"
-                            >
+                            <label class="field-label-sm">Caisse</label>
+                            <select v-model="filtresListe.caisse_id" class="field-input-sm" @change="appliquerFiltresDynamique()">
                                 <option value="">Toutes</option>
                                 <option v-for="c in caisses" :key="c.id" :value="c.id">{{ c.nom_caisse || c.nom }} ({{ c.agence || 'N/A' }})</option>
                             </select>
                         </div>
                         <div>
-                            <label class="mb-1 block text-xs font-medium text-gray-600">Montant min (FCFA)</label>
+                            <label class="field-label-sm">Montant min</label>
                             <input
                                 v-model.number="filtresListe.montant_min"
                                 type="number"
                                 min="0"
                                 step="0.01"
-                                placeholder="Min"
-                                class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
+                                placeholder="0"
+                                class="field-input-sm"
                                 @input="appliquerFiltresDynamiqueDebounce()"
                             />
                         </div>
                         <div>
-                            <label class="mb-1 block text-xs font-medium text-gray-600">Montant max (FCFA)</label>
+                            <label class="field-label-sm">Montant max</label>
                             <input
                                 v-model.number="filtresListe.montant_max"
                                 type="number"
                                 min="0"
                                 step="0.01"
-                                placeholder="Max"
-                                class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
+                                placeholder="∞"
+                                class="field-input-sm"
                                 @input="appliquerFiltresDynamiqueDebounce()"
                             />
                         </div>
                         <div>
-                            <label class="mb-1 block text-xs font-medium text-gray-600">Date création début</label>
+                            <label class="field-label-sm">Création du</label>
                             <input
                                 v-model="filtresListe.date_creation_debut"
                                 type="date"
-                                class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
+                                class="field-input-sm"
                                 @change="appliquerFiltresDynamique()"
                             />
                         </div>
                         <div>
-                            <label class="mb-1 block text-xs font-medium text-gray-600">Date création fin</label>
+                            <label class="field-label-sm">Création au</label>
                             <input
                                 v-model="filtresListe.date_creation_fin"
                                 type="date"
-                                class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
+                                class="field-input-sm"
                                 @change="appliquerFiltresDynamique()"
                             />
                         </div>
                     </div>
-                    <div class="flex items-center gap-3">
+
+                    <div class="flex flex-wrap items-center gap-2">
                         <button
                             type="button"
                             @click="chargerListeCreances(1)"
                             :disabled="loadingListe"
-                            class="rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50"
+                            class="inline-flex items-center rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-slate-800 disabled:opacity-50"
                         >
-                            <span v-if="loadingListe">Chargement...</span>
-                            <span v-else>Rafraîchir</span>
+                            {{ loadingListe ? 'Chargement...' : 'Rafraîchir' }}
                         </button>
                         <button
                             type="button"
                             @click="reinitialiserFiltresListe"
-                            class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
+                            class="inline-flex items-center rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
                         >
-                            Réinitialiser les filtres
+                            Réinitialiser
                         </button>
+                        <span v-if="libellePeriodeAffichee" class="text-xs text-slate-500">{{ libellePeriodeAffichee }}</span>
                     </div>
-                    <p v-if="libellePeriodeAffichee" class="text-sm font-medium text-gray-600">
-                        {{ libellePeriodeAffichee }}
-                    </p>
                 </div>
 
-                <div v-if="loadingListe" class="flex justify-center py-12">
-                    <div class="h-8 w-8 animate-spin rounded-full border-4 border-blue-200 border-t-blue-600"></div>
-                </div>
-
-                <div v-else class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-gray-200">
-                        <thead class="bg-gray-50">
+                <div class="overflow-x-auto border-t border-slate-100">
+                    <table class="min-w-full divide-y divide-slate-100 text-sm">
+                        <thead class="bg-slate-50/80 text-left text-xs font-semibold tracking-wider text-slate-500 uppercase">
                             <tr>
-                                <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-600">Client</th>
-                                <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-600">Code</th>
-                                <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-600">Code facture</th>
-                                <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-gray-600">Montant initial</th>
-                                <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-gray-600">Montant restant</th>
-                                <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-600">Date création</th>
-                                <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-600">Date échéance</th>
-                                <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-600">Statut</th>
+                                <th class="px-4 py-3 sm:px-6">Client</th>
+                                <th class="hidden px-4 py-3 lg:table-cell">Facture</th>
+                                <th class="hidden px-4 py-3 text-right sm:table-cell">Initial</th>
+                                <th class="px-4 py-3 text-right">Restant</th>
+                                <th class="hidden px-4 py-3 md:table-cell">Échéance</th>
+                                <th class="px-4 py-3">Statut</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-gray-200 bg-white">
-                            <tr v-for="c in creancesListe" :key="c.id" class="hover:bg-gray-50">
-                                <td class="whitespace-nowrap px-4 py-3 text-sm text-gray-900">{{ c.client?.nom ?? '—' }}</td>
-                                <td class="whitespace-nowrap px-4 py-3 text-sm text-gray-600">{{ c.client?.code ?? '—' }}</td>
-                                <td class="whitespace-nowrap px-4 py-3 text-sm text-gray-600">{{ c.facture?.code_facture ?? '—' }}</td>
-                                <td class="whitespace-nowrap px-4 py-3 text-right text-sm font-medium text-gray-900">{{ formatterMontant(Number(c.montant_initial)) }} FCFA</td>
-                                <td class="whitespace-nowrap px-4 py-3 text-right text-sm font-medium text-gray-900">{{ formatterMontant(Number(c.montant_restant)) }} FCFA</td>
-                                <td class="whitespace-nowrap px-4 py-3 text-sm text-gray-600">{{ formatterDateShort(c.created_at) }}</td>
-                                <td class="whitespace-nowrap px-4 py-3 text-sm text-gray-600">{{ formatterDateShort(c.facture?.date_echeance) }}</td>
-                                <td class="whitespace-nowrap px-4 py-3">
-                                    <span
-                                        class="inline-flex rounded-full px-2 py-1 text-xs font-medium"
-                                        :class="statutCreanceClass(c.statut_suivi)"
-                                    >
-                                        {{ libelleStatutCreance(c.statut_suivi) }}
-                                    </span>
+                        <tbody class="divide-y divide-slate-100 bg-white">
+                            <tr v-for="c in creancesListe" :key="c.id" class="transition hover:bg-slate-50/70">
+                                <td class="px-4 py-3 sm:px-6">
+                                    <div class="font-medium text-slate-900">{{ c.client?.nom ?? '—' }}</div>
+                                    <div class="text-xs text-slate-400">
+                                        {{ c.client?.code ?? '' }}
+                                        <span class="lg:hidden" v-if="c.facture?.code_facture">· {{ c.facture.code_facture }}</span>
+                                    </div>
                                 </td>
-                            </tr>
-                            <tr v-if="creancesListe.length === 0">
-                                <td colspan="8" class="px-4 py-8 text-center text-sm text-gray-500">Aucune créance trouvée</td>
+                                <td class="hidden px-4 py-3 text-slate-600 lg:table-cell">{{ c.facture?.code_facture ?? '—' }}</td>
+                                <td class="hidden px-4 py-3 text-right text-slate-600 sm:table-cell">
+                                    {{ formatterMontant(Number(c.montant_initial)) }}
+                                </td>
+                                <td class="px-4 py-3 text-right font-semibold text-slate-900">{{ formatterMontant(Number(c.montant_restant)) }}</td>
+                                <td class="hidden px-4 py-3 text-slate-600 md:table-cell">{{ formatterDateShort(c.facture?.date_echeance) }}</td>
+                                <td class="px-4 py-3">
+                                    <span
+                                        class="inline-flex rounded-full px-2.5 py-1 text-xs font-medium"
+                                        :class="statutCreanceClass(c.statut_suivi)"
+                                        >{{ libelleStatutCreance(c.statut_suivi) }}</span
+                                    >
+                                </td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
 
-                <div
-                    v-if="paginationListe.last_page > 1"
-                    class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-gray-200 pt-4"
-                >
-                    <p class="text-sm text-gray-600">
-                        Page {{ paginationListe.current_page }} / {{ paginationListe.last_page }}
-                        ({{ paginationListe.total }} créance(s))
-                    </p>
-                    <div class="flex gap-2">
-                        <button
-                            type="button"
-                            :disabled="paginationListe.current_page <= 1"
-                            @click="chargerListeCreances(paginationListe.current_page - 1)"
-                            class="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 disabled:opacity-50 hover:bg-gray-50"
-                        >
-                            Précédent
-                        </button>
-                        <button
-                            type="button"
-                            :disabled="paginationListe.current_page >= paginationListe.last_page"
-                            @click="chargerListeCreances(paginationListe.current_page + 1)"
-                            class="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 disabled:opacity-50 hover:bg-gray-50"
-                        >
-                            Suivant
-                        </button>
-                    </div>
+                <div v-if="loadingListe && creancesListe.length === 0" class="space-y-3 p-5 sm:p-6">
+                    <Skeleton v-for="n in 5" :key="n" class="h-11 w-full rounded-lg" />
                 </div>
-            </div>
+                <div v-else-if="!loadingListe && creancesListe.length === 0" class="px-6 py-14 text-center">
+                    <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+                        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                stroke-width="1.8"
+                                d="M9 17v-2m3 2v-4m3 4v-6M5 20h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v11a2 2 0 002 2z"
+                            />
+                        </svg>
+                    </div>
+                    <h3 class="mt-3 text-sm font-medium text-slate-900">Aucune créance trouvée</h3>
+                    <p class="mt-1 text-sm text-slate-500">Ajustez vos filtres ou créez une nouvelle créance.</p>
+                </div>
+
+                <PaginationSimple :pagination="paginationListe" label="créance(s)" :disabled="loadingListe" @change="chargerListeCreances($event)" />
+            </section>
         </div>
 
-        <!-- Modal de confirmation -->
+        <!-- Confirmation modal -->
         <Teleport to="body">
             <div
                 v-if="showModalConfirmation"
-                class="fixed inset-0 flex items-center justify-center bg-black bg-opacity-50 p-4"
-                style="z-index: 9999;"
+                class="fixed inset-0 z-[9999] flex items-center justify-center p-4"
                 @click.self="showModalConfirmation = false"
             >
-            <div class="w-full max-w-2xl rounded-2xl bg-white shadow-2xl">
-                <!-- En-tête du modal -->
-                <div class="rounded-t-2xl bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-4">
-                    <div class="flex items-center justify-between">
-                        <div class="flex items-center space-x-3">
-                            <div class="rounded-lg bg-white/20 p-2">
-                                <svg class="h-6 w-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                                </svg>
-                            </div>
-                            <h3 class="text-xl font-bold text-white">Confirmation d'enregistrement</h3>
+                <div class="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]"></div>
+                <div class="relative w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-2xl">
+                    <div class="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+                        <div>
+                            <h3 class="text-lg font-semibold text-slate-900">Confirmer l'enregistrement</h3>
+                            <p class="text-sm text-slate-500">Vérifiez les informations avant validation.</p>
                         </div>
-                        <button
-                            @click="showModalConfirmation = false"
-                            class="rounded-lg p-1 text-white transition hover:bg-white/20"
-                        >
-                            <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                        <button @click="showModalConfirmation = false" class="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600">
+                            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                             </svg>
                         </button>
                     </div>
-                </div>
-
-                <!-- Contenu du modal -->
-                <div class="max-h-[70vh] overflow-y-auto p-6">
-                    <p class="mb-6 text-gray-600">Veuillez vérifier les informations avant de confirmer l'enregistrement :</p>
-
-                    <div class="space-y-4">
-                        <!-- Informations Client -->
-                        <div class="rounded-lg border border-gray-200 bg-gray-50 p-4">
-                            <h4 class="mb-3 flex items-center text-sm font-semibold text-gray-700">
-                                <svg class="mr-2 h-5 w-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
-                                </svg>
-                                Informations Client
-                            </h4>
-                            <div class="grid grid-cols-2 gap-4 text-sm">
+                    <div class="max-h-[65vh] space-y-4 overflow-y-auto p-6">
+                        <div class="grid gap-4 sm:grid-cols-2">
+                            <div class="rounded-xl bg-slate-50 p-4">
+                                <p class="text-xs font-medium tracking-wider text-slate-400 uppercase">Client</p>
+                                <p class="mt-1 text-sm font-medium text-slate-900">{{ libelleClient }}</p>
+                                <p class="mt-2 text-xs text-slate-500">
+                                    Agence : <span class="text-slate-700">{{ libelleAgence }}</span>
+                                </p>
+                            </div>
+                            <div class="rounded-xl bg-slate-50 p-4">
+                                <p class="text-xs font-medium tracking-wider text-slate-400 uppercase">Facture</p>
+                                <p class="mt-1 text-sm font-medium text-slate-900">{{ form.numero_facture || 'Non spécifié' }}</p>
+                                <p class="mt-2 text-xs text-slate-500">
+                                    Échéance : <span class="text-slate-700">{{ formatterDate(form.date_echeance) }}</span>
+                                </p>
+                            </div>
+                        </div>
+                        <div class="rounded-xl border border-indigo-100 bg-indigo-50/50 p-4">
+                            <div class="grid gap-4 sm:grid-cols-3">
                                 <div>
-                                    <span class="font-medium text-gray-600">Client :</span>
-                                    <span class="ml-2 text-gray-900">{{ libelleClient }}</span>
+                                    <p class="text-xs text-slate-500">Montant initial</p>
+                                    <p class="text-base font-semibold text-slate-900">
+                                        {{ formatterMontant(form.montant_initial) }} <span class="text-xs font-normal text-slate-400">FCFA</span>
+                                    </p>
                                 </div>
                                 <div>
-                                    <span class="font-medium text-gray-600">Agence :</span>
-                                    <span class="ml-2 text-gray-900">{{ libelleAgence }}</span>
+                                    <p class="text-xs text-slate-500">Acompte</p>
+                                    <p class="text-base font-semibold text-slate-900">
+                                        {{ formatterMontant(form.acompte_initial) }} <span class="text-xs font-normal text-slate-400">FCFA</span>
+                                    </p>
+                                </div>
+                                <div>
+                                    <p class="text-xs text-slate-500">Reste</p>
+                                    <p class="text-base font-semibold text-indigo-600">
+                                        {{ formatterMontant(form.montant_restant) }} <span class="text-xs font-normal text-slate-400">FCFA</span>
+                                    </p>
                                 </div>
                             </div>
                         </div>
-
-                        <!-- Informations Facture -->
-                        <div class="rounded-lg border border-gray-200 bg-gray-50 p-4">
-                            <h4 class="mb-3 flex items-center text-sm font-semibold text-gray-700">
-                                <svg class="mr-2 h-5 w-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
-                                </svg>
-                                Informations Facture
-                            </h4>
-                            <div class="grid grid-cols-2 gap-4 text-sm">
-                                <div>
-                                    <span class="font-medium text-gray-600">Numéro facture :</span>
-                                    <span class="ml-2 text-gray-900">{{ form.numero_facture || 'Non spécifié' }}</span>
-                                </div>
-                                <div>
-                                    <span class="font-medium text-gray-600">Code facture :</span>
-                                    <span class="ml-2 text-gray-900">{{ form.code_facture || 'Généré automatiquement' }}</span>
-                                </div>
-                                <div>
-                                    <span class="font-medium text-gray-600">Date de facture :</span>
-                                    <span class="ml-2 text-gray-900">{{ formatterDate(form.date_facture) }}</span>
-                                </div>
-                                <div>
-                                    <span class="font-medium text-gray-600">Date d'échéance :</span>
-                                    <span class="ml-2 text-gray-900">{{ formatterDate(form.date_echeance) }}</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Informations Vente -->
-                        <div class="rounded-lg border border-gray-200 bg-gray-50 p-4">
-                            <h4 class="mb-3 flex items-center text-sm font-semibold text-gray-700">
-                                <svg class="mr-2 h-5 w-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"></path>
-                                </svg>
-                                Informations Vente
-                            </h4>
-                            <div class="grid grid-cols-2 gap-4 text-sm">
-                                <div>
-                                    <span class="font-medium text-gray-600">Vendeur :</span>
-                                    <span class="ml-2 text-gray-900">{{ libelleVendeur }}</span>
-                                </div>
-                                <div>
-                                    <span class="font-medium text-gray-600">Commercial :</span>
-                                    <span class="ml-2 text-gray-900">{{ libelleCommercial }}</span>
-                                </div>
-                                <div>
-                                    <span class="font-medium text-gray-600">Mode de paiement :</span>
-                                    <span class="ml-2 text-gray-900">{{ libelleModePaiement }}</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Montants -->
-                        <div class="rounded-lg border border-gray-200 bg-blue-50 p-4">
-                            <h4 class="mb-3 flex items-center text-sm font-semibold text-gray-700">
-                                <svg class="mr-2 h-5 w-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                                </svg>
-                                Montants
-                            </h4>
-                            <div class="grid grid-cols-2 gap-4 text-sm">
-                                <div>
-                                    <span class="font-medium text-gray-600">Montant initial :</span>
-                                    <span class="ml-2 text-lg font-bold text-blue-600">{{ formatterMontant(form.montant_initial) }} FCFA</span>
-                                </div>
-                                <div>
-                                    <span class="font-medium text-gray-600">Acompte initial :</span>
-                                    <span class="ml-2 text-gray-900">{{ formatterMontant(form.acompte_initial) }} FCFA</span>
-                                </div>
-                                <div>
-                                    <span class="font-medium text-gray-600">Montant restant :</span>
-                                    <span class="ml-2 text-lg font-bold text-red-600">{{ formatterMontant(form.montant_restant) }} FCFA</span>
-                                </div>
-                                <div>
-                                    <span class="font-medium text-gray-600">Pourcentage payé :</span>
-                                    <span class="ml-2 text-gray-900">{{ pourcentagePaye.toFixed(2) }}%</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Statut et Commentaires -->
-                        <div class="rounded-lg border border-gray-200 bg-gray-50 p-4">
-                            <h4 class="mb-3 flex items-center text-sm font-semibold text-gray-700">
-                                <svg class="mr-2 h-5 w-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                                </svg>
-                                Statut et Commentaires
-                            </h4>
-                            <div class="space-y-2 text-sm">
-                                <div>
-                                    <span class="font-medium text-gray-600">Statut :</span>
-                                    <span class="ml-2 rounded-full bg-blue-100 px-3 py-1 text-blue-800">{{ libelleStatut }}</span>
-                                </div>
-                                <div v-if="form.date_dernier_paiement">
-                                    <span class="font-medium text-gray-600">Date dernier paiement :</span>
-                                    <span class="ml-2 text-gray-900">{{ formatterDate(form.date_dernier_paiement) }}</span>
-                                </div>
-                                <div v-if="form.commentaires_suivi">
-                                    <span class="font-medium text-gray-600">Commentaires :</span>
-                                    <p class="mt-1 rounded bg-gray-100 p-2 text-gray-700">{{ form.commentaires_suivi }}</p>
-                                </div>
-                            </div>
+                        <div class="text-sm text-slate-600">
+                            <p><span class="text-slate-400">Vendeur :</span> {{ libelleVendeur }}</p>
+                            <p><span class="text-slate-400">Commercial :</span> {{ libelleCommercial }}</p>
+                            <p><span class="text-slate-400">Mode de paiement :</span> {{ libelleModePaiement }}</p>
+                            <p><span class="text-slate-400">Statut :</span> {{ libelleStatut }}</p>
+                            <p v-if="form.commentaires_suivi" class="mt-2 rounded-lg bg-slate-50 p-3 text-slate-700">{{ form.commentaires_suivi }}</p>
                         </div>
                     </div>
+                    <div class="flex flex-col-reverse gap-3 border-t border-slate-100 px-6 py-4 sm:flex-row sm:justify-end">
+                        <button
+                            @click="showModalConfirmation = false"
+                            class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                            Annuler
+                        </button>
+                        <button
+                            @click="confirmerEnregistrement"
+                            :disabled="enregistrementEnCours"
+                            class="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+                        >
+                            {{ enregistrementEnCours ? 'Enregistrement...' : 'Confirmer et enregistrer' }}
+                        </button>
+                    </div>
                 </div>
-
-                <!-- Pied du modal -->
-                <div class="flex justify-end space-x-3 border-t border-gray-200 bg-gray-50 px-6 py-4">
-                    <button
-                        @click="showModalConfirmation = false"
-                        class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
-                    >
-                        Annuler
-                    </button>
-                    <button
-                        @click="confirmerEnregistrement"
-                        :disabled="enregistrementEnCours"
-                        class="rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50"
-                    >
-                        <span v-if="enregistrementEnCours">Enregistrement...</span>
-                        <span v-else>Confirmer et enregistrer</span>
-                    </button>
-                </div>
-            </div>
             </div>
         </Teleport>
     </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue';
-import { router } from '@inertiajs/vue3';
+import PaginationSimple from '@/components/ui/PaginationSimple.vue';
+import { Skeleton } from '@/components/ui/skeleton';
 import axiosInstance from '@/lib/axios';
+import { trimDecimalZeros } from '@/lib/numberDisplay';
+import { router } from '@inertiajs/vue3';
+import { computed, onMounted, ref } from 'vue';
 
 // État réactif
 const form = ref({
     client_id: '',
+    client_uuid: null,
     agence_id: '',
+    agence_uuid: null,
     vendeur_id: '',
+    vendeur_uuid: null,
     commercial_id: '',
+    commercial_uuid: null,
     mode_paiement_id: '',
+    mode_paiement_uuid: null,
     numero_facture: '',
     code_facture: '',
     date_facture: new Date().toISOString().split('T')[0],
@@ -809,6 +772,7 @@ const form = ref({
     date_dernier_paiement: '',
     commentaires_suivi: '',
     caisse_id: '',
+    caisse_uuid: null,
 });
 
 const clients = ref<any[]>([]);
@@ -829,15 +793,19 @@ const creancesListe = ref<any[]>([]);
 const paginationListe = ref({
     current_page: 1,
     last_page: 1,
-    per_page: 15,
+    per_page: 10,
     total: 0,
+    from: null as number | null,
+    to: null as number | null,
 });
 const filtresListe = ref({
     nom_client: '',
     code_facture: '',
     statut: '',
     agence_id: '',
+    agence_uuid: null,
     caisse_id: '',
+    caisse_uuid: null,
     montant_min: '' as number | '',
     montant_max: '' as number | '',
     date_creation_debut: '',
@@ -857,11 +825,7 @@ const suggestionsNomClientFiltre = computed(() => {
     const terme = (filtresListe.value.nom_client || '').trim().toLowerCase();
     if (!terme) return clients.value.slice(0, 15);
     return clients.value
-        .filter(
-            (c: any) =>
-                (c.nom && c.nom.toLowerCase().includes(terme)) ||
-                (c.code && c.code.toLowerCase().includes(terme))
-        )
+        .filter((c: any) => (c.nom && c.nom.toLowerCase().includes(terme)) || (c.code && c.code.toLowerCase().includes(terme)))
         .slice(0, 15);
 });
 
@@ -1004,12 +968,12 @@ const chargerCaisses = async () => {
 
 const rechercherClients = () => {
     const terme = rechercheClient.value;
-    
+
     // Si le champ est vidé, réinitialiser la sélection
     if (!terme || terme.length === 0) {
         // Vérifier si le texte correspond encore au client sélectionné
         if (clientSelectionne.value) {
-            const texteAttendu = clientSelectionne.value.nom 
+            const texteAttendu = clientSelectionne.value.nom
                 ? `${clientSelectionne.value.code} - ${clientSelectionne.value.nom}`
                 : clientSelectionne.value.code;
             if (rechercheClient.value !== texteAttendu) {
@@ -1021,16 +985,19 @@ const rechercherClients = () => {
         clientSuggestions.value = clients.value.slice(0, 20);
         return;
     }
-    
+
     // Filtrer dès le 1er caractère
-    clientSuggestions.value = clients.value.filter((client: any) => 
-        (client.nom && client.nom.toLowerCase().includes(terme.toLowerCase())) ||
-        (client.code && client.code.toLowerCase().includes(terme.toLowerCase()))
-    ).slice(0, 20);
-    
+    clientSuggestions.value = clients.value
+        .filter(
+            (client: any) =>
+                (client.nom && client.nom.toLowerCase().includes(terme.toLowerCase())) ||
+                (client.code && client.code.toLowerCase().includes(terme.toLowerCase())),
+        )
+        .slice(0, 20);
+
     // Si le texte ne correspond plus au client sélectionné, réinitialiser
     if (clientSelectionne.value) {
-        const texteAttendu = clientSelectionne.value.nom 
+        const texteAttendu = clientSelectionne.value.nom
             ? `${clientSelectionne.value.code} - ${clientSelectionne.value.nom}`
             : clientSelectionne.value.code;
         if (terme !== texteAttendu && !texteAttendu.toLowerCase().includes(terme.toLowerCase())) {
@@ -1045,7 +1012,7 @@ const selectionnerClient = (client: any) => {
     form.value.client_id = client.id;
     rechercheClient.value = client.nom ? `${client.code} - ${client.nom}` : client.code;
     showClientSuggestions.value = false;
-    
+
     // Calculer automatiquement la date d'échéance si le client a un délai
     if (client.delai_echeance && form.value.date_facture) {
         const dateFacture = new Date(form.value.date_facture);
@@ -1060,13 +1027,8 @@ const masquerSuggestionsClient = () => {
     }, 200);
 };
 
-const onClientChange = () => {
-    const client = clients.value.find((c: any) => c.id === form.value.client_id);
-    if (client && client.delai_echeance && form.value.date_facture) {
-        const dateFacture = new Date(form.value.date_facture);
-        dateFacture.setDate(dateFacture.getDate() + client.delai_echeance);
-        form.value.date_echeance = dateFacture.toISOString().split('T')[0];
-    }
+const onVendeurChange = () => {
+    // Point d'extension : logique métier spécifique vendeur si nécessaire.
 };
 
 // Computed pour les libellés
@@ -1111,10 +1073,10 @@ const libelleModePaiement = computed(() => {
 
 const libelleStatut = computed(() => {
     const statuts: Record<string, string> = {
-        'actif': 'Actif',
-        'en_retard': 'En retard',
-        'recouvrement': 'Recouvrement',
-        'solde': 'Soldé'
+        actif: 'Actif',
+        en_retard: 'En retard',
+        recouvrement: 'Recouvrement',
+        solde: 'Soldé',
     };
     return statuts[form.value.statut_suivi] || form.value.statut_suivi;
 });
@@ -1153,23 +1115,6 @@ const libellePeriodeAffichee = computed(() => {
     return '';
 });
 
-function getMoisCourantDebut(): string {
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, '0');
-    return `${y}-${m}-01`;
-}
-
-function getMoisCourantFin(): string {
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = now.getMonth() + 1;
-    const lastDay = new Date(y, m, 0).getDate();
-    const mm = String(m).padStart(2, '0');
-    const dd = String(lastDay).padStart(2, '0');
-    return `${y}-${mm}-${dd}`;
-}
-
 function libelleStatutCreance(statut: string): string {
     const lib: Record<string, string> = {
         actif: 'Actif',
@@ -1195,7 +1140,7 @@ const chargerListeCreances = async (page: number = 1) => {
     try {
         const params: Record<string, string | number> = {
             page,
-            per_page: 15,
+            per_page: 10,
             inclure_soldees: 1,
         };
         // Quand la case n'est pas cochée : mois courant côté serveur (paramètre mois_courant)
@@ -1210,17 +1155,22 @@ const chargerListeCreances = async (page: number = 1) => {
         if (filtresListe.value.statut) params.statut = filtresListe.value.statut;
         if (filtresListe.value.agence_id) params.agence_id = filtresListe.value.agence_id;
         if (filtresListe.value.caisse_id) params.caisse_id = filtresListe.value.caisse_id;
-        if (filtresListe.value.montant_min !== '' && filtresListe.value.montant_min != null) params.montant_min = Number(filtresListe.value.montant_min);
-        if (filtresListe.value.montant_max !== '' && filtresListe.value.montant_max != null) params.montant_max = Number(filtresListe.value.montant_max);
+        if (filtresListe.value.montant_min !== '' && filtresListe.value.montant_min != null)
+            params.montant_min = Number(filtresListe.value.montant_min);
+        if (filtresListe.value.montant_max !== '' && filtresListe.value.montant_max != null)
+            params.montant_max = Number(filtresListe.value.montant_max);
 
         const response = await axiosInstance.get('/api/suivi-creances', { params });
         if (response.data.success) {
             creancesListe.value = response.data.data ?? [];
+            const p = response.data.pagination ?? {};
             paginationListe.value = {
-                current_page: response.data.pagination?.current_page ?? 1,
-                last_page: response.data.pagination?.last_page ?? 1,
-                per_page: response.data.pagination?.per_page ?? 15,
-                total: response.data.pagination?.total ?? 0,
+                current_page: p.current_page ?? 1,
+                last_page: p.last_page ?? 1,
+                per_page: p.per_page ?? 10,
+                total: p.total ?? 0,
+                from: p.from ?? ((p.current_page ?? 1) - 1) * (p.per_page ?? 10) + (creancesListe.value.length ? 1 : 0),
+                to: p.to ?? ((p.current_page ?? 1) - 1) * (p.per_page ?? 10) + creancesListe.value.length,
             };
             if (response.data.periode_debut != null || response.data.periode_fin != null) {
                 periodeAffichee.value = {
@@ -1246,7 +1196,9 @@ const reinitialiserFiltresListe = () => {
         code_facture: '',
         statut: '',
         agence_id: '',
+        agence_uuid: null,
         caisse_id: '',
+        caisse_uuid: null,
         montant_min: '',
         montant_max: '',
         date_creation_debut: '',
@@ -1260,7 +1212,7 @@ const reinitialiserFiltresListe = () => {
 // Validation et affichage du modal
 const enregistrerCreance = () => {
     errors.value = {};
-    
+
     // Validation : vérifier que tous les champs requis sont remplis
     if (!form.value.client_id) {
         errors.value.client_id = 'Veuillez sélectionner un client';
@@ -1269,7 +1221,7 @@ const enregistrerCreance = () => {
         }
         return;
     }
-    
+
     if (!form.value.vendeur_id) {
         errors.value.vendeur_id = 'Veuillez sélectionner un vendeur';
         if (window.$toast) {
@@ -1277,7 +1229,7 @@ const enregistrerCreance = () => {
         }
         return;
     }
-    
+
     if (!form.value.mode_paiement_id) {
         errors.value.mode_paiement_id = 'Veuillez sélectionner un mode de paiement';
         if (window.$toast) {
@@ -1287,13 +1239,13 @@ const enregistrerCreance = () => {
     }
 
     if ((form.value.acompte_initial || 0) > 0 && !form.value.caisse_id) {
-        errors.value.caisse_id = 'Veuillez sélectionner une caisse pour enregistrer l\'acompte en mouvements de caisse';
+        errors.value.caisse_id = "Veuillez sélectionner une caisse pour enregistrer l'acompte en mouvements de caisse";
         if (window.$toast) {
-            window.$toast.error('Veuillez sélectionner une caisse pour l\'acompte');
+            window.$toast.error("Veuillez sélectionner une caisse pour l'acompte");
         }
         return;
     }
-    
+
     // Afficher le modal de confirmation
     showModalConfirmation.value = true;
 };
@@ -1307,12 +1259,15 @@ const confirmerEnregistrement = async () => {
         const payload = {
             ...form.value,
             agence_id: form.value.agence_id || null,
+            agence_uuid: form.value.agence_uuid || null,
             commercial_id: form.value.commercial_id || null,
+            commercial_uuid: form.value.commercial_uuid || null,
             code_facture: form.value.code_facture || null,
             numero_facture: form.value.numero_facture || null,
             date_dernier_paiement: form.value.date_dernier_paiement || null,
             commentaires_suivi: form.value.commentaires_suivi || null,
-            caisse_id: (form.value.acompte_initial || 0) > 0 ? (form.value.caisse_id || null) : null,
+            caisse_id: (form.value.acompte_initial || 0) > 0 ? form.value.caisse_id || null : null,
+            caisse_uuid: (form.value.acompte_initial || 0) > 0 ? form.value.caisse_uuid || null : null,
         };
 
         const response = await axiosInstance.post('/api/suivi-creances', payload);
@@ -1321,14 +1276,19 @@ const confirmerEnregistrement = async () => {
             if (window.$toast) {
                 window.$toast.success('✅ Créance enregistrée avec succès ! Vous pouvez maintenant saisir une nouvelle créance.', 10000);
             }
-            
+
             // Réinitialiser le formulaire pour permettre une nouvelle saisie
             form.value = {
                 client_id: '',
+                client_uuid: null,
                 agence_id: '',
+                agence_uuid: null,
                 vendeur_id: '',
+                vendeur_uuid: null,
                 commercial_id: '',
+                commercial_uuid: null,
                 mode_paiement_id: '',
+                mode_paiement_uuid: null,
                 numero_facture: '',
                 code_facture: '',
                 date_facture: new Date().toISOString().split('T')[0],
@@ -1340,8 +1300,9 @@ const confirmerEnregistrement = async () => {
                 date_dernier_paiement: '',
                 commentaires_suivi: '',
                 caisse_id: '',
+                caisse_uuid: null,
             };
-            
+
             // Réinitialiser les autres états
             rechercheClient.value = '';
             clientSelectionne.value = null;
@@ -1352,11 +1313,11 @@ const confirmerEnregistrement = async () => {
                 errors.value = response.data.errors;
             }
             if (window.$toast) {
-                window.$toast.error(response.data.message || 'Erreur lors de l\'enregistrement');
+                window.$toast.error(response.data.message || "Erreur lors de l'enregistrement");
             }
         }
     } catch (error: any) {
-        console.error('Erreur lors de l\'enregistrement:', error);
+        console.error("Erreur lors de l'enregistrement:", error);
 
         const status = error.response?.status;
         if (error.response?.data?.errors) {
@@ -1382,7 +1343,7 @@ const confirmerEnregistrement = async () => {
         }
 
         if (window.$toast) {
-            window.$toast.error(message || 'Erreur lors de l\'enregistrement de la créance');
+            window.$toast.error(message || "Erreur lors de l'enregistrement de la créance");
         }
     } finally {
         enregistrementEnCours.value = false;
@@ -1406,84 +1367,62 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.btn-secondary-modern {
-    display: flex;
-    align-items: center;
-    border-radius: 0.5rem;
-    border: 1px solid rgb(209 213 219);
-    background-color: white;
-    padding: 0.5rem 1rem;
-    font-size: 0.875rem;
+.field-label {
+    display: block;
+    margin-bottom: 0.375rem;
+    font-size: 0.8125rem;
     font-weight: 500;
-    color: rgb(55 65 81);
-    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-    transition: all 0.2s;
+    color: rgb(51 65 85);
 }
-
-.btn-secondary-modern:hover {
-    background-color: rgb(249 250 251);
+.field-label-sm {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: rgb(100 116 139);
 }
-
-.btn-action {
-    transform: scale(1);
+.field-input {
+    width: 100%;
     border-radius: 0.75rem;
-    padding: 0.75rem 1.5rem;
-    font-weight: 600;
-    color: white;
-    box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
-    transition: all 0.3s;
+    border: 1px solid rgb(226 232 240);
+    background: rgb(255 255 255);
+    padding: 0.625rem 0.875rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: rgb(15 23 42);
+    transition:
+        border-color 0.15s,
+        box-shadow 0.15s,
+        background-color 0.15s;
 }
-
-.btn-action:hover {
-    transform: scale(1.05);
-    box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+.field-input::placeholder {
+    color: rgb(148 163 184);
 }
-
-.btn-action-primary {
-    background: linear-gradient(to right, rgb(37 99 235), rgb(29 78 216));
+.field-input:focus {
+    outline: none;
+    border-color: rgb(165 180 252);
+    box-shadow: 0 0 0 4px rgb(99 102 241 / 0.12);
 }
-
-.btn-action-primary:hover {
-    background: linear-gradient(to right, rgb(29 78 216), rgb(30 64 175));
+.field-input-sm {
+    width: 100%;
+    border-radius: 0.625rem;
+    border: 1px solid rgb(226 232 240);
+    background: rgb(255 255 255);
+    padding: 0.5rem 0.75rem;
+    font-size: 0.8125rem;
+    color: rgb(15 23 42);
+    transition:
+        border-color 0.15s,
+        box-shadow 0.15s;
 }
-
-.btn-action-secondary {
-    background: linear-gradient(to right, rgb(107 114 128), rgb(75 85 99));
+.field-input-sm:focus {
+    outline: none;
+    border-color: rgb(165 180 252);
+    box-shadow: 0 0 0 3px rgb(99 102 241 / 0.1);
 }
-
-.btn-action-secondary:hover {
-    background: linear-gradient(to right, rgb(75 85 99), rgb(55 65 81));
-}
-
-.form-section {
-    border-radius: 0.75rem;
-    border: 1px solid rgb(229 231 235);
-    background: linear-gradient(to right, rgb(249 250 251), white);
-    padding: 1.5rem;
-    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-    transition: all 0.3s;
-}
-
-.form-section:hover {
-    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
-}
-
-.form-section-header {
-    margin-bottom: 1.5rem;
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-}
-
-.form-section-icon {
-    border-radius: 0.5rem;
-    background-color: rgb(59 130 246);
-    padding: 0.5rem;
-}
-
-.form-section-title {
-    font-size: 1.125rem;
-    font-weight: 600;
-    color: rgb(17 24 39);
+.field-error {
+    margin-top: 0.375rem;
+    font-size: 0.75rem;
+    color: rgb(225 29 72);
 }
 </style>

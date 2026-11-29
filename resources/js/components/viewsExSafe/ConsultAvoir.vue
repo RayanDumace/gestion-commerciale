@@ -39,7 +39,7 @@
                     </div>
                     <div class="ml-4">
                         <p class="text-sm font-medium text-gray-600">Montant TTC</p>
-                        <p class="break-words text-xl font-bold leading-tight text-gray-900 2xl:text-2xl">{{ formatMontant(stats.montantTTC) }}</p>
+                        <p class="text-xl leading-tight font-bold break-words text-gray-900 2xl:text-2xl">{{ formatMontant(stats.montantTTC) }}</p>
                     </div>
                 </div>
             </div>
@@ -53,7 +53,7 @@
                     </div>
                     <div class="ml-4">
                         <p class="text-sm font-medium text-gray-600">Total HT</p>
-                        <p class="break-words text-xl font-bold leading-tight text-gray-900 2xl:text-2xl">{{ formatMontant(stats.montantHT) }}</p>
+                        <p class="text-xl leading-tight font-bold break-words text-gray-900 2xl:text-2xl">{{ formatMontant(stats.montantHT) }}</p>
                     </div>
                 </div>
             </div>
@@ -62,12 +62,17 @@
                 <div class="flex items-center">
                     <div class="rounded-lg bg-purple-100 p-2">
                         <svg class="h-6 w-6 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 11V7a4 4 0 118 0v4m-4 4v2m-7 4h14a2 2 0 002-2v-6a2 2 0 00-2-2H8a2 2 0 00-2 2v6a2 2 0 002 2z"></path>
+                            <path
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                stroke-width="2"
+                                d="M11 11V7a4 4 0 118 0v4m-4 4v2m-7 4h14a2 2 0 002-2v-6a2 2 0 00-2-2H8a2 2 0 00-2 2v6a2 2 0 002 2z"
+                            ></path>
                         </svg>
                     </div>
                     <div class="ml-4">
                         <p class="text-sm font-medium text-gray-600">Total TVA</p>
-                        <p class="break-words text-xl font-bold leading-tight text-gray-900 2xl:text-2xl">{{ formatMontant(stats.montantTVA) }}</p>
+                        <p class="text-xl leading-tight font-bold break-words text-gray-900 2xl:text-2xl">{{ formatMontant(stats.montantTVA) }}</p>
                     </div>
                 </div>
             </div>
@@ -81,7 +86,9 @@
                     </div>
                     <div class="ml-4">
                         <p class="text-sm font-medium text-gray-600">Précompte</p>
-                        <p class="break-words text-xl font-bold leading-tight text-gray-900 2xl:text-2xl">{{ formatMontant(stats.montantPrecompte) }}</p>
+                        <p class="text-xl leading-tight font-bold break-words text-gray-900 2xl:text-2xl">
+                            {{ formatMontant(stats.montantPrecompte) }}
+                        </p>
                     </div>
                 </div>
             </div>
@@ -229,7 +236,7 @@
                 </div>
             </div>
 
-            <div class="overflow-x-auto">
+            <div class="overflow-x-auto" :class="{ 'min-h-96': avoirs.length > 0 && avoirs.length <= 3 }">
                 <table class="min-w-full divide-y divide-gray-200">
                     <thead class="bg-gray-50">
                         <tr>
@@ -407,42 +414,61 @@
                                 </div>
                             </td>
                             <td class="px-6 py-4 text-sm font-medium whitespace-nowrap">
-                                <DocumentActionsMenu document-type="avoir" :document-id="avoir.id" :label="avoir.numero_avoir || avoir.code_avoir || 'avoir'" @duplicated="chargerAvoirs">
+                                <DocumentActionsMenu
+                                    document-type="avoir"
+                                    :document-id="avoir.id"
+                                    :label="avoir.numero_avoir || avoir.code_avoir || 'avoir'"
+                                    @duplicated="chargerAvoirs"
+                                >
                                     <template #default="{ itemClass, close }">
-                                    <!-- Bouton Voir détail - toujours visible -->
-                                    <button @click="voirDetails(avoir); close()" :class="itemClass" title="Voir les détails"><span aria-hidden="true">👁️</span><span>Voir le détail</span></button>
+                                        <!-- Bouton Voir détail - toujours visible -->
+                                        <button
+                                            @click="
+                                                voirDetails(avoir);
+                                                close();
+                                            "
+                                            :class="itemClass"
+                                            title="Voir les détails"
+                                        >
+                                            <span aria-hidden="true">👁️</span><span>Voir le détail</span>
+                                        </button>
 
-                                    <button
-                                        :disabled="avoir.statut !== 'en_attente'"
-                                        @click="modifierAvoir(avoir); close()"
-                                        :class="itemClass"
-                                        title="Modifier complètement l'avoir"
-                                    >
-                                        <span aria-hidden="true">✏️</span><span>Modifier</span>
-                                    </button>
+                                        <button
+                                            :disabled="avoir.statut !== 'en_attente'"
+                                            @click="
+                                                modifierAvoir(avoir);
+                                                close();
+                                            "
+                                            :class="itemClass"
+                                            title="Modifier complètement l'avoir"
+                                        >
+                                            <span aria-hidden="true">✏️</span><span>Modifier</span>
+                                        </button>
 
-                                    <!-- Bouton Imprimer - toujours visible -->
-                                    <button @click="imprimerAvoir(avoir)" :class="itemClass" title="Imprimer"><span aria-hidden="true">🖨️</span><span>Imprimer</span></button>
+                                        <!-- Bouton Imprimer - toujours visible -->
+                                        <button @click="imprimerAvoir(avoir)" :class="itemClass" title="Imprimer">
+                                            <span aria-hidden="true">🖨️</span><span>Imprimer</span>
+                                        </button>
 
-                                    <!-- Bouton Valider - visible pour les avoirs en attente avec permission -->
-                                    <button
-                                        :disabled="avoir.statut !== 'en_attente' || !hasPermission('validate.avoirs')"
-                                        @click="validerAvoir(avoir)"
-                                        :class="itemClass"
-                                        title="Valider l'avoir"
-                                    >
-                                        <span aria-hidden="true">✅</span><span>Valider</span>
-                                    </button>
+                                        <!-- Bouton Valider - visible pour les avoirs en attente avec permission -->
+                                        <button
+                                            :disabled="avoir.statut !== 'en_attente' || !hasPermission('validate.avoirs')"
+                                            @click="validerAvoir(avoir)"
+                                            :class="itemClass"
+                                            title="Valider l'avoir"
+                                        >
+                                            <span aria-hidden="true">✅</span><span>Valider</span>
+                                        </button>
 
-                                    <!-- Bouton Annuler - visible pour les avoirs en attente -->
-                                    <button
-                                        :disabled="avoir.statut !== 'en_attente'"
-                                        @click="annulerAvoir(avoir)"
-                                        :class="itemClass"
-                                        title="Annuler l'avoir"
-                                    >
-                                        <span aria-hidden="true">❌</span><span>Annuler</span>
-                                    </button>
+                                        <!-- Bouton Annuler - visible pour les avoirs en attente -->
+                                        <button
+                                            :disabled="avoir.statut !== 'en_attente'"
+                                            @click="annulerAvoir(avoir)"
+                                            :class="itemClass"
+                                            title="Annuler l'avoir"
+                                        >
+                                            <span aria-hidden="true">❌</span><span>Annuler</span>
+                                        </button>
                                     </template>
                                 </DocumentActionsMenu>
                             </td>
@@ -573,25 +599,38 @@
                                             </td>
                                             <td class="px-4 py-2 text-sm text-gray-900">
                                                 <div class="flex items-center space-x-1">
-                                                    <span class="font-semibold">{{ ligne.quantite_avoir || ligne.quantite || 0 }}</span>
+                                                    <span class="font-semibold">{{
+                                                        formaterNombreAvoir(Number(ligne.quantite_avoir || ligne.quantite || 0))
+                                                    }}</span>
                                                     <span class="text-xs text-gray-600">
-                                                        {{ (ligne.type_saisie_retour === 'pack' ? 'pack(s)' : 'pièce(s)') || 'pièce(s)' }}
+                                                        {{
+                                                            ligne.type_saisie_retour === 'pack'
+                                                                ? conditionnementAvoir(ligne).conditionnement
+                                                                : 'pièce(s)'
+                                                        }}
                                                     </span>
                                                 </div>
                                                 <div
                                                     v-if="ligne.type_saisie_retour === 'pack' && ligne.multiplicateur_retour"
                                                     class="mt-1 text-xs text-gray-500"
                                                 >
-                                                    =
                                                     {{
-                                                        ((ligne.quantite_avoir || ligne.quantite || 0) * ligne.multiplicateur_retour).toFixed(2)
+                                                        conversionConditionnement(
+                                                            {
+                                                                conditionnement: conditionnementAvoir(ligne).conditionnement,
+                                                                conditionnement_libelle: conditionnementAvoir(ligne).libelle,
+                                                            },
+                                                            ligne.quantite_avoir || ligne.quantite || 0,
+                                                            ligne.multiplicateur_retour,
+                                                        )
                                                     }}
-                                                    pièces
                                                 </div>
                                             </td>
                                             <td class="px-4 py-2 text-sm text-gray-900">
-                                                {{ formatMontant(ligne.prix_unitaire || 0) }} FCFA
-                                                <span v-if="ligne.type_saisie_retour === 'pack'" class="text-xs text-gray-500">/pack</span>
+                                                {{ formatMontant(prixUnitaireAvoir(ligne)) }} FCFA
+                                                <span v-if="ligne.type_saisie_retour === 'pack'" class="text-xs text-gray-500"
+                                                    >/{{ conditionnementAvoir(ligne).conditionnement }}</span
+                                                >
                                                 <span v-else class="text-xs text-gray-500">/pièce</span>
                                             </td>
                                             <td class="px-4 py-2 text-sm text-gray-900">
@@ -839,25 +878,38 @@
                                             </td>
                                             <td class="px-4 py-3 text-sm text-gray-900">
                                                 <div class="flex items-center space-x-1">
-                                                    <span class="font-semibold">{{ ligne.quantite_avoir || ligne.quantite || 0 }}</span>
+                                                    <span class="font-semibold">{{
+                                                        formaterNombreAvoir(Number(ligne.quantite_avoir || ligne.quantite || 0))
+                                                    }}</span>
                                                     <span class="text-xs text-gray-600">
-                                                        {{ ligne.type_saisie_retour === 'pack' ? 'pack(s)' : 'pièce(s)' }}
+                                                        {{
+                                                            ligne.type_saisie_retour === 'pack'
+                                                                ? conditionnementAvoir(ligne).conditionnement
+                                                                : 'pièce(s)'
+                                                        }}
                                                     </span>
                                                 </div>
                                                 <div
                                                     v-if="ligne.type_saisie_retour === 'pack' && ligne.multiplicateur_retour"
                                                     class="mt-1 text-xs text-gray-500"
                                                 >
-                                                    =
                                                     {{
-                                                        ((ligne.quantite_avoir || ligne.quantite || 0) * ligne.multiplicateur_retour).toFixed(2)
+                                                        conversionConditionnement(
+                                                            {
+                                                                conditionnement: conditionnementAvoir(ligne).conditionnement,
+                                                                conditionnement_libelle: conditionnementAvoir(ligne).libelle,
+                                                            },
+                                                            ligne.quantite_avoir || ligne.quantite || 0,
+                                                            ligne.multiplicateur_retour,
+                                                        )
                                                     }}
-                                                    pièces
                                                 </div>
                                             </td>
-                                            <td class="px-4 py-3 text-sm text-gray-900">{{ formatMontant(ligne.prix_unitaire || 0) }} FCFA</td>
+                                            <td class="px-4 py-3 text-sm text-gray-900">{{ formatMontant(prixUnitaireAvoir(ligne)) }} FCFA</td>
                                             <td class="px-4 py-3 text-sm text-gray-900">{{ formatMontant(ligne.montant_ht || 0) }} FCFA</td>
-                                            <td class="px-4 py-3 text-sm text-gray-900">{{ parseFloat(ligne.taux_tva || 0).toFixed(2) }}%</td>
+                                            <td class="px-4 py-3 text-sm text-gray-900">
+                                                {{ formaterNombreAvoir(parseFloat(ligne.taux_tva || 0), 2) }}%
+                                            </td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -1018,7 +1070,16 @@
                                 <strong>Période :</strong>
                                 {{ filtres.dateDebut || '...' }} → {{ filtres.dateFin || '...' }}
                             </div>
-                            <div v-if="!filtres.client && !filtres.numeroAvoir && !filtres.agence_id && !filtres.statut && !filtres.dateDebut && !filtres.dateFin">
+                            <div
+                                v-if="
+                                    !filtres.client &&
+                                    !filtres.numeroAvoir &&
+                                    !filtres.agence_id &&
+                                    !filtres.statut &&
+                                    !filtres.dateDebut &&
+                                    !filtres.dateFin
+                                "
+                            >
                                 <em>Aucun filtre appliqué - Tous les avoirs</em>
                             </div>
                         </div>
@@ -1069,12 +1130,15 @@
 </template>
 
 <script setup lang="ts">
-import SalesDocumentFilledFields from '@/components/ui/SalesDocumentFilledFields.vue';
-import { useModeDetection } from '@/composables/useModeDetection';
-import axiosInstance from '@/lib/axios';
-import { getDownloadUrl, getFullUrl } from '@/utils/url';
 import DocumentActionsMenu from '@/components/ui/DocumentActionsMenu.vue';
 import PrintCommentEditor from '@/components/ui/PrintCommentEditor.vue';
+import SalesDocumentFilledFields from '@/components/ui/SalesDocumentFilledFields.vue';
+import { useDataRefresh } from '@/composables/useDataRefresh';
+import { useModeDetection } from '@/composables/useModeDetection';
+import { conditionnementAvoir, formaterNombreAvoir, prixUnitaireAvoir } from '@/lib/avoirUnits';
+import axiosInstance from '@/lib/axios';
+import { conversionConditionnement } from '@/lib/conditionnement';
+import { getDownloadUrl, getFullUrl } from '@/utils/url';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { usePermissions } from '../../composables/usePermissions';
 
@@ -1165,6 +1229,7 @@ const filtres = reactive({
     dateDebut: '',
     dateFin: '',
     agence_id: '',
+    agence_uuid: null,
 });
 
 const pagination = reactive<Pagination>({
@@ -1197,7 +1262,6 @@ const chargerAvoirs = async () => {
         };
 
         const response = await axiosInstance.get('/avoirs', { params });
-        console.log("Données reçues de l'API avoirs:", response.data);
         avoirs.value = response.data.data || [];
         Object.assign(pagination, response.data.pagination || {});
 
@@ -1256,6 +1320,7 @@ const reinitialiserFiltres = () => {
         dateDebut: '',
         dateFin: '',
         agence_id: '',
+        agence_uuid: null,
     });
     rechercherAvoirs();
 };
@@ -1421,18 +1486,18 @@ const genererPDFListe = (note: string | null = null) => {
 
 const exporterExcel = () => {
     // Logique d'export Excel
-    console.log('Export Excel des avoirs');
 };
 
 const exporterPDF = () => {
     // Logique d'export PDF
-    console.log('Export PDF des avoirs');
 };
 
 const formatMontant = (montant: number) => {
     return new Intl.NumberFormat('fr-FR', {
         style: 'currency',
         currency: 'XAF',
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2,
     }).format(montant || 0);
 };
 
@@ -1601,6 +1666,13 @@ const fermerModalAnnulation = () => {
 };
 
 // Initialisation
+useDataRefresh(
+    ['avoirs', 'clients', 'agences', 'factures', 'creances', 'reglements', 'caisses', 'articles', 'conditionnements', 'types-avoir'],
+    async () => {
+        await Promise.all([chargerAvoirs(), chargerAgences()]);
+    },
+);
+
 onMounted(() => {
     chargerAgences();
     chargerAvoirs();
@@ -1619,4 +1691,3 @@ watch(
 <style module>
 /* Styles personnalisés si nécessaire */
 </style>
-

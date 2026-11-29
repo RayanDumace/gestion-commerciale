@@ -2,16 +2,19 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\SyncsUuidForeignKeys;
+use App\Services\UuidForeignKeyResolver;
+use App\Traits\FiltersByAgency;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use App\Traits\FiltersByAgency;
-use Carbon\Carbon;
 
 class Vendeur extends Model
 {
-    use HasFactory, FiltersByAgency;
+    use FiltersByAgency, HasFactory, HasSyncUuid, SyncsUuidForeignKeys;
 
     protected $fillable = [
         'code',
@@ -51,8 +54,9 @@ class Vendeur extends Model
         'contact_urgence_telephone',
         'contact_urgence_relation',
         'agence_id',
-        'actif'
-    ];
+        'actif',
+
+        'agence_uuid', ];
 
     protected $casts = [
         'date_embauche' => 'date',
@@ -63,7 +67,7 @@ class Vendeur extends Model
         'objectif_annuel' => 'decimal:2',
         'chiffre_affaires_actuel' => 'decimal:2',
         'vehicule_personnel' => 'boolean',
-        'actif' => 'boolean'
+        'actif' => 'boolean',
     ];
 
     protected $attributes = [
@@ -75,7 +79,7 @@ class Vendeur extends Model
         'objectif_annuel' => 0,
         'chiffre_affaires_actuel' => 0,
         'vehicule_personnel' => false,
-        'actif' => true
+        'actif' => true,
     ];
 
     /**
@@ -84,7 +88,7 @@ class Vendeur extends Model
     protected $appends = [
         'nom_complet',
         'statut_label',
-        'realisation_mensuelle'
+        'realisation_mensuelle',
     ];
 
     /**
@@ -92,7 +96,7 @@ class Vendeur extends Model
      */
     public function agence(): BelongsTo
     {
-        return $this->belongsTo(Agence::class);
+        return $this->belongsTo(Agence::class, 'agence_uuid', 'uuid');
     }
 
     /**
@@ -100,7 +104,7 @@ class Vendeur extends Model
      */
     public function factures(): HasMany
     {
-        return $this->hasMany(FactureVenteDirect::class, 'vendeur_id');
+        return $this->hasMany(FactureVenteDirect::class, 'vendeur_uuid', 'uuid');
     }
 
     /**
@@ -108,7 +112,9 @@ class Vendeur extends Model
      */
     public function user()
     {
-        return $this->morphOne(User::class, 'authenticatable');
+        $columns = User::authenticatableColumns();
+
+        return $this->morphOne(User::class, 'authenticatable', 'authenticatable_type', $columns['key'], $columns['owner_key']);
     }
 
     /**
@@ -116,7 +122,7 @@ class Vendeur extends Model
      */
     public function getNomCompletAttribute()
     {
-        return trim($this->nom . ' ' . ($this->prenom ?? ''));
+        return trim($this->nom.' '.($this->prenom ?? ''));
     }
 
     /**
@@ -128,8 +134,9 @@ class Vendeur extends Model
             'actif' => 'Actif',
             'inactif' => 'Inactif',
             'en_conge' => 'En congé',
-            'licencie' => 'Licencié'
+            'licencie' => 'Licencié',
         ];
+
         return $labels[$this->statut] ?? $this->statut;
     }
 
@@ -139,6 +146,7 @@ class Vendeur extends Model
     public function getSexeLabelAttribute()
     {
         $labels = ['M' => 'Masculin', 'F' => 'Féminin'];
+
         return $labels[$this->sexe] ?? $this->sexe;
     }
 
@@ -147,9 +155,10 @@ class Vendeur extends Model
      */
     public function getAgeAttribute()
     {
-        if (!$this->date_naissance) {
+        if (! $this->date_naissance) {
             return null;
         }
+
         return Carbon::parse($this->date_naissance)->age;
     }
 
@@ -158,9 +167,10 @@ class Vendeur extends Model
      */
     public function getAncienneteAttribute()
     {
-        if (!$this->date_embauche) {
+        if (! $this->date_embauche) {
             return null;
         }
+
         return Carbon::parse($this->date_embauche)->diffInYears(Carbon::now());
     }
 
@@ -172,6 +182,7 @@ class Vendeur extends Model
         if ($this->objectif_mensuel <= 0) {
             return 0;
         }
+
         return ($this->chiffre_affaires_actuel / $this->objectif_mensuel) * 100;
     }
 
@@ -266,7 +277,7 @@ class Vendeur extends Model
         return [
             'base' => $commissionBase,
             'supplementaire' => $commissionSupplementaire,
-            'totale' => $commissionBase + $commissionSupplementaire
+            'totale' => $commissionBase + $commissionSupplementaire,
         ];
     }
 
@@ -275,10 +286,10 @@ class Vendeur extends Model
      */
     public function calculerPerformance($dateDebut = null, $dateFin = null)
     {
-        if (!$dateDebut) {
+        if (! $dateDebut) {
             $dateDebut = now()->startOfMonth();
         }
-        if (!$dateFin) {
+        if (! $dateFin) {
             $dateFin = now()->endOfMonth();
         }
 
@@ -299,18 +310,18 @@ class Vendeur extends Model
         return [
             'periode' => [
                 'debut' => $dateDebut,
-                'fin' => $dateFin
+                'fin' => $dateFin,
             ],
             'ventes' => [
                 'nombre' => $nombreVentes,
                 'total_ca' => $totalCA,
-                'moyenne' => $moyenneVente
+                'moyenne' => $moyenneVente,
             ],
             'objectifs' => [
                 'mensuel' => $this->objectif_mensuel,
-                'realisation' => round($realisation, 1)
+                'realisation' => round($realisation, 1),
             ],
-            'commissions' => $commissions
+            'commissions' => $commissions,
         ];
     }
 
@@ -319,10 +330,10 @@ class Vendeur extends Model
      */
     public function performanceQuotidienne($dateDebut = null, $dateFin = null)
     {
-        if (!$dateDebut) {
+        if (! $dateDebut) {
             $dateDebut = now()->startOfMonth();
         }
-        if (!$dateFin) {
+        if (! $dateFin) {
             $dateFin = now()->endOfMonth();
         }
 
@@ -345,23 +356,24 @@ class Vendeur extends Model
      */
     public function meilleursClients($limite = 10, $dateDebut = null, $dateFin = null)
     {
-        if (!$dateDebut) {
+        if (! $dateDebut) {
             $dateDebut = now()->subMonths(3);
         }
-        if (!$dateFin) {
+        if (! $dateFin) {
             $dateFin = now();
         }
+
+        $colonneClient = UuidForeignKeyResolver::columnFor('facture_vente_directs', 'client_uuid');
 
         return $this->factures()
             ->whereBetween('date_facture', [$dateDebut, $dateFin])
             ->where('statut', '!=', 'annulée')
-            ->selectRaw('
-                client_id,
+            ->selectRaw($colonneClient.',
                 COUNT(*) as nombre_ventes,
                 SUM(total_ttc) as ca_total,
                 AVG(total_ttc) as moyenne_vente
             ')
-            ->groupBy('client_id')
+            ->groupBy($colonneClient)
             ->orderBy('ca_total', 'desc')
             ->limit($limite)
             ->get();
@@ -372,10 +384,10 @@ class Vendeur extends Model
      */
     public function calculerEfficacite($dateDebut = null, $dateFin = null)
     {
-        if (!$dateDebut) {
+        if (! $dateDebut) {
             $dateDebut = now()->startOfMonth();
         }
-        if (!$dateFin) {
+        if (! $dateFin) {
             $dateFin = now()->endOfMonth();
         }
 
@@ -392,7 +404,7 @@ class Vendeur extends Model
             'ca_total' => $totalCA,
             'nombre_jours' => $nombreJours,
             'efficacite_jour' => $efficacite,
-            'nombre_ventes' => $ventes->count()
+            'nombre_ventes' => $ventes->count(),
         ];
     }
 
@@ -415,7 +427,7 @@ class Vendeur extends Model
                 'ca' => $performance['ventes']['total_ca'],
                 'nombre_ventes' => $performance['ventes']['nombre'],
                 'realisation' => $performance['objectifs']['realisation'],
-                'commission' => $performance['commissions']['totale']
+                'commission' => $performance['commissions']['totale'],
             ];
         }
 
@@ -434,7 +446,7 @@ class Vendeur extends Model
             'atteint' => $realisation >= 100,
             'realisation' => $realisation,
             'objectif' => $this->objectif_mensuel,
-            'ca_actuel' => $performance['ventes']['total_ca']
+            'ca_actuel' => $performance['ventes']['total_ca'],
         ];
     }
 
@@ -448,17 +460,18 @@ class Vendeur extends Model
 
         if ($realisation >= $seuilBonus) {
             $bonus = ($realisation - 100) * 0.01; // 1% par point au-dessus de 100%
+
             return [
                 'eligible' => true,
                 'pourcentage_bonus' => $bonus,
-                'montant_bonus' => $performance['ventes']['total_ca'] * ($bonus / 100)
+                'montant_bonus' => $performance['ventes']['total_ca'] * ($bonus / 100),
             ];
         }
 
         return [
             'eligible' => false,
             'pourcentage_bonus' => 0,
-            'montant_bonus' => 0
+            'montant_bonus' => 0,
         ];
     }
 
@@ -467,10 +480,10 @@ class Vendeur extends Model
      */
     public function statistiquesProduits($dateDebut = null, $dateFin = null)
     {
-        if (!$dateDebut) {
+        if (! $dateDebut) {
             $dateDebut = now()->startOfMonth();
         }
-        if (!$dateFin) {
+        if (! $dateFin) {
             $dateFin = now()->endOfMonth();
         }
 
@@ -482,9 +495,10 @@ class Vendeur extends Model
             ->flatMap(function ($facture) {
                 return $facture->lignes;
             })
-            ->groupBy('article_id')
+            ->groupBy('article_uuid')
             ->map(function ($lignes) {
                 $article = $lignes->first()->article;
+
                 return [
                     'article_id' => $article->id,
                     'article_nom' => $article->nom,
@@ -492,7 +506,7 @@ class Vendeur extends Model
                     'ca_article' => $lignes->sum(function ($ligne) {
                         return $ligne->quantite * $ligne->prix_vente_ht;
                     }),
-                    'nombre_ventes' => $lignes->count()
+                    'nombre_ventes' => $lignes->count(),
                 ];
             })
             ->sortByDesc('ca_article')
@@ -530,7 +544,7 @@ class Vendeur extends Model
     {
         $this->update([
             'statut' => 'licencie',
-            'actif' => false
+            'actif' => false,
         ]);
     }
 
@@ -541,7 +555,7 @@ class Vendeur extends Model
     {
         $this->update([
             'statut' => 'actif',
-            'actif' => true
+            'actif' => true,
         ]);
     }
 
@@ -570,12 +584,12 @@ class Vendeur extends Model
             'actif' => 'Actif',
             'inactif' => 'Inactif',
             'en_conge' => 'En congé',
-            'licencie' => 'Licencié'
+            'licencie' => 'Licencié',
         ];
 
         $statut = $labels[$this->statut] ?? $this->statut;
 
-        if ($this->statut === 'actif' && !$this->actif) {
+        if ($this->statut === 'actif' && ! $this->actif) {
             $statut .= ' (Archivé)';
         }
 
@@ -587,7 +601,7 @@ class Vendeur extends Model
      */
     public function getAncienneteFormateeAttribute()
     {
-        if (!$this->anciennete) {
+        if (! $this->anciennete) {
             return 'Non renseignée';
         }
 
@@ -597,7 +611,7 @@ class Vendeur extends Model
         } elseif ($annees == 1) {
             return '1 an';
         } else {
-            return $annees . ' ans';
+            return $annees.' ans';
         }
     }
 
@@ -617,5 +631,12 @@ class Vendeur extends Model
         } else {
             return 'danger';
         }
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'agence_id' => ['uuid' => 'agence_uuid', 'table' => 'agences'],
+        ];
     }
 }

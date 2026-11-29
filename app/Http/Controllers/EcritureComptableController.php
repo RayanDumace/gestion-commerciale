@@ -2,15 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\EcritureComptable;
+use App\Models\FactureVenteDirect;
+use App\Models\LigneEcriture;
+use App\Services\ComptabilisationService;
+use App\Services\UuidForeignKeyResolver;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use App\Services\ComptabilisationService;
-use App\Models\FactureVenteDirect;
-use App\Models\EcritureComptable;
-use App\Models\LigneEcriture;
-use App\Models\PlanComptable;
-use App\Models\CompteStandard;
-use Illuminate\Http\JsonResponse;
 
 class EcritureComptableController extends Controller
 {
@@ -18,7 +17,7 @@ class EcritureComptableController extends Controller
 
     public function __construct()
     {
-        $this->comptabilisationService = new ComptabilisationService();
+        $this->comptabilisationService = new ComptabilisationService;
     }
 
     /**
@@ -29,24 +28,30 @@ class EcritureComptableController extends Controller
         $facture = FactureVenteDirect::with(['client', 'commercial', 'lignes.article'])->findOrFail($factureId);
 
         $ecritures = DB::table('ecritures_comptables')
-            ->where('facture_id', $factureId)
+            ->where(...$this->filtreFacture($factureId))
             ->get();
 
+        $ligneColumn = UuidForeignKeyResolver::columnFor('lignes_ecritures', 'ecriture_uuid');
         $ecrituresAvecLignes = [];
         foreach ($ecritures as $ecriture) {
+            $identifiantEcriture = $ecriture->{UuidForeignKeyResolver::keyColumn('ecritures_comptables')} ?? $ecriture->id;
+            $valeurEcriture = str_ends_with($ligneColumn, '_uuid')
+                ? UuidForeignKeyResolver::pivotValue('lignes_ecritures', $ligneColumn, 'ecritures_comptables', $identifiantEcriture)
+                : $identifiantEcriture;
+
             $lignes = DB::table('lignes_ecritures')
-                ->where('ecriture_id', $ecriture->id)
+                ->where($ligneColumn, $valeurEcriture)
                 ->get();
 
             $ecrituresAvecLignes[] = [
                 'ecriture' => $ecriture,
-                'lignes' => $lignes
+                'lignes' => $lignes,
             ];
         }
 
         return response()->json([
             'facture' => $facture,
-            'ecritures' => $ecrituresAvecLignes
+            'ecritures' => $ecrituresAvecLignes,
         ]);
     }
 
@@ -60,7 +65,7 @@ class EcritureComptableController extends Controller
 
             // Supprimer les anciennes écritures
             DB::table('ecritures_comptables')
-                ->where('facture_id', $factureId)
+                ->where(...$this->filtreFacture($factureId))
                 ->delete();
 
             // Générer les nouvelles écritures
@@ -69,11 +74,11 @@ class EcritureComptableController extends Controller
 
             return response()->json([
                 'message' => 'Écritures comptables régénérées avec succès',
-                'nombre_ecritures' => count($ecritures)
+                'nombre_ecritures' => count($ecritures),
             ]);
         } catch (\Exception $e) {
             return response()->json([
-                'error' => 'Erreur lors de la régénération des écritures: ' . $e->getMessage()
+                'error' => 'Erreur lors de la régénération des écritures: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -84,7 +89,7 @@ class EcritureComptableController extends Controller
     public function grandLivre(Request $request)
     {
         $query = DB::table('lignes_ecritures as le')
-            ->join('ecritures_comptables as ec', 'le.ecriture_id', '=', 'ec.id')
+            ->join('ecritures_comptables as ec', ...$this->jointureLignesEcritures())
             ->select([
                 'le.compte',
                 'le.libelle as libelle_ligne',
@@ -92,13 +97,13 @@ class EcritureComptableController extends Controller
                 'ec.date_ecriture',
                 'ec.numero as numero_ecriture',
                 'le.debit',
-                'le.credit'
+                'le.credit',
             ])
             ->where('ec.statut', 'validée');
 
         // Filtres
         if ($request->filled('compte')) {
-            $query->where('le.compte', 'like', $request->compte . '%');
+            $query->where('le.compte', 'like', $request->compte.'%');
         }
 
         if ($request->filled('date_debut')) {
@@ -116,7 +121,7 @@ class EcritureComptableController extends Controller
         // Calculer les soldes
         $soldes = [];
         foreach ($lignes as $ligne) {
-            if (!isset($soldes[$ligne->compte])) {
+            if (! isset($soldes[$ligne->compte])) {
                 $soldes[$ligne->compte] = 0;
             }
             $soldes[$ligne->compte] += $ligne->debit - $ligne->credit;
@@ -124,7 +129,7 @@ class EcritureComptableController extends Controller
 
         return response()->json([
             'lignes' => $lignes,
-            'soldes' => $soldes
+            'soldes' => $soldes,
         ]);
     }
 
@@ -134,12 +139,12 @@ class EcritureComptableController extends Controller
     public function balance(Request $request)
     {
         $query = DB::table('lignes_ecritures as le')
-            ->join('ecritures_comptables as ec', 'le.ecriture_id', '=', 'ec.id')
+            ->join('ecritures_comptables as ec', ...$this->jointureLignesEcritures())
             ->select([
                 'le.compte',
                 DB::raw('SUM(le.debit) as total_debit'),
                 DB::raw('SUM(le.credit) as total_credit'),
-                DB::raw('SUM(le.debit - le.credit) as solde')
+                DB::raw('SUM(le.debit - le.credit) as solde'),
             ])
             ->where('ec.statut', 'validée')
             ->groupBy('le.compte');
@@ -161,7 +166,7 @@ class EcritureComptableController extends Controller
         })->pluck('compte')->toArray();
 
         $clients = [];
-        if (!empty($comptesClients)) {
+        if (! empty($comptesClients)) {
             $clients = DB::table('clients')
                 ->whereIn('code', $comptesClients)
                 ->pluck('nom', 'code')
@@ -174,7 +179,7 @@ class EcritureComptableController extends Controller
 
             // Si c'est un compte client (411), récupérer le nom du client
             if (str_starts_with($compte->compte, '411') && isset($clients[$compte->compte])) {
-                $libelle = 'Client ' . $clients[$compte->compte];
+                $libelle = 'Client '.$clients[$compte->compte];
             }
 
             return [
@@ -182,7 +187,7 @@ class EcritureComptableController extends Controller
                 'total_debit' => $compte->total_debit ?? 0,
                 'total_credit' => $compte->total_credit ?? 0,
                 'solde' => ($compte->total_debit ?? 0) - ($compte->total_credit ?? 0),
-                'libelle_client' => $libelle
+                'libelle_client' => $libelle,
             ];
         });
 
@@ -190,7 +195,7 @@ class EcritureComptableController extends Controller
             'balance' => $balance,
             'total_debit' => $balance->sum('total_debit'),
             'total_credit' => $balance->sum('total_credit'),
-            'solde_general' => $balance->sum('solde')
+            'solde_general' => $balance->sum('solde'),
         ]);
     }
 
@@ -200,14 +205,14 @@ class EcritureComptableController extends Controller
     public function exportFEC(Request $request)
     {
         $ecritures = DB::table('ecritures_comptables as ec')
-            ->join('lignes_ecritures as le', 'ec.id', '=', 'le.ecriture_id')
+            ->join('lignes_ecritures as le', ...$this->jointureLignesEcritures())
             ->select([
                 'ec.numero as EcritureNum',
                 'ec.date_ecriture as EcritureDate',
                 'le.compte as CompteNum',
                 'le.libelle as CompteLib',
                 'le.debit as Debit',
-                'le.credit as Credit'
+                'le.credit as Credit',
             ])
             ->where('ec.statut', 'validée')
             ->orderBy('ec.date_ecriture')
@@ -224,13 +229,13 @@ class EcritureComptableController extends Controller
                 'CompteNum' => $ecriture->CompteNum,
                 'CompteLib' => $ecriture->CompteLib,
                 'Debit' => $ecriture->Debit,
-                'Credit' => $ecriture->Credit
+                'Credit' => $ecriture->Credit,
             ];
         }
 
         return response()->json([
             'fec_data' => $fecData,
-            'nombre_lignes' => count($fecData)
+            'nombre_lignes' => count($fecData),
         ]);
     }
 
@@ -271,6 +276,7 @@ class EcritureComptableController extends Controller
     public function show(EcritureComptable $ecritureComptable): JsonResponse
     {
         $ecritureComptable->load(['lignes']);
+
         return response()->json($ecritureComptable);
     }
 
@@ -378,7 +384,7 @@ class EcritureComptableController extends Controller
     {
         $data = $request->validate([
             'type_source' => 'required|string',
-            'source_id' => 'required|integer'
+            'source_id' => 'required|integer',
         ]);
 
         try {
@@ -392,7 +398,7 @@ class EcritureComptableController extends Controller
                 case 'serie_lot':
                     $serieLot = \App\Models\SerieLot::find($data['source_id']);
                     if ($serieLot) {
-                        $comptabilisationService = new \App\Services\ComptabilisationService();
+                        $comptabilisationService = new \App\Services\ComptabilisationService;
                         $ecritures = $comptabilisationService->genererEcrituresReceptionMP($serieLot);
                         $comptabilisationService->enregistrerEcritures($ecritures, null, 'serie_lot', $serieLot->id);
                     }
@@ -401,7 +407,7 @@ class EcritureComptableController extends Controller
                 case 'ligne_ordre_production':
                     $ligne = \App\Models\LigneOrdreProduction::find($data['source_id']);
                     if ($ligne && $ligne->quantite_consommee > 0) {
-                        $comptabilisationService = new \App\Services\ComptabilisationService();
+                        $comptabilisationService = new \App\Services\ComptabilisationService;
                         $ecritures = $comptabilisationService->genererEcrituresConsommationProduction($ligne);
                         $comptabilisationService->enregistrerEcritures($ecritures, null, 'ligne_ordre_production', $ligne->id);
                     }
@@ -410,7 +416,7 @@ class EcritureComptableController extends Controller
                 case 'sortie_stock_mp':
                     $sortie = \App\Models\SortieStockMP::find($data['source_id']);
                     if ($sortie) {
-                        $comptabilisationService = new \App\Services\ComptabilisationService();
+                        $comptabilisationService = new \App\Services\ComptabilisationService;
                         $ecritures = $comptabilisationService->genererEcrituresSortiePonctuelle($sortie);
                         $comptabilisationService->enregistrerEcritures($ecritures, null, 'sortie_stock_mp', $sortie->id);
                     }
@@ -431,7 +437,7 @@ class EcritureComptableController extends Controller
         $data = $request->validate([
             'compte' => 'required|string',
             'date_debut' => 'nullable|date',
-            'date_fin' => 'nullable|date'
+            'date_fin' => 'nullable|date',
         ]);
 
         $query = LigneEcriture::where('compte', $data['compte']);
@@ -456,7 +462,7 @@ class EcritureComptableController extends Controller
             'compte' => $data['compte'],
             'total_debit' => $totalDebit,
             'total_credit' => $totalCredit,
-            'solde' => $solde
+            'solde' => $solde,
         ]);
     }
 
@@ -466,21 +472,24 @@ class EcritureComptableController extends Controller
     public function getGrandLivre(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'compte' => 'required|string',
+            'compte' => 'nullable|string',
             'date_debut' => 'nullable|date',
-            'date_fin' => 'nullable|date'
+            'date_fin' => 'nullable|date',
         ]);
 
-        $query = LigneEcriture::with(['ecriture'])
-            ->where('compte', $data['compte']);
+        $query = LigneEcriture::with(['ecriture']);
 
-        if ($request->has('date_debut')) {
+        if (! empty($data['compte'])) {
+            $query->where('compte', $data['compte']);
+        }
+
+        if (! empty($data['date_debut'])) {
             $query->whereHas('ecriture', function ($q) use ($data) {
                 $q->where('date_ecriture', '>=', $data['date_debut']);
             });
         }
 
-        if ($request->has('date_fin')) {
+        if (! empty($data['date_fin'])) {
             $query->whereHas('ecriture', function ($q) use ($data) {
                 $q->where('date_ecriture', '<=', $data['date_fin']);
             });
@@ -488,12 +497,48 @@ class EcritureComptableController extends Controller
 
         $lignes = $query->orderBy('created_at')->get();
 
+        $soldes = [];
         $soldeCumule = 0;
+
         foreach ($lignes as $ligne) {
             $soldeCumule += $ligne->debit - $ligne->credit;
             $ligne->solde_cumule = $soldeCumule;
+
+            $compte = (string) $ligne->compte;
+            $soldes[$compte] = ($soldes[$compte] ?? 0) + (float) $ligne->debit - (float) $ligne->credit;
         }
 
-        return response()->json($lignes);
+        return response()->json([
+            'lignes' => $lignes,
+            'soldes' => $soldes,
+        ]);
+    }
+
+    /**
+     * @return array{0: string, 1: mixed}
+     */
+    private function filtreFacture(mixed $factureId): array
+    {
+        $column = UuidForeignKeyResolver::columnFor('ecritures_comptables', 'facture_uuid');
+
+        return [
+            $column,
+            str_ends_with($column, '_uuid')
+                ? UuidForeignKeyResolver::pivotValue('ecritures_comptables', 'facture_uuid', 'facture_vente_directs', $factureId)
+                : $factureId,
+        ];
+    }
+
+    /**
+     * @return array{0: string, 1: string, 2: string}
+     */
+    private function jointureLignesEcritures(): array
+    {
+        $ligneColumn = UuidForeignKeyResolver::columnFor('lignes_ecritures', 'ecriture_uuid');
+        $ecritureColumn = str_ends_with($ligneColumn, '_uuid')
+            ? UuidForeignKeyResolver::columnFor('ecritures_comptables', 'uuid')
+            : 'id';
+
+        return ['le.'.$ligneColumn, '=', 'ec.'.$ecritureColumn];
     }
 }

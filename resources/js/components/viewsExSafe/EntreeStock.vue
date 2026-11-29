@@ -1,1368 +1,2244 @@
 <template>
-    <div class="mx-auto min-h-screen max-w-7xl bg-gray-50 p-6">
-        <!-- En-tête -->
-        <div class="mb-6 flex flex-col items-start justify-between sm:flex-row sm:items-center">
-            <div>
-                <h1
-                    class="mb-4 text-3xl font-bold sm:mb-0"
-                    :class="
-                        isConsultationMode ? 'text-blue-800' : isActionMode ? 'text-orange-800' : isCreateMode ? 'text-green-800' : 'text-green-800'
-                    "
-                >
-                    {{
-                        isConsultationMode
-                            ? '📋 Consultation des Entrées en Stock'
-                            : isActionMode
-                              ? '⚙️ Actions sur les Entrées en Stock'
-                              : isCreateMode
-                                ? '➕ Créer des Entrées en Stock'
-                                : "📦 Bons d'Entrée en Stock"
-                    }}
-                </h1>
-                <p v-if="isConsultationMode || isActionMode || isCreateMode" class="mt-1 text-sm text-gray-600">
-                    {{
-                        isConsultationMode
-                            ? 'Consultez les informations détaillées des entrées de stock, leurs statuts et historiques'
-                            : isActionMode
-                              ? 'Effectuez des actions sur les entrées de stock : modifier, supprimer, valider, etc.'
-                              : isCreateMode
-                                ? "Créez de nouvelles entrées de stock. Par défaut, seules les entrées créées aujourd'hui sont affichées."
-                                : ''
-                    }}
-                </p>
-            </div>
-            <div class="flex flex-wrap gap-2">
-                <!-- Bouton Ajouter - visible seulement en mode Créer ou mode normal (jamais en Action ni Consultation) -->
-                <button
-                    v-if="!isActionMode && !isConsultationMode"
-                    @click="
-                        initForm();
-                        showAdd = true;
-                    "
-                    class="rounded-lg bg-green-600 px-4 py-2 text-white shadow transition hover:bg-green-700"
-                >
-                    + Ajouter une entrée
-                </button>
-                <div class="flex gap-1">
-                    <button
-                        v-for="format in ['pdf', 'csv', 'txt']"
-                        :key="format"
-                        @click="exporter(format)"
-                        class="rounded-md bg-gray-200 px-3 py-1.5 text-xs font-medium text-gray-700 transition hover:bg-gray-300"
-                    >
-                        🖨 {{ format.toUpperCase() }}
-                    </button>
-                </div>
-            </div>
-        </div>
-
-        <!-- Filtres - Masqués en mode Créer -->
-        <div v-if="!isCreateMode" class="mb-2 flex flex-wrap items-end gap-2">
-            <input v-model="filtre.recherche" placeholder="Recherche n° bon, motif, article..." class="w-56 rounded border p-2" />
-            <select v-model="filtre.statut" class="rounded border p-2">
-                <option value="">Tous statuts</option>
-                <option value="en_attente">En attente</option>
-                <option value="validee">Validée</option>
-                <option value="rejetee">Rejetée</option>
-            </select>
-            <select v-model="filtre.entrepot" class="rounded border p-2">
-                <option value="">Toutes les agences</option>
-                <option v-for="e in entrepotsFiltres" :key="e.id" :value="e.id">{{ e.libelle }}</option>
-            </select>
-            <!-- <select v-model="filtre.agence" class="border p-2 rounded">
-                <option value="">Toutes agences</option>
-                <option v-for="agence in agences" :key="agence.id" :value="agence.id">{{ agence.libelle }}</option>
-            </select> -->
-            <!-- <select v-model="filtre.article" class="border p-2 rounded">
-                <option value="">Tous articles</option>
-                <option v-for="a in articles" :key="a.id" :value="a.id">{{ a.nom }}</option>
-            </select> -->
-            <select v-model="filtre.categorie" class="rounded border p-2">
-                <option value="">Toutes catégories</option>
-                <option v-for="categorie in categoriesUniques" :key="categorie.id" :value="categorie.id">{{ categorie.libelle }}</option>
-            </select>
-            <select v-model="filtre.motif" class="rounded border p-2">
-                <option value="">Tous motifs</option>
-                <option value="Achat Fournisseur">Achat Fournisseur</option>
-                <option value="Approvisionnement">Approvisionnement</option>
-                <option value="Autre">Autre</option>
-            </select>
-            <input v-model="filtre.dateDebut" type="date" class="w-36 rounded border p-2" placeholder="Date début" />
-            <input v-model="filtre.dateFin" type="date" class="w-36 rounded border p-2" placeholder="Date fin" />
-            <input v-model.number="filtre.qteMin" type="number" placeholder="Qte min" class="w-20 rounded border p-2" />
-            <input v-model.number="filtre.qteMax" type="number" placeholder="Qte max" class="w-20 rounded border p-2" />
-            <input v-model.number="filtre.prixMin" type="number" placeholder="PU min" class="w-20 rounded border p-2" />
-            <input v-model.number="filtre.prixMax" type="number" placeholder="PU max" class="w-20 rounded border p-2" />
-            <input v-model.number="filtre.totalMin" type="number" placeholder="Total min" class="w-24 rounded border p-2" />
-            <input v-model.number="filtre.totalMax" type="number" placeholder="Total max" class="w-24 rounded border p-2" />
-            <div class="relative">
-                <label class="mb-1 block text-sm font-medium text-gray-700">Client</label>
-                <input
-                    v-model="clientSearch"
-                    @focus="
-                        showClientDropdown = true;
-                        filterClients();
-                    "
-                    @input="filterClients"
-                    placeholder="Rechercher un client..."
-                    class="client-search-input w-full rounded border p-2 focus:border-green-500 focus:ring-2 focus:ring-green-500"
-                />
-                <!-- Dropdown suggestions Clients -->
-                <div
-                    v-if="showClientDropdown && filteredClients.length > 0"
-                    class="client-dropdown absolute z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-md border border-gray-300 bg-white shadow-lg"
-                >
+    <div :class="showAdd || editedEntree ? 'min-h-screen bg-slate-50' : 'min-h-screen bg-slate-100/70'">
+        <template v-if="!showAdd && !editedEntree">
+            <div class="mx-auto w-full max-w-[1600px] space-y-5 px-4 py-5 lg:px-6">
+                <!-- En-tête -->
+                <header class="relative overflow-hidden rounded-3xl border border-emerald-100 bg-white shadow-sm">
                     <div
-                        v-for="client in filteredClients"
-                        :key="client.id"
-                        @click="selectClient(client)"
-                        class="cursor-pointer px-3 py-2 hover:bg-green-100"
-                    >
-                        <div class="font-semibold text-gray-900">{{ client.nom }}</div>
-                        <div class="text-xs text-gray-500">{{ client.code }}</div>
-                    </div>
-                </div>
-                <!-- Afficher le client sélectionné -->
-                <div v-if="filtre.client" class="mt-1 flex items-center justify-between rounded bg-green-50 px-2 py-1 text-xs">
-                    <span class="text-green-700">{{ getClientName(filtre.client) }}</span>
-                    <button @click="clearClient" class="text-green-600 hover:text-green-800">✕</button>
-                </div>
-            </div>
-        </div>
-
-        <!-- Message informatif en mode Créer -->
-        <div v-if="isCreateMode" class="mb-4 rounded-lg border-l-4 border-green-500 bg-green-50 p-4">
-            <div class="flex items-center">
-                <span class="mr-3 text-2xl">ℹ️</span>
-                <div>
-                    <p class="font-semibold text-green-800">Mode Création</p>
-                    <p class="text-sm text-green-700">Seules les entrées créées aujourd'hui sont affichées ci-dessous.</p>
-                </div>
-            </div>
-        </div>
-
-        <!-- Tableau - Affiche seulement les entrées créées aujourd'hui en mode Créer -->
-        <div class="overflow-x-auto rounded-xl bg-white shadow">
-            <table class="w-full text-sm">
-                <thead class="bg-green-100 tracking-wider text-green-800 uppercase">
-                    <tr>
-                        <th class="cursor-pointer p-3 text-left hover:bg-green-200" @click="sortBy('numero')">
-                            N° Bon
-                            <span v-if="sortField === 'numero'" class="ml-1">{{ sortOrder === 'asc' ? '↑' : '↓' }}</span>
-                        </th>
-                        <!-- <th class="p-3 text-left">Date</th> -->
-                        <th class="cursor-pointer p-3 text-left hover:bg-green-200" @click="sortBy('motif')">
-                            Motif
-                            <span v-if="sortField === 'motif'" class="ml-1">{{ sortOrder === 'asc' ? '↑' : '↓' }}</span>
-                        </th>
-                        <th class="cursor-pointer p-3 text-left hover:bg-green-200" @click="sortBy('statut')">
-                            Statut
-                            <span v-if="sortField === 'statut'" class="ml-1">{{ sortOrder === 'asc' ? '↑' : '↓' }}</span>
-                        </th>
-                        <th class="p-3 text-left">Créé par</th>
-                        <th class="p-3 text-left">Article</th>
-                        <th class="cursor-pointer p-3 text-right hover:bg-green-200" @click="sortBy('quantite')">
-                            Quantité
-                            <span v-if="sortField === 'quantite'" class="ml-1">{{ sortOrder === 'asc' ? '↑' : '↓' }}</span>
-                        </th>
-                        <th class="cursor-pointer p-3 text-right hover:bg-green-200" @click="sortBy('prix')">
-                            PU
-                            <span v-if="sortField === 'prix'" class="ml-1">{{ sortOrder === 'asc' ? '↑' : '↓' }}</span>
-                        </th>
-                        <!-- <th class="p-3 text-right">Total HT</th> -->
-                        <th class="p-3 text-left">Client</th>
-                        <th class="p-3 text-center">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-if="!entreesFiltres || entreesFiltres.length === 0">
-                        <td colspan="9" class="p-8 text-center text-gray-500">
-                            <div class="flex flex-col items-center justify-center gap-2">
-                                <span class="text-4xl">📦</span>
-                                <p class="text-lg font-medium">Aucune entrée en stock trouvée</p>
-                                <p class="text-sm">Les entrées seront affichées ici une fois créées</p>
+                        class="pointer-events-none absolute inset-y-0 right-0 w-2/3 bg-gradient-to-l from-emerald-50 via-emerald-50/40 to-transparent"
+                    ></div>
+                    <div class="relative flex flex-col gap-4 p-5 lg:flex-row lg:items-center lg:justify-between lg:p-6">
+                        <div class="flex items-start gap-4">
+                            <div
+                                class="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-500 text-white shadow-lg shadow-emerald-500/25 sm:flex"
+                            >
+                                <PackagePlus class="h-6 w-6" />
                             </div>
-                        </td>
-                    </tr>
-                    <template v-else>
-                        <tr v-for="entree in entreesFiltres" :key="entree?.id || Math.random()" class="border-b transition hover:bg-green-50">
-                            <td class="p-3 font-medium">{{ entree?.numero || 'N/A' }}</td>
-                            <!-- <td class="p-3">{{ entree.date_entree }}</td> -->
-                            <td class="p-3">{{ entree?.motif || 'N/A' }}</td>
-                            <td class="p-3">
-                                <div class="space-y-1">
-                                    <span
-                                        class="rounded-full px-2 py-1 text-xs font-semibold"
-                                        :class="{
-                                            'bg-yellow-100 text-yellow-800': entree?.statut === 'en_attente',
-                                            'bg-green-100 text-green-800': entree?.statut === 'validee',
-                                            'bg-red-100 text-red-800': entree?.statut === 'rejetee',
-                                        }"
-                                    >
-                                        {{ getStatutLabel(entree?.statut) }}
-                                    </span>
-                                    <!-- Afficher qui a validé ou rejeté sous le statut -->
-                                    <div v-if="entree?.statut === 'validee'" class="text-xs text-green-600">
-                                        Validé par {{ entree?.valideur?.name || 'N/A' }}
-                                    </div>
-                                    <div v-else-if="entree?.statut === 'rejetee'" class="text-xs text-red-600">
-                                        Rejeté par {{ entree?.valideur?.name || 'N/A' }}
-                                    </div>
-                                </div>
-                            </td>
-                            <td class="p-3">
-                                <span class="text-xs text-gray-700">{{ entree?.createur_utilisateur?.name || 'N/A' }}</span>
-                            </td>
-                            <td class="p-3">
-                                <div class="space-y-1 text-xs">
-                                    <!-- Afficher chaque ligne : article + entrepôt sur la même ligne -->
-                                    <template v-if="entree?.lignes && Array.isArray(entree.lignes) && entree.lignes.length > 0">
-                                        <div
-                                            v-for="(ligne, index) in entree.lignes"
-                                            :key="ligne?.id || index"
-                                            :class="{ 'border-t border-gray-200 pt-1': index > 0 }"
-                                            class="flex items-center gap-1"
-                                        >
-                                            <span class="text-gray-500">•</span>
-                                            <span class="font-medium text-gray-900">{{ ligne?.article?.nom || 'N/A' }}</span>
-                                            <span class="text-[10px] text-gray-500">
-                                                <template v-if="entree?.motif === 'Approvisionnement' || entree?.motif === 'Transfert Interne'">
-                                                    ({{ getAgenceNameById(entree?.agence_origine) || 'N/A' }} →
-                                                    {{ getAgenceNameById(entree?.agence_destination) || 'N/A' }})
-                                                </template>
-                                                <template v-else> ({{ ligne?.entrepot?.libelle || 'N/A' }}) </template>
-                                            </span>
-                                        </div>
-                                    </template>
-                                    <template v-else>
-                                        <span class="text-gray-400">Aucune ligne</span>
-                                    </template>
-                                </div>
-                            </td>
-                            <td class="p-3 text-right whitespace-nowrap">
-                                <div class="space-y-1 text-xs">
-                                    <!-- Afficher la quantité de chaque ligne -->
-                                    <template v-if="entree?.lignes && Array.isArray(entree.lignes) && entree.lignes.length > 0">
-                                        <div
-                                            v-for="(ligne, index) in entree.lignes"
-                                            :key="ligne?.id || index"
-                                            :class="{ 'border-t border-gray-200 pt-1': index > 0 }"
-                                            class="font-medium text-gray-900"
-                                        >
-                                            {{ ligne?.quantite || 0 }} pcs
-                                            <span class="text-gray-500">({{ Math.floor((ligne?.quantite || 0) / 24) }})</span>
-                                        </div>
-                                    </template>
-                                    <template v-else>
-                                        <span class="text-gray-400">-</span>
-                                    </template>
-                                </div>
-                            </td>
-                            <td class="p-3 text-right">{{ Number(entree?.lignes?.[0]?.prix_achat || 0).toFixed(2) }} FCFA</td>
-                            <!-- <td class="p-3 text-right font-semibold">
-                            {{ entree.lignes?.[0]?.montant_total_ht?.toFixed(2) || '0.00' }} FCFA
-                        </td> -->
-                            <td class="p-3">{{ entree?.client || '-' }}</td>
-                            <td class="space-x-2 p-3 text-center">
-                                <!-- Actions selon le statut -->
-                                <!-- En mode Créer ou Consultation : seulement voir détails -->
-                                <template v-if="isCreateMode || isConsultationMode">
-                                    <button
-                                        @click="voirDetails(entree)"
-                                        class="text-purple-600 transition hover:text-purple-800"
-                                        title="Voir détails"
-                                    >
-                                        👁️
-                                    </button>
-                                </template>
-                                <!-- En mode Action : toutes les actions selon le statut -->
-                                <template v-else-if="entree?.statut === 'en_attente'">
-                                    <button @click="validerEntree(entree)" class="text-green-600 transition hover:text-green-800" title="Valider">
-                                        ✅
-                                    </button>
-                                    <button @click="rejeterEntree(entree)" class="text-red-600 transition hover:text-red-800" title="Rejeter">
-                                        ❌
-                                    </button>
-                                    <button @click="editEntree(entree)" class="text-blue-600 transition hover:text-blue-800" title="Modifier">
-                                        ✏️
-                                    </button>
-                                    <button @click="confirmDelete(entree?.id)" class="text-red-600 transition hover:text-red-800" title="Supprimer">
-                                        🗑️
-                                    </button>
-                                    <button
-                                        @click="voirDetails(entree)"
-                                        class="text-purple-600 transition hover:text-purple-800"
-                                        title="Voir détails"
-                                    >
-                                        👁️
-                                    </button>
-                                </template>
-                                <template v-else-if="entree?.statut === 'validee'">
-                                    <button
-                                        @click="voirDetails(entree)"
-                                        class="text-purple-600 transition hover:text-purple-800"
-                                        title="Voir détails"
-                                    >
-                                        👁️
-                                    </button>
-                                </template>
-                                <template v-else-if="entree?.statut === 'rejetee'">
-                                    <button
-                                        @click="voirDetails(entree)"
-                                        class="text-purple-600 transition hover:text-purple-800"
-                                        title="Voir détails"
-                                    >
-                                        👁️
-                                    </button>
-                                    <button
-                                        @click="showMotifRejet(entree)"
-                                        class="text-orange-600 transition hover:text-orange-800"
-                                        title="Voir motif de rejet"
-                                    >
-                                        📝
-                                    </button>
-                                </template>
-                            </td>
-                        </tr>
-                    </template>
-                </tbody>
-            </table>
-        </div>
-
-        <!-- Modal Formulaire -->
-        <div v-if="showAdd || editedEntree" class="bg-opacity-50 fixed inset-0 z-50 flex items-center justify-center bg-black p-4">
-            <div class="flex max-h-[95vh] w-full max-w-4xl flex-col rounded-lg bg-white shadow-xl">
-                <!-- Header -->
-                <div class="flex items-center justify-between rounded-t-lg border-b bg-gray-50 p-4">
-                    <div class="flex-1">
-                        <h3 class="text-lg font-semibold">
-                            {{ isConsultationMode && editedEntree ? "📋 Détails de l'entrée" : editedEntree ? '✏️ Modifier' : '➕ Ajouter' }} une
-                            entrée en stock
-                        </h3>
-                        <p v-if="!isConsultationMode" class="mt-1 text-xs text-red-600">* Champs obligatoires</p>
-                    </div>
-                    <button @click="closeForm" class="p-2 text-gray-400 hover:text-gray-600">
-                        <span class="text-2xl">×</span>
-                    </button>
-                </div>
-
-                <!-- Info badge -->
-                <div class="border-b bg-yellow-50 p-3">
-                    <p class="text-xs text-yellow-800">
-                        ℹ️ Cette entrée sera créée avec le statut "En attente" et devra être validée pour mettre à jour le stock.
-                    </p>
-                </div>
-
-                <!-- Aide contextuelle selon le motif -->
-                <div v-if="form.motif" class="border-b bg-blue-50 p-3">
-                    <div class="flex items-start">
-                        <span class="mr-2 font-bold text-blue-600">💡</span>
-                        <div class="text-xs text-blue-800">
-                            <div v-if="form.motif === 'Approvisionnement'" class="mb-1 font-medium">Aide - Approvisionnement :</div>
-                            <div v-else-if="form.motif === 'Transfert Interne'" class="mb-1 font-medium">Aide - Transfert Interne :</div>
-                            <div v-else-if="form.motif === 'Retour Client'" class="mb-1 font-medium">Aide - Retour Client :</div>
-                            <div v-else-if="form.motif === 'Autre'" class="mb-1 font-medium">Aide - Autre :</div>
-
-                            <ul class="list-inside list-disc space-y-1">
-                                <li v-if="form.motif === 'Achat Fournisseur'">
-                                    Enregistrement d'un achat de marchandises auprès d'un fournisseur. Destination : Dépôt Principal uniquement.
-                                </li>
-                                <li v-if="form.motif === 'Approvisionnement'">
-                                    Transfert de stock entre dépôts/entrepôts et agences. Génère automatiquement 2 mouvements (sortie + entrée).
-                                </li>
-                                <li v-if="form.motif === 'Transfert Interne'">
-                                    Transfert de stock entre agences. Génère automatiquement 2 mouvements (sortie + entrée).
-                                </li>
-                                <li v-if="form.motif === 'Retour Client'">
-                                    Enregistrement d'un retour de marchandises avec informations sur la facture. Destination : Dépôt Principal.
-                                </li>
-                                <li v-if="form.motif === 'Autre'">
-                                    Utilisez cette option pour tout autre type d'entrée en stock non couvert par les motifs précédents
-                                </li>
-                            </ul>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Content - Scrollable -->
-                <div class="flex-1 overflow-y-auto p-6">
-                    <form id="entreeForm" @submit.prevent="isConsultationMode ? null : saveEntree()" class="space-y-6">
-                        <!-- Section 1: Informations générales -->
-                        <div class="rounded-lg border-2 border-blue-200 bg-blue-50 p-5 shadow-sm">
-                            <div class="mb-4 flex items-center gap-2">
-                                <span class="text-2xl">📋</span>
-                                <h4 class="text-lg font-bold text-blue-900">Informations générales</h4>
-                            </div>
-
-                            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                <!-- N° Bon -->
-                                <div>
-                                    <label class="mb-2 block text-sm font-semibold text-gray-800">
-                                        N° Bon <span class="text-red-600">*</span>
-                                        <span class="text-xs font-normal text-blue-600">(généré automatiquement)</span>
-                                    </label>
-                                    <input
-                                        v-model="form.numero"
-                                        class="w-full cursor-not-allowed rounded-lg border-2 border-gray-300 bg-gray-50 p-2.5 font-mono text-sm text-gray-600 shadow-sm"
-                                        readonly
-                                    />
-                                    <p class="mt-1.5 text-xs text-gray-600">💡 Saisissez le code complet (ex: HTPR0001, FSTO0001)</p>
-                                </div>
-
-                                <!-- Date -->
-                                <div>
-                                    <label class="mb-2 block text-sm font-semibold text-gray-800"> Date <span class="text-red-600">*</span> </label>
-                                    <input
-                                        v-model="form.date"
-                                        type="date"
-                                        class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none"
-                                        required
-                                    />
-                                </div>
-
-                                <!-- Motif -->
-                                <div>
-                                    <label class="mb-2 block text-sm font-semibold text-gray-800"> Motif <span class="text-red-600">*</span> </label>
-                                    <select
-                                        v-model="form.motif"
-                                        @change="onMotifChange"
-                                        class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none"
-                                        required
-                                    >
-                                        <option disabled value="">Sélectionner un motif</option>
-                                        <option value="Achat Fournisseur">Achat Fournisseur</option>
-                                        <option value="Approvisionnement">Approvisionnement</option>
-                                        <option value="Transfert Interne">Transfert Interne</option>
-                                        <option value="Retour Client">Retour Client</option>
-                                        <option value="Autre">Autre</option>
-                                    </select>
-                                </div>
-
-                                <!-- Type de document (auto-généré) -->
-                                <div>
-                                    <label class="mb-2 block text-sm font-semibold text-gray-800">
-                                        Type de document
-                                        <span class="text-xs font-normal text-blue-600">(auto-généré)</span>
-                                    </label>
-                                    <input
-                                        v-model="form.type_document"
-                                        disabled
-                                        class="w-full cursor-not-allowed rounded-lg border-2 border-gray-300 bg-gray-100 p-2.5 text-sm shadow-sm"
-                                    />
-                                </div>
+                            <div class="min-w-0">
+                                <p class="text-[11px] font-semibold tracking-[0.18em] text-emerald-600 uppercase">Gestion de stock · Entrées</p>
+                                <h1 class="mt-1 truncate text-xl font-bold text-slate-900 lg:text-2xl">{{ pageTitle }}</h1>
+                                <p class="mt-1 max-w-2xl text-sm leading-5 text-slate-500">{{ pageSubtitle }}</p>
                             </div>
                         </div>
-
-                        <!-- Section 2: Origine et destination -->
-                        <div v-if="form.motif" class="rounded-lg border-2 border-green-200 bg-green-50 p-5 shadow-sm">
-                            <div class="mb-4 flex items-center gap-2">
-                                <span class="text-2xl">🏢</span>
-                                <h4 class="text-lg font-bold text-green-900">Origine et destination</h4>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span
+                                class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold ring-1 ring-inset"
+                                :class="modeBadgeClass"
+                            >
+                                <span class="h-1.5 w-1.5 rounded-full bg-current"></span>
+                                {{ modeLabel }}
+                            </span>
+                            <button
+                                v-if="!isActionMode && !isConsultationMode"
+                                type="button"
+                                @click="ouvrirNouvelleEntree"
+                                class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700"
+                            >
+                                <Plus class="h-4 w-4" />
+                                Nouvelle entrée
+                            </button>
+                            <button
+                                type="button"
+                                @click="fetchEntrees()"
+                                class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700"
+                                title="Rafraîchir la liste"
+                                aria-label="Rafraîchir la liste"
+                            >
+                                <RefreshCw class="h-4 w-4" />
+                            </button>
+                            <div class="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+                                <span class="hidden px-1.5 text-[10px] font-semibold tracking-wide text-slate-400 uppercase sm:inline">Export</span>
+                                <button
+                                    v-for="format in ['pdf', 'csv', 'txt']"
+                                    :key="format"
+                                    type="button"
+                                    @click="exporter(format)"
+                                    class="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:bg-emerald-50 hover:text-emerald-700"
+                                >
+                                    <Download class="h-3.5 w-3.5" />
+                                    {{ format.toUpperCase() }}
+                                </button>
                             </div>
+                        </div>
+                    </div>
+                </header>
 
-                            <div class="space-y-4">
-                                <div class="grid grid-cols-1 gap-4" :class="form.motif === 'Achat Fournisseur' ? 'sm:grid-cols-1' : 'sm:grid-cols-2'">
-                                    <!-- Origine (masqué pour Achat Fournisseur et Retour Client) -->
-                                    <div v-if="form.motif !== 'Achat Fournisseur' && form.motif !== 'Retour Client'" class="agence-origine-container">
-                                        <label class="mb-2 block text-sm font-semibold text-gray-800">
-                                            {{ getOrigineLabel() }} <span class="text-red-600">*</span>
-                                        </label>
-                                        <div class="relative">
-                                            <input
-                                                v-model="agenceOrigineSearch"
-                                                @input="filterAgencesOrigine"
-                                                @focus="
-                                                    showAgenceOrigineDropdown = true;
-                                                    filterAgencesOrigine();
-                                                "
-                                                @blur="handleBlurAgenceOrigine"
-                                                :placeholder="getOrigineOptionLabel()"
-                                                class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 pr-8 text-sm shadow-sm transition focus:border-green-500 focus:ring-2 focus:ring-green-200 focus:outline-none"
-                                                required
-                                            />
-                                            <div class="absolute inset-y-0 right-0 flex items-center pr-2">
-                                                <svg class="h-4 w-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path
-                                                        stroke-linecap="round"
-                                                        stroke-linejoin="round"
-                                                        stroke-width="2"
-                                                        d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                                                    ></path>
-                                                </svg>
-                                            </div>
+                <!-- Statistiques -->
+                <section class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+                    <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                        <div class="flex items-center justify-between">
+                            <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                                <ClipboardList class="h-4 w-4" />
+                            </span>
+                            <span class="text-[10px] font-semibold tracking-wide text-slate-400 uppercase">Total</span>
+                        </div>
+                        <p class="mt-3 text-2xl font-bold text-slate-900">{{ serverStats.total }}</p>
+                        <p class="text-xs font-medium text-slate-500">Bons d’entrée</p>
+                        <p class="mt-1 text-[11px] text-slate-400">{{ totalLignesFiltrees }} ligne(s) · {{ articlesUniquesFiltres }} article(s)</p>
+                    </article>
+                    <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                        <div class="flex items-center justify-between">
+                            <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+                                <Clock class="h-4 w-4" />
+                            </span>
+                            <span class="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">À traiter</span>
+                        </div>
+                        <p class="mt-3 text-2xl font-bold text-slate-900">{{ entreesEnAttenteFiltrees }}</p>
+                        <p class="text-xs font-medium text-slate-500">En attente</p>
+                        <p class="mt-1 text-[11px] text-slate-400">En validation</p>
+                    </article>
+                    <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                        <div class="flex items-center justify-between">
+                            <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-teal-600">
+                                <CircleCheck class="h-4 w-4" />
+                            </span>
+                        </div>
+                        <p class="mt-3 text-2xl font-bold text-slate-900">{{ entreesValideesFiltrees }}</p>
+                        <p class="text-xs font-medium text-slate-500">Validées</p>
+                        <p class="mt-1 text-[11px] text-slate-400">Stock mis à jour</p>
+                    </article>
+                    <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                        <div class="flex items-center justify-between">
+                            <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
+                                <CircleX class="h-4 w-4" />
+                            </span>
+                        </div>
+                        <p class="mt-3 text-2xl font-bold text-slate-900">{{ entreesRejeteesFiltrees }}</p>
+                        <p class="text-xs font-medium text-slate-500">Rejetées</p>
+                        <p class="mt-1 text-[11px] text-slate-400">Non intégrées au stock</p>
+                    </article>
+                    <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                        <div class="flex items-center justify-between">
+                            <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                                <Boxes class="h-4 w-4" />
+                            </span>
+                        </div>
+                        <p class="mt-3 text-2xl font-bold text-slate-900">{{ formatQuantite(quantiteTotaleFiltree) }}</p>
+                        <p class="text-xs font-medium text-slate-500">Unités totales</p>
+                        <p class="mt-1 text-[11px] text-slate-400">Toutes lignes confondues</p>
+                    </article>
+                </section>
 
-                                            <!-- Dropdown des suggestions -->
-                                            <div
-                                                v-if="showAgenceOrigineDropdown && filteredAgencesOrigine.length > 0"
-                                                class="absolute z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-md border border-gray-300 bg-white shadow-lg"
-                                            >
-                                                <div
-                                                    v-for="agence in filteredAgencesOrigine"
-                                                    :key="agence.id"
-                                                    @mousedown="selectAgenceOrigine(agence)"
-                                                    class="cursor-pointer border-b border-gray-100 px-3 py-2 last:border-b-0 hover:bg-blue-50"
-                                                >
-                                                    <div class="font-medium text-gray-900">{{ agence.libelle }}</div>
-                                                    <div class="text-sm text-gray-500">
-                                                        {{ agence.identifiant || 'N/A' }} • {{ agence.type_agence || 'Type inconnu' }}
-                                                    </div>
-                                                </div>
-                                            </div>
+                <!-- Message informatif en mode Créer -->
+                <div v-if="isCreateMode" class="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3">
+                    <Info class="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+                    <div>
+                        <p class="text-sm font-semibold text-emerald-800">Mode création</p>
+                        <p class="text-xs leading-5 text-emerald-700">Seules les entrées créées aujourd’hui sont affichées ci-dessous.</p>
+                    </div>
+                </div>
 
-                                            <!-- Bouton de suppression -->
-                                            <div v-if="selectedAgenceOrigine" class="absolute inset-y-0 right-8 flex items-center">
-                                                <button
-                                                    @click="clearAgenceOrigine"
-                                                    type="button"
-                                                    class="rounded-full p-1 text-red-500 transition-colors hover:bg-red-50 hover:text-red-700"
-                                                >
-                                                    ✕
-                                                </button>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <!-- Destination -->
-                                    <div class="agence-destination-container">
-                                        <label class="mb-2 block text-sm font-semibold text-gray-800">
-                                            {{ getDestinationLabel() }} <span class="text-red-600">*</span>
-                                        </label>
-                                        <div class="relative">
-                                            <input
-                                                v-model="agenceDestinationSearch"
-                                                @input="filterAgencesDestination"
-                                                @focus="
-                                                    showAgenceDestinationDropdown = true;
-                                                    filterAgencesDestination();
-                                                "
-                                                @blur="handleBlurAgenceDestination"
-                                                :placeholder="getDestinationOptionLabel()"
-                                                class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 pr-8 text-sm shadow-sm transition focus:border-green-500 focus:ring-2 focus:ring-green-200 focus:outline-none"
-                                                required
-                                            />
-                                            <div class="absolute inset-y-0 right-0 flex items-center pr-2">
-                                                <svg class="h-4 w-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path
-                                                        stroke-linecap="round"
-                                                        stroke-linejoin="round"
-                                                        stroke-width="2"
-                                                        d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                                                    ></path>
-                                                </svg>
-                                            </div>
-
-                                            <!-- Dropdown des suggestions -->
-                                            <div
-                                                v-if="showAgenceDestinationDropdown && filteredAgencesDestination.length > 0"
-                                                class="absolute z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-md border border-gray-300 bg-white shadow-lg"
-                                            >
-                                                <div
-                                                    v-for="agence in filteredAgencesDestination"
-                                                    :key="agence.id"
-                                                    @mousedown="selectAgenceDestination(agence)"
-                                                    class="cursor-pointer border-b border-gray-100 px-3 py-2 last:border-b-0 hover:bg-blue-50"
-                                                >
-                                                    <div class="font-medium text-gray-900">{{ agence.libelle }}</div>
-                                                    <div class="text-sm text-gray-500">
-                                                        {{ agence.identifiant || 'N/A' }} • {{ agence.type_agence || 'Type inconnu' }}
-                                                    </div>
-                                                </div>
-                                            </div>
-
-                                            <!-- Bouton de suppression -->
-                                            <div v-if="selectedAgenceDestination" class="absolute inset-y-0 right-8 flex items-center">
-                                                <button
-                                                    @click="clearAgenceDestination"
-                                                    type="button"
-                                                    class="rounded-full p-1 text-red-500 transition-colors hover:bg-red-50 hover:text-red-700"
-                                                >
-                                                    ✕
-                                                </button>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
+                <!-- Filtres -->
+                <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <div class="flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
+                        <div class="relative w-full lg:max-w-md">
+                            <Search class="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                            <input
+                                v-model="filtre.recherche"
+                                placeholder="Rechercher un bon, un motif, un article…"
+                                class="w-full rounded-xl border border-slate-200 bg-slate-50/60 py-2.5 pr-3.5 pl-10 text-sm text-slate-800 transition placeholder:text-slate-400 focus:border-emerald-400 focus:bg-white focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                            />
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <div class="flex flex-wrap items-center gap-1 rounded-xl bg-slate-100/80 p-1">
+                                <button
+                                    v-for="option in statutOptions"
+                                    :key="option.value || 'tous'"
+                                    type="button"
+                                    @click="filtre.statut = option.value"
+                                    class="rounded-lg px-3 py-1.5 text-xs font-semibold transition"
+                                    :class="
+                                        filtre.statut === option.value ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                                    "
+                                >
+                                    {{ option.label }}
+                                </button>
                             </div>
+                            <button
+                                type="button"
+                                @click="filtersOpen = !filtersOpen"
+                                class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 shadow-sm transition hover:border-emerald-300 hover:text-emerald-700"
+                                :aria-expanded="filtersOpen"
+                            >
+                                <SlidersHorizontal class="h-3.5 w-3.5" />
+                                Filtres avancés
+                                <span
+                                    v-if="filtresAvancesActifs > 0"
+                                    class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-600 px-1 text-[10px] font-bold text-white"
+                                >
+                                    {{ filtresAvancesActifs }}
+                                </span>
+                                <ChevronDown class="h-3.5 w-3.5 transition" :class="filtersOpen ? 'rotate-180' : ''" />
+                            </button>
+                            <button
+                                v-if="hasActiveFilters"
+                                type="button"
+                                @click="reinitialiserFiltres"
+                                class="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-rose-600 transition hover:bg-rose-50"
+                            >
+                                <X class="h-3.5 w-3.5" />
+                                Réinitialiser
+                            </button>
+                        </div>
+                    </div>
 
-                            <!-- Responsable pour Approvisionnement -->
-                            <div v-if="form.motif === 'Approvisionnement'">
-                                <label class="mb-2 block text-sm font-semibold text-gray-800">
-                                    Responsable <span class="text-red-600">*</span>
-                                </label>
+                    <div v-if="filtersOpen" class="grid grid-cols-1 gap-4 border-t border-slate-100 bg-slate-50/40 p-4 sm:grid-cols-2 lg:grid-cols-4">
+                        <label class="block">
+                            <span class="mb-1 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Agence / Entrepôt</span>
+                            <select
+                                v-model="filtre.entrepot"
+                                class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                            >
+                                <option value="">Toutes les agences</option>
+                                <option v-for="e in entrepotsFiltres" :key="e.id" :value="e.id">{{ e.libelle }}</option>
+                            </select>
+                        </label>
+                        <label class="block">
+                            <span class="mb-1 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Catégorie</span>
+                            <select
+                                v-model="filtre.categorie"
+                                class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                            >
+                                <option value="">Toutes les catégories</option>
+                                <option v-for="categorie in categoriesUniques" :key="categorie.id" :value="categorie.id">
+                                    {{ categorie.libelle }}
+                                </option>
+                            </select>
+                        </label>
+                        <label class="block">
+                            <span class="mb-1 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Motif</span>
+                            <select
+                                v-model="filtre.motif"
+                                class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                            >
+                                <option value="">Tous les motifs</option>
+                                <option value="Achat Fournisseur">Achat Fournisseur</option>
+                                <option value="Retour Client">Retour Client</option>
+                                <option value="Retour de Marchandise">Retour de Marchandise</option>
+                                <option value="Approvisionnement">Approvisionnement</option>
+                                <option value="Transfert Interne">Transfert Interne</option>
+                                <option value="Correction d'Inventaire">Correction d’Inventaire</option>
+                                <option value="Erreur de Comptage">Erreur de Comptage</option>
+                                <option value="Autre">Autre</option>
+                            </select>
+                        </label>
+                        <div class="relative z-20">
+                            <span class="mb-1 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Client</span>
+                            <div class="relative">
+                                <Search class="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                                 <input
-                                    v-model="form.responsable_approvisionnement"
-                                    placeholder="Nom du responsable"
-                                    class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-green-500 focus:ring-2 focus:ring-green-200 focus:outline-none"
-                                    required
+                                    v-model="clientSearch"
+                                    @focus="
+                                        ensureClientsLoaded();
+                                        showClientDropdown = true;
+                                        filterClients();
+                                    "
+                                    @input="filterClients"
+                                    placeholder="Rechercher un client…"
+                                    class="client-search-input w-full rounded-xl border border-slate-200 bg-white py-2 pr-3 pl-9 text-sm text-slate-700 transition placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                                />
+                                <div
+                                    v-if="showClientDropdown && filteredClients.length > 0"
+                                    class="client-dropdown absolute z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl"
+                                >
+                                    <div
+                                        v-for="client in filteredClients"
+                                        :key="client.id"
+                                        @click="selectClient(client)"
+                                        class="cursor-pointer border-b border-slate-100 px-3 py-2 last:border-b-0 hover:bg-emerald-50"
+                                    >
+                                        <div class="text-sm font-semibold text-slate-900">{{ client.nom }}</div>
+                                        <div class="text-[11px] text-slate-500">{{ client.code }}</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div
+                                v-if="filtre.client"
+                                class="mt-1.5 flex items-center justify-between gap-2 rounded-lg bg-emerald-50 px-2 py-1 text-[11px]"
+                            >
+                                <span class="truncate font-medium text-emerald-700">{{ getClientName(filtre.client) }}</span>
+                                <button type="button" @click="clearClient" class="shrink-0 text-emerald-600 hover:text-emerald-800">
+                                    <X class="h-3.5 w-3.5" />
+                                </button>
+                            </div>
+                        </div>
+                        <label class="block">
+                            <span class="mb-1 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Date début</span>
+                            <input
+                                v-model="filtre.dateDebut"
+                                type="date"
+                                class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                            />
+                        </label>
+                        <label class="block">
+                            <span class="mb-1 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Date fin</span>
+                            <input
+                                v-model="filtre.dateFin"
+                                type="date"
+                                class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                            />
+                        </label>
+                        <label class="block">
+                            <span class="mb-1 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Quantité min. / max.</span>
+                            <div class="grid grid-cols-2 gap-2">
+                                <input
+                                    v-model.number="filtre.qteMin"
+                                    type="number"
+                                    placeholder="Min"
+                                    class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 transition placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                                />
+                                <input
+                                    v-model.number="filtre.qteMax"
+                                    type="number"
+                                    placeholder="Max"
+                                    class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 transition placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
                                 />
                             </div>
+                        </label>
+                        <label class="block">
+                            <span class="mb-1 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">PU min. / max.</span>
+                            <div class="grid grid-cols-2 gap-2">
+                                <input
+                                    v-model.number="filtre.prixMin"
+                                    type="number"
+                                    placeholder="Min"
+                                    class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 transition placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                                />
+                                <input
+                                    v-model.number="filtre.prixMax"
+                                    type="number"
+                                    placeholder="Max"
+                                    class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 transition placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                                />
+                            </div>
+                        </label>
+                        <label class="block">
+                            <span class="mb-1 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Total min. / max.</span>
+                            <div class="grid grid-cols-2 gap-2">
+                                <input
+                                    v-model.number="filtre.totalMin"
+                                    type="number"
+                                    placeholder="Min"
+                                    class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 transition placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                                />
+                                <input
+                                    v-model.number="filtre.totalMax"
+                                    type="number"
+                                    placeholder="Max"
+                                    class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 transition placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                                />
+                            </div>
+                        </label>
+                    </div>
+                </section>
 
-                            <!-- Type de destination et agence -->
-                            <div
-                                v-if="form.motif && form.motif !== 'Approvisionnement' && form.motif !== 'Transfert Interne'"
-                                class="grid grid-cols-1 gap-4 sm:grid-cols-2"
+                <!-- Tableau -->
+                <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3.5 lg:px-5">
+                        <div>
+                            <h2 class="text-sm font-semibold text-slate-900">Entrées en stock</h2>
+                            <p class="text-[11px] text-slate-500">{{ meta.total }} résultat(s) · page {{ pageCourante }} sur {{ totalPages }}</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-3 text-[11px] font-medium text-slate-500">
+                            <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-amber-400"></span>En attente</span>
+                            <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-emerald-500"></span>Validée</span>
+                            <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-rose-500"></span>Rejetée</span>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full min-w-[1080px] text-sm">
+                            <thead>
+                                <tr class="bg-slate-50/80 text-[11px] tracking-wider text-slate-500 uppercase">
+                                    <th class="px-4 py-3 text-left">
+                                        <button type="button" class="inline-flex items-center gap-1 hover:text-slate-800" @click="sortBy('numero')">
+                                            N° Bon
+                                            <span v-if="sortField === 'numero'" class="text-emerald-600">{{ sortOrder === 'asc' ? '↑' : '↓' }}</span>
+                                        </button>
+                                    </th>
+                                    <th class="px-4 py-3 text-left">
+                                        <button type="button" class="inline-flex items-center gap-1 hover:text-slate-800" @click="sortBy('motif')">
+                                            Motif
+                                            <span v-if="sortField === 'motif'" class="text-emerald-600">{{ sortOrder === 'asc' ? '↑' : '↓' }}</span>
+                                        </button>
+                                    </th>
+                                    <th class="px-4 py-3 text-left">Articles</th>
+                                    <th class="px-4 py-3 text-left">Destination</th>
+                                    <th class="px-4 py-3 text-right">Montant HT</th>
+                                    <th class="px-4 py-3 text-left">
+                                        <button type="button" class="inline-flex items-center gap-1 hover:text-slate-800" @click="sortBy('statut')">
+                                            Statut
+                                            <span v-if="sortField === 'statut'" class="text-emerald-600">{{ sortOrder === 'asc' ? '↑' : '↓' }}</span>
+                                        </button>
+                                    </th>
+                                    <th class="px-4 py-3 text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                <tr v-if="!entreesFiltres || entreesFiltres.length === 0">
+                                    <td colspan="7" class="px-4 py-16 text-center">
+                                        <div class="flex flex-col items-center justify-center gap-3">
+                                            <span class="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+                                                <Boxes class="h-6 w-6" />
+                                            </span>
+                                            <div>
+                                                <p class="text-base font-semibold text-slate-800">Aucune entrée en stock trouvée</p>
+                                                <p class="mt-0.5 text-sm text-slate-500">
+                                                    Ajustez vos filtres ou créez une nouvelle entrée pour commencer.
+                                                </p>
+                                            </div>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr v-for="entree in entreesPagines" :key="entree?.id || Math.random()" class="transition hover:bg-emerald-50/40">
+                                    <td class="px-4 py-3.5 align-top">
+                                        <p class="font-semibold text-slate-900">{{ entree?.numero || 'N/A' }}</p>
+                                        <p class="mt-0.5 inline-flex items-center gap-1 text-[11px] text-slate-500">
+                                            <Calendar class="h-3 w-3" />
+                                            {{ formatDate(entree?.date_entree) }}
+                                        </p>
+                                        <p class="mt-0.5 inline-flex items-center gap-1 text-[11px] text-slate-400">
+                                            <User class="h-3 w-3" />
+                                            {{ entree?.createur_utilisateur?.name || 'N/A' }}
+                                        </p>
+                                    </td>
+                                    <td class="px-4 py-3.5 align-top">
+                                        <span
+                                            class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700"
+                                        >
+                                            {{ entree?.motif || 'N/A' }}
+                                        </span>
+                                        <p v-if="entree?.client" class="mt-1.5 inline-flex items-center gap-1 text-[11px] text-slate-500">
+                                            <User class="h-3 w-3" />
+                                            {{ entree.client }}
+                                        </p>
+                                    </td>
+                                    <td class="px-4 py-3.5 align-top">
+                                        <div class="space-y-1">
+                                            <template v-if="entree?.lignes && Array.isArray(entree.lignes) && entree.lignes.length > 0">
+                                                <div
+                                                    v-for="(ligne, index) in entree.lignes.slice(0, 3)"
+                                                    :key="ligne?.id || index"
+                                                    class="flex items-baseline justify-between gap-3"
+                                                >
+                                                    <span class="truncate text-xs font-medium text-slate-800">{{
+                                                        ligne?.article?.nom || 'N/A'
+                                                    }}</span>
+                                                    <span
+                                                        class="shrink-0 rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700"
+                                                    >
+                                                        {{ ligne?.quantite_affichee || `${ligne?.quantite || 0} pcs` }}
+                                                    </span>
+                                                </div>
+                                                <p v-if="entree.lignes.length > 3" class="text-[11px] text-slate-400">
+                                                    + {{ entree.lignes.length - 3 }} autre(s) ligne(s)
+                                                </p>
+                                            </template>
+                                            <span v-else class="text-xs text-slate-400">Aucune ligne</span>
+                                        </div>
+                                    </td>
+                                    <td class="px-4 py-3.5 align-top">
+                                        <p class="text-xs leading-5 text-slate-700">{{ destinationEntree(entree) }}</p>
+                                    </td>
+                                    <td class="px-4 py-3.5 text-right align-top">
+                                        <p class="text-sm font-semibold text-slate-900">{{ displayNumber(totalEntree(entree)) }} FCFA</p>
+                                        <p class="text-[10px] text-slate-400 uppercase">HT</p>
+                                    </td>
+                                    <td class="px-4 py-3.5 align-top">
+                                        <span
+                                            class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                                            :class="statutClasses(entree?.statut)"
+                                        >
+                                            <span class="h-1.5 w-1.5 rounded-full bg-current"></span>
+                                            {{ getStatutLabel(entree?.statut) }}
+                                        </span>
+                                        <p
+                                            v-if="entree?.valideur?.name"
+                                            class="mt-1.5 text-[11px]"
+                                            :class="entree?.statut === 'rejetee' ? 'text-rose-500' : 'text-emerald-600'"
+                                        >
+                                            {{ entree?.statut === 'rejetee' ? 'Rejeté' : 'Validé' }} par {{ entree.valideur.name }}
+                                        </p>
+                                    </td>
+                                    <td class="px-4 py-3.5 text-right align-top">
+                                        <button
+                                            type="button"
+                                            @click.stop="toggleActionsMenu(entree?.id, $event)"
+                                            class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700"
+                                            :aria-expanded="String(openActionsMenuId) === String(entree?.id)"
+                                            aria-label="Plus d’actions"
+                                            title="Actions sur l’entrée"
+                                        >
+                                            <EllipsisVertical class="h-4 w-4" />
+                                        </button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Pagination -->
+                    <div
+                        v-if="entreesFiltres.length > 0"
+                        class="flex flex-col items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 sm:flex-row lg:px-5"
+                    >
+                        <p class="text-xs text-slate-500">
+                            Affichage de <span class="font-semibold text-slate-700">{{ debutAffichage }}</span> à
+                            <span class="font-semibold text-slate-700">{{ finAffichage }}</span> sur
+                            <span class="font-semibold text-slate-700">{{ meta.total }}</span> entrée(s)
+                        </p>
+                        <div class="flex items-center gap-1.5">
+                            <button
+                                type="button"
+                                :disabled="pageCourante <= 1"
+                                class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                                @click="changerPage(pageCourante - 1)"
                             >
-                                <!-- Type de destination -->
-                                <div>
-                                    <label class="mb-2 block text-sm font-semibold text-gray-800">
-                                        Type de destination <span class="text-red-600">*</span>
-                                    </label>
-                                    <select
-                                        v-model="form.typeDestination"
-                                        @change="onTypeDestinationChange"
-                                        class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-green-500 focus:ring-2 focus:ring-green-200 focus:outline-none"
-                                        required
-                                    >
-                                        <option disabled value="">Choisir le type</option>
-                                        <option value="entrepot">Entrepôt unique</option>
-                                        <option value="agences">{{ getRepartitionOptionText() }}</option>
-                                    </select>
-                                </div>
+                                <ChevronLeft class="h-3.5 w-3.5" />
+                                Précédent
+                            </button>
+                            <button
+                                v-for="page in pagesVisibles"
+                                :key="page"
+                                type="button"
+                                class="h-8 min-w-8 rounded-lg px-2 text-xs font-semibold transition"
+                                :class="
+                                    page === pageCourante
+                                        ? 'bg-emerald-600 text-white shadow-sm'
+                                        : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                                "
+                                @click="changerPage(page)"
+                            >
+                                {{ page }}
+                            </button>
+                            <button
+                                type="button"
+                                :disabled="pageCourante >= totalPages"
+                                class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                                @click="changerPage(pageCourante + 1)"
+                            >
+                                Suivant
+                                <ChevronRight class="h-3.5 w-3.5" />
+                            </button>
+                        </div>
+                    </div>
+                </section>
+            </div>
 
-                                <!-- Agence unique (visible si typeDestination = entrepot) -->
-                                <div v-if="form.typeDestination === 'entrepot'">
-                                    <label class="mb-2 block text-sm font-semibold text-gray-800">
-                                        {{ getAgenceLabel() }} <span class="text-red-600">*</span>
-                                    </label>
-                                    <select
-                                        v-model="form.entrepot_id"
-                                        class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-green-500 focus:ring-2 focus:ring-green-200 focus:outline-none"
+            <!-- Menu d'actions de ligne (téléporté pour ne pas être coupé par le tableau) -->
+            <Teleport to="body">
+                <div v-if="entreeActionsOuverte" class="fixed inset-0 z-[2000]" @click="closeActionsMenu"></div>
+                <div
+                    v-if="entreeActionsOuverte"
+                    class="fixed z-[2010] w-60 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xl ring-1 ring-slate-900/5"
+                    :style="{ top: actionsMenuPosition.top + 'px', left: actionsMenuPosition.left + 'px' }"
+                    role="menu"
+                    @click.stop
+                >
+                    <div class="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-2">
+                        <div class="min-w-0">
+                            <p class="text-[10px] font-semibold tracking-wide text-slate-400 uppercase">Entrée</p>
+                            <p class="truncate text-sm font-bold text-slate-900">{{ entreeActionsOuverte.numero || 'N/A' }}</p>
+                        </div>
+                        <span
+                            class="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                            :class="statutClasses(entreeActionsOuverte.statut)"
+                        >
+                            <span class="h-1.5 w-1.5 rounded-full bg-current"></span>
+                            {{ getStatutLabel(entreeActionsOuverte.statut) }}
+                        </span>
+                    </div>
+                    <button
+                        type="button"
+                        @click="
+                            voirDetails(entreeActionsOuverte);
+                            closeActionsMenu();
+                        "
+                        class="mt-1 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                    >
+                        <Eye class="h-4 w-4 text-purple-600" />
+                        Voir les détails
+                    </button>
+                    <button
+                        type="button"
+                        @click="
+                            imprimerDetailsFromModal(entreeActionsOuverte);
+                            closeActionsMenu();
+                        "
+                        class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                    >
+                        <Printer class="h-4 w-4 text-slate-500" />
+                        Imprimer le PDF
+                    </button>
+                    <template v-if="!isCreateMode && !isConsultationMode && entreeActionsOuverte.statut === 'en_attente'">
+                        <div class="my-1 border-t border-slate-100"></div>
+                        <button
+                            type="button"
+                            @click="
+                                validerEntree(entreeActionsOuverte);
+                                closeActionsMenu();
+                            "
+                            class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-700"
+                        >
+                            <CircleCheck class="h-4 w-4 text-emerald-600" />
+                            Valider l’entrée
+                        </button>
+                        <button
+                            type="button"
+                            @click="
+                                editEntree(entreeActionsOuverte);
+                                closeActionsMenu();
+                            "
+                            class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 transition hover:bg-blue-50 hover:text-blue-700"
+                        >
+                            <Pencil class="h-4 w-4 text-blue-600" />
+                            Modifier
+                        </button>
+                        <button
+                            type="button"
+                            @click="
+                                rejeterEntree(entreeActionsOuverte);
+                                closeActionsMenu();
+                            "
+                            class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 transition hover:bg-amber-50 hover:text-amber-700"
+                        >
+                            <CircleX class="h-4 w-4 text-amber-600" />
+                            Rejeter
+                        </button>
+                        <div class="my-1 border-t border-slate-100"></div>
+                        <button
+                            type="button"
+                            @click="
+                                confirmDelete(entreeActionsOuverte.id);
+                                closeActionsMenu();
+                            "
+                            class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-rose-600 transition hover:bg-rose-50 hover:text-rose-700"
+                        >
+                            <Trash2 class="h-4 w-4" />
+                            Supprimer
+                        </button>
+                    </template>
+                    <template v-if="entreeActionsOuverte.statut === 'rejetee'">
+                        <div class="my-1 border-t border-slate-100"></div>
+                        <button
+                            type="button"
+                            @click="
+                                showMotifRejet(entreeActionsOuverte);
+                                closeActionsMenu();
+                            "
+                            class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 transition hover:bg-amber-50 hover:text-amber-700"
+                        >
+                            <ClipboardList class="h-4 w-4 text-amber-600" />
+                            Voir le motif de rejet
+                        </button>
+                    </template>
+                </div>
+            </Teleport>
+        </template>
+
+        <!-- Formulaire pleine page -->
+        <DocumentFormLayout
+            v-if="showAdd || editedEntree"
+            :title="
+                isConsultationMode && editedEntree
+                    ? 'Détails de l’entrée en stock'
+                    : editedEntree
+                      ? 'Modifier l’entrée en stock'
+                      : 'Nouvelle entrée en stock'
+            "
+            subtitle="Enregistrez une entrée de marchandises, un approvisionnement, un transfert interne ou un retour client."
+            eyebrow="Gestion de stock · Entrées"
+            tone="emerald"
+        >
+            <template #icon>
+                <PackagePlus class="h-5 w-5" />
+            </template>
+
+            <template #actions>
+                <span class="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-100">
+                    {{ isConsultationMode && editedEntree ? 'Consultation' : editedEntree ? 'Modification' : 'Brouillon' }}
+                </span>
+                <button
+                    type="button"
+                    @click="closeForm"
+                    class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50"
+                >
+                    <X class="h-4 w-4" />
+                    Fermer
+                </button>
+            </template>
+
+            <template #meta>
+                <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-500">
+                    <span class="inline-flex items-center gap-1.5">
+                        <Hash class="h-3.5 w-3.5 text-slate-400" />
+                        {{ form.numero || 'N° non généré' }}
+                    </span>
+                    <span class="inline-flex items-center gap-1.5">
+                        <Calendar class="h-3.5 w-3.5 text-slate-400" />
+                        {{ form.date || 'Date non définie' }}
+                    </span>
+                    <span class="inline-flex items-center gap-1.5">
+                        <ClipboardList class="h-3.5 w-3.5 text-slate-400" />
+                        {{ form.motif || 'Motif non défini' }}
+                    </span>
+                    <span class="inline-flex items-center gap-1.5">
+                        <Boxes class="h-3.5 w-3.5 text-slate-400" />
+                        {{ totalArticlesEntree }} article(s)
+                    </span>
+                </div>
+            </template>
+
+            <div class="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
+                <Info class="mt-0.5 h-5 w-5 shrink-0 text-amber-500" />
+                <div>
+                    <p class="text-sm font-semibold text-amber-800">Statut « En attente » à la création</p>
+                    <p class="mt-0.5 text-xs leading-5 text-amber-700">
+                        Cette entrée devra être validée pour mettre à jour les stocks. Vous pourrez la modifier tant qu’elle n’est pas validée.
+                    </p>
+                </div>
+            </div>
+
+            <div v-if="form.motif" class="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+                <Lightbulb class="mt-0.5 h-5 w-5 shrink-0 text-emerald-500" />
+                <div class="text-xs leading-5 text-emerald-800">
+                    <p class="font-semibold">Aide — {{ form.motif }}</p>
+                    <p v-if="form.motif === 'Achat Fournisseur'">
+                        Enregistrement d’un achat de marchandises auprès d’un fournisseur. Destination : Dépôt Principal uniquement.
+                    </p>
+                    <p v-else-if="form.motif === 'Approvisionnement'">
+                        Transfert de stock entre dépôts/entrepôts et agences. Génère automatiquement 2 mouvements (sortie + entrée).
+                    </p>
+                    <p v-else-if="form.motif === 'Transfert Interne'">
+                        Transfert de stock entre agences. Génère automatiquement 2 mouvements (sortie + entrée).
+                    </p>
+                    <p v-else-if="form.motif === 'Retour Client'">
+                        Enregistrement d’un retour de marchandises avec informations sur la facture. Destination : Dépôt Principal.
+                    </p>
+                    <p v-else-if="form.motif === 'Retour de Marchandise'">
+                        Réintégration de marchandises retournées (client, livraison ou surstock). Précisez le motif, l’état du produit et la
+                        possibilité de remise en stock.
+                    </p>
+                    <p v-else-if="form.motif === 'Correction d\'Inventaire'">
+                        Ajustement du stock suite à un inventaire physique. L’écart entre le stock théorique et le stock physique sera ajouté au stock
+                        existant.
+                    </p>
+                    <p v-else-if="form.motif === 'Erreur de Comptage'">
+                        Correction d’une erreur de comptage. Indiquez les stocks théorique et physique : seul l’écart positif est ajouté au stock.
+                    </p>
+                    <p v-else-if="form.motif === 'Autre'">
+                        Utilisez cette option pour tout autre type d’entrée en stock non couvert par les motifs précédents.
+                    </p>
+                </div>
+            </div>
+
+            <form id="entreeForm" @submit.prevent="isConsultationMode ? null : saveEntree()" class="space-y-4">
+                <FormSection
+                    title="Informations générales"
+                    description="Le numéro de bon est généré automatiquement. Renseignez la date et le motif de l’entrée."
+                    tone="emerald"
+                    step="1"
+                >
+                    <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                        <div>
+                            <label class="mb-1 block text-xs font-medium text-slate-700">
+                                N° Bon <span class="text-rose-500">*</span>
+                                <span class="text-xs font-normal text-emerald-600">(généré automatiquement)</span>
+                            </label>
+                            <input
+                                v-model="form.numero"
+                                readonly
+                                class="w-full cursor-not-allowed rounded-xl border border-slate-300 bg-slate-100 px-3.5 py-2.5 font-mono text-sm text-slate-600 shadow-sm"
+                            />
+                            <p class="mt-1.5 text-xs text-slate-500">Saisissez le code complet (ex : HTPR0001, FSTO0001).</p>
+                        </div>
+
+                        <div>
+                            <label class="mb-1 block text-xs font-medium text-slate-700">Date <span class="text-rose-500">*</span></label>
+                            <input
+                                v-model="form.date"
+                                type="date"
+                                required
+                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                            />
+                        </div>
+
+                        <div>
+                            <label class="mb-1 block text-xs font-medium text-slate-700">Motif <span class="text-rose-500">*</span></label>
+                            <select
+                                v-model="form.motif"
+                                @change="onMotifChange"
+                                required
+                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                            >
+                                <option disabled value="">Sélectionner un motif</option>
+                                <option value="Achat Fournisseur">Achat Fournisseur</option>
+                                <option value="Retour Client">Retour Client</option>
+                                <option value="Retour de Marchandise">Retour de Marchandise</option>
+                                <option value="Correction d'Inventaire">Correction d’Inventaire</option>
+                                <option value="Erreur de Comptage">Erreur de Comptage</option>
+                                <option value="Approvisionnement">Approvisionnement</option>
+                                <option value="Transfert Interne">Transfert Interne</option>
+                                <option value="Autre">Autre</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="mb-1 block text-xs font-medium text-slate-700">
+                                Type de document
+                                <span class="text-xs font-normal text-slate-400">(auto-généré)</span>
+                            </label>
+                            <input
+                                v-model="form.type_document"
+                                disabled
+                                class="w-full cursor-not-allowed rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-sm text-slate-500 shadow-sm"
+                            />
+                        </div>
+                    </div>
+                </FormSection>
+
+                <FormSection
+                    v-if="form.motif"
+                    title="Origine et destination"
+                    description="Précisez le dépôt ou l’agence d’origine, puis la destination du stock."
+                    tone="blue"
+                    step="2"
+                    overflow-visible
+                    class="relative z-20"
+                >
+                    <div class="space-y-4">
+                        <div
+                            class="grid grid-cols-1 gap-5"
+                            :class="
+                                ['Achat Fournisseur', 'Retour Client', 'Retour de Marchandise'].includes(form.motif)
+                                    ? 'sm:grid-cols-1'
+                                    : 'sm:grid-cols-2'
+                            "
+                        >
+                            <div
+                                v-if="form.motif !== 'Achat Fournisseur' && form.motif !== 'Retour Client' && form.motif !== 'Retour de Marchandise'"
+                                class="agence-origine-container"
+                            >
+                                <label class="mb-1 block text-xs font-medium text-slate-700">
+                                    {{ getOrigineLabel() }} <span class="text-rose-500">*</span>
+                                </label>
+                                <div class="relative">
+                                    <input
+                                        v-model="agenceOrigineSearch"
+                                        @input="filterAgencesOrigine"
+                                        @focus="
+                                            showAgenceOrigineDropdown = true;
+                                            filterAgencesOrigine();
+                                        "
+                                        @blur="handleBlurAgenceOrigine"
+                                        :placeholder="getOrigineOptionLabel()"
                                         required
+                                        class="w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-9 pl-3.5 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                                    />
+                                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+                                        <Search class="h-4 w-4 text-slate-400" />
+                                    </div>
+
+                                    <div
+                                        v-if="showAgenceOrigineDropdown && filteredAgencesOrigine.length > 0"
+                                        class="absolute z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl"
                                     >
-                                        <option disabled value="">Choisir {{ getAgenceLabel().toLowerCase() }}</option>
-                                        <option v-for="e in getAgencesFiltrees()" :key="e.id" :value="e.id">{{ e.libelle }}</option>
-                                    </select>
+                                        <div
+                                            v-for="agence in filteredAgencesOrigine"
+                                            :key="agence.id"
+                                            @mousedown="selectAgenceOrigine(agence)"
+                                            class="cursor-pointer border-b border-slate-100 px-3.5 py-2.5 last:border-b-0 hover:bg-emerald-50"
+                                        >
+                                            <div class="text-sm font-medium text-slate-900">{{ agence.libelle }}</div>
+                                            <div class="text-xs text-slate-500">
+                                                {{ agence.identifiant || 'N/A' }} • {{ agence.type_agence || 'Type inconnu' }}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div v-if="selectedAgenceOrigine" class="absolute inset-y-0 right-9 flex items-center">
+                                        <button
+                                            @click="clearAgenceOrigine"
+                                            type="button"
+                                            class="rounded-full p-1 text-rose-500 transition hover:bg-rose-50 hover:text-rose-700"
+                                        >
+                                            <X class="h-3.5 w-3.5" />
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
 
-                            <!-- Répartition par agences (visible si typeDestination = agences) -->
-                            <div v-if="form.typeDestination === 'agences'">
-                                <label class="mb-2 block text-sm font-semibold text-gray-800">
-                                    Répartition par {{ getRepartitionLabel() }} <span class="text-red-600">*</span>
-                                    <span
-                                        class="text-xs font-normal"
-                                        :class="{
-                                            'text-green-600': totalRepartition === form.quantite,
-                                            'text-orange-600': totalRepartition < form.quantite,
-                                            'text-red-600': totalRepartition > form.quantite,
-                                        }"
-                                    >
-                                        (Total: {{ totalRepartition }}/{{ form.quantite }})
-                                        <span v-if="totalRepartition > form.quantite" class="font-bold"> ❌ Dépassement ! </span>
-                                        <span v-else-if="totalRepartition === form.quantite" class="font-bold"> ✅ OK </span>
-                                        <span v-else class="font-bold"> ⚠️ Incomplet </span>
-                                    </span>
+                            <div
+                                v-if="form.motif === 'Approvisionnement' || form.motif === 'Transfert Interne' || form.typeDestination === 'entrepot'"
+                                class="agence-destination-container"
+                            >
+                                <label class="mb-1 block text-xs font-medium text-slate-700">
+                                    {{ getDestinationLabel() }} <span class="text-rose-500">*</span>
                                 </label>
-                                <div class="rounded-lg border border-blue-200 bg-white p-3">
-                                    <div class="space-y-3">
+                                <div class="relative">
+                                    <input
+                                        v-model="agenceDestinationSearch"
+                                        @input="filterAgencesDestination"
+                                        @focus="
+                                            showAgenceDestinationDropdown = true;
+                                            filterAgencesDestination();
+                                        "
+                                        @blur="handleBlurAgenceDestination"
+                                        :placeholder="getDestinationOptionLabel()"
+                                        required
+                                        class="w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-9 pl-3.5 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                                    />
+                                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+                                        <Search class="h-4 w-4 text-slate-400" />
+                                    </div>
+
+                                    <div
+                                        v-if="showAgenceDestinationDropdown && filteredAgencesDestination.length > 0"
+                                        class="absolute z-50 max-h-60 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl"
+                                        :class="form.typeDestination === 'entrepot' ? 'bottom-full mb-1' : 'mt-1'"
+                                    >
                                         <div
-                                            v-for="(repartition, index) in form.repartitionAgences"
-                                            :key="index"
-                                            class="flex items-center gap-3 rounded-lg border bg-white p-3"
+                                            v-for="agence in filteredAgencesDestination"
+                                            :key="agence.id"
+                                            @mousedown="selectAgenceDestination(agence)"
+                                            class="cursor-pointer border-b border-slate-100 px-3.5 py-2.5 last:border-b-0 hover:bg-emerald-50"
                                         >
-                                            <div class="flex-1">
-                                                <select
-                                                    v-model="repartition.agence_id"
-                                                    class="w-full rounded-md border border-gray-300 p-2"
-                                                    @change="calculerTotalRepartition"
-                                                >
-                                                    <option value="">{{ getRepartitionOptionLabel() }}</option>
-                                                    <option v-for="agence in getRepartitionOptions()" :key="agence.id" :value="agence.id">
-                                                        {{ agence.libelle }}
-                                                    </option>
-                                                </select>
+                                            <div class="text-sm font-medium text-slate-900">{{ agence.libelle }}</div>
+                                            <div class="text-xs text-slate-500">
+                                                {{ agence.identifiant || 'N/A' }} • {{ agence.type_agence || 'Type inconnu' }}
                                             </div>
-                                            <div class="w-32">
-                                                <input
-                                                    v-model.number="repartition.quantite"
-                                                    type="number"
-                                                    min="0"
-                                                    :max="getMaxQuantitePourRepartition(index)"
-                                                    placeholder="Quantité"
-                                                    :class="[
-                                                        'w-full rounded-md border p-2',
-                                                        repartition.quantite > getMaxQuantitePourRepartition(index)
-                                                            ? 'border-red-500 bg-red-50'
-                                                            : 'border-gray-300',
-                                                    ]"
-                                                    @input="calculerTotalRepartition"
-                                                />
-                                                <div
-                                                    v-if="repartition.quantite > getMaxQuantitePourRepartition(index)"
-                                                    class="mt-1 text-xs text-red-600"
-                                                >
-                                                    Max: {{ getMaxQuantitePourRepartition(index) }}
-                                                </div>
-                                            </div>
-                                            <button
-                                                @click="supprimerRepartition(index)"
-                                                class="p-2 text-red-600 transition hover:text-red-800"
-                                                title="Supprimer cette répartition"
-                                            >
-                                                🗑️
-                                            </button>
                                         </div>
-                                        <div class="flex gap-2">
-                                            <button
-                                                @click="ajouterRepartition"
-                                                class="flex-1 rounded-md bg-blue-100 px-4 py-2 text-blue-800 transition hover:bg-blue-200"
-                                            >
-                                                + Ajouter une agence
-                                            </button>
-                                            <button
-                                                @click="repartirAutomatiquement"
-                                                class="rounded-md bg-green-100 px-4 py-2 text-green-800 transition hover:bg-green-200"
-                                                :disabled="form.repartitionAgences.length === 0 || form.quantite <= 0"
-                                            >
-                                                🔄 Répartir auto
-                                            </button>
-                                        </div>
+                                    </div>
+
+                                    <div v-if="selectedAgenceDestination" class="absolute inset-y-0 right-9 flex items-center">
+                                        <button
+                                            @click="clearAgenceDestination"
+                                            type="button"
+                                            class="rounded-full p-1 text-rose-500 transition hover:bg-rose-50 hover:text-rose-700"
+                                        >
+                                            <X class="h-3.5 w-3.5" />
+                                        </button>
                                     </div>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Section 3: Articles -->
-                        <div class="rounded-lg border-2 border-purple-200 bg-purple-50 p-5 shadow-sm">
-                            <div class="mb-4 flex items-center justify-between">
-                                <div class="flex items-center gap-2">
-                                    <span class="text-2xl">📦</span>
-                                    <h4 class="text-lg font-bold text-purple-900">Articles à enregistrer</h4>
-                                </div>
-                                <button
-                                    @click="addArticle"
-                                    type="button"
-                                    class="flex items-center gap-2 rounded-lg bg-purple-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-purple-700 focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 focus:outline-none"
+                        <div v-if="form.motif === 'Approvisionnement'">
+                            <label class="mb-1 block text-xs font-medium text-slate-700"> Responsable <span class="text-rose-500">*</span> </label>
+                            <input
+                                v-model="form.responsable_approvisionnement"
+                                placeholder="Nom du responsable"
+                                required
+                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                            />
+                        </div>
+
+                        <div
+                            v-if="form.motif && form.motif !== 'Approvisionnement' && form.motif !== 'Transfert Interne'"
+                            class="grid grid-cols-1 gap-5"
+                        >
+                            <div>
+                                <label class="mb-1 block text-xs font-medium text-slate-700">
+                                    Type de destination <span class="text-rose-500">*</span>
+                                </label>
+                                <select
+                                    v-model="form.typeDestination"
+                                    @change="onTypeDestinationChange"
+                                    required
+                                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
                                 >
-                                    <Plus class="h-4 w-4" />
-                                    Ajouter un article
+                                    <option disabled value="">Choisir le type</option>
+                                    <option value="entrepot">Entrepôt unique</option>
+                                    <option value="agences">{{ getRepartitionOptionText() }}</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div v-if="form.typeDestination === 'agences'">
+                            <label class="mb-1 block text-xs font-medium text-slate-700">
+                                Répartition par {{ getRepartitionLabel() }} <span class="text-rose-500">*</span>
+                                <span
+                                    class="text-xs font-normal"
+                                    :class="{
+                                        'text-emerald-600': totalRepartition === form.quantite,
+                                        'text-amber-600': totalRepartition < form.quantite,
+                                        'text-rose-600': totalRepartition > form.quantite,
+                                    }"
+                                >
+                                    (Total : {{ totalRepartition }}/{{ displayNumber(form.quantite) }})
+                                    <span v-if="totalRepartition > form.quantite" class="font-bold"> — Dépassement !</span>
+                                    <span v-else-if="totalRepartition === form.quantite" class="font-bold"> — OK</span>
+                                    <span v-else class="font-bold"> — Incomplet</span>
+                                </span>
+                            </label>
+                            <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                                <div class="space-y-3">
+                                    <div
+                                        v-for="(repartition, index) in form.repartitionAgences"
+                                        :key="index"
+                                        class="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3"
+                                    >
+                                        <div class="flex-1">
+                                            <select
+                                                v-model="repartition.agence_id"
+                                                @change="calculerTotalRepartition"
+                                                class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                                            >
+                                                <option value="">{{ getRepartitionOptionLabel() }}</option>
+                                                <option v-for="agence in getRepartitionOptions()" :key="agence.id" :value="agence.id">
+                                                    {{ agence.libelle }}
+                                                </option>
+                                            </select>
+                                        </div>
+                                        <div class="w-32">
+                                            <input
+                                                v-model.number="repartition.quantite"
+                                                type="number"
+                                                min="0"
+                                                :max="getMaxQuantitePourRepartition(index)"
+                                                placeholder="Quantité"
+                                                :class="[
+                                                    'w-full rounded-lg border px-2.5 py-2 text-sm focus:ring-2 focus:outline-none',
+                                                    repartition.quantite > getMaxQuantitePourRepartition(index)
+                                                        ? 'border-rose-400 bg-rose-50 focus:border-rose-500 focus:ring-rose-100'
+                                                        : 'border-slate-300 bg-white focus:border-emerald-500 focus:ring-emerald-100',
+                                                ]"
+                                                @input="calculerTotalRepartition"
+                                            />
+                                            <div
+                                                v-if="repartition.quantite > getMaxQuantitePourRepartition(index)"
+                                                class="mt-1 text-xs text-rose-600"
+                                            >
+                                                Max : {{ getMaxQuantitePourRepartition(index) }}
+                                            </div>
+                                        </div>
+                                        <button
+                                            @click="supprimerRepartition(index)"
+                                            class="rounded-lg p-2 text-rose-600 transition hover:bg-rose-50 hover:text-rose-800"
+                                            title="Supprimer cette répartition"
+                                        >
+                                            <Trash class="h-4 w-4" />
+                                        </button>
+                                    </div>
+                                    <div class="flex flex-wrap gap-2">
+                                        <button
+                                            @click="ajouterRepartition"
+                                            class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-medium text-emerald-700 transition hover:bg-emerald-100"
+                                        >
+                                            <Plus class="h-3.5 w-3.5" />
+                                            Ajouter une agence
+                                        </button>
+                                        <button
+                                            @click="repartirAutomatiquement"
+                                            class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                                            :disabled="form.repartitionAgences.length === 0 || form.quantite <= 0"
+                                        >
+                                            <ArrowRightLeft class="h-3.5 w-3.5" />
+                                            Répartir auto
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </FormSection>
+
+                <FormSection
+                    title="Articles à enregistrer"
+                    description="Ajoutez chaque article concerné par l’entrée et précisez la quantité en pièces ou en pack."
+                    tone="purple"
+                    step="3"
+                >
+                    <template #actions>
+                        <button
+                            @click="addArticle"
+                            type="button"
+                            class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700"
+                        >
+                            <Plus class="h-3.5 w-3.5" />
+                            Ajouter un article
+                        </button>
+                    </template>
+
+                    <div class="space-y-4">
+                        <div v-for="(ligne, index) in form.articles" :key="index" class="rounded-xl border border-slate-200 bg-slate-50/40 p-4">
+                            <div class="mb-4 flex items-center justify-between gap-3">
+                                <span class="inline-flex items-center gap-2 text-sm font-semibold text-slate-900">
+                                    <span
+                                        class="flex h-6 w-6 items-center justify-center rounded-full bg-purple-100 text-xs font-bold text-purple-700"
+                                    >
+                                        {{ index + 1 }}
+                                    </span>
+                                    Article {{ index + 1 }}
+                                </span>
+                                <button
+                                    v-if="form.articles.length > 1"
+                                    @click="removeArticle(index)"
+                                    type="button"
+                                    class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-rose-600 transition hover:bg-rose-50"
+                                >
+                                    <Trash class="h-3.5 w-3.5" />
+                                    Supprimer
                                 </button>
                             </div>
 
-                            <!-- Liste des articles -->
-                            <div class="space-y-4">
-                                <div v-for="(ligne, index) in form.articles" :key="index" class="rounded-lg border border-purple-300 bg-white p-4">
-                                    <!-- En-tête de l'article -->
-                                    <div class="mb-4 flex items-center justify-between">
-                                        <h5 class="text-sm font-semibold text-purple-900">Article {{ index + 1 }}</h5>
-                                        <button
-                                            v-if="form.articles.length > 1"
-                                            @click="removeArticle(index)"
-                                            type="button"
-                                            class="flex items-center gap-1 text-sm text-red-600 hover:text-red-800"
-                                        >
-                                            <Trash class="h-4 w-4" />
-                                            Supprimer
-                                        </button>
-                                    </div>
+                            <div class="mb-4">
+                                <label class="mb-1 block text-xs font-medium text-slate-700">
+                                    Rechercher un article <span class="text-rose-500">*</span>
+                                </label>
+                                <div class="relative">
+                                    <input
+                                        v-model="ligne.nom"
+                                        @input="chercherArticles(ligne.nom, ligne)"
+                                        @blur="masquerSuggestions(ligne)"
+                                        @focus="chercherArticles(ligne.nom, ligne)"
+                                        placeholder="Rechercher un article…"
+                                        required
+                                        class="w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-3.5 pl-9 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                                    />
+                                    <Search class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
 
-                                    <!-- Recherche d'article -->
-                                    <div class="mb-4">
-                                        <label class="mb-2 block text-sm font-semibold text-gray-800">
-                                            Rechercher un article <span class="text-red-600">*</span>
-                                        </label>
-                                        <div class="relative">
-                                            <input
-                                                v-model="ligne.nom"
-                                                @input="chercherArticles(ligne.nom, ligne)"
-                                                @blur="masquerSuggestions(ligne)"
-                                                @focus="chercherArticles(ligne.nom, ligne)"
-                                                placeholder="Rechercher un article..."
-                                                class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-purple-500 focus:ring-2 focus:ring-purple-200 focus:outline-none"
-                                                required
-                                            />
-
-                                            <!-- Dropdown des suggestions -->
-                                            <ul
-                                                v-if="ligne.suggestions?.length"
-                                                class="absolute z-50 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-gray-300 bg-white text-sm shadow-lg"
-                                            >
-                                                <li
-                                                    v-for="s in ligne.suggestions"
-                                                    :key="s?.id"
-                                                    @mousedown="choisirArticle(index, s)"
-                                                    class="cursor-pointer border-b border-gray-100 px-3 py-2 last:border-b-0 hover:bg-purple-50"
-                                                >
-                                                    <div class="font-medium text-gray-900">{{ s?.nom || 'Article sans nom' }}</div>
-                                                    <div class="text-xs text-gray-500">
-                                                        {{ s?.categorie?.libelle }} • {{ s?.unite }}
-                                                        <span class="ml-2 text-green-600"> • PV: {{ s?.prix_vente_ht || '0' }} FCFA </span>
-                                                    </div>
-                                                </li>
-                                            </ul>
-                                        </div>
-                                    </div>
-
-                                    <!-- Affichage des quantités disponibles par agence -->
-                                    <div
-                                        v-if="
-                                            ligne.article_id &&
-                                            (ligne.stock_origine !== null ||
-                                                ligne.stock_destination !== null ||
-                                                (form.agence_origine && form.motif !== 'Achat Fournisseur' && form.motif !== 'Retour Client') ||
-                                                form.agence_destination ||
-                                                form.entrepot_id)
-                                        "
-                                        class="mt-4 rounded-lg border border-blue-200 bg-blue-50 p-4"
+                                    <ul
+                                        v-if="ligne.suggestions?.length"
+                                        class="absolute z-50 mt-1 max-h-64 w-full overflow-auto rounded-xl border border-slate-200 bg-white text-sm shadow-xl"
                                     >
-                                        <h6 class="mb-3 text-sm font-semibold text-blue-900">📊 Quantités disponibles</h6>
-                                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                            <!-- Stock agence d'origine -->
-                                            <div v-if="form.motif !== 'Achat Fournisseur' && form.motif !== 'Retour Client'">
-                                                <div class="rounded-lg border border-blue-300 bg-white p-3">
-                                                    <div class="mb-2">
-                                                        <div class="text-xs font-medium text-gray-600">
-                                                            {{ getOrigineLabel() }}
-                                                        </div>
-                                                        <div class="text-sm font-semibold text-gray-900">
-                                                            {{ selectedAgenceOrigine?.libelle || 'Non sélectionnée' }}
-                                                        </div>
-                                                    </div>
-                                                    <div v-if="ligne.stock_origine !== null && ligne.stock_origine !== undefined" class="space-y-1">
-                                                        <div class="flex items-center justify-between">
-                                                            <span class="text-xs text-gray-600">📦 Packs:</span>
-                                                            <span class="text-base font-bold text-blue-600">
-                                                                {{ Math.floor(Number(ligne.stock_origine || 0) / 24) }}
-                                                            </span>
-                                                        </div>
-                                                        <div class="flex items-center justify-between">
-                                                            <span class="text-xs text-gray-600">🔢 Pièces:</span>
-                                                            <span class="text-base font-bold text-blue-600">
-                                                                {{ Number(ligne.stock_origine || 0).toFixed(0) }}
-                                                            </span>
-                                                        </div>
-                                                    </div>
-                                                    <div v-else class="py-2 text-center text-sm text-gray-400 italic">
-                                                        {{ form.agence_origine ? 'Chargement...' : 'Sélectionnez une agence' }}
-                                                    </div>
+                                        <li
+                                            v-for="s in ligne.suggestions"
+                                            :key="s?.id"
+                                            @mousedown="choisirArticle(index, s)"
+                                            class="cursor-pointer border-b border-slate-100 px-3.5 py-2.5 last:border-b-0 hover:bg-emerald-50"
+                                        >
+                                            <div class="font-medium text-slate-900">{{ s?.nom || 'Article sans nom' }}</div>
+                                            <div class="text-xs text-slate-500">
+                                                {{ s?.categorie?.libelle || 'Sans catégorie' }} • {{ conditionnementSuggestion(s) }}
+                                                <span class="ml-2 text-emerald-600">• PV : {{ displayNumber(s?.prix_vente_ht || '0') }} FCFA</span>
+                                            </div>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </div>
+
+                            <div
+                                v-if="
+                                    ligne.article_id &&
+                                    (ligne.stock_origine !== null ||
+                                        ligne.stock_destination !== null ||
+                                        (form.agence_origine &&
+                                            !['Achat Fournisseur', 'Retour Client', 'Retour de Marchandise'].includes(form.motif)) ||
+                                        form.agence_destination ||
+                                        form.entrepot_id)
+                                "
+                                class="mb-4 rounded-xl border border-slate-200 bg-white p-4"
+                            >
+                                <h6 class="mb-3 flex items-center gap-1.5 text-xs font-semibold tracking-wide text-slate-600 uppercase">
+                                    <Warehouse class="h-3.5 w-3.5 text-slate-400" />
+                                    Quantités disponibles
+                                </h6>
+                                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    <div v-if="!['Achat Fournisseur', 'Retour Client', 'Retour de Marchandise'].includes(form.motif)">
+                                        <div class="rounded-lg border border-slate-200 bg-slate-50/60 p-3">
+                                            <div class="mb-2">
+                                                <div class="text-[11px] font-medium text-slate-500">{{ getOrigineLabel() }}</div>
+                                                <div class="truncate text-sm font-semibold text-slate-900">
+                                                    {{ selectedAgenceOrigine?.libelle || 'Non sélectionnée' }}
                                                 </div>
                                             </div>
-
-                                            <!-- Stock agence de destination -->
-                                            <div>
-                                                <div class="rounded-lg border border-green-300 bg-white p-3">
-                                                    <div class="mb-2">
-                                                        <div class="text-xs font-medium text-gray-600">
-                                                            {{ getDestinationLabel() }}
-                                                        </div>
-                                                        <div class="text-sm font-semibold text-gray-900">
-                                                            {{
-                                                                selectedAgenceDestination?.libelle ||
-                                                                (form.entrepot_id ? getAgenceNameById(form.entrepot_id) : 'Non sélectionnée')
-                                                            }}
-                                                        </div>
-                                                    </div>
-                                                    <div
-                                                        v-if="ligne.stock_destination !== null && ligne.stock_destination !== undefined"
-                                                        class="space-y-1"
-                                                    >
-                                                        <div class="flex items-center justify-between">
-                                                            <span class="text-xs text-gray-600">📦 Packs:</span>
-                                                            <span class="text-base font-bold text-green-600">
-                                                                {{ Math.floor(Number(ligne.stock_destination || 0) / 24) }}
-                                                            </span>
-                                                        </div>
-                                                        <div class="flex items-center justify-between">
-                                                            <span class="text-xs text-gray-600">🔢 Pièces:</span>
-                                                            <span class="text-base font-bold text-green-600">
-                                                                {{ Number(ligne.stock_destination || 0).toFixed(0) }}
-                                                            </span>
-                                                        </div>
-                                                    </div>
-                                                    <div v-else class="py-2 text-center text-sm text-gray-400 italic">
+                                            <div v-if="ligne.stock_origine !== null && ligne.stock_origine !== undefined" class="space-y-1">
+                                                <div class="flex items-center justify-between">
+                                                    <span class="text-xs text-slate-500"> {{ ligne.conditionnement || 'Conditionnements' }} : </span>
+                                                    <span class="text-base font-bold text-slate-800">
                                                         {{
-                                                            form.agence_destination || form.entrepot_id
-                                                                ? 'Chargement...'
-                                                                : 'Sélectionnez une destination'
+                                                            Math.floor(
+                                                                Number(ligne.stock_origine || 0) /
+                                                                    Math.max(1, Number(ligne.conditionnement_multiplicateur || 1)),
+                                                            )
                                                         }}
-                                                    </div>
+                                                    </span>
+                                                </div>
+                                                <div class="flex items-center justify-between">
+                                                    <span class="text-xs text-slate-500">{{ ligne.conditionnement_libelle || 'Pièces' }} :</span>
+                                                    <span class="text-base font-bold text-slate-800">
+                                                        {{ Number(ligne.stock_origine || 0).toFixed(0) }}
+                                                    </span>
                                                 </div>
                                             </div>
-                                        </div>
-                                    </div>
-
-                                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                        <!-- Catégorie -->
-                                        <div>
-                                            <label class="mb-2 block text-sm font-semibold text-gray-800">Catégorie</label>
-                                            <input
-                                                v-model="ligne.categorie"
-                                                disabled
-                                                class="w-full cursor-not-allowed rounded-lg border-2 border-gray-300 bg-gray-100 p-2.5 text-sm shadow-sm"
-                                            />
-                                        </div>
-
-                                        <!-- Unité -->
-                                        <div>
-                                            <label class="mb-2 block text-sm font-semibold text-gray-800">Unité</label>
-                                            <input
-                                                v-model="ligne.unite"
-                                                disabled
-                                                class="w-full cursor-not-allowed rounded-lg border-2 border-gray-300 bg-gray-100 p-2.5 text-sm shadow-sm"
-                                            />
-                                        </div>
-
-                                        <!-- Type de saisie (Pack ou Pièce) -->
-                                        <div>
-                                            <label class="mb-2 block text-sm font-semibold text-gray-800">
-                                                Type de saisie <span class="text-red-600">*</span>
-                                            </label>
-                                            <select
-                                                v-model="ligne.type_saisie"
-                                                @change="
-                                                    if (ligne.type_saisie === 'piece') {
-                                                        ligne.multiplicateur = 1;
-                                                    } else if (!ligne.multiplicateur || ligne.multiplicateur === 1) {
-                                                        ligne.multiplicateur = 24;
-                                                    }
-                                                "
-                                                class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-purple-500 focus:ring-2 focus:ring-purple-200 focus:outline-none"
-                                                required
-                                            >
-                                                <option value="piece">🔢 Pièce</option>
-                                                <option value="pack">📦 Pack</option>
-                                            </select>
-                                        </div>
-
-                                        <!-- Multiplicateur (affiché uniquement si type_saisie est 'pack') -->
-                                        <div v-if="ligne.type_saisie === 'pack'">
-                                            <label class="mb-2 block text-sm font-semibold text-gray-800">
-                                                Multiplicateur <span class="text-red-600">*</span>
-                                            </label>
-                                            <input
-                                                v-model.number="ligne.multiplicateur"
-                                                type="number"
-                                                step="0.01"
-                                                min="0.01"
-                                                placeholder="24"
-                                                class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-purple-500 focus:ring-2 focus:ring-purple-200 focus:outline-none"
-                                                required
-                                            />
-                                            <div class="mt-1 text-xs text-gray-500">Ex: 3, 5, 10, 12, 24...</div>
-                                        </div>
-
-                                        <!-- Quantité -->
-                                        <div>
-                                            <label class="mb-2 block text-sm font-semibold text-gray-800">
-                                                Quantité <span class="text-red-600">*</span>
-                                            </label>
-                                            <input
-                                                v-model="ligne.quantite"
-                                                type="number"
-                                                min="0"
-                                                step="0.01"
-                                                placeholder="Saisir la quantité"
-                                                class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-purple-500 focus:ring-2 focus:ring-purple-200 focus:outline-none"
-                                                required
-                                            />
-
-                                            <!-- Affichage de la conversion en temps réel -->
-                                            <div
-                                                v-if="ligne.quantite && ligne.type_saisie === 'pack' && ligne.multiplicateur"
-                                                class="mt-2 rounded-lg border border-blue-200 bg-blue-50 p-2"
-                                            >
-                                                <p class="text-sm font-semibold text-blue-800">
-                                                    📦 {{ ligne.quantite }} pack(s) = {{ (ligne.quantite * ligne.multiplicateur).toFixed(2) }} pièces
-                                                </p>
-                                            </div>
-                                            <div
-                                                v-else-if="ligne.quantite && ligne.type_saisie === 'piece'"
-                                                class="mt-2 rounded-lg border border-green-200 bg-green-50 p-2"
-                                            >
-                                                <p class="text-sm font-semibold text-green-800">🔢 {{ ligne.quantite }} pièce(s)</p>
+                                            <div v-else class="py-2 text-center text-sm text-slate-400 italic">
+                                                {{ form.agence_origine ? 'Chargement…' : 'Sélectionnez une agence' }}
                                             </div>
                                         </div>
+                                    </div>
 
-                                        <!-- Prix unitaire -->
-                                        <div>
-                                            <label class="mb-2 block text-sm font-semibold text-gray-800">
-                                                Prix unitaire (FCFA)
-                                                <span class="text-xs font-normal text-blue-600">(prix de vente auto-rempli)</span>
-                                            </label>
-                                            <input
-                                                v-model="ligne.prix_unitaire"
-                                                type="number"
-                                                step="0.01"
-                                                placeholder="0"
-                                                class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-orange-500 focus:ring-2 focus:ring-orange-200 focus:outline-none"
-                                            />
-                                        </div>
-
-                                        <!-- Montant HT -->
-                                        <div>
-                                            <label class="mb-2 block text-sm font-semibold text-gray-800">Montant HT (FCFA)</label>
-                                            <input
-                                                :value="
-                                                    (
-                                                        (ligne.type_saisie === 'pack'
-                                                            ? ligne.quantite * (ligne.multiplicateur || 24)
-                                                            : ligne.quantite) * ligne.prix_unitaire
-                                                    ).toFixed(2)
-                                                "
-                                                disabled
-                                                class="w-full cursor-not-allowed rounded-lg border-2 border-gray-300 bg-gray-100 p-2.5 text-sm font-semibold shadow-sm"
-                                            />
-                                        </div>
-
-                                        <!-- Date de péremption -->
-                                        <div>
-                                            <label class="mb-2 block text-sm font-semibold text-gray-800"> Date de péremption (optionnel) </label>
-                                            <input
-                                                v-model="ligne.date_peremption"
-                                                type="date"
-                                                class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-purple-500 focus:ring-2 focus:ring-purple-200 focus:outline-none"
-                                            />
+                                    <div>
+                                        <div class="rounded-lg border border-slate-200 bg-slate-50/60 p-3">
+                                            <div class="mb-2">
+                                                <div class="text-[11px] font-medium text-slate-500">{{ getDestinationLabel() }}</div>
+                                                <div class="truncate text-sm font-semibold text-slate-900">
+                                                    {{
+                                                        selectedAgenceDestination?.libelle ||
+                                                        (form.entrepot_id ? getAgenceNameById(form.entrepot_id) : 'Non sélectionnée')
+                                                    }}
+                                                </div>
+                                            </div>
+                                            <div v-if="ligne.stock_destination !== null && ligne.stock_destination !== undefined" class="space-y-1">
+                                                <div class="flex items-center justify-between">
+                                                    <span class="text-xs text-slate-500"> {{ ligne.conditionnement || 'Conditionnements' }} : </span>
+                                                    <span class="text-base font-bold text-emerald-600">
+                                                        {{
+                                                            Math.floor(
+                                                                Number(ligne.stock_destination || 0) /
+                                                                    Math.max(1, Number(ligne.conditionnement_multiplicateur || 1)),
+                                                            )
+                                                        }}
+                                                    </span>
+                                                </div>
+                                                <div class="flex items-center justify-between">
+                                                    <span class="text-xs text-slate-500">{{ ligne.conditionnement_libelle || 'Pièces' }} :</span>
+                                                    <span class="text-base font-bold text-emerald-600">
+                                                        {{ Number(ligne.stock_destination || 0).toFixed(0) }}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <div v-else class="py-2 text-center text-sm text-slate-400 italic">
+                                                {{ form.agence_destination || form.entrepot_id ? 'Chargement…' : 'Sélectionnez une destination' }}
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
                             </div>
-                        </div>
 
-                        <!-- Section 4: Informations complémentaires -->
-                        <div class="rounded-lg border-2 border-gray-200 bg-gray-50 p-5 shadow-sm">
-                            <div class="mb-4 flex items-center gap-2">
-                                <span class="text-2xl">📄</span>
-                                <h4 class="text-lg font-bold text-gray-900">Informations complémentaires</h4>
-                            </div>
-
-                            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                <!-- Document source -->
+                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                 <div>
-                                    <label class="mb-2 block text-sm font-semibold text-gray-800"> Document source (optionnel) </label>
+                                    <label class="mb-1 block text-xs font-medium text-slate-700">Catégorie</label>
                                     <input
-                                        v-model="form.document_source"
-                                        placeholder="Ex: BL123456"
-                                        class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-gray-500 focus:ring-2 focus:ring-gray-200 focus:outline-none"
+                                        v-model="ligne.categorie"
+                                        disabled
+                                        class="w-full cursor-not-allowed rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-sm text-slate-500 shadow-sm"
                                     />
                                 </div>
 
-                                <!-- Commentaire -->
                                 <div>
-                                    <label class="mb-2 block text-sm font-semibold text-gray-800">Commentaire (optionnel)</label>
-                                    <textarea
-                                        v-model="form.commentaire"
-                                        rows="3"
-                                        class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-gray-500 focus:ring-2 focus:ring-gray-200 focus:outline-none"
-                                    ></textarea>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Ancienne Section 4: Prix et montant - Supprimée car maintenant intégrée dans chaque article -->
-
-                        <!-- Section 5: Informations du transfert interne -->
-                        <div v-if="form.motif === 'Transfert Interne'" class="rounded-lg border-2 border-indigo-200 bg-indigo-50 p-5 shadow-sm">
-                            <div class="mb-4 flex items-center gap-2">
-                                <span class="text-2xl">🔄</span>
-                                <h4 class="text-lg font-bold text-indigo-900">Informations du transfert</h4>
-                            </div>
-
-                            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                <!-- Responsable du transfert -->
-                                <div>
-                                    <label class="mb-2 block text-sm font-semibold text-gray-800">
-                                        Responsable <span class="text-red-600">*</span>
-                                    </label>
+                                    <label class="mb-1 block text-xs font-medium text-slate-700">Unité</label>
                                     <input
-                                        v-model="form.responsable_transfert"
-                                        placeholder="Nom du responsable"
-                                        class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 focus:outline-none"
-                                        required
+                                        :value="uniteSaisie(ligne)"
+                                        disabled
+                                        class="w-full cursor-not-allowed rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-sm text-slate-500 shadow-sm"
                                     />
                                 </div>
 
-                                <!-- Date de transfert -->
                                 <div>
-                                    <label class="mb-2 block text-sm font-semibold text-gray-800">
-                                        Date de transfert <span class="text-red-600">*</span>
-                                    </label>
-                                    <input
-                                        v-model="form.date_transfert"
-                                        type="date"
-                                        class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 focus:outline-none"
-                                        required
-                                    />
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Section 6: Informations de retour client -->
-                        <div v-if="form.motif === 'Retour Client'" class="rounded-lg border-2 border-pink-200 bg-pink-50 p-5 shadow-sm">
-                            <div class="mb-4 flex items-center gap-2">
-                                <span class="text-2xl">↩️</span>
-                                <h4 class="text-lg font-bold text-pink-900">Informations de retour</h4>
-                            </div>
-
-                            <div class="space-y-4">
-                                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                    <!-- N° Facture -->
-                                    <div>
-                                        <label class="mb-2 block text-sm font-semibold text-gray-800">
-                                            N° Facture <span class="text-red-600">*</span>
-                                        </label>
-                                        <input
-                                            v-model="form.numero_facture"
-                                            placeholder="N° de facture"
-                                            class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-pink-500 focus:ring-2 focus:ring-pink-200 focus:outline-none"
-                                            required
-                                        />
-                                    </div>
-
-                                    <!-- Date facture -->
-                                    <div>
-                                        <label class="mb-2 block text-sm font-semibold text-gray-800">
-                                            Date facture <span class="text-red-600">*</span>
-                                        </label>
-                                        <input
-                                            v-model="form.date_facture"
-                                            type="date"
-                                            class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-pink-500 focus:ring-2 focus:ring-pink-200 focus:outline-none"
-                                            required
-                                        />
-                                    </div>
-
-                                    <!-- Quantité retournée -->
-                                    <div>
-                                        <label class="mb-2 block text-sm font-semibold text-gray-800">
-                                            Quantité retournée <span class="text-red-600">*</span>
-                                        </label>
-                                        <input
-                                            v-model="form.quantite_retournee"
-                                            type="number"
-                                            min="0"
-                                            placeholder="Saisir la quantité retournée"
-                                            class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-pink-500 focus:ring-2 focus:ring-pink-200 focus:outline-none"
-                                            required
-                                        />
-                                    </div>
-
-                                    <!-- Prix unitaire -->
-                                    <div>
-                                        <label class="mb-2 block text-sm font-semibold text-gray-800">
-                                            Prix unitaire (FCFA) <span class="text-red-600">*</span>
-                                        </label>
-                                        <input
-                                            v-model="form.prix_unitaire_retour"
-                                            type="number"
-                                            step="0.01"
-                                            placeholder="Prix unitaire"
-                                            class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-pink-500 focus:ring-2 focus:ring-pink-200 focus:outline-none"
-                                            required
-                                        />
-                                    </div>
-                                </div>
-
-                                <!-- Motif de retour -->
-                                <div>
-                                    <label class="mb-2 block text-sm font-semibold text-gray-800">
-                                        Motif de retour <span class="text-red-600">*</span>
+                                    <label class="mb-1 block text-xs font-medium text-slate-700">
+                                        Type de saisie <span class="text-rose-500">*</span>
                                     </label>
                                     <select
-                                        v-model="form.motif_retour"
-                                        class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-pink-500 focus:ring-2 focus:ring-pink-200 focus:outline-none"
+                                        v-model="ligne.type_saisie"
+                                        @change="changerTypeSaisie(ligne)"
                                         required
+                                        class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
                                     >
-                                        <option disabled value="">Choisir le motif</option>
-                                        <option value="defaut_produit">Défaut produit</option>
-                                        <option value="erreur_commande">Erreur de commande</option>
-                                        <option value="non_conforme">Produit non conforme</option>
-                                        <option value="expire">Produit expiré</option>
-                                        <option value="autre">Autre</option>
+                                        <option value="piece">Pièce</option>
+                                        <option value="pack">{{ ligne.conditionnement || 'conditionnement non défini' }}</option>
                                     </select>
                                 </div>
-                            </div>
-                        </div>
 
-                        <!-- Section 7: Autre motif -->
-                        <div v-if="form.motif === 'Autre'" class="rounded-lg border-2 border-teal-200 bg-teal-50 p-5 shadow-sm">
-                            <div class="mb-4 flex items-center gap-2">
-                                <span class="text-2xl">📝</span>
-                                <h4 class="text-lg font-bold text-teal-900">Détails du motif</h4>
-                            </div>
-
-                            <div class="space-y-4">
-                                <!-- Détail du motif -->
                                 <div>
-                                    <label class="mb-2 block text-sm font-semibold text-gray-800">
-                                        Détail du motif <span class="text-red-600">*</span>
+                                    <label class="mb-1 block text-xs font-medium text-slate-700">
+                                        Quantité <span class="text-rose-500">*</span>
                                     </label>
-                                    <textarea
-                                        v-model="form.detail_motif"
-                                        rows="3"
+                                    <input
+                                        v-model="ligne.quantite"
+                                        type="number"
+                                        min="0"
+                                        step="0.01"
+                                        placeholder="Saisir la quantité"
                                         required
-                                        placeholder="Expliquez en détail le motif de cette entrée en stock..."
-                                        class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-teal-500 focus:ring-2 focus:ring-teal-200 focus:outline-none"
-                                    ></textarea>
-                                </div>
+                                        class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                                    />
 
-                                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                    <!-- Type d'entrée -->
-                                    <div>
-                                        <label class="mb-2 block text-sm font-semibold text-gray-800">Type d'entrée</label>
-                                        <select
-                                            v-model="form.type_entree"
-                                            class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-teal-500 focus:ring-2 focus:ring-teal-200 focus:outline-none"
-                                        >
-                                            <option value="">Sélectionner</option>
-                                            <option value="don">Don</option>
-                                            <option value="echange">Échange</option>
-                                            <option value="transfert">Transfert</option>
-                                            <option value="regularisation">Régularisation</option>
-                                            <option value="autre">Autre</option>
-                                        </select>
+                                    <div
+                                        v-if="ligne.quantite && ligne.type_saisie === 'pack' && ligne.multiplicateur"
+                                        class="mt-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2"
+                                    >
+                                        <p class="text-xs font-semibold text-indigo-800">
+                                            {{ displayNumber(ligne.quantite) }} {{ ligne.conditionnement || 'pack(s)' }} ×
+                                            {{ displayNumber(ligne.multiplicateur) }} {{ ligne.conditionnement_libelle || 'unité(s)' }} — total :
+                                            {{ trimDecimalZeros((ligne.quantite * ligne.multiplicateur).toFixed(2)) }}
+                                            {{ ligne.conditionnement_libelle || 'unité(s)' }}
+                                        </p>
                                     </div>
-
-                                    <!-- Source -->
-                                    <div>
-                                        <label class="mb-2 block text-sm font-semibold text-gray-800">Source</label>
-                                        <input
-                                            v-model="form.source_autre"
-                                            placeholder="Source de l'entrée (ex: donateur, partenaire...)"
-                                            class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-teal-500 focus:ring-2 focus:ring-teal-200 focus:outline-none"
-                                        />
+                                    <div
+                                        v-else-if="ligne.quantite && ligne.type_saisie === 'piece'"
+                                        class="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2"
+                                    >
+                                        <p class="text-xs font-semibold text-emerald-800">{{ displayNumber(ligne.quantite) }} pièce(s)</p>
                                     </div>
                                 </div>
-                            </div>
-                        </div>
 
-                        <!-- Section 8: Informations complémentaires -->
-                        <div class="rounded-lg border-2 border-gray-200 bg-gray-50 p-5 shadow-sm">
-                            <div class="mb-4 flex items-center gap-2">
-                                <span class="text-2xl">📄</span>
-                                <h4 class="text-lg font-bold text-gray-900">Informations complémentaires</h4>
-                            </div>
-
-                            <div class="space-y-4">
-                                <!-- Date de péremption -->
                                 <div>
-                                    <label class="mb-2 block text-sm font-semibold text-gray-800">Date de péremption (optionnel)</label>
+                                    <label class="mb-1 block text-xs font-medium text-slate-700">
+                                        Prix unitaire (FCFA)
+                                        <span class="text-xs font-normal text-slate-400">(prix de vente auto-rempli)</span>
+                                    </label>
                                     <input
-                                        v-model="form.date_peremption"
+                                        v-model="ligne.prix_unitaire"
+                                        type="number"
+                                        step="0.01"
+                                        placeholder="0"
+                                        class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                                    />
+                                </div>
+
+                                <div>
+                                    <label class="mb-1 block text-xs font-medium text-slate-700">Montant HT (FCFA)</label>
+                                    <input
+                                        :value="
+                                            trimDecimalZeros(
+                                                (
+                                                    (ligne.type_saisie === 'pack' ? ligne.quantite * ligne.multiplicateur : ligne.quantite) *
+                                                    ligne.prix_unitaire
+                                                ).toFixed(2),
+                                            )
+                                        "
+                                        disabled
+                                        class="w-full cursor-not-allowed rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm"
+                                    />
+                                </div>
+
+                                <div>
+                                    <label class="mb-1 block text-xs font-medium text-slate-700">Date de péremption (optionnel)</label>
+                                    <input
+                                        v-model="ligne.date_peremption"
                                         type="date"
-                                        class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-gray-500 focus:ring-2 focus:ring-gray-200 focus:outline-none"
-                                        placeholder="jj/mm/aaaa"
+                                        class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
                                     />
-                                </div>
-
-                                <!-- Document source -->
-                                <div>
-                                    <label class="mb-2 block text-sm font-semibold text-gray-800">Document source (optionnel)</label>
-                                    <input
-                                        v-model="form.document_source"
-                                        class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-gray-500 focus:ring-2 focus:ring-gray-200 focus:outline-none"
-                                    />
-                                </div>
-
-                                <!-- Commentaire -->
-                                <div>
-                                    <label class="mb-2 block text-sm font-semibold text-gray-800">Commentaire (optionnel)</label>
-                                    <textarea
-                                        v-model="form.commentaire"
-                                        class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-gray-500 focus:ring-2 focus:ring-gray-200 focus:outline-none"
-                                        rows="3"
-                                    ></textarea>
                                 </div>
                             </div>
                         </div>
-                    </form>
-                </div>
 
-                <!-- Footer -->
-                <div class="flex justify-end gap-3 rounded-b-lg border-t bg-gray-50 p-4">
-                    <button
-                        type="button"
-                        @click="closeForm"
-                        class="rounded-lg border-2 border-gray-300 bg-white px-6 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50"
-                    >
-                        Annuler
-                    </button>
-                    <button
-                        type="submit"
-                        form="entreeForm"
-                        class="rounded-lg bg-green-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-green-700 focus:ring-2 focus:ring-green-500 focus:ring-offset-2 focus:outline-none"
-                    >
-                        Enregistrer
-                    </button>
+                        <div
+                            v-if="form.articles.length === 0"
+                            class="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center"
+                        >
+                            <Boxes class="mx-auto h-8 w-8 text-slate-300" />
+                            <p class="mt-2 text-sm font-medium text-slate-600">Aucun article ajouté</p>
+                            <p class="mt-0.5 text-xs text-slate-500">Cliquez sur « Ajouter un article » pour commencer.</p>
+                        </div>
+                    </div>
+                </FormSection>
+
+                <FormSection
+                    v-if="form.motif === 'Transfert Interne'"
+                    title="Informations du transfert"
+                    description="Renseignez le responsable et la date effective du transfert interne."
+                    tone="indigo"
+                    step="4"
+                >
+                    <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                        <div>
+                            <label class="mb-1 block text-xs font-medium text-slate-700"> Responsable <span class="text-rose-500">*</span> </label>
+                            <input
+                                v-model="form.responsable_transfert"
+                                placeholder="Nom du responsable"
+                                required
+                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                            />
+                        </div>
+
+                        <div>
+                            <label class="mb-1 block text-xs font-medium text-slate-700">
+                                Date de transfert <span class="text-rose-500">*</span>
+                            </label>
+                            <input
+                                v-model="form.date_transfert"
+                                type="date"
+                                required
+                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                            />
+                        </div>
+                    </div>
+                </FormSection>
+
+                <FormSection
+                    v-if="form.motif === 'Retour Client'"
+                    title="Informations de retour"
+                    description="Rattachez le retour à une facture et précisez le motif du retour client."
+                    tone="rose"
+                    step="4"
+                >
+                    <div class="space-y-4">
+                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div>
+                                <label class="mb-1 block text-xs font-medium text-slate-700"> N° Facture <span class="text-rose-500">*</span> </label>
+                                <input
+                                    v-model="form.numero_facture"
+                                    placeholder="N° de facture"
+                                    required
+                                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100 focus:outline-none"
+                                />
+                            </div>
+
+                            <div>
+                                <label class="mb-1 block text-xs font-medium text-slate-700">
+                                    Date facture <span class="text-rose-500">*</span>
+                                </label>
+                                <input
+                                    v-model="form.date_facture"
+                                    type="date"
+                                    required
+                                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100 focus:outline-none"
+                                />
+                            </div>
+
+                            <div>
+                                <label class="mb-1 block text-xs font-medium text-slate-700">
+                                    Quantité retournée <span class="text-rose-500">*</span>
+                                </label>
+                                <input
+                                    v-model="form.quantite_retournee"
+                                    type="number"
+                                    min="0"
+                                    placeholder="Saisir la quantité retournée"
+                                    required
+                                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100 focus:outline-none"
+                                />
+                            </div>
+
+                            <div>
+                                <label class="mb-1 block text-xs font-medium text-slate-700">
+                                    Prix unitaire (FCFA) <span class="text-rose-500">*</span>
+                                </label>
+                                <input
+                                    v-model="form.prix_unitaire_retour"
+                                    type="number"
+                                    step="0.01"
+                                    placeholder="Prix unitaire"
+                                    required
+                                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100 focus:outline-none"
+                                />
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="mb-1 block text-xs font-medium text-slate-700">
+                                Motif de retour <span class="text-rose-500">*</span>
+                            </label>
+                            <select
+                                v-model="form.motif_retour"
+                                required
+                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100 focus:outline-none"
+                            >
+                                <option disabled value="">Choisir le motif</option>
+                                <option value="defaut_produit">Défaut produit</option>
+                                <option value="erreur_commande">Erreur de commande</option>
+                                <option value="non_conforme">Produit non conforme</option>
+                                <option value="expire">Produit expiré</option>
+                                <option value="autre">Autre</option>
+                            </select>
+                        </div>
+                    </div>
+                </FormSection>
+
+                <FormSection
+                    v-if="form.motif === 'Retour de Marchandise'"
+                    title="Informations du retour de marchandise"
+                    description="Rattachez le retour à un client ou à un document, puis précisez le motif et l’état des produits."
+                    tone="rose"
+                    step="4"
+                >
+                    <div class="space-y-4">
+                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div>
+                                <label class="mb-1 block text-xs font-medium text-slate-700">Client / Provenance</label>
+                                <input
+                                    v-model="form.client"
+                                    placeholder="Nom du client ou provenance"
+                                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100 focus:outline-none"
+                                />
+                            </div>
+
+                            <div>
+                                <label class="mb-1 block text-xs font-medium text-slate-700">N° Facture</label>
+                                <input
+                                    v-model="form.numero_facture_client"
+                                    placeholder="N° de facture"
+                                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100 focus:outline-none"
+                                />
+                            </div>
+
+                            <div>
+                                <label class="mb-1 block text-xs font-medium text-slate-700">Date facture</label>
+                                <input
+                                    v-model="form.date_facture_client"
+                                    type="date"
+                                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100 focus:outline-none"
+                                />
+                            </div>
+
+                            <div>
+                                <label class="mb-1 block text-xs font-medium text-slate-700">
+                                    Motif du retour <span class="text-rose-500">*</span>
+                                </label>
+                                <select
+                                    v-model="form.motif_retour"
+                                    required
+                                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100 focus:outline-none"
+                                >
+                                    <option disabled value="">Choisir le motif</option>
+                                    <option value="retour_client">Retour client</option>
+                                    <option value="erreur_livraison">Erreur de livraison</option>
+                                    <option value="produit_non_conforme">Produit non conforme</option>
+                                    <option value="produit_endommage">Produit endommagé</option>
+                                    <option value="surcharge_stock">Surcharge de stock</option>
+                                    <option value="autre">Autre</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="mb-1 block text-xs font-medium text-slate-700">
+                                    État du produit <span class="text-rose-500">*</span>
+                                </label>
+                                <select
+                                    v-model="form.etat_produit"
+                                    required
+                                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100 focus:outline-none"
+                                >
+                                    <option disabled value="">Choisir l’état</option>
+                                    <option value="bon_etat">Bon état</option>
+                                    <option value="legerement_endommage">Légèrement endommagé</option>
+                                    <option value="tres_endommage">Très endommagé</option>
+                                    <option value="inutilisable">Inutilisable</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="mb-1 block text-xs font-medium text-slate-700">
+                                    Remise en stock possible <span class="text-rose-500">*</span>
+                                </label>
+                                <select
+                                    v-model="form.remise_stock_possible"
+                                    required
+                                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100 focus:outline-none"
+                                >
+                                    <option disabled value="">Choisir</option>
+                                    <option value="oui">Oui</option>
+                                    <option value="non">Non</option>
+                                    <option value="partielle">Partielle</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </FormSection>
+
+                <FormSection
+                    v-if="form.motif === 'Correction d\'Inventaire'"
+                    title="Correction d’inventaire"
+                    description="Saisissez le type de correction et l’écart constaté entre le stock théorique et le stock physique."
+                    tone="indigo"
+                    step="4"
+                >
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                            <label class="mb-1 block text-xs font-medium text-slate-700">
+                                Type de correction <span class="text-rose-500">*</span>
+                            </label>
+                            <select
+                                v-model="form.type_correction"
+                                required
+                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
+                            >
+                                <option disabled value="">Choisir le type</option>
+                                <option value="ajustement_positif">Ajustement positif</option>
+                                <option value="ajustement_negatif">Ajustement négatif</option>
+                                <option value="correction_erreur">Correction d’erreur</option>
+                                <option value="inventaire_physique">Inventaire physique</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="mb-1 block text-xs font-medium text-slate-700"
+                                >Responsable inventaire <span class="text-rose-500">*</span></label
+                            >
+                            <input
+                                v-model="form.responsable_inventaire"
+                                placeholder="Nom du responsable"
+                                required
+                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
+                            />
+                        </div>
+
+                        <div>
+                            <label class="mb-1 block text-xs font-medium text-slate-700">Stock théorique</label>
+                            <input
+                                v-model.number="form.stock_theorique"
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                placeholder="0"
+                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
+                            />
+                        </div>
+
+                        <div>
+                            <label class="mb-1 block text-xs font-medium text-slate-700">Stock physique <span class="text-rose-500">*</span></label>
+                            <input
+                                v-model.number="form.stock_physique"
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                placeholder="0"
+                                required
+                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
+                            />
+                        </div>
+
+                        <div class="sm:col-span-2">
+                            <label class="mb-1 block text-xs font-medium text-slate-700"
+                                >Date d’inventaire <span class="text-rose-500">*</span></label
+                            >
+                            <input
+                                v-model="form.date_inventaire"
+                                type="date"
+                                required
+                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
+                            />
+                        </div>
+                    </div>
+                </FormSection>
+
+                <FormSection
+                    v-if="form.motif === 'Erreur de Comptage'"
+                    title="Erreur de comptage"
+                    description="Déclarez l’écart entre le stock théorique et le stock physique constaté lors du comptage."
+                    tone="amber"
+                    step="4"
+                >
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                            <label class="mb-1 block text-xs font-medium text-slate-700">Stock théorique <span class="text-rose-500">*</span></label>
+                            <input
+                                v-model.number="form.stock_theorique"
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                placeholder="0"
+                                required
+                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-amber-500 focus:ring-2 focus:ring-amber-100 focus:outline-none"
+                            />
+                        </div>
+
+                        <div>
+                            <label class="mb-1 block text-xs font-medium text-slate-700">Stock physique <span class="text-rose-500">*</span></label>
+                            <input
+                                v-model.number="form.stock_physique"
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                placeholder="0"
+                                required
+                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-amber-500 focus:ring-2 focus:ring-amber-100 focus:outline-none"
+                            />
+                        </div>
+
+                        <div>
+                            <label class="mb-1 block text-xs font-medium text-slate-700"
+                                >Responsable du comptage <span class="text-rose-500">*</span></label
+                            >
+                            <input
+                                v-model="form.responsable_inventaire"
+                                placeholder="Nom du responsable"
+                                required
+                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-amber-500 focus:ring-2 focus:ring-amber-100 focus:outline-none"
+                            />
+                        </div>
+
+                        <div>
+                            <label class="mb-1 block text-xs font-medium text-slate-700">Date du comptage <span class="text-rose-500">*</span></label>
+                            <input
+                                v-model="form.date_inventaire"
+                                type="date"
+                                required
+                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-amber-500 focus:ring-2 focus:ring-amber-100 focus:outline-none"
+                            />
+                        </div>
+
+                        <div class="sm:col-span-2">
+                            <label class="mb-1 block text-xs font-medium text-slate-700"
+                                >Précision de l’erreur <span class="text-rose-500">*</span></label
+                            >
+                            <textarea
+                                v-model="form.detail_motif"
+                                rows="3"
+                                required
+                                placeholder="Expliquez l’erreur de comptage constatée…"
+                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-amber-500 focus:ring-2 focus:ring-amber-100 focus:outline-none"
+                            ></textarea>
+                        </div>
+                    </div>
+                </FormSection>
+
+                <FormSection
+                    v-if="form.motif === 'Autre'"
+                    title="Détails du motif"
+                    description="Expliquez précisément le motif et l’origine de cette entrée en stock."
+                    tone="amber"
+                    step="4"
+                >
+                    <div class="space-y-4">
+                        <div>
+                            <label class="mb-1 block text-xs font-medium text-slate-700">
+                                Détail du motif <span class="text-rose-500">*</span>
+                            </label>
+                            <textarea
+                                v-model="form.detail_motif"
+                                rows="3"
+                                required
+                                placeholder="Expliquez en détail le motif de cette entrée en stock…"
+                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-amber-500 focus:ring-2 focus:ring-amber-100 focus:outline-none"
+                            ></textarea>
+                        </div>
+
+                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div>
+                                <label class="mb-1 block text-xs font-medium text-slate-700">Type d’entrée</label>
+                                <select
+                                    v-model="form.type_entree"
+                                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-amber-500 focus:ring-2 focus:ring-amber-100 focus:outline-none"
+                                >
+                                    <option value="">Sélectionner</option>
+                                    <option value="don">Don</option>
+                                    <option value="echange">Échange</option>
+                                    <option value="transfert">Transfert</option>
+                                    <option value="regularisation">Régularisation</option>
+                                    <option value="autre">Autre</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="mb-1 block text-xs font-medium text-slate-700">Source</label>
+                                <input
+                                    v-model="form.source_autre"
+                                    placeholder="Source de l’entrée (ex : donateur, partenaire…)"
+                                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-amber-500 focus:ring-2 focus:ring-amber-100 focus:outline-none"
+                                />
+                            </div>
+                        </div>
+                    </div>
+                </FormSection>
+
+                <FormSection
+                    title="Informations complémentaires"
+                    description="Ajoutez éventuellement une date de péremption, un document source ou un commentaire."
+                    tone="slate"
+                    step="5"
+                >
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                            <label class="mb-1 block text-xs font-medium text-slate-700">Date de péremption (optionnel)</label>
+                            <input
+                                v-model="form.date_peremption"
+                                type="date"
+                                placeholder="jj/mm/aaaa"
+                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200 focus:outline-none"
+                            />
+                        </div>
+
+                        <div>
+                            <label class="mb-1 block text-xs font-medium text-slate-700">Document source (optionnel)</label>
+                            <input
+                                v-model="form.document_source"
+                                placeholder="Ex : BL123456"
+                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200 focus:outline-none"
+                            />
+                        </div>
+
+                        <div class="sm:col-span-2">
+                            <label class="mb-1 block text-xs font-medium text-slate-700">Commentaire (optionnel)</label>
+                            <textarea
+                                v-model="form.commentaire"
+                                rows="3"
+                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200 focus:outline-none"
+                            ></textarea>
+                        </div>
+                    </div>
+                </FormSection>
+            </form>
+
+            <template #summary>
+                <SummaryPanel title="Récapitulatif de l’entrée" subtitle="Aperçu avant enregistrement">
+                    <template #actions>
+                        <Calculator class="h-4 w-4 text-slate-400" />
+                    </template>
+
+                    <SummaryRow label="N° Bon" :value="form.numero || 'Non généré'" tone="strong" />
+                    <SummaryRow label="Date" :value="form.date || 'Non définie'" :tone="form.date ? 'default' : 'warning'" />
+                    <SummaryRow label="Motif" :value="form.motif || 'Non défini'" :tone="form.motif ? 'default' : 'warning'" />
+                    <SummaryRow
+                        label="Origine"
+                        :value="
+                            ['Achat Fournisseur', 'Retour Client', 'Retour de Marchandise'].includes(form.motif)
+                                ? '—'
+                                : selectedAgenceOrigine?.libelle || 'Non sélectionnée'
+                        "
+                    />
+                    <SummaryRow
+                        label="Destination"
+                        :value="selectedAgenceDestination?.libelle || (form.entrepot_id ? getAgenceNameById(form.entrepot_id) : 'Non sélectionnée')"
+                    />
+                    <SummaryRow label="Articles" :value="`${totalArticlesEntree} ligne(s)`" tone="strong" />
+                    <SummaryRow label="Quantité totale" :value="`${displayNumber(quantiteTotaleEntree)} unité(s)`" />
+
+                    <template #footer>
+                        <div class="space-y-2 text-sm">
+                            <div class="flex items-center justify-between gap-3">
+                                <span class="text-slate-500">Montant total HT</span>
+                                <span class="text-lg font-bold text-emerald-600">{{ displayNumber(montantTotalEntree) }} FCFA</span>
+                            </div>
+                            <p class="text-[11px] leading-5 text-slate-500">Le stock sera mis à jour uniquement après validation de l’entrée.</p>
+                        </div>
+                    </template>
+                </SummaryPanel>
+
+                <div class="flex items-start gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-500 shadow-sm">
+                    <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+                    <p>Les champs marqués d’un astérisque sont obligatoires.</p>
+                </div>
+            </template>
+
+            <template #footer>
+                <span v-if="!form.motif" class="mr-auto text-xs text-slate-500">Sélectionnez un motif pour afficher les sections adaptées.</span>
+                <button
+                    type="button"
+                    @click="closeForm"
+                    class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50"
+                >
+                    <X class="h-4 w-4" />
+                    Annuler
+                </button>
+                <button
+                    type="submit"
+                    form="entreeForm"
+                    class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+                >
+                    <Save class="h-4 w-4" />
+                    {{ editedEntree ? 'Enregistrer les modifications' : 'Créer l’entrée' }}
+                </button>
+            </template>
+        </DocumentFormLayout>
+
+        <!-- Modal récapitulatif avant enregistrement -->
+        <Teleport to="body">
+            <div
+                v-if="showRecapModal"
+                class="fixed inset-0 z-[1200] flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4 backdrop-blur-sm"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Récapitulatif de l’entrée en stock"
+                @click.self="showRecapModal = false"
+            >
+                <div class="my-auto w-full max-w-3xl overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-slate-900/10">
+                    <header class="relative overflow-hidden bg-gradient-to-br from-emerald-600 via-emerald-500 to-teal-500 px-6 py-5 text-white">
+                        <div class="pointer-events-none absolute -top-16 -right-10 h-40 w-40 rounded-full bg-white/10 blur-2xl"></div>
+                        <div class="relative flex items-start justify-between gap-4">
+                            <div class="flex items-start gap-3">
+                                <div
+                                    class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/30 ring-inset"
+                                >
+                                    <ClipboardList class="h-5 w-5" />
+                                </div>
+                                <div>
+                                    <p class="text-[11px] font-semibold tracking-[0.2em] text-emerald-50/80 uppercase">Confirmation</p>
+                                    <h2 class="mt-0.5 text-lg font-bold">Récapitulatif de l’entrée en stock</h2>
+                                    <p class="mt-0.5 text-xs text-emerald-50/90">Vérifiez les informations ci-dessous avant d’enregistrer.</p>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                @click="showRecapModal = false"
+                                class="rounded-full p-1.5 text-emerald-50/90 transition hover:bg-white/15 hover:text-white"
+                                aria-label="Fermer le récapitulatif"
+                            >
+                                <X class="h-4 w-4" />
+                            </button>
+                        </div>
+                        <div class="relative mt-4 flex flex-wrap gap-2 text-[11px] font-medium">
+                            <span class="rounded-full bg-white/15 px-2.5 py-1 ring-1 ring-white/25 ring-inset">N° {{ recapEntree.numero }}</span>
+                            <span class="rounded-full bg-white/15 px-2.5 py-1 ring-1 ring-white/25 ring-inset">{{ recapEntree.date }}</span>
+                            <span class="rounded-full bg-white/15 px-2.5 py-1 ring-1 ring-white/25 ring-inset">{{ recapEntree.motif }}</span>
+                            <span class="rounded-full bg-white/15 px-2.5 py-1 ring-1 ring-white/25 ring-inset"
+                                >Doc. {{ recapEntree.typeDocument }}</span
+                            >
+                        </div>
+                    </header>
+
+                    <div class="max-h-[58vh] space-y-4 overflow-y-auto bg-slate-50/70 px-6 py-5">
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                                <p class="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">{{ recapEntree.origineLabel }}</p>
+                                <p class="mt-1 text-sm font-semibold text-slate-900">{{ recapEntree.origine }}</p>
+                            </div>
+                            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                                <p class="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">{{ recapEntree.destinationLabel }}</p>
+                                <p class="mt-1 text-sm font-semibold text-slate-900">{{ recapEntree.destination }}</p>
+                                <div v-if="recapEntree.repartitions.length" class="mt-2 space-y-1">
+                                    <div
+                                        v-for="repartition in recapEntree.repartitions"
+                                        :key="repartition.cle"
+                                        class="flex items-center justify-between gap-3 text-xs text-slate-500"
+                                    >
+                                        <span class="truncate">{{ repartition.libelle }}</span>
+                                        <span class="shrink-0 font-semibold text-slate-700">{{ displayNumber(repartition.quantite) }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                            <div class="flex items-center justify-between border-b border-slate-100 px-4 py-2.5">
+                                <h3 class="text-[11px] font-semibold tracking-wide text-slate-600 uppercase">Articles</h3>
+                                <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                                    {{ recapEntree.articles.length }} ligne(s)
+                                </span>
+                            </div>
+                            <div class="divide-y divide-slate-100">
+                                <div
+                                    v-for="(article, index) in recapEntree.articles"
+                                    :key="article.cle"
+                                    class="flex items-start justify-between gap-4 px-4 py-3"
+                                >
+                                    <div class="min-w-0">
+                                        <p class="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                                            <span
+                                                class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[10px] font-bold text-slate-600"
+                                            >
+                                                {{ index + 1 }}
+                                            </span>
+                                            <span class="truncate">{{ article.nom }}</span>
+                                        </p>
+                                        <p class="mt-1 pl-7 text-xs text-slate-500">
+                                            {{ article.libelleQuantite }} • {{ displayNumber(article.prixUnitaire) }} FCFA / unité
+                                        </p>
+                                    </div>
+                                    <p class="shrink-0 text-sm font-bold text-slate-800">{{ displayNumber(article.total) }} FCFA</p>
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-emerald-50/60 px-4 py-3">
+                                <p class="text-xs text-slate-500">
+                                    Quantité totale :
+                                    <span class="font-semibold text-slate-700">{{ displayNumber(recapEntree.quantiteTotale) }} unité(s)</span>
+                                </p>
+                                <div class="text-right">
+                                    <p class="text-[10px] font-semibold tracking-wide text-emerald-700/70 uppercase">Montant total HT</p>
+                                    <p class="text-lg font-bold text-emerald-600">{{ displayNumber(recapEntree.montantTotal) }} FCFA</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div v-if="recapEntree.details.length" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                            <h3 class="text-[11px] font-semibold tracking-wide text-slate-600 uppercase">Informations complémentaires</h3>
+                            <dl class="mt-2 grid gap-x-6 gap-y-2 sm:grid-cols-2">
+                                <div v-for="detail in recapEntree.details" :key="detail.label" class="min-w-0">
+                                    <dt class="text-[11px] font-medium text-slate-500">{{ detail.label }}</dt>
+                                    <dd class="truncate text-xs font-semibold text-slate-800">{{ detail.value }}</dd>
+                                </div>
+                            </dl>
+                        </div>
+
+                        <div v-if="recapEntree.commentaire" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                            <p class="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">Commentaire</p>
+                            <p class="mt-1 text-xs leading-5 text-slate-700">{{ recapEntree.commentaire }}</p>
+                        </div>
+                    </div>
+
+                    <footer class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-6 py-4">
+                        <p class="flex items-center gap-1.5 text-[11px] text-slate-500">
+                            <Info class="h-3.5 w-3.5 shrink-0 text-amber-500" />
+                            Le stock sera mis à jour après validation de l’entrée.
+                        </p>
+                        <div class="flex items-center gap-2">
+                            <button
+                                type="button"
+                                @click="showRecapModal = false"
+                                :disabled="enregistrementEnCours"
+                                class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                                <X class="h-4 w-4" />
+                                Modifier
+                            </button>
+                            <button
+                                type="button"
+                                @click="enregistrerEntree"
+                                :disabled="enregistrementEnCours"
+                                class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-emerald-400"
+                            >
+                                <span
+                                    v-if="enregistrementEnCours"
+                                    class="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"
+                                ></span>
+                                <Save v-else class="h-4 w-4" />
+                                {{
+                                    enregistrementEnCours
+                                        ? 'Enregistrement…'
+                                        : editedEntree
+                                          ? 'Confirmer les modifications'
+                                          : 'Confirmer l’enregistrement'
+                                }}
+                            </button>
+                        </div>
+                    </footer>
                 </div>
             </div>
-        </div>
+        </Teleport>
 
-        <!-- Modal de rejet -->
-        <div v-if="showRejetModal" class="bg-opacity-50 fixed inset-0 z-50 flex items-center justify-center bg-black">
-            <div class="w-full max-w-md rounded-xl bg-white p-6 shadow-2xl">
-                <h2 class="mb-4 text-xl font-bold text-red-800">❌ Rejeter l'entrée en stock</h2>
-                <p class="mb-4 text-gray-600">
-                    Veuillez indiquer le motif du rejet pour l'entrée <strong>{{ entreeARejeter?.numero }}</strong>
-                </p>
-                <form @submit.prevent="confirmerRejet" class="space-y-4">
-                    <div>
-                        <label class="mb-1 block text-sm font-medium text-gray-700">
-                            Motif du rejet <span class="font-bold text-red-500">*</span>
-                        </label>
-                        <textarea
-                            v-model="motifRejet"
-                            rows="3"
-                            required
-                            class="w-full rounded-md border border-gray-300 p-2 focus:border-red-500 focus:ring-red-500"
-                            placeholder="Expliquez pourquoi cette entrée est rejetée..."
-                        ></textarea>
+        <!-- Modal de confirmation générique -->
+        <Teleport to="body">
+            <div
+                v-if="confirmationAction"
+                class="fixed inset-0 z-[1200] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+                role="dialog"
+                aria-modal="true"
+                :aria-label="confirmationAction.titre"
+                @click.self="annulerConfirmation"
+            >
+                <div class="w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-slate-900/10">
+                    <div class="px-6 pt-6">
+                        <div
+                            class="flex h-12 w-12 items-center justify-center rounded-2xl"
+                            :class="confirmationAction.ton === 'rose' ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-600'"
+                        >
+                            <AlertTriangle class="h-6 w-6" />
+                        </div>
+                        <h2 class="mt-4 text-lg font-bold text-slate-900">{{ confirmationAction.titre }}</h2>
+                        <p class="mt-1 text-sm leading-6 text-slate-600">{{ confirmationAction.message }}</p>
                     </div>
-                    <div class="flex justify-end gap-3 pt-4">
+                    <div class="flex justify-end gap-2 px-6 py-5">
                         <button
                             type="button"
-                            @click="showRejetModal = false"
-                            class="rounded-md bg-gray-300 px-4 py-2 text-gray-800 transition hover:bg-gray-400"
+                            @click="annulerConfirmation"
+                            :disabled="confirmationEnCours"
+                            class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                             Annuler
                         </button>
-                        <button type="submit" class="rounded-md bg-red-600 px-4 py-2 text-white transition hover:bg-red-700">Rejeter</button>
+                        <button
+                            type="button"
+                            @click="executerConfirmation"
+                            :disabled="confirmationEnCours"
+                            class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition disabled:cursor-not-allowed disabled:opacity-70"
+                            :class="confirmationAction.ton === 'rose' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700'"
+                        >
+                            <span v-if="confirmationEnCours" class="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"></span>
+                            {{ confirmationEnCours ? 'Traitement…' : confirmationAction.libelleConfirmer }}
+                        </button>
                     </div>
-                </form>
+                </div>
             </div>
-        </div>
+        </Teleport>
+
+        <!-- Modal de rejet -->
+        <Teleport to="body">
+            <div
+                v-if="showRejetModal"
+                class="fixed inset-0 z-[1200] flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4 backdrop-blur-sm"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Rejeter l’entrée en stock"
+                @click.self="showRejetModal = false"
+            >
+                <div class="my-auto w-full max-w-lg overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-slate-900/10">
+                    <header class="relative overflow-hidden bg-gradient-to-br from-rose-600 via-rose-500 to-orange-500 px-6 py-5 text-white">
+                        <div class="pointer-events-none absolute -top-14 -right-10 h-36 w-36 rounded-full bg-white/10 blur-2xl"></div>
+                        <div class="relative flex items-start justify-between gap-4">
+                            <div class="flex items-start gap-3">
+                                <div
+                                    class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/30 ring-inset"
+                                >
+                                    <CircleX class="h-5 w-5" />
+                                </div>
+                                <div>
+                                    <p class="text-[11px] font-semibold tracking-[0.2em] text-rose-50/80 uppercase">Rejet</p>
+                                    <h2 class="mt-0.5 text-lg font-bold">Rejeter l’entrée en stock</h2>
+                                    <p class="mt-0.5 text-xs text-rose-50/90">
+                                        Entrée <span class="font-semibold">{{ entreeARejeter?.numero || 'N/A' }}</span>
+                                    </p>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                @click="showRejetModal = false"
+                                class="rounded-full p-1.5 text-rose-50/90 transition hover:bg-white/15 hover:text-white"
+                                aria-label="Fermer"
+                            >
+                                <X class="h-4 w-4" />
+                            </button>
+                        </div>
+                    </header>
+
+                    <form @submit.prevent="confirmerRejet" class="space-y-4 bg-slate-50/70 px-6 py-5">
+                        <div class="rounded-2xl border border-rose-100 bg-rose-50/70 px-4 py-3">
+                            <p class="flex items-start gap-2 text-xs leading-5 text-rose-700">
+                                <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0" />
+                                Le rejet est définitif et ne modifiera pas le stock. L’entrée restera consultable dans l’historique.
+                            </p>
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-medium text-slate-700"> Motif du rejet <span class="text-rose-500">*</span> </label>
+                            <textarea
+                                v-model="motifRejet"
+                                rows="3"
+                                required
+                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100 focus:outline-none"
+                                placeholder="Expliquez pourquoi cette entrée est rejetée…"
+                            ></textarea>
+                        </div>
+                        <div class="flex justify-end gap-2 pt-1">
+                            <button
+                                type="button"
+                                @click="showRejetModal = false"
+                                :disabled="rejetEnCours"
+                                class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                                Annuler
+                            </button>
+                            <button
+                                type="submit"
+                                :disabled="rejetEnCours"
+                                class="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-70"
+                            >
+                                <span v-if="rejetEnCours" class="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"></span>
+                                {{ rejetEnCours ? 'Rejet en cours…' : 'Rejeter l’entrée' }}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </Teleport>
 
         <!-- Modal de consultation des détails -->
-        <EntreeStockDetailsModal v-model="showDetailsModal" :entree="selectedEntreeForDetails" :agences="agences" @print="imprimerDetailsFromModal" />
+        <EntreeStockDetailsModal
+            v-if="showDetailsModal"
+            v-model="showDetailsModal"
+            :entree="selectedEntreeForDetails"
+            :agences="agences"
+            @print="imprimerDetailsFromModal"
+        />
 
         <!-- Modal d'affichage du motif de rejet -->
-        <div v-if="showMotifModal" class="bg-opacity-50 fixed inset-0 z-50 flex items-center justify-center bg-black">
-            <div class="w-full max-w-md rounded-xl bg-white p-6 shadow-2xl">
-                <h2 class="mb-4 text-xl font-bold text-red-800">📝 Motif du rejet</h2>
-                <div class="space-y-4">
-                    <div>
-                        <label class="mb-1 block text-sm font-medium text-gray-700">Entrée rejetée :</label>
-                        <p class="font-semibold">{{ entreeMotif?.numero }}</p>
+        <Teleport to="body">
+            <div
+                v-if="showMotifModal"
+                class="fixed inset-0 z-[1200] flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4 backdrop-blur-sm"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Motif du rejet"
+                @click.self="showMotifModal = false"
+            >
+                <div class="my-auto w-full max-w-lg overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-slate-900/10">
+                    <header class="relative overflow-hidden bg-gradient-to-br from-amber-500 to-orange-500 px-6 py-5 text-white">
+                        <div class="pointer-events-none absolute -top-14 -right-10 h-36 w-36 rounded-full bg-white/10 blur-2xl"></div>
+                        <div class="relative flex items-start justify-between gap-4">
+                            <div class="flex items-start gap-3">
+                                <div
+                                    class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/30 ring-inset"
+                                >
+                                    <ClipboardList class="h-5 w-5" />
+                                </div>
+                                <div>
+                                    <p class="text-[11px] font-semibold tracking-[0.2em] text-amber-50/80 uppercase">Historique</p>
+                                    <h2 class="mt-0.5 text-lg font-bold">Motif du rejet</h2>
+                                    <p class="mt-0.5 text-xs text-amber-50/90">
+                                        Entrée <span class="font-semibold">{{ entreeMotif?.numero || 'N/A' }}</span>
+                                    </p>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                @click="showMotifModal = false"
+                                class="rounded-full p-1.5 text-amber-50/90 transition hover:bg-white/15 hover:text-white"
+                                aria-label="Fermer"
+                            >
+                                <X class="h-4 w-4" />
+                            </button>
+                        </div>
+                    </header>
+
+                    <div class="space-y-4 bg-slate-50/70 px-6 py-5">
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                                <p class="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">Rejetée par</p>
+                                <p class="mt-1 text-sm font-semibold text-slate-900">{{ entreeMotif?.valideur?.name || 'N/A' }}</p>
+                            </div>
+                            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                                <p class="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">Date du rejet</p>
+                                <p class="mt-1 text-sm font-semibold text-slate-900">{{ formatDate(entreeMotif?.date_validation) || 'N/A' }}</p>
+                            </div>
+                        </div>
+                        <div class="rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
+                            <p class="text-[10px] font-semibold tracking-wider text-amber-700/70 uppercase">Motif communiqué</p>
+                            <p class="mt-1 text-sm leading-6 text-amber-900">{{ entreeMotif?.motif_rejet || 'Aucun motif spécifié' }}</p>
+                        </div>
                     </div>
-                    <div>
-                        <label class="mb-1 block text-sm font-medium text-gray-700">Motif :</label>
-                        <p class="rounded border bg-gray-50 p-3">{{ entreeMotif?.motif_rejet || 'Aucun motif spécifié' }}</p>
-                    </div>
-                    <div>
-                        <label class="mb-1 block text-sm font-medium text-gray-700">Rejetée par :</label>
-                        <p>{{ entreeMotif?.valideur?.name || 'N/A' }}</p>
-                    </div>
-                    <div>
-                        <label class="mb-1 block text-sm font-medium text-gray-700">Date :</label>
-                        <p>{{ formatDate(entreeMotif?.date_validation) }}</p>
-                    </div>
-                </div>
-                <div class="flex justify-end pt-4">
-                    <button @click="showMotifModal = false" class="rounded-md bg-gray-300 px-4 py-2 text-gray-800 transition hover:bg-gray-400">
-                        Fermer
-                    </button>
+
+                    <footer class="flex justify-end border-t border-slate-200 bg-white px-6 py-4">
+                        <button
+                            type="button"
+                            @click="showMotifModal = false"
+                            class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50"
+                        >
+                            Fermer
+                        </button>
+                    </footer>
                 </div>
             </div>
-        </div>
+        </Teleport>
     </div>
 </template>
 
 <script setup>
-import EntreeStockDetailsModal from '@/components/modals/EntreeStockDetailsModal.vue';
+import DocumentFormLayout from '@/components/shared/DocumentFormLayout.vue';
+import FormSection from '@/components/shared/FormSection.vue';
+import SummaryPanel from '@/components/shared/SummaryPanel.vue';
+import SummaryRow from '@/components/shared/SummaryRow.vue';
+import { useDataRefresh } from '@/composables/useDataRefresh';
 import { useModeDetection } from '@/composables/useModeDetection';
 import axiosInstance from '@/lib/axios';
+import { conditionnementArticle } from '@/lib/conditionnement';
+import { displayNumber, trimDecimalZeros } from '@/lib/numberDisplay';
 import { getDownloadUrl, redirectTo } from '@/utils/url';
-import { Plus, Trash } from 'lucide-vue-next';
-import { computed, onMounted, ref, watch } from 'vue';
+import {
+    AlertTriangle,
+    ArrowRightLeft,
+    Boxes,
+    Calculator,
+    Calendar,
+    ChevronDown,
+    ChevronLeft,
+    ChevronRight,
+    CircleCheck,
+    CircleX,
+    ClipboardList,
+    Clock,
+    Download,
+    EllipsisVertical,
+    Eye,
+    Hash,
+    Info,
+    Lightbulb,
+    PackagePlus,
+    Pencil,
+    Plus,
+    Printer,
+    RefreshCw,
+    Save,
+    Search,
+    SlidersHorizontal,
+    Trash,
+    Trash2,
+    User,
+    Warehouse,
+    X,
+} from 'lucide-vue-next';
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue';
+
+const EntreeStockDetailsModal = defineAsyncComponent(() => import('@/components/modals/EntreeStockDetailsModal.vue'));
 
 // Props pour détecter le mode
 const props = defineProps({
@@ -1382,19 +2258,13 @@ defineEmits(['fermer', 'updated']);
 const entrees = ref([]);
 const articles = ref([]);
 const clients = ref([]);
+const categoriesFiltrees = ref([]);
 
 // Variables pour la recherche de clients
 const clientSearch = ref('');
 const showClientDropdown = ref(false);
 const filteredClients = ref([]);
 
-// Watcher pour déboguer les changements de entrees.value (désactivé temporairement pour éviter les problèmes)
-// watch(entrees, (newVal, oldVal) => {
-//     console.log('🔍 WATCHER entrees.value changé:');
-//     console.log('  Ancien:', oldVal?.length || 0, 'entrées');
-//     console.log('  Nouveau:', newVal?.length || 0, 'entrées');
-//     console.log('  Stack trace:', new Error().stack);
-// }, { deep: true });
 const articlesDepot = ref([]); // Articles avec stock du dépôt d'origine pour Approvisionnement
 const entrepots = ref([]);
 const agences = ref([]);
@@ -1425,13 +2295,12 @@ const selectedAgenceDestination = ref(null);
 
 // Variable pour le type de saisie (pack ou pièce)
 const typeSaisie = ref('piece'); // par défaut en pièce
-const COEFFICIENT_PACK = 24; // 1 pack = 24 pièces
 
 // Computed property pour calculer la quantité en pièces
 const quantiteEnPieces = computed(() => {
     if (!form.value.quantite) return 0;
     if (typeSaisie.value === 'pack') {
-        return parseFloat(form.value.quantite) * COEFFICIENT_PACK;
+        return parseFloat(form.value.quantite) * conditionnementArticle(selectedArticle.value).multiplicateur;
     }
     return parseFloat(form.value.quantite);
 });
@@ -1444,6 +2313,7 @@ const form = ref({
     document_source: '',
     entrepot_id: '',
     agence_id: '',
+    agence_uuid: null,
     commentaire: '',
     // Type de destination
     typeDestination: '',
@@ -1458,7 +2328,21 @@ const form = ref({
     // Champs spécifiques pour Retour Client
     numero_facture: '',
     date_facture: '',
+    quantite_retournee: '',
+    prix_unitaire_retour: 0,
     motif_retour: '',
+    // Champs spécifiques pour Retour de Marchandise
+    client: '',
+    numero_facture_client: '',
+    date_facture_client: '',
+    etat_produit: '',
+    remise_stock_possible: '',
+    // Champs spécifiques pour Correction d'Inventaire / Erreur de Comptage
+    type_correction: '',
+    stock_theorique: '',
+    stock_physique: '',
+    responsable_inventaire: '',
+    date_inventaire: '',
     // Champs spécifiques pour Autre
     detail_motif: '',
     type_entree: '',
@@ -1472,6 +2356,165 @@ const form = ref({
 // Variable pour calculer le total de la répartition
 const totalRepartition = ref(0);
 
+const totalArticlesEntree = computed(() => form.value.articles?.length ?? 0);
+
+const quantiteTotaleEntree = computed(() =>
+    (form.value.articles ?? []).reduce(
+        (total, ligne) =>
+            total +
+            Number(ligne.type_saisie === 'pack' ? Number(ligne.quantite || 0) * Number(ligne.multiplicateur || 1) : Number(ligne.quantite || 0)),
+        0,
+    ),
+);
+
+const montantTotalEntree = computed(() =>
+    (form.value.articles ?? []).reduce((total, ligne) => {
+        const quantite = ligne.type_saisie === 'pack' ? Number(ligne.quantite || 0) * Number(ligne.multiplicateur || 1) : Number(ligne.quantite || 0);
+
+        return total + quantite * Number(ligne.prix_unitaire || 0);
+    }, 0),
+);
+
+/** Données structurées affichées dans la fenêtre de confirmation avant enregistrement. */
+const recapEntree = computed(() => {
+    const motif = form.value.motif;
+
+    const articles = (form.value.articles ?? []).map((ligne) => {
+        const multiplicateur = ligne.type_saisie === 'pack' ? Number(ligne.multiplicateur || 1) : 1;
+        const quantitePieces = Number(ligne.quantite || 0) * multiplicateur;
+        const prixUnitaire = Number(ligne.prix_unitaire || 0);
+        const libelleConditionnement = ligne.conditionnement_libelle || 'pièce(s)';
+        const libelleQuantite =
+            ligne.type_saisie === 'pack'
+                ? `${displayNumber(Number(ligne.quantite || 0))} ${ligne.conditionnement || 'pack'} × ${multiplicateur} = ${displayNumber(quantitePieces)} ${libelleConditionnement}`
+                : `${displayNumber(quantitePieces)} ${libelleConditionnement}`;
+
+        return {
+            cle: `${ligne.article_id ?? 'article'}-${ligne.nom ?? ''}`,
+            nom: ligne.nom || 'Article sans nom',
+            libelleQuantite,
+            prixUnitaire,
+            total: quantitePieces * prixUnitaire,
+        };
+    });
+
+    const repartitions =
+        form.value.typeDestination === 'agences'
+            ? form.value.repartitionAgences.map((repartition, index) => {
+                  const entite = getRepartitionOptions().find((agence) => agence.id == repartition.agence_id);
+
+                  return {
+                      cle: `${repartition.agence_id ?? 'agence'}-${index}`,
+                      libelle: entite?.libelle || 'Agence non définie',
+                      quantite: Number(repartition.quantite || 0),
+                  };
+              })
+            : [];
+
+    const details = [];
+
+    if (motif === 'Approvisionnement') {
+        details.push({
+            label: "Type d'approvisionnement",
+            value: form.value.type_approvisionnement === 'agence' ? 'Vers une agence' : 'Vers un dépôt principal',
+        });
+        details.push({ label: 'Responsable', value: form.value.responsable_approvisionnement || 'Non renseigné' });
+
+        if (selectedArticle.value) {
+            details.push({ label: "Type d'article", value: getArticleType(selectedArticle.value) });
+
+            if (isMatierePremiere(selectedArticle.value)) {
+                details.push({ label: 'Stock MP actuel', value: `${displayNumber(getStockMP(selectedArticle.value))} ${form.value.unite}` });
+            } else if (isMarchandise(selectedArticle.value)) {
+                details.push({
+                    label: 'Stock marchandise actuel',
+                    value: `${displayNumber(getStockMarchandise(selectedArticle.value))} ${form.value.unite}`,
+                });
+            } else {
+                details.push({
+                    label: 'Stock actuel',
+                    value: `${displayNumber(selectedArticle.value.stock_actuel || 0)} ${form.value.unite}`,
+                });
+            }
+        }
+    } else if (motif === 'Transfert Interne') {
+        details.push({ label: 'Responsable du transfert', value: form.value.responsable_transfert || 'Non renseigné' });
+        details.push({
+            label: 'Date du transfert',
+            value: form.value.date_transfert ? formatDate(form.value.date_transfert) : 'Non renseignée',
+        });
+    } else if (motif === 'Retour Client') {
+        details.push({ label: 'N° facture', value: form.value.numero_facture || 'Non renseigné' });
+        details.push({ label: 'Date facture', value: form.value.date_facture ? formatDate(form.value.date_facture) : 'Non renseignée' });
+        details.push({
+            label: 'Quantité retournée',
+            value: form.value.quantite_retournee ? displayNumber(form.value.quantite_retournee) : 'Non renseignée',
+        });
+        details.push({ label: 'Motif du retour', value: form.value.motif_retour || 'Non renseigné' });
+    } else if (motif === 'Retour de Marchandise') {
+        details.push({ label: 'Client / Provenance', value: form.value.client || 'Non renseigné' });
+        details.push({ label: 'N° facture client', value: form.value.numero_facture_client || 'Non renseigné' });
+        details.push({ label: 'Motif du retour', value: form.value.motif_retour || 'Non renseigné' });
+        details.push({ label: 'État du produit', value: form.value.etat_produit || 'Non renseigné' });
+        details.push({ label: 'Remise en stock', value: form.value.remise_stock_possible || 'Non renseignée' });
+    } else if (motif === "Correction d'Inventaire") {
+        details.push({ label: 'Type de correction', value: form.value.type_correction || 'Non renseigné' });
+        details.push({ label: 'Stock théorique', value: displayNumber(form.value.stock_theorique || 0) });
+        details.push({ label: 'Stock physique', value: displayNumber(form.value.stock_physique || 0) });
+        details.push({ label: 'Responsable', value: form.value.responsable_inventaire || 'Non renseigné' });
+        details.push({
+            label: "Date d'inventaire",
+            value: form.value.date_inventaire ? formatDate(form.value.date_inventaire) : 'Non renseignée',
+        });
+    } else if (motif === 'Erreur de Comptage') {
+        details.push({ label: 'Stock théorique', value: displayNumber(form.value.stock_theorique || 0) });
+        details.push({ label: 'Stock physique', value: displayNumber(form.value.stock_physique || 0) });
+        details.push({
+            label: 'Écart',
+            value: displayNumber(Number(form.value.stock_physique || 0) - Number(form.value.stock_theorique || 0)),
+        });
+        details.push({ label: 'Responsable du comptage', value: form.value.responsable_inventaire || 'Non renseigné' });
+        details.push({ label: 'Précision', value: form.value.detail_motif || 'Non renseignée' });
+    } else if (motif === 'Autre') {
+        details.push({ label: 'Détail du motif', value: form.value.detail_motif || 'Non renseigné' });
+        details.push({ label: "Type d'entrée", value: form.value.type_entree || 'Non renseigné' });
+        details.push({ label: 'Source', value: form.value.source_autre || 'Non renseignée' });
+    }
+
+    const origine = ['Achat Fournisseur', 'Retour Client', 'Retour de Marchandise'].includes(motif)
+        ? '—'
+        : selectedAgenceOrigine.value?.libelle || (form.value.agence_origine ? getAgenceNameById(form.value.agence_origine) : 'Non renseignée');
+
+    let destination = 'Non renseignée';
+
+    if (form.value.typeDestination === 'agences') {
+        destination = `Répartition par ${getRepartitionLabel()}`;
+    } else if (motif === 'Approvisionnement' || motif === 'Transfert Interne') {
+        destination = selectedAgenceDestination.value?.libelle || getAgenceNameById(form.value.agence_destination);
+    } else if (form.value.typeDestination === 'entrepot') {
+        destination = getAgenceNameById(form.value.entrepot_id);
+    } else if (form.value.agence_destination) {
+        destination = getAgenceNameById(form.value.agence_destination);
+    }
+
+    return {
+        numero: form.value.numero || 'Non généré',
+        date: form.value.date ? formatDate(form.value.date) : 'Non définie',
+        motif: motif || 'Non défini',
+        typeDocument: form.value.type_document || '—',
+        articles,
+        repartitions,
+        details,
+        origine,
+        origineLabel: getOrigineLabel(),
+        destination,
+        destinationLabel: getDestinationLabel(),
+        quantiteTotale: quantiteTotaleEntree.value,
+        montantTotal: montantTotalEntree.value,
+        commentaire: form.value.commentaire || '',
+    };
+});
+
 const showAdd = ref(false);
 const editedEntree = ref(null);
 const showRejetModal = ref(false);
@@ -1481,6 +2524,21 @@ const entreeMotif = ref(null);
 const motifRejet = ref('');
 const showDetailsModal = ref(false);
 const selectedEntreeForDetails = ref(null);
+const showRecapModal = ref(false);
+const enregistrementEnCours = ref(false);
+const rejetEnCours = ref(false);
+const filtersOpen = ref(false);
+const openActionsMenuId = ref(null);
+const actionsMenuPosition = ref({ top: 0, left: 0 });
+const confirmationAction = ref(null);
+const confirmationEnCours = ref(false);
+
+const statutOptions = [
+    { value: '', label: 'Tous' },
+    { value: 'en_attente', label: 'En attente' },
+    { value: 'validee', label: 'Validées' },
+    { value: 'rejetee', label: 'Rejetées' },
+];
 
 const filtre = ref({
     recherche: '',
@@ -1506,6 +2564,33 @@ const filtre = ref({
 const sortField = ref('date_entree');
 const sortOrder = ref('desc');
 
+// Variables pour la pagination
+const pageCourante = ref(1);
+const parPage = ref(10);
+const meta = ref({ current_page: 1, last_page: 1, per_page: 10, from: 0, to: 0, total: 0 });
+const serverStats = ref({
+    total: 0,
+    total_lignes: 0,
+    quantite_totale: 0,
+    articles_uniques: 0,
+    en_attente: 0,
+    validees: 0,
+    rejetees: 0,
+});
+let filtreFetchTimeout = null;
+let requeteEntreesId = 0;
+
+function planifierChargementEntrees() {
+    if (filtreFetchTimeout) {
+        clearTimeout(filtreFetchTimeout);
+    }
+
+    filtreFetchTimeout = setTimeout(() => {
+        filtreFetchTimeout = null;
+        fetchEntrees();
+    }, 300);
+}
+
 // Fonction de tri
 function sortBy(field) {
     if (sortField.value === field) {
@@ -1516,6 +2601,52 @@ function sortBy(field) {
     }
 }
 
+const pageTitle = computed(() => {
+    if (isConsultationMode.value) {
+        return 'Consultation des entrées en stock';
+    }
+    if (isActionMode.value) {
+        return 'Actions sur les entrées en stock';
+    }
+    return 'Bons d’entrée en stock';
+});
+
+const pageSubtitle = computed(() => {
+    if (isConsultationMode.value) {
+        return 'Consultez les informations détaillées des entrées, leurs statuts et leur historique.';
+    }
+    if (isActionMode.value) {
+        return 'Validez, rejetez, modifiez ou supprimez les entrées en attente depuis un seul menu d’actions.';
+    }
+    if (isCreateMode.value) {
+        return 'Créez de nouvelles entrées. Par défaut, seules les entrées créées aujourd’hui sont affichées.';
+    }
+    return 'Suivez toutes les entrées de marchandises et retrouvez rapidement les bons à traiter.';
+});
+
+const modeLabel = computed(() => {
+    if (isConsultationMode.value) {
+        return 'Consultation';
+    }
+    if (isActionMode.value) {
+        return 'Actions';
+    }
+    if (isCreateMode.value) {
+        return 'Création';
+    }
+    return 'Gestion';
+});
+
+const modeBadgeClass = computed(() => {
+    if (isConsultationMode.value) {
+        return 'bg-blue-50 text-blue-700 ring-blue-200';
+    }
+    if (isActionMode.value) {
+        return 'bg-amber-50 text-amber-700 ring-amber-200';
+    }
+    return 'bg-emerald-50 text-emerald-700 ring-emerald-200';
+});
+
 // Computed property pour les articles filtrés (sans les éléments null)
 const articlesFiltres = computed(() => {
     return (articles.value || []).filter((article) => article && article.id);
@@ -1523,24 +2654,22 @@ const articlesFiltres = computed(() => {
 
 // Computed property pour les catégories uniques
 const categoriesUniques = computed(() => {
+    if (categoriesFiltrees.value.length > 0) {
+        return categoriesFiltrees.value;
+    }
+
     const categoriesMap = new Map();
 
-    articlesFiltres.value.forEach((article) => {
-        if (article.categorie_id && article.categorie) {
-            // Utiliser l'ID de la catégorie comme clé pour éviter les doublons
-            if (!categoriesMap.has(article.categorie_id)) {
+    entrees.value.forEach((entree) => {
+        entree.lignes?.forEach((ligne) => {
+            const article = ligne.article;
+            if (article?.categorie_id && article.categorie && !categoriesMap.has(article.categorie_id)) {
                 categoriesMap.set(article.categorie_id, {
                     id: article.categorie_id,
                     libelle: article.categorie.libelle || 'Sans catégorie',
                 });
             }
-        } else if (!categoriesMap.has(null)) {
-            // Gérer les articles sans catégorie
-            categoriesMap.set(null, {
-                id: null,
-                libelle: 'Sans catégorie',
-            });
-        }
+        });
     });
 
     // Convertir le Map en array et trier par libellé
@@ -1557,196 +2686,180 @@ const agencesFiltres = computed(() => {
     return (agences.value || []).filter((agence) => agence && agence.id);
 });
 
-const entreesFiltres = computed(() => {
-    // Vérifications de base
-    if (!entrees.value || !Array.isArray(entrees.value)) {
-        return [];
+const entreesFiltres = computed(() => (Array.isArray(entrees.value) ? entrees.value : []));
+
+const entreeActionsOuverte = computed(() => {
+    if (openActionsMenuId.value === null) {
+        return null;
     }
 
-    if (entrees.value.length === 0) {
-        return [];
-    }
-
-    // Appliquer les filtres
-    let filtered = entrees.value.filter((entree) => {
-        // Filtre par recherche (n° bon, motif, article)
-        if (filtre.value.recherche) {
-            const recherche = filtre.value.recherche.toLowerCase();
-            const matchNumero = entree.numero?.toLowerCase().includes(recherche);
-            const matchMotif = entree.motif?.toLowerCase().includes(recherche);
-            const matchArticle = entree.lignes?.some((ligne) => ligne.article?.nom?.toLowerCase().includes(recherche));
-
-            if (!matchNumero && !matchMotif && !matchArticle) {
-                return false;
-            }
-        }
-
-        // Filtre par statut
-        if (filtre.value.statut && entree.statut !== filtre.value.statut) {
-            return false;
-        }
-
-        // Filtre par entrepôt
-        if (filtre.value.entrepot && String(entree.entrepot_id) !== String(filtre.value.entrepot)) {
-            return false;
-        }
-
-        // Filtre par motif
-        if (filtre.value.motif && entree.motif !== filtre.value.motif) {
-            return false;
-        }
-
-        // Filtre par catégorie (vérifier si au moins une ligne a un article de la catégorie)
-        if (filtre.value.categorie) {
-            const hasCategory = entree.lignes?.some((ligne) => String(ligne.article?.categorie_id) === String(filtre.value.categorie));
-            if (!hasCategory) {
-                return false;
-            }
-        }
-
-        // En mode "Créer", filtrer par défaut les entrées créées aujourd'hui sauf si "Afficher tous" est coché
-        if (isCreateMode.value && !filtre.value.afficher_tous && !filtre.value.dateDebut && !filtre.value.dateFin) {
-            const aujourdhui = new Date();
-            aujourdhui.setHours(0, 0, 0, 0);
-            const demain = new Date(aujourdhui);
-            demain.setDate(demain.getDate() + 1);
-
-            if (entree.created_at) {
-                const dateCreation = new Date(entree.created_at);
-                if (dateCreation < aujourdhui || dateCreation >= demain) return false;
-            } else {
-                return false; // Pas de date de création = ne pas afficher
-            }
-        }
-
-        // Filtre par date début
-        if (filtre.value.dateDebut) {
-            const dateEntree = new Date(entree.date_entree);
-            const dateDebut = new Date(filtre.value.dateDebut);
-            if (dateEntree < dateDebut) {
-                return false;
-            }
-        }
-
-        // Filtre par date fin
-        if (filtre.value.dateFin) {
-            const dateEntree = new Date(entree.date_entree);
-            const dateFin = new Date(filtre.value.dateFin);
-            dateFin.setHours(23, 59, 59, 999); // Inclure toute la journée
-            if (dateEntree > dateFin) {
-                return false;
-            }
-        }
-
-        // Filtre par quantité min/max (vérifier si au moins une ligne respecte les critères)
-        if (filtre.value.qteMin !== '' && filtre.value.qteMin !== null && filtre.value.qteMin !== undefined) {
-            const hasValidQte = entree.lignes?.some((ligne) => parseFloat(ligne.quantite || 0) >= parseFloat(filtre.value.qteMin));
-            if (!hasValidQte) {
-                return false;
-            }
-        }
-
-        if (filtre.value.qteMax !== '' && filtre.value.qteMax !== null && filtre.value.qteMax !== undefined) {
-            const hasValidQte = entree.lignes?.some((ligne) => parseFloat(ligne.quantite || 0) <= parseFloat(filtre.value.qteMax));
-            if (!hasValidQte) {
-                return false;
-            }
-        }
-
-        // Filtre par prix unitaire min/max (vérifier si au moins une ligne respecte les critères)
-        if (filtre.value.prixMin !== '' && filtre.value.prixMin !== null && filtre.value.prixMin !== undefined) {
-            const hasValidPrix = entree.lignes?.some((ligne) => parseFloat(ligne.prix_achat || 0) >= parseFloat(filtre.value.prixMin));
-            if (!hasValidPrix) {
-                return false;
-            }
-        }
-
-        if (filtre.value.prixMax !== '' && filtre.value.prixMax !== null && filtre.value.prixMax !== undefined) {
-            const hasValidPrix = entree.lignes?.some((ligne) => parseFloat(ligne.prix_achat || 0) <= parseFloat(filtre.value.prixMax));
-            if (!hasValidPrix) {
-                return false;
-            }
-        }
-
-        // Filtre par total min/max (calculer le total de toutes les lignes)
-        const totalEntree = entree.lignes?.reduce((sum, ligne) => sum + parseFloat(ligne.montant_total_ht || 0), 0) || 0;
-
-        if (filtre.value.totalMin !== '' && filtre.value.totalMin !== null && filtre.value.totalMin !== undefined) {
-            if (totalEntree < parseFloat(filtre.value.totalMin)) {
-                return false;
-            }
-        }
-
-        if (filtre.value.totalMax !== '' && filtre.value.totalMax !== null && filtre.value.totalMax !== undefined) {
-            if (totalEntree > parseFloat(filtre.value.totalMax)) {
-                return false;
-            }
-        }
-
-        // Filtre par client
-        if (filtre.value.client) {
-            const clientId = entree.client_id || (entree.client && typeof entree.client === 'object' ? entree.client.id : null);
-            if (String(clientId) !== String(filtre.value.client)) {
-                return false;
-            }
-        }
-
-        // Si tous les filtres passent
-        return true;
-    });
-
-    // Dans les écrans d'action, garder les documents à traiter immédiatement visibles.
-    filtered.sort((a, b) => {
-        if (isActionMode.value) {
-            const priority = { brouillon: 0, en_attente: 1 };
-            const aPriority = priority[a.statut] ?? 2;
-            const bPriority = priority[b.statut] ?? 2;
-
-            if (aPriority !== bPriority) {
-                return aPriority - bPriority;
-            }
-        }
-
-        let aValue, bValue;
-
-        switch (sortField.value) {
-            case 'numero':
-                aValue = a.numero || '';
-                bValue = b.numero || '';
-                break;
-            case 'motif':
-                aValue = a.motif || '';
-                bValue = b.motif || '';
-                break;
-            case 'statut':
-                aValue = a.statut || '';
-                bValue = b.statut || '';
-                break;
-            case 'quantite':
-                // Prendre la première ligne pour la quantité
-                aValue = a.lignes?.[0]?.quantite || 0;
-                bValue = b.lignes?.[0]?.quantite || 0;
-                break;
-            case 'prix':
-                // Prendre le prix de la première ligne
-                aValue = a.lignes?.[0]?.prix_achat || 0;
-                bValue = b.lignes?.[0]?.prix_achat || 0;
-                break;
-            case 'date_entree':
-            default:
-                aValue = new Date(a.date_entree || 0);
-                bValue = new Date(b.date_entree || 0);
-                break;
-        }
-
-        // Comparaison
-        if (aValue < bValue) return sortOrder.value === 'asc' ? -1 : 1;
-        if (aValue > bValue) return sortOrder.value === 'asc' ? 1 : -1;
-        return 0;
-    });
-
-    return filtered;
+    return entrees.value.find((entree) => String(entree?.id) === String(openActionsMenuId.value)) || null;
 });
+
+const totalPages = computed(() => Math.max(1, meta.value.last_page || 1));
+
+const entreesPagines = computed(() => entreesFiltres.value);
+
+const pagesVisibles = computed(() => {
+    const premierePage = Math.max(1, pageCourante.value - 2);
+    const dernierePage = Math.min(totalPages.value, premierePage + 4);
+    const debutAjuste = Math.max(1, dernierePage - 4);
+
+    return Array.from({ length: dernierePage - debutAjuste + 1 }, (_, index) => debutAjuste + index);
+});
+
+const debutAffichage = computed(() => meta.value.from || 0);
+
+const finAffichage = computed(() => meta.value.to || 0);
+
+function changerPage(page) {
+    const pageCible = Math.min(Math.max(1, page), totalPages.value);
+
+    if (pageCible !== pageCourante.value) {
+        pageCourante.value = pageCible;
+        fetchEntrees();
+    }
+}
+
+watch(
+    [filtre, sortField, sortOrder],
+    () => {
+        pageCourante.value = 1;
+        planifierChargementEntrees();
+    },
+    { deep: true },
+);
+
+watch(totalPages, (total) => {
+    if (pageCourante.value > total) {
+        pageCourante.value = total;
+        fetchEntrees();
+    }
+});
+
+const hasActiveFilters = computed(() => {
+    return Object.entries(filtre.value).some(([key, value]) => {
+        return key !== 'afficher_tous' && value !== '' && value !== null && value !== undefined && value !== false && value !== 0;
+    });
+});
+
+const champsFiltresAvances = [
+    'entrepot',
+    'categorie',
+    'motif',
+    'client',
+    'dateDebut',
+    'dateFin',
+    'qteMin',
+    'qteMax',
+    'prixMin',
+    'prixMax',
+    'totalMin',
+    'totalMax',
+];
+
+const filtresAvancesActifs = computed(() => {
+    return champsFiltresAvances.filter((champ) => {
+        const valeur = filtre.value[champ];
+        return valeur !== '' && valeur !== null && valeur !== undefined && valeur !== false && valeur !== 0;
+    }).length;
+});
+
+const totalLignesFiltrees = computed(() => serverStats.value.total_lignes);
+
+const quantiteTotaleFiltree = computed(() => serverStats.value.quantite_totale);
+
+const articlesUniquesFiltres = computed(() => serverStats.value.articles_uniques);
+
+const entreesEnAttenteFiltrees = computed(() => serverStats.value.en_attente);
+const entreesValideesFiltrees = computed(() => serverStats.value.validees);
+const entreesRejeteesFiltrees = computed(() => serverStats.value.rejetees);
+
+function reinitialiserFiltres() {
+    Object.assign(filtre.value, {
+        recherche: '',
+        entrepot: '',
+        agence: '',
+        article: '',
+        categorie: '',
+        motif: '',
+        dateDebut: '',
+        dateFin: '',
+        qteMin: '',
+        qteMax: '',
+        prixMin: '',
+        prixMax: '',
+        totalMin: '',
+        totalMax: '',
+        statut: '',
+        client: '',
+    });
+    clientSearch.value = '';
+    closeActionsMenu();
+}
+
+function toggleActionsMenu(id, event) {
+    if (String(openActionsMenuId.value) === String(id)) {
+        closeActionsMenu();
+        return;
+    }
+
+    openActionsMenuId.value = id;
+    const rect = event?.currentTarget?.getBoundingClientRect?.();
+
+    if (!rect) {
+        return;
+    }
+
+    const largeurMenu = 240;
+    const marge = 8;
+    const hauteurEstimee = 280;
+    const left = Math.min(Math.max(marge, rect.right - largeurMenu), window.innerWidth - largeurMenu - marge);
+    const top = rect.bottom + hauteurEstimee > window.innerHeight ? Math.max(marge, rect.top - hauteurEstimee - 6) : rect.bottom + 6;
+
+    actionsMenuPosition.value = { top, left };
+}
+
+function closeActionsMenu() {
+    openActionsMenuId.value = null;
+}
+
+function destinationEntree(entree) {
+    if (!entree) {
+        return '—';
+    }
+
+    if (['Approvisionnement', 'Transfert Interne'].includes(entree.motif)) {
+        return `${getAgenceNameById(entree.agence_origine)} → ${getAgenceNameById(entree.agence_destination)}`;
+    }
+
+    return entree.entrepot?.libelle || entree.destination || (entree.entrepot_id ? getAgenceNameById(entree.entrepot_id) : '—');
+}
+
+function totalEntree(entree) {
+    return (entree?.lignes || []).reduce((total, ligne) => {
+        const montant = Number(ligne?.montant_total_ht);
+        if (Number.isFinite(montant) && montant !== 0) {
+            return total + montant;
+        }
+
+        return total + (Number(ligne?.quantite) || 0) * (Number(ligne?.prix_achat) || 0);
+    }, 0);
+}
+
+function statutClasses(statut) {
+    if (statut === 'validee') {
+        return 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200';
+    }
+    if (statut === 'rejetee') {
+        return 'bg-rose-50 text-rose-700 ring-1 ring-rose-200';
+    }
+    return 'bg-amber-50 text-amber-700 ring-1 ring-amber-200';
+}
+
+function formatQuantite(quantite) {
+    return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(Number(quantite) || 0);
+}
 
 // Computed property pour déterminer le stock maximum disponible selon le type d'article et le motif
 const stockMaxDisponible = computed(() => {
@@ -1761,45 +2874,218 @@ const stockMaxDisponible = computed(() => {
     return Infinity;
 });
 
-// Fonction pour voir les détails d'une entrée
+// Fonction pour voir les détails d'une entrée (toujours en lecture seule)
 const voirDetails = (entree) => {
-    if (isConsultationMode.value) {
-        // En mode consultation, ouvrir la modal de détails en lecture seule
-        selectedEntreeForDetails.value = entree;
-        showDetailsModal.value = true;
-    } else {
-        // Dans les autres modes, ouvrir le formulaire d'édition
-        editedEntree.value = entree;
-        showAdd.value = true;
-    }
+    selectedEntreeForDetails.value = entree;
+    showDetailsModal.value = true;
 };
 
-onMounted(() => {
-    // En mode "Créer", initialiser le filtre pour n'afficher que les entrées créées aujourd'hui
-    if (isCreateMode.value) {
-        filtre.value.afficher_tous = false;
+let referentielsFormulairePromise = null;
+function ensureReferentielsFormulaireLoaded() {
+    if (articles.value.length > 0) {
+        return Promise.resolve();
     }
 
-    // Charger les données dans tous les modes
-    fetchEntrees();
-    axiosInstance
-        .get('/articles')
-        .then((res) => {
-            // Gérer à la fois les réponses paginées et les tableaux simples
+    if (referentielsFormulairePromise) {
+        return referentielsFormulairePromise;
+    }
+
+    referentielsFormulairePromise = Promise.all([
+        axiosInstance.get('/articles', { params: { compact: 1 } }),
+        axiosInstance.get('/matieres-premieres'),
+        axiosInstance.get('/marchandises'),
+    ])
+        .then(([articlesResponse, matieresResponse, marchandisesResponse]) => {
+            const articlesData = Array.isArray(articlesResponse.data) ? articlesResponse.data : articlesResponse.data?.data || [];
+            articles.value = articlesData.filter((article) => article && article.id);
+            matieresPremieres.value = Array.isArray(matieresResponse.data) ? matieresResponse.data : matieresResponse.data?.data || [];
+            marchandises.value = Array.isArray(marchandisesResponse.data) ? marchandisesResponse.data : marchandisesResponse.data?.data || [];
+        })
+        .catch((error) => {
+            console.error('Erreur lors du chargement des référentiels du formulaire:', error);
+        })
+        .finally(() => {
+            referentielsFormulairePromise = null;
+        });
+
+    return referentielsFormulairePromise;
+}
+
+let clientsPromise = null;
+function ensureClientsLoaded() {
+    if (clients.value.length > 0) {
+        return Promise.resolve();
+    }
+
+    if (clientsPromise) {
+        return clientsPromise;
+    }
+
+    clientsPromise = axiosInstance
+        .get('/clients')
+        .then((response) => {
+            clients.value = Array.isArray(response.data) ? response.data : response.data?.data || [];
+            if (showClientDropdown.value) {
+                filterClients();
+            }
+        })
+        .catch((error) => {
+            console.error('Erreur lors du chargement des clients:', error);
+            clients.value = [];
+        })
+        .finally(() => {
+            clientsPromise = null;
+        });
+
+    return clientsPromise;
+}
+
+function ouvrirNouvelleEntree() {
+    initForm();
+    showAdd.value = true;
+    ensureReferentielsFormulaireLoaded();
+}
+
+function handleDocumentClick(event) {
+    const target = event.target;
+
+    // Dropdown clients
+    if (showClientDropdown.value && !target.closest('.client-search-input') && !target.closest('.client-dropdown')) {
+        showClientDropdown.value = false;
+    }
+
+    // Dropdown articles
+    const dropdown = document.querySelector('.article-dropdown');
+    const input = document.querySelector('.article-search-input');
+    if (dropdown && input && !dropdown.contains(target) && !input.contains(target)) {
+        showArticleDropdown.value = false;
+    }
+
+    // Dropdown agence origine
+    if (!target.closest('.agence-origine-container')) {
+        showAgenceOrigineDropdown.value = false;
+    }
+
+    // Dropdown agence destination
+    if (!target.closest('.agence-destination-container')) {
+        showAgenceDestinationDropdown.value = false;
+    }
+}
+
+let prefetchReferentielsIdleId = null;
+let chargementListeIdleId = null;
+
+function planifierPrefetchReferentielsFormulaire() {
+    const charger = () => {
+        prefetchReferentielsIdleId = null;
+        ensureReferentielsFormulaireLoaded();
+    };
+
+    if (typeof window.requestIdleCallback === 'function') {
+        prefetchReferentielsIdleId = window.requestIdleCallback(charger, { timeout: 800 });
+    } else {
+        prefetchReferentielsIdleId = window.setTimeout(charger, 300);
+    }
+}
+
+function planifierChargementListe() {
+    const charger = () => {
+        chargementListeIdleId = null;
+        fetchEntrees();
+    };
+
+    if (typeof window.requestIdleCallback === 'function') {
+        chargementListeIdleId = window.requestIdleCallback(charger, { timeout: 1500 });
+    } else {
+        chargementListeIdleId = window.setTimeout(charger, 300);
+    }
+}
+
+function annulerChargementListe() {
+    if (chargementListeIdleId === null) {
+        return;
+    }
+
+    if (typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(chargementListeIdleId);
+    } else {
+        window.clearTimeout(chargementListeIdleId);
+    }
+
+    chargementListeIdleId = null;
+}
+
+function annulerPrefetchReferentielsFormulaire() {
+    if (prefetchReferentielsIdleId === null) {
+        return;
+    }
+
+    if (typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(prefetchReferentielsIdleId);
+    } else {
+        window.clearTimeout(prefetchReferentielsIdleId);
+    }
+
+    prefetchReferentielsIdleId = null;
+}
+
+async function rafraichirReferentielsEntreeStock() {
+    articles.value = [];
+    matieresPremieres.value = [];
+    marchandises.value = [];
+    clients.value = [];
+
+    await Promise.all([
+        ensureReferentielsFormulaireLoaded(),
+        ensureClientsLoaded(),
+        axiosInstance.get('/categories/all', { params: { include_inactive: 1 } }).then((res) => {
+            const data = Array.isArray(res.data) ? res.data : [];
+            categoriesFiltrees.value = data.filter((categorie) => categorie && categorie.id);
+        }),
+        axiosInstance.get('/agences', { params: { per_page: 'all', tous_types: '1' } }).then((res) => {
             let data = [];
             if (res.data && Array.isArray(res.data)) {
                 data = res.data;
             } else if (res.data && res.data.data && Array.isArray(res.data.data)) {
-                // Si c'est une réponse paginée
                 data = res.data.data;
             }
-            // Filtrer les articles null ou undefined
-            articles.value = data.filter((article) => article && article.id);
-        })
-        .catch((err) => {
-            console.error('Erreur lors du chargement des articles:', err);
-            articles.value = [];
-        });
+            const agencesFiltrees = Array.isArray(data) ? data.filter((agence) => agence && agence.id) : [];
+            entrepots.value = agencesFiltrees;
+            agences.value = agencesFiltrees;
+        }),
+    ]).catch((error) => {
+        console.error('Erreur lors du rafraîchissement des référentiels des entrées:', error);
+    });
+}
+
+useDataRefresh(['entrees-stock', 'stock', 'articles', 'categories-articles', 'agences', 'clients', 'production', 'conditionnements'], async () => {
+    await Promise.all([fetchEntrees(), rafraichirReferentielsEntreeStock()]);
+});
+
+onMounted(() => {
+    // En mode "Créer", afficher directement le formulaire et différer la liste
+    if (isCreateMode.value) {
+        filtre.value.afficher_tous = false;
+        ouvrirNouvelleEntree();
+        planifierChargementListe();
+    } else {
+        fetchEntrees();
+    }
+
+    // Les catégories ne servent qu'aux filtres, masqués en mode Création
+    if (!isCreateMode.value) {
+        axiosInstance
+            .get('/categories/all', { params: { include_inactive: 1 } })
+            .then((res) => {
+                const data = Array.isArray(res.data) ? res.data : [];
+                categoriesFiltrees.value = data.filter((categorie) => categorie && categorie.id);
+            })
+            .catch((err) => {
+                console.error('Erreur lors du chargement des catégories:', err);
+                categoriesFiltrees.value = [];
+            });
+    }
+
     // Charger les agences/entrepôts (TOUS les types: agence, entrepot, depot_principale)
     axiosInstance
         .get('/agences', {
@@ -1827,51 +3113,27 @@ onMounted(() => {
             entrepots.value = [];
             agences.value = [];
         });
-    // Charger les clients
-    axiosInstance
-        .get('/clients')
-        .then((res) => {
-            // Gérer à la fois les réponses paginées et les tableaux simples
-            if (res.data && Array.isArray(res.data)) {
-                clients.value = res.data;
-            } else if (res.data && res.data.data && Array.isArray(res.data.data)) {
-                clients.value = res.data.data;
-            } else {
-                clients.value = [];
-            }
-        })
-        .catch((err) => {
-            console.error('Erreur lors du chargement des clients:', err);
-            clients.value = [];
-        });
 
-    // Charger les données des matières premières et marchandises
-    fetchMatieresPremieres();
-    fetchMarchandises();
+    // En mode Créer, les référentiels sont déjà demandés par l'ouverture du formulaire.
+    if (!isCreateMode.value) {
+        planifierPrefetchReferentielsFormulaire();
+    }
 
-    // Fermer le dropdown quand on clique ailleurs
-    document.addEventListener('click', (e) => {
-        // Dropdown clients
-        if (showClientDropdown.value && !e.target.closest('.client-search-input') && !e.target.closest('.client-dropdown')) {
-            showClientDropdown.value = false;
-        }
-        // Dropdown articles
-        const dropdown = document.querySelector('.article-dropdown');
-        const input = document.querySelector('.article-search-input');
-        if (dropdown && input && !dropdown.contains(e.target) && !input.contains(e.target)) {
-            showArticleDropdown.value = false;
-        }
+    document.addEventListener('click', handleDocumentClick);
+});
 
-        // Dropdown agence origine
-        if (!e.target.closest('.agence-origine-container')) {
-            showAgenceOrigineDropdown.value = false;
-        }
+onUnmounted(() => {
+    document.removeEventListener('click', handleDocumentClick);
 
-        // Dropdown agence destination
-        if (!e.target.closest('.agence-destination-container')) {
-            showAgenceDestinationDropdown.value = false;
-        }
-    });
+    annulerPrefetchReferentielsFormulaire();
+    annulerChargementListe();
+
+    if (filtreFetchTimeout) {
+        clearTimeout(filtreFetchTimeout);
+        filtreFetchTimeout = null;
+    }
+
+    requeteEntreesId++;
 });
 
 // Fonction pour filtrer les clients dans les filtres
@@ -1950,6 +3212,9 @@ function onMotifChange() {
         Approvisionnement: 'AP', // Approvisionnement
         'Transfert Interne': 'BT', // Bon de Transfert
         'Retour Client': 'BR', // Bon de Retour
+        'Retour de Marchandise': 'BR', // Bon de Retour
+        "Correction d'Inventaire": 'BC', // Bon de Correction
+        'Erreur de Comptage': 'EC', // Erreur de Comptage
         Autre: 'BE', // Bon d'Entrée par défaut
     };
 
@@ -1964,9 +3229,7 @@ function onMotifChange() {
         })
         .then((res) => {
             form.value.numero = res.data.numero;
-            console.log('Nouveau numéro généré:', res.data.numero);
             if (res.data.details) {
-                console.log('Détails du numéro:', res.data.details);
             }
         })
         .catch((err) => {
@@ -1989,6 +3252,7 @@ function onMotifChange() {
 function resetMotifSpecificFields() {
     // Réinitialiser le type de destination
     form.value.typeDestination = '';
+    form.value.entrepot_id = '';
 
     // Réinitialiser les champs spécifiques
     // form.value.type_approvisionnement = ''; // Désactivé - affichage direct
@@ -2003,30 +3267,26 @@ function resetMotifSpecificFields() {
     form.value.quantite_retournee = '';
     form.value.prix_unitaire_retour = 0;
     form.value.motif_retour = '';
+    form.value.client = '';
+    form.value.numero_facture_client = '';
+    form.value.date_facture_client = '';
+    form.value.etat_produit = '';
+    form.value.remise_stock_possible = '';
+    form.value.type_correction = '';
+    form.value.stock_theorique = '';
+    form.value.stock_physique = '';
+    form.value.responsable_inventaire = '';
+    form.value.date_inventaire = '';
     form.value.detail_motif = '';
     form.value.type_entree = '';
     form.value.source_autre = '';
+    agenceOrigineSearch.value = '';
+    selectedAgenceOrigine.value = null;
+    agenceDestinationSearch.value = '';
+    selectedAgenceDestination.value = null;
     // Note: production_id n'est plus utilisé
 
     // Note: Les productions ne sont plus utilisées
-}
-
-// Fonction pour obtenir le label de l'agence selon le motif
-function getAgenceLabel() {
-    if (form.value.motif === 'Achat Fournisseur') {
-        return 'Dépôt Principal';
-    } else if (form.value.motif === 'Transfert Interne') {
-        return 'Agence';
-    } else if (form.value.motif === 'Retour Client') {
-        return 'Dépôt Principal';
-    }
-    return 'Agence';
-}
-
-// Fonction pour obtenir les agences filtrées selon le motif
-function getAgencesFiltrees() {
-    // Retourner tous les types d'agences pour tous les motifs
-    return entrepotsFiltres.value.filter((agence) => ['agence', 'depot_principale', 'entrepot'].includes(agence.type_agence));
 }
 
 // Fonction pour obtenir les agences par type
@@ -2170,14 +3430,9 @@ function filterArticles() {
             ? articlesDepot.value
             : articlesFiltres.value;
 
-    console.log('filterArticles appelée, searchTerm:', searchTerm);
-    console.log('articlesValides:', articlesValides.length);
-    console.log('Motif:', form.value.motif, 'Agence origine:', form.value.agence_origine);
-
     if (searchTerm.length === 0) {
         // Si pas de recherche, ne rien afficher
         filteredArticles.value = [];
-        console.log('Articles affichés (sans recherche):', filteredArticles.value.length);
         return;
     }
 
@@ -2223,17 +3478,17 @@ function selectArticle(article) {
         return;
     }
 
-    console.log('Article sélectionné:', article); // Debug
-    console.log('Prix achat:', article.prix_achat); // Debug
-    console.log('Prix vente HT:', article.prix_vente_ht); // Debug
-    console.log('Stock disponible dépôt:', article.stock_disponible_depot); // Debug
+    // Debug
+    // Debug
+    // Debug
+    // Debug
     selectedArticle.value = article;
     form.value.article_id = article.id;
     form.value.categorie = article.categorie?.libelle || '';
     form.value.unite = article.unite || '';
     // Afficher automatiquement le prix de vente de l'article
     form.value.prix_unitaire = article.prix_vente_ht || 0;
-    console.log('Prix unitaire défini:', form.value.prix_unitaire); // Debug
+    // Debug
     articleSearch.value = article.nom;
     showArticleDropdown.value = false;
 }
@@ -2256,10 +3511,14 @@ function addArticle() {
     form.value.articles.push({
         nom: '',
         article_id: '',
+        article_uuid: null,
         categorie: '',
         quantite: 1,
-        type_saisie: 'piece', // Par défaut en pièce
-        multiplicateur: 1, // Par défaut 1 pour pièce, sera mis à 24 si pack
+        type_saisie: 'piece',
+        multiplicateur: 1,
+        conditionnement_multiplicateur: 1,
+        conditionnement: '',
+        conditionnement_libelle: '',
         unite: '',
         prix_unitaire: 0,
         date_peremption: '',
@@ -2280,16 +3539,8 @@ function chercherArticles(query, ligne) {
         return;
     }
 
-    // Filtrer les articles déjà sélectionnés dans d'autres lignes
-    const articlesDejaSelectionnes = form.value.articles
-        .filter((art, idx) => idx !== form.value.articles.indexOf(ligne) && art.nom)
-        .map((art) => art.nom);
-
     const articlesArray = articles.value || [];
-    ligne.suggestions = articlesArray.filter(
-        (article) =>
-            article && article.nom && article.nom.toLowerCase().includes(query.toLowerCase()) && !articlesDejaSelectionnes.includes(article.nom),
-    );
+    ligne.suggestions = articlesArray.filter((article) => article && article.nom && article.nom.toLowerCase().includes(query.toLowerCase()));
 }
 
 function masquerSuggestions(ligne) {
@@ -2308,17 +3559,42 @@ function choisirArticle(index, article) {
     ligne.article_id = article.id;
     ligne.nom = article.nom;
     ligne.categorie = article.categorie?.libelle || '';
-    ligne.unite = article.unite || '';
+    const conditionnement = conditionnementArticle(article);
+    ligne.conditionnement = conditionnement.conditionnement;
+    ligne.conditionnement_libelle = conditionnement.libelle;
+    ligne.conditionnement_multiplicateur = conditionnement.multiplicateur;
+    changerTypeSaisie(ligne);
     ligne.prix_unitaire = article.prix_vente_ht || 0;
     ligne.stock_actuel = article.stock_actuel;
     ligne.suggestions = [];
     ligne.stock_origine = null;
     ligne.stock_destination = null;
 
-    console.log('✅ Article sélectionné:', article.nom, '- Prix:', ligne.prix_unitaire);
-
     // Charger les stocks par agence d'origine et de destination
     chargerStocksParAgencePourArticle(index);
+}
+
+function uniteSaisie(ligne) {
+    return ligne.type_saisie === 'pack' ? ligne.conditionnement || '' : 'Pièce';
+}
+
+function conditionnementSuggestion(article) {
+    const conditionnement = conditionnementArticle(article);
+
+    return conditionnement.multiplicateur > 1
+        ? `${conditionnement.conditionnement} × ${conditionnement.multiplicateur} ${conditionnement.libelle}`
+        : conditionnement.conditionnement;
+}
+
+function changerTypeSaisie(ligne) {
+    if (ligne.type_saisie === 'pack') {
+        ligne.multiplicateur = Number(ligne.conditionnement_multiplicateur) || 1;
+        ligne.unite = ligne.conditionnement || '';
+        return;
+    }
+
+    ligne.multiplicateur = 1;
+    ligne.unite = 'Pièce';
 }
 
 // Fonction pour effacer l'article sélectionné
@@ -2441,7 +3717,11 @@ function filterAgencesDestination() {
 // Fonction pour sélectionner une agence de destination
 function selectAgenceDestination(agence) {
     selectedAgenceDestination.value = agence;
-    form.value.agence_destination = agence.id;
+    if (form.value.motif === 'Approvisionnement' || form.value.motif === 'Transfert Interne') {
+        form.value.agence_destination = agence.id;
+    } else {
+        form.value.entrepot_id = agence.id;
+    }
     agenceDestinationSearch.value = agence.libelle;
     showAgenceDestinationDropdown.value = false;
 
@@ -2458,7 +3738,11 @@ function selectAgenceDestination(agence) {
 // Fonction pour effacer la sélection d'agence de destination
 function clearAgenceDestination() {
     selectedAgenceDestination.value = null;
-    form.value.agence_destination = '';
+    if (form.value.motif === 'Approvisionnement' || form.value.motif === 'Transfert Interne') {
+        form.value.agence_destination = '';
+    } else {
+        form.value.entrepot_id = '';
+    }
     agenceDestinationSearch.value = '';
     showAgenceDestinationDropdown.value = false;
 }
@@ -2622,60 +3906,120 @@ function validateQuantite() {
             // Bloquer la saisie en remettant la valeur maximale autorisée
             form.value.quantite = stockDisponible;
             // Afficher un message d'alerte
-            alert(
+            notifierErreur(
                 `⚠️ La quantité ne peut pas dépasser le stock disponible dans le dépôt d'origine (${stockDisponible} ${selectedArticle.value.unite})`,
             );
         }
     }
 }
 
+function construireParametresEntrees() {
+    const params = {
+        page: pageCourante.value,
+        per_page: parPage.value,
+        sort_by: sortField.value,
+        sort_direction: sortOrder.value,
+    };
+
+    if (isActionMode.value) {
+        params.action_mode = 1;
+    }
+
+    if (isCreateMode.value && !filtre.value.afficher_tous && !filtre.value.dateDebut && !filtre.value.dateFin) {
+        params.created_today = 1;
+    }
+
+    const correspondance = {
+        recherche: 'recherche',
+        statut: 'statut',
+        entrepot: 'entrepot_id',
+        motif: 'motif',
+        article: 'article_id',
+        categorie: 'categorie_id',
+        dateDebut: 'date_debut',
+        dateFin: 'date_fin',
+        qteMin: 'qte_min',
+        qteMax: 'qte_max',
+        prixMin: 'prix_min',
+        prixMax: 'prix_max',
+        totalMin: 'total_min',
+        totalMax: 'total_max',
+        client: 'client',
+    };
+
+    Object.entries(correspondance).forEach(([champ, parametre]) => {
+        const valeur = filtre.value[champ];
+
+        if (valeur !== '' && valeur !== null && valeur !== undefined && valeur !== false) {
+            params[parametre] = valeur;
+        }
+    });
+
+    return params;
+}
+
 function fetchEntrees() {
+    const requeteId = ++requeteEntreesId;
+
     axiosInstance
-        .get('/entrees-stock')
+        .get('/entrees-stock', { params: construireParametresEntrees() })
         .then((res) => {
-            // Le contrôleur retourne maintenant un tableau direct
-            if (res.data && Array.isArray(res.data)) {
-                entrees.value = res.data;
-            } else if (res.data && res.data.data && Array.isArray(res.data.data)) {
-                // Gérer les réponses paginées au cas où (rétrocompatibilité)
-                entrees.value = res.data.data;
-            } else {
-                entrees.value = [];
+            if (requeteId !== requeteEntreesId) {
+                return;
             }
+
+            const payload = res.data || {};
+            const donnees = Array.isArray(payload) ? payload : payload.data;
+
+            entrees.value = Array.isArray(donnees) ? donnees : [];
+            meta.value = payload.meta || {
+                current_page: 1,
+                last_page: 1,
+                per_page: parPage.value,
+                from: entrees.value.length > 0 ? 1 : 0,
+                to: entrees.value.length,
+                total: entrees.value.length,
+            };
+            serverStats.value = payload.stats || {
+                total: entrees.value.length,
+                total_lignes: entrees.value.reduce((total, entree) => total + (entree.lignes?.length || 0), 0),
+                quantite_totale: entrees.value.reduce(
+                    (total, entree) => total + (entree.lignes?.reduce((somme, ligne) => somme + (Number(ligne.quantite) || 0), 0) || 0),
+                    0,
+                ),
+                articles_uniques: new Set(entrees.value.flatMap((entree) => entree.lignes?.map((ligne) => ligne.article_id) || [])).size,
+                en_attente: entrees.value.filter((entree) => entree.statut === 'en_attente').length,
+                validees: entrees.value.filter((entree) => entree.statut === 'validee').length,
+                rejetees: entrees.value.filter((entree) => entree.statut === 'rejetee').length,
+            };
         })
         .catch((error) => {
+            if (requeteId !== requeteEntreesId) {
+                return;
+            }
+
             console.error('Erreur lors du chargement des entrées:', error);
             entrees.value = []; // S'assurer que entrees.value reste un tableau
+            meta.value = { current_page: 1, last_page: 1, per_page: parPage.value, from: 0, to: 0, total: 0 };
+            serverStats.value = {
+                total: 0,
+                total_lignes: 0,
+                quantite_totale: 0,
+                articles_uniques: 0,
+                en_attente: 0,
+                validees: 0,
+                rejetees: 0,
+            };
             if (window.$toast) {
                 window.$toast.error('Erreur lors du chargement des entrées en stock');
             }
         });
 }
 
-function fetchMatieresPremieres() {
-    axiosInstance
-        .get('/matieres-premieres')
-        .then((res) => (matieresPremieres.value = res.data))
-        .catch((err) => {
-            console.log('Erreur lors du chargement des matières premières:', err);
-            matieresPremieres.value = [];
-        });
-}
-
-function fetchMarchandises() {
-    axiosInstance
-        .get('/marchandises')
-        .then((res) => (marchandises.value = res.data))
-        .catch((err) => {
-            console.log('Erreur lors du chargement des marchandises:', err);
-            marchandises.value = [];
-        });
-}
-
 function saveEntree() {
     // Validation : au moins un article
     if (!form.value.articles || form.value.articles.length === 0) {
-        alert('❌ Erreur : Veuillez ajouter au moins un article');
+        notifierErreur('Veuillez ajouter au moins un article');
         return;
     }
 
@@ -2683,11 +4027,15 @@ function saveEntree() {
     for (let i = 0; i < form.value.articles.length; i++) {
         const article = form.value.articles[i];
         if (!article.article_id) {
-            alert(`❌ Erreur : Veuillez sélectionner l'article ${i + 1}`);
+            notifierErreur(`Veuillez sélectionner l'article ${i + 1}`);
             return;
         }
         if (!article.quantite || article.quantite <= 0) {
-            alert(`❌ Erreur : Veuillez saisir une quantité valide pour l'article ${i + 1}`);
+            notifierErreur(`Veuillez saisir une quantité valide pour l'article ${i + 1}`);
+            return;
+        }
+        if (article.type_saisie === 'pack' && !article.conditionnement) {
+            notifierErreur(`Aucun conditionnement n'est défini pour l'article ${i + 1}`);
             return;
         }
     }
@@ -2695,38 +4043,89 @@ function saveEntree() {
     // Validation des champs obligatoires selon le motif
     if (form.value.motif === 'Approvisionnement') {
         if (!form.value.type_approvisionnement) {
-            alert("❌ Erreur : Veuillez sélectionner le type d'approvisionnement");
+            notifierErreur("Veuillez sélectionner le type d'approvisionnement");
             return;
         }
         if (!form.value.agence_origine) {
-            alert("❌ Erreur : Veuillez sélectionner l'origine");
+            notifierErreur("Veuillez sélectionner l'origine");
             return;
         }
         if (!form.value.agence_destination) {
-            alert('❌ Erreur : Veuillez sélectionner la destination');
+            notifierErreur('Veuillez sélectionner la destination');
             return;
         }
         if (!form.value.responsable_approvisionnement) {
-            alert('❌ Erreur : Veuillez saisir le nom du responsable');
+            notifierErreur('Veuillez saisir le nom du responsable');
             return;
         }
     } else if (form.value.motif === 'Autre') {
         if (!form.value.detail_motif) {
-            alert('❌ Erreur : Veuillez remplir le détail du motif pour le type "Autre"');
+            notifierErreur('Veuillez remplir le détail du motif pour le type "Autre"');
+            return;
+        }
+    } else if (form.value.motif === 'Retour de Marchandise') {
+        if (!form.value.motif_retour) {
+            notifierErreur('Veuillez sélectionner le motif du retour de marchandise');
+            return;
+        }
+        if (!form.value.etat_produit) {
+            notifierErreur('Veuillez sélectionner l’état du produit');
+            return;
+        }
+        if (!form.value.remise_stock_possible) {
+            notifierErreur('Veuillez préciser si la remise en stock est possible');
+            return;
+        }
+    } else if (form.value.motif === "Correction d'Inventaire") {
+        if (!form.value.type_correction) {
+            notifierErreur('Veuillez sélectionner le type de correction');
+            return;
+        }
+        if (form.value.stock_physique === '' || form.value.stock_physique === null) {
+            notifierErreur('Veuillez saisir le stock physique');
+            return;
+        }
+        if (!form.value.responsable_inventaire) {
+            notifierErreur('Veuillez saisir le responsable de l’inventaire');
+            return;
+        }
+        if (!form.value.date_inventaire) {
+            notifierErreur('Veuillez saisir la date de l’inventaire');
+            return;
+        }
+    } else if (form.value.motif === 'Erreur de Comptage') {
+        if (form.value.stock_theorique === '' || form.value.stock_theorique === null) {
+            notifierErreur('Veuillez saisir le stock théorique');
+            return;
+        }
+        if (form.value.stock_physique === '' || form.value.stock_physique === null) {
+            notifierErreur('Veuillez saisir le stock physique');
+            return;
+        }
+        if (!form.value.responsable_inventaire) {
+            notifierErreur('Veuillez saisir le responsable du comptage');
+            return;
+        }
+        if (!form.value.date_inventaire) {
+            notifierErreur('Veuillez saisir la date du comptage');
+            return;
+        }
+        if (!form.value.detail_motif) {
+            notifierErreur('Veuillez préciser l’erreur de comptage');
             return;
         }
     }
 
     // Validation du type de destination (sauf pour Approvisionnement et Transfert Interne)
     if (form.value.motif !== 'Approvisionnement' && form.value.motif !== 'Transfert Interne' && !form.value.typeDestination) {
-        alert('❌ Erreur : Veuillez choisir le type de destination (Entrepôt unique ou Répartition par agences)');
+        notifierErreur('Veuillez choisir le type de destination (Entrepôt unique ou Répartition par agences)');
         return;
     }
 
     // Validation de la répartition par agences
     if (form.value.typeDestination === 'agences') {
         if (form.value.repartitionAgences.length === 0) {
-            alert('❌ Erreur : Veuillez ajouter au moins une agence pour la répartition');
+            notifierErreur('Veuillez ajouter au moins une agence pour la répartition');
             return;
         }
 
@@ -2734,19 +4133,19 @@ function saveEntree() {
         for (let i = 0; i < form.value.repartitionAgences.length; i++) {
             const repartition = form.value.repartitionAgences[i];
             if (!repartition.agence_id) {
-                alert(`❌ Erreur : Veuillez sélectionner une agence pour la répartition ${i + 1}`);
+                notifierErreur(`Veuillez sélectionner une agence pour la répartition ${i + 1}`);
                 return;
             }
             if (!repartition.quantite || repartition.quantite <= 0) {
-                alert(`❌ Erreur : Veuillez saisir une quantité valide pour la répartition ${i + 1}`);
+                notifierErreur(`Veuillez saisir une quantité valide pour la répartition ${i + 1}`);
                 return;
             }
         }
 
         // Vérifier que le total correspond à la quantité totale
         if (totalRepartition.value !== form.value.quantite) {
-            alert(
-                `❌ Erreur : Le total de la répartition (${totalRepartition.value}) doit être exactement égal à la quantité totale (${form.value.quantite})`,
+            notifierErreur(
+                `Le total de la répartition (${totalRepartition.value}) doit être exactement égal à la quantité totale (${form.value.quantite})`,
             );
             return;
         }
@@ -2756,21 +4155,15 @@ function saveEntree() {
             const repartition = form.value.repartitionAgences[i];
             const maxQuantite = getMaxQuantitePourRepartition(i);
             if (repartition.quantite > maxQuantite) {
-                alert(`❌ Erreur : La quantité pour la répartition ${i + 1} (${repartition.quantite}) dépasse la limite autorisée (${maxQuantite})`);
+                notifierErreur(`La quantité pour la répartition ${i + 1} (${repartition.quantite}) dépasse la limite autorisée (${maxQuantite})`);
                 return;
             }
         }
     } else if (form.value.typeDestination === 'entrepot') {
         if (!form.value.entrepot_id) {
-            alert('❌ Erreur : Veuillez sélectionner un entrepôt');
+            notifierErreur('Veuillez sélectionner un entrepôt');
             return;
         }
-    }
-
-    // Afficher un résumé des informations avant l'enregistrement
-    const resume = genererResumeEntree();
-    if (!confirm(`📋 Résumé de l'entrée en stock :\n\n${resume}\n\nConfirmer l'enregistrement ?`)) {
-        return;
     }
 
     // Validation de la quantité selon le motif - Pour Approvisionnement, vérifier le stock du dépôt d'origine
@@ -2779,14 +4172,22 @@ function saveEntree() {
         const stockDisponible = stockParAgence.value || 0;
 
         if (form.value.quantite > stockDisponible) {
-            alert(
-                `❌ Erreur : La quantité saisie (${form.value.quantite}) ne peut pas être supérieure au stock disponible dans le dépôt d'origine (${stockDisponible} ${selectedArticle.value.unite})`,
+            notifierErreur(
+                `La quantité saisie (${form.value.quantite}) ne peut pas être supérieure au stock disponible dans le dépôt d'origine (${stockDisponible} ${selectedArticle.value.unite})`,
             );
             return;
         }
     }
     // Pour les autres motifs (Achat Fournisseur, Retour Client, Correction d'Inventaire) :
     // pas de limitation de quantité
+
+    // Le récapitulatif est présenté dans une fenêtre de confirmation dédiée.
+    showRecapModal.value = true;
+}
+
+function enregistrerEntree() {
+    enregistrementEnCours.value = true;
+    const estModification = Boolean(editedEntree.value);
 
     // Restructurer les données pour correspondre à la structure attendue par le backend
     const dataToSend = {
@@ -2804,6 +4205,7 @@ function saveEntree() {
                     ? form.value.entrepot_id
                     : form.value.repartitionAgences[0]?.agence_id || form.value.entrepot_id || entrepotsFiltres.value[0]?.id,
         agence_id: form.value.agence_id,
+        agence_uuid: form.value.agence_uuid ?? null,
         commentaire: form.value.commentaire,
         // Type de destination
         type_destination: form.value.typeDestination,
@@ -2829,6 +4231,28 @@ function saveEntree() {
             prix_unitaire_retour: form.value.prix_unitaire_retour,
             motif_retour: form.value.motif_retour,
         }),
+        ...(form.value.motif === 'Retour de Marchandise' && {
+            client: form.value.client,
+            numero_facture_client: form.value.numero_facture_client,
+            date_facture_client: form.value.date_facture_client,
+            motif_retour: form.value.motif_retour,
+            etat_produit: form.value.etat_produit,
+            remise_stock_possible: form.value.remise_stock_possible,
+        }),
+        ...(form.value.motif === "Correction d'Inventaire" && {
+            type_correction: form.value.type_correction,
+            stock_theorique: form.value.stock_theorique,
+            stock_physique: form.value.stock_physique,
+            responsable_inventaire: form.value.responsable_inventaire,
+            date_inventaire: form.value.date_inventaire,
+        }),
+        ...(form.value.motif === 'Erreur de Comptage' && {
+            stock_theorique: form.value.stock_theorique,
+            stock_physique: form.value.stock_physique,
+            responsable_inventaire: form.value.responsable_inventaire,
+            date_inventaire: form.value.date_inventaire,
+            detail_motif: form.value.detail_motif,
+        }),
         ...(form.value.motif === 'Autre' && {
             detail_motif: form.value.detail_motif,
             type_entree: form.value.type_entree,
@@ -2840,7 +4264,7 @@ function saveEntree() {
         }),
         lignes: form.value.articles.flatMap((article) => {
             // Calculer la quantité en pièces
-            const multiplicateur = article.multiplicateur || (article.type_saisie === 'pack' ? 24 : 1);
+            const multiplicateur = article.type_saisie === 'pack' ? article.multiplicateur : 1;
             const quantiteEnPieces = article.type_saisie === 'pack' ? parseFloat(article.quantite) * multiplicateur : parseFloat(article.quantite);
 
             // Si c'est un entrepôt unique ou motifs spéciaux
@@ -2848,9 +4272,13 @@ function saveEntree() {
                 return [
                     {
                         article_id: article.article_id,
+                        article_uuid: article.article_uuid ?? null,
                         categorie_id: null,
                         quantite: quantiteEnPieces,
-                        unite: article.unite,
+                        unite: uniteSaisie(article),
+                        type_saisie: article.type_saisie,
+                        multiplicateur: article.type_saisie === 'pack' ? multiplicateur : 1,
+                        conditionnement: article.conditionnement || null,
                         prix_achat: article.prix_unitaire,
                         date_peremption: article.date_peremption || null,
                         production_id: null,
@@ -2865,12 +4293,16 @@ function saveEntree() {
             }
             // Si c'est une répartition par agences
             else if (form.value.typeDestination === 'agences') {
-                const multiplicateur = article.multiplicateur || (article.type_saisie === 'pack' ? 24 : 1);
+                const multiplicateur = article.type_saisie === 'pack' ? article.multiplicateur : 1;
                 return form.value.repartitionAgences.map((repartition) => ({
                     article_id: article.article_id,
+                    article_uuid: article.article_uuid ?? null,
                     categorie_id: null,
                     quantite: parseFloat(repartition.quantite) * (article.type_saisie === 'pack' ? multiplicateur : 1),
-                    unite: article.unite,
+                    unite: uniteSaisie(article),
+                    type_saisie: article.type_saisie,
+                    multiplicateur: article.type_saisie === 'pack' ? multiplicateur : 1,
+                    conditionnement: article.conditionnement || null,
                     prix_achat: article.prix_unitaire,
                     date_peremption: article.date_peremption || null,
                     entrepot_id: repartition.agence_id,
@@ -2882,10 +4314,6 @@ function saveEntree() {
     };
 
     // Debug pour voir les données envoyées
-    console.log('Données envoyées:', dataToSend);
-    console.log('Articles à enregistrer:', form.value.articles.length);
-    console.log('Lignes envoyées:', dataToSend.lignes);
-    console.log('JSON des lignes:', JSON.stringify(dataToSend.lignes));
 
     const request = editedEntree.value
         ? axiosInstance.put(`/entrees-stock/${editedEntree.value.id}`, dataToSend)
@@ -2895,25 +4323,32 @@ function saveEntree() {
         .then(() => {
             fetchEntrees();
             closeForm();
+            window.$toast?.success(estModification ? 'Entrée en stock modifiée avec succès.' : 'Entrée en stock enregistrée avec succès.');
         })
         .catch((e) => {
             console.error('Erreur lors de la sauvegarde:', e.response?.data || e.message);
             // Afficher les erreurs de validation si disponibles
             if (e.response?.data?.errors) {
-                alert('Erreurs de validation: ' + JSON.stringify(e.response.data.errors));
+                notifierErreur('Erreurs de validation: ' + JSON.stringify(e.response.data.errors));
+            } else {
+                window.$toast?.error("Impossible d'enregistrer l'entrée en stock.");
             }
+        })
+        .finally(() => {
+            enregistrementEnCours.value = false;
         });
 }
 
-function editEntree(entree) {
+async function editEntree(entree) {
+    await ensureReferentielsFormulaireLoaded();
     editedEntree.value = entree;
+    showAdd.value = true;
     // Si l'entrée a des lignes, prendre la première ligne pour remplir le formulaire
     if (entree.lignes && entree.lignes.length > 0) {
         const ligne = entree.lignes[0];
         const article = articles.value.find((a) => a.id === ligne.article_id);
 
         // Debug pour voir les lignes
-        console.log("Lignes de l'entrée:", entree.lignes);
 
         // Déterminer le type de destination basé sur les lignes
         const entrepotIds = entree.lignes.map((l) => l.entrepot_id).filter((id) => id !== null && id !== undefined);
@@ -2921,19 +4356,14 @@ function editEntree(entree) {
         const hasMultipleEntrepots = uniqueEntrepotIds.length > 1;
         const typeDestination = hasMultipleEntrepots ? 'agences' : 'entrepot';
 
-        console.log('Entrepot IDs:', entrepotIds);
-        console.log('Unique Entrepot IDs:', uniqueEntrepotIds);
-        console.log('Has multiple entrepots:', hasMultipleEntrepots);
-        console.log('Type destination:', typeDestination);
-
         // Préparer la répartition des agences si nécessaire
         let repartitionAgences = [];
         if (typeDestination === 'agences') {
             repartitionAgences = entree.lignes.map((l) => ({
                 agence_id: l.entrepot_id,
-                quantite: l.quantite,
+                agence_uuid: null,
+                quantite: l.quantite_saisie ?? l.quantite,
             }));
-            console.log('Répartition agences:', repartitionAgences);
         }
 
         // Fonction helper pour convertir les dates au format yyyy-MM-dd
@@ -2955,10 +4385,12 @@ function editEntree(entree) {
             document_source: entree.document_source,
             entrepot_id: entree.entrepot_id,
             agence_id: entree.agence_id,
+            agence_uuid: entree.agence_uuid ?? null,
             commentaire: entree.commentaire,
             typeDestination: typeDestination,
             repartitionAgences: repartitionAgences,
             article_id: ligne.article_id,
+            article_uuid: ligne.article_uuid ?? null,
             categorie: article?.categorie?.libelle || '',
             quantite: typeDestination === 'agences' ? entree.lignes.reduce((sum, l) => sum + l.quantite, 0) : ligne.quantite,
             unite: ligne.unite,
@@ -2978,6 +4410,16 @@ function editEntree(entree) {
             quantite_retournee: entree.quantite_retournee || 0,
             prix_unitaire_retour: entree.prix_unitaire_retour || 0,
             motif_retour: entree.motif_retour || '',
+            client: entree.client || '',
+            numero_facture_client: entree.numero_facture_client || '',
+            date_facture_client: formatDateForInput(entree.date_facture_client),
+            etat_produit: entree.etat_produit || '',
+            remise_stock_possible: entree.remise_stock_possible || '',
+            type_correction: entree.type_correction || '',
+            stock_theorique: entree.stock_theorique ?? '',
+            stock_physique: entree.stock_physique ?? '',
+            responsable_inventaire: entree.responsable_inventaire || '',
+            date_inventaire: formatDateForInput(entree.date_inventaire),
             detail_motif: entree.detail_motif || '',
             type_entree: entree.type_entree || '',
             source_autre: entree.source_autre || '',
@@ -2987,13 +4429,18 @@ function editEntree(entree) {
         // Initialiser form.value.articles avec les lignes de l'entrée
         form.value.articles = entree.lignes.map((ligneItem) => {
             const articleItem = articles.value.find((a) => a.id === ligneItem.article_id);
+            const conditionnement = conditionnementArticle(articleItem);
             return {
                 nom: articleItem?.nom || '',
                 article_id: ligneItem.article_id,
+                article_uuid: ligneItem.article_uuid ?? null,
                 categorie: articleItem?.categorie?.libelle || '',
-                quantite: ligneItem.quantite,
-                type_saisie: 'piece', // Par défaut en pièce
-                multiplicateur: 1, // Par défaut 1 pour pièce
+                quantite: ligneItem.quantite_saisie ?? ligneItem.quantite,
+                type_saisie: ligneItem.type_saisie_effectif || ligneItem.type_saisie || 'piece',
+                multiplicateur: ligneItem.multiplicateur_effectif || ligneItem.multiplicateur || 1,
+                conditionnement: conditionnement.conditionnement || ligneItem.conditionnement,
+                conditionnement_libelle: conditionnement.libelle || ligneItem.conditionnement,
+                conditionnement_multiplicateur: conditionnement.multiplicateur,
                 unite: ligneItem.unite || '',
                 prix_unitaire: ligneItem.prix_achat || articleItem?.prix_vente_ht || 0,
                 date_peremption: formatDateForInput(ligneItem.date_peremption),
@@ -3003,6 +4450,34 @@ function editEntree(entree) {
                 suggestions: [],
             };
         });
+
+        const trouverAgence = (agenceId) => {
+            if (!agenceId) return null;
+
+            const agenceConnue = entrepotsFiltres.value.find((agence) => Number(agence.id) === Number(agenceId));
+            if (agenceConnue) return agenceConnue;
+
+            if (entree.entrepot && Number(entree.entrepot.id) === Number(agenceId)) {
+                return entree.entrepot;
+            }
+
+            const ligneCorrespondante = entree.lignes.find((ligneItem) => Number(ligneItem.entrepot_id) === Number(agenceId));
+            return ligneCorrespondante?.entrepot || null;
+        };
+
+        const agenceOrigine = trouverAgence(form.value.agence_origine);
+        selectedAgenceOrigine.value = agenceOrigine || null;
+        agenceOrigineSearch.value = agenceOrigine?.libelle || '';
+
+        const utiliseDestinationSpecifique = form.value.motif === 'Approvisionnement' || form.value.motif === 'Transfert Interne';
+        const destinationId = utiliseDestinationSpecifique
+            ? form.value.agence_destination || form.value.entrepot_id
+            : form.value.typeDestination === 'entrepot'
+              ? form.value.entrepot_id
+              : null;
+        const agenceDestination = trouverAgence(destinationId);
+        selectedAgenceDestination.value = agenceDestination || null;
+        agenceDestinationSearch.value = agenceDestination?.libelle || '';
 
         // Mettre à jour la sélection d'article
         if (article) {
@@ -3021,10 +4496,69 @@ function editEntree(entree) {
     }
 }
 
-function confirmDelete(id) {
-    if (confirm('Supprimer cette entrée ?')) {
-        axiosInstance.delete(`/entrees-stock/${id}`).then(fetchEntrees);
+function notifierErreur(message) {
+    if (window.$toast?.error) {
+        window.$toast.error(message);
+        return;
     }
+
+    console.warn(message);
+}
+
+function demanderConfirmation({ titre, message, libelleConfirmer, action, ton = 'emerald' }) {
+    confirmationAction.value = {
+        titre,
+        message,
+        libelleConfirmer: libelleConfirmer || 'Confirmer',
+        action,
+        ton,
+    };
+}
+
+function annulerConfirmation() {
+    if (!confirmationEnCours.value) {
+        confirmationAction.value = null;
+    }
+}
+
+async function executerConfirmation() {
+    if (!confirmationAction.value) {
+        return;
+    }
+
+    confirmationEnCours.value = true;
+
+    try {
+        const succes = await confirmationAction.value.action();
+
+        if (succes !== false) {
+            confirmationAction.value = null;
+        }
+    } catch (error) {
+        console.error('Erreur lors de la confirmation :', error);
+    } finally {
+        confirmationEnCours.value = false;
+    }
+}
+
+function confirmDelete(id) {
+    demanderConfirmation({
+        titre: 'Supprimer cette entrée ?',
+        message: 'Cette action est irréversible. L’entrée et ses lignes seront définitivement supprimées.',
+        libelleConfirmer: 'Supprimer',
+        ton: 'rose',
+        action: async () => {
+            try {
+                await axiosInstance.delete(`/entrees-stock/${id}`);
+                window.$toast?.success('Entrée supprimée avec succès');
+                fetchEntrees();
+                return true;
+            } catch (error) {
+                notifierErreur('Erreur lors de la suppression : ' + (error.response?.data?.error || error.message));
+                return false;
+            }
+        },
+    });
 }
 
 // Fonction pour obtenir le label du statut
@@ -3061,6 +4595,7 @@ function getArticlesGroupes(lignes) {
             // Nouvel article
             articlesMap.set(articleId, {
                 article_id: articleId,
+                article_uuid: null,
                 nom: articleNom,
                 quantite_totale: ligne.quantite,
             });
@@ -3091,17 +4626,23 @@ function formatDate(dateString) {
 
 // Fonction pour valider une entrée
 function validerEntree(entree) {
-    if (confirm(`Valider l'entrée ${entree?.numero || entree.id} ? Cette action mettra à jour le stock des articles.`)) {
-        axiosInstance
-            .post(`/entrees-stock/${entree.id}/valider`)
-            .then((response) => {
-                alert('Entrée validée avec succès !');
+    demanderConfirmation({
+        titre: `Valider l’entrée ${entree?.numero || ''} ?`,
+        message: 'Cette action mettra à jour le stock des articles concernés. Elle est définitive.',
+        libelleConfirmer: 'Valider l’entrée',
+        ton: 'emerald',
+        action: async () => {
+            try {
+                await axiosInstance.post(`/entrees-stock/${entree.id}/valider`);
+                window.$toast?.success('Entrée validée avec succès');
                 fetchEntrees();
-            })
-            .catch((error) => {
-                alert('Erreur lors de la validation : ' + (error.response?.data?.error || error.message));
-            });
-    }
+                return true;
+            } catch (error) {
+                notifierErreur('Erreur lors de la validation : ' + (error.response?.data?.error || error.message));
+                return false;
+            }
+        },
+    });
 }
 
 // Fonction pour ouvrir le modal de rejet
@@ -3112,26 +4653,28 @@ function rejeterEntree(entree) {
 }
 
 // Fonction pour confirmer le rejet
-function confirmerRejet() {
+async function confirmerRejet() {
     if (!motifRejet.value.trim()) {
-        alert('Veuillez indiquer un motif de rejet');
+        notifierErreur('Veuillez indiquer un motif de rejet');
         return;
     }
 
-    axiosInstance
-        .post(`/entrees-stock/${entreeARejeter.value.id}/rejeter`, {
+    rejetEnCours.value = true;
+
+    try {
+        await axiosInstance.post(`/entrees-stock/${entreeARejeter.value.id}/rejeter`, {
             motif_rejet: motifRejet.value,
-        })
-        .then((response) => {
-            alert('Entrée rejetée avec succès !');
-            showRejetModal.value = false;
-            entreeARejeter.value = null;
-            motifRejet.value = '';
-            fetchEntrees();
-        })
-        .catch((error) => {
-            alert('Erreur lors du rejet : ' + (error.response?.data?.error || error.message));
         });
+        window.$toast?.success('Entrée rejetée avec succès');
+        showRejetModal.value = false;
+        entreeARejeter.value = null;
+        motifRejet.value = '';
+        fetchEntrees();
+    } catch (error) {
+        notifierErreur('Erreur lors du rejet : ' + (error.response?.data?.error || error.message));
+    } finally {
+        rejetEnCours.value = false;
+    }
 }
 
 // Fonction pour afficher le motif de rejet
@@ -3170,6 +4713,8 @@ const imprimerDetailsFromModal = (entree) => {
 function closeForm() {
     editedEntree.value = null;
     showAdd.value = false;
+    showRecapModal.value = false;
+    enregistrementEnCours.value = false;
     form.value = {
         numero: '',
         date: '',
@@ -3178,8 +4723,10 @@ function closeForm() {
         document_source: '',
         entrepot_id: '',
         agence_id: '',
+        agence_uuid: null,
         commentaire: '',
         article_id: '',
+        article_uuid: null,
         categorie: '',
         quantite: '',
         unite: '',
@@ -3202,6 +4749,18 @@ function closeForm() {
         quantite_retournee: '',
         prix_unitaire_retour: 0,
         motif_retour: '',
+        // Champs spécifiques pour Retour de Marchandise
+        client: '',
+        numero_facture_client: '',
+        date_facture_client: '',
+        etat_produit: '',
+        remise_stock_possible: '',
+        // Champs spécifiques pour Correction d'Inventaire / Erreur de Comptage
+        type_correction: '',
+        stock_theorique: '',
+        stock_physique: '',
+        responsable_inventaire: '',
+        date_inventaire: '',
         // Champs spécifiques pour Autre
         detail_motif: '',
         type_entree: '',
@@ -3230,134 +4789,103 @@ function closeForm() {
     totalRepartition.value = 0;
 }
 
+function construireFormulaireEntreeVide(numero) {
+    return {
+        numero,
+        date: new Date().toISOString().split('T')[0],
+        motif: '',
+        type_document: 'BE',
+        document_source: '',
+        entrepot_id: '',
+        agence_id: '',
+        agence_uuid: null,
+        commentaire: '',
+        typeDestination: '',
+        type_approvisionnement: 'depot_principal',
+        agence_origine: '',
+        agence_destination: '',
+        responsable_approvisionnement: '',
+        responsable_transfert: '',
+        date_transfert: '',
+        numero_facture: '',
+        date_facture: '',
+        quantite_retournee: '',
+        prix_unitaire_retour: 0,
+        motif_retour: '',
+        client: '',
+        numero_facture_client: '',
+        date_facture_client: '',
+        etat_produit: '',
+        remise_stock_possible: '',
+        type_correction: '',
+        stock_theorique: '',
+        stock_physique: '',
+        responsable_inventaire: '',
+        date_inventaire: '',
+        detail_motif: '',
+        type_entree: '',
+        source_autre: '',
+        repartitionAgences: [],
+        articles: [],
+    };
+}
+
+function reinitialiserEtatFormulaireEntree() {
+    articlesDepot.value = [];
+    selectedArticle.value = null;
+    articleSearch.value = '';
+    agenceOrigineSearch.value = '';
+    selectedAgenceOrigine.value = null;
+    filteredAgencesOrigine.value = [];
+    showAgenceOrigineDropdown.value = false;
+    agenceDestinationSearch.value = '';
+    selectedAgenceDestination.value = null;
+    filteredAgencesDestination.value = [];
+    showAgenceDestinationDropdown.value = false;
+    typeSaisie.value = 'piece';
+    totalRepartition.value = 0;
+}
+
 // Fonction pour initialiser le formulaire avec les valeurs par défaut
 function initForm() {
-    // Générer le numéro via l'API avec le nouveau format
+    // Afficher immédiatement le formulaire avec un numéro local
+    form.value = construireFormulaireEntreeVide(genererNumeroEntree('BE'));
+    addArticle();
+    reinitialiserEtatFormulaireEntree();
+
+    // Remplacer ensuite le numéro par celui généré côté serveur
     axios
         .get('/entrees-stock/generer-numero', {
             params: {
-                type_document: 'BE', // BE par défaut pour Achat Fournisseur
+                type_document: 'BE',
             },
         })
         .then((res) => {
-            form.value = {
-                numero: res.data.numero,
-                date: new Date().toISOString().split('T')[0], // Date d'aujourd'hui
-                motif: '',
-                type_document: 'BE', // BE par défaut pour Achat Fournisseur
-                document_source: '',
-                entrepot_id: '',
-                agence_id: '',
-                commentaire: '',
-                // Type de destination
-                typeDestination: '',
-                // Champs spécifiques pour Approvisionnement
-                type_approvisionnement: 'depot_principal', // Par défaut : approvisionner un dépôt principal
-                agence_origine: '',
-                agence_destination: '',
-                responsable_approvisionnement: '',
-                // Champs spécifiques pour Retour Client
-                numero_facture: '',
-                date_facture: '',
-                motif_retour: '',
-                // Champs spécifiques pour Autre
-                detail_motif: '',
-                type_entree: '',
-                source_autre: '',
-                // Répartition par agences
-                repartitionAgences: [],
-                // Support multi-articles
-                articles: [],
-            };
-
-            // Ajouter un premier article par défaut
-            addArticle();
-
-            // Afficher les détails du numéro généré dans la console pour debug
-            if (res.data.details) {
-                console.log('Numéro généré:', res.data.numero);
-                console.log('Détails:', res.data.details);
+            if (!editedEntree.value && showAdd.value && res.data?.numero) {
+                form.value.numero = res.data.numero;
             }
-
-            // Réinitialiser les variables liées aux articles
-            articlesDepot.value = [];
-            selectedArticle.value = null;
-            articleSearch.value = '';
-            // Réinitialiser les variables liées aux agences
-            agenceOrigineSearch.value = '';
-            selectedAgenceOrigine.value = null;
-            filteredAgencesOrigine.value = [];
-            showAgenceOrigineDropdown.value = false;
-            agenceDestinationSearch.value = '';
-            selectedAgenceDestination.value = null;
-            filteredAgencesDestination.value = [];
-            showAgenceDestinationDropdown.value = false;
-            // Réinitialiser le type de saisie à "pièce" par défaut
-            typeSaisie.value = 'piece';
         })
         .catch((err) => {
             console.error('Erreur lors de la génération du numéro:', err);
 
-            // Vérifier si c'est une erreur d'authentification
             if (err.response && err.response.status === 401) {
-                console.warn("Erreur d'authentification détectée. Génération locale du numéro.");
-                // Optionnel : rediriger vers la page de connexion après un délai
+                console.warn("Erreur d'authentification détectée. Le numéro local est conservé.");
                 setTimeout(() => {
                     if (confirm('Votre session a expiré. Voulez-vous vous reconnecter ?')) {
                         redirectTo('/login');
                     }
                 }, 3000);
             }
-
-            // Fallback avec génération locale
-            form.value = {
-                numero: genererNumeroEntree('BE'), // Bon d'Entrée par défaut
-                date: new Date().toISOString().split('T')[0], // Date d'aujourd'hui
-                motif: '',
-                type_document: 'BE',
-                document_source: '',
-                entrepot_id: '',
-                agence_id: '',
-                commentaire: '',
-                article_id: '',
-                categorie: '',
-                quantite: '',
-                unite: '',
-                prix_unitaire: 0,
-                date_peremption: '',
-                // Type de destination
-                typeDestination: '',
-                // Champs spécifiques pour Approvisionnement
-                type_approvisionnement: 'depot_principal', // Par défaut : approvisionner un dépôt principal
-                agence_origine: '',
-                agence_destination: '',
-                responsable_approvisionnement: '',
-                // Champs obsolètes supprimés - remplacés par agence_origine et agence_destination
-                // Champs spécifiques pour Retour Client
-                numero_facture: '',
-                date_facture: '',
-                quantite_retournee: '',
-                prix_unitaire_retour: 0,
-                motif_retour: '',
-                // Champs spécifiques pour Autre
-                detail_motif: '',
-                type_entree: '',
-                source_autre: '',
-                // Répartition par agences
-                repartitionAgences: [],
-                // Note: production_id n'est plus utilisé
-            };
-
-            // Réinitialiser les variables liées aux articles
-            articlesDepot.value = [];
-            selectedArticle.value = null;
-            articleSearch.value = '';
         });
 }
 
 // Fonction pour gérer le changement de type de destination
 function onTypeDestinationChange() {
     if (form.value.typeDestination === 'agences') {
+        form.value.entrepot_id = '';
+        selectedAgenceDestination.value = null;
+        agenceDestinationSearch.value = '';
+
         // Initialiser avec une première répartition
         if (form.value.repartitionAgences.length === 0) {
             ajouterRepartition();
@@ -3382,6 +4910,7 @@ function onTypeDestinationChange() {
 function ajouterRepartition() {
     form.value.repartitionAgences.push({
         agence_id: '',
+        agence_uuid: null,
         quantite: '',
     });
 }
@@ -3559,15 +5088,8 @@ function getStockMP(article) {
     });
 
     if (mp) {
-        console.log('MP trouvée pour article:', article.nom, 'MP:', mp.nom, 'Stock:', mp.stock_actuel);
         return mp.stock_actuel || mp.quantite || 0;
     } else {
-        console.log(
-            'Aucune MP trouvée pour article:',
-            article.nom,
-            'MP disponibles:',
-            matieresPremieres.value.map((m) => m.nom),
-        );
         return 0;
     }
 }
@@ -3598,15 +5120,8 @@ function getStockMarchandise(article) {
     });
 
     if (marchandise) {
-        console.log('Marchandise trouvée pour article:', article.nom, 'Marchandise:', marchandise.libelle, 'Stock:', marchandise.stock_actuel);
         return marchandise.stock_actuel || marchandise.quantite || 0;
     } else {
-        console.log(
-            'Aucune marchandise trouvée pour article:',
-            article.nom,
-            'Marchandises disponibles:',
-            marchandises.value.map((m) => m.libelle),
-        );
         return 0;
     }
 }
@@ -3617,8 +5132,6 @@ function chargerArticlesDepot(agenceId) {
         articlesDepot.value = [];
         return;
     }
-
-    console.log(`🔍 Chargement des articles du dépôt ${agenceId}...`);
 
     // Appel API pour récupérer les articles avec stock dans l'agence
     axios
@@ -3638,8 +5151,6 @@ function chargerArticlesDepot(agenceId) {
                         prix_vente_ht: item.prix_vente_ht || item.prix_detailant || item.prix_grossiste || 0,
                     };
                 });
-            console.log(`✅ ${articlesDepot.value.length} articles avec stock trouvés dans le dépôt`);
-            console.log('Articles du dépôt:', articlesDepot.value);
         })
         .catch((error) => {
             console.error('❌ Erreur lors du chargement des articles du dépôt:', error);
@@ -3659,7 +5170,6 @@ function chargerStockParAgence(articleId, agenceId) {
         .get(`/stocks-par-agence/${articleId}/${agenceId}`)
         .then((response) => {
             stockParAgence.value = response.data.stock_actuel || 0;
-            console.log(`Stock de l'article ${articleId} dans l'agence ${agenceId}:`, stockParAgence.value);
         })
         .catch((error) => {
             console.error('Erreur lors du chargement du stock par agence:', error);
@@ -3689,7 +5199,6 @@ function chargerStocksParAgencePourArticle(index) {
                 .then((response) => {
                     // Convertir en nombre pour éviter les erreurs avec toFixed()
                     ligne.stock_origine = Number(response.data.stock_actuel) || 0;
-                    console.log(`Stock origine pour article ${ligne.nom}:`, ligne.stock_origine);
                 })
                 .catch((error) => {
                     // Gérer silencieusement les erreurs (stock inexistant = 0)
@@ -3716,7 +5225,6 @@ function chargerStocksParAgencePourArticle(index) {
             .then((response) => {
                 // Convertir en nombre pour éviter les erreurs avec toFixed()
                 ligne.stock_destination = Number(response.data.stock_actuel) || 0;
-                console.log(`Stock destination pour article ${ligne.nom}:`, ligne.stock_destination);
             })
             .catch((error) => {
                 // Gérer silencieusement les erreurs (stock inexistant = 0)
@@ -3735,102 +5243,10 @@ function getAgenceNameById(agenceId) {
     return agence ? agence.libelle : 'N/A';
 }
 
-// Fonction pour générer un résumé de l'entrée en stock
-function genererResumeEntree() {
-    let resume = `N° Bon: ${form.value.numero}\n`;
-    resume += `Type de document: ${form.value.type_document}\n`;
-    resume += `Date: ${form.value.date}\n`;
-    resume += `Motif: ${form.value.motif}\n\n`;
-
-    // Afficher les articles
-    if (!form.value.articles || !Array.isArray(form.value.articles)) {
-        return resume;
-    }
-
-    resume += `📦 Articles (${form.value.articles.length}):\n`;
-    let totalGeneral = 0;
-
-    form.value.articles.forEach((article, index) => {
-        const multiplicateur = article.multiplicateur || (article.type_saisie === 'pack' ? 24 : 1);
-        const quantiteEnPieces = article.type_saisie === 'pack' ? parseFloat(article.quantite) * multiplicateur : parseFloat(article.quantite);
-        const totalArticle = quantiteEnPieces * article.prix_unitaire;
-        totalGeneral += totalArticle;
-
-        resume += `\n${index + 1}. ${article.nom}\n`;
-        if (article.type_saisie === 'pack') {
-            resume += `   Quantité: ${article.quantite} pack(s) de ${multiplicateur} (${quantiteEnPieces} pièces)\n`;
-        } else {
-            resume += `   Quantité: ${quantiteEnPieces} pièce(s)\n`;
-        }
-        resume += `   Prix unitaire: ${article.prix_unitaire} FCFA\n`;
-        resume += `   Total: ${totalArticle.toFixed(2)} FCFA\n`;
-    });
-
-    resume += `\n💰 Total général: ${totalGeneral.toFixed(2)} FCFA\n`;
-
-    // Ajouter les informations spécifiques selon le motif
-    if (form.value.motif === 'Approvisionnement') {
-        resume += `\n📈 Informations Approvisionnement:\n`;
-        resume += `• Type: ${form.value.type_approvisionnement === 'agence' ? 'Approvisionner une Agence' : 'Approvisionner un Dépôt Principal'}\n`;
-
-        const origine = entrepotsFiltres.value.find((e) => e.id === form.value.agence_origine);
-        const destination = entrepotsFiltres.value.find((e) => e.id === form.value.agence_destination);
-        resume += `• Origine: ${origine?.libelle || 'N/A'}\n`;
-        resume += `• Destination: ${destination?.libelle || 'N/A'}\n`;
-        resume += `• Responsable: ${form.value.responsable_approvisionnement || 'N/A'}\n`;
-
-        if (selectedArticle.value) {
-            resume += `• Type d'article: ${getArticleType(selectedArticle.value)}\n`;
-            if (isMatierePremiere(selectedArticle.value)) {
-                resume += `• Stock MP actuel: ${getStockMP(selectedArticle.value)} ${form.value.unite}\n`;
-            } else if (isMarchandise(selectedArticle.value)) {
-                resume += `• Stock Marchandise actuel: ${getStockMarchandise(selectedArticle.value)} ${form.value.unite}\n`;
-            } else {
-                resume += `• Stock Articles actuel: ${selectedArticle.value?.stock_actuel || 0} ${form.value.unite}\n`;
-            }
-        }
-    } else if (form.value.motif === 'Autre') {
-        resume += `\n🔧 Informations Autre:\n`;
-        resume += `• Détail du motif: ${form.value.detail_motif}\n`;
-        resume += `• Type d'entrée: ${form.value.type_entree || 'Non spécifié'}\n`;
-        resume += `• Source: ${form.value.source_autre || 'Non spécifié'}\n`;
-    }
-
-    // Ajouter les informations de destination
-    resume += `\n📍 Destination:\n`;
-    if (form.value.motif === 'Approvisionnement') {
-        const origine = entrepotsFiltres.value.find((e) => e.id === form.value.agence_origine);
-        const destination = entrepotsFiltres.value.find((e) => e.id === form.value.agence_destination);
-        resume += `• Type: Approvisionnement (${form.value.type_approvisionnement === 'agence' ? 'Agence' : 'Dépôt Principal'})\n`;
-        resume += `• Origine: ${origine?.libelle || 'N/A'}\n`;
-        resume += `• Destination: ${destination?.libelle || 'N/A'}\n`;
-    } else if (form.value.typeDestination === 'entrepot') {
-        const entrepot = entrepotsFiltres.value.find((e) => e.id === form.value.entrepot_id);
-        resume += `• Type: Entrepôt unique\n`;
-        resume += `• Agence: ${entrepot?.libelle || 'N/A'}\n`;
-    } else if (form.value.typeDestination === 'agences') {
-        const repartitionLabel = getRepartitionLabel();
-        resume += `• Type: Répartition par ${repartitionLabel}\n`;
-        resume += `• Répartition:\n`;
-        form.value.repartitionAgences.forEach((repartition, index) => {
-            const options = getRepartitionOptions();
-            const entite = options.find((a) => a.id === repartition.agence_id);
-            resume += `  - ${entite?.libelle || 'N/A'}: ${repartition.quantite} ${form.value.unite}\n`;
-        });
-    }
-
-    if (form.value.commentaire) {
-        resume += `\n💬 Commentaire: ${form.value.commentaire}\n`;
-    }
-
-    return resume;
-}
-
 // Fonction pour exporter les données
 const exporter = async (format) => {
     try {
         // Afficher un indicateur de chargement
-        console.log(`🔄 Export ${format} en cours...`);
 
         // Construire l'URL avec les paramètres de tri et de filtrage
         const params = new URLSearchParams({
@@ -3853,6 +5269,12 @@ const exporter = async (format) => {
         }
         if (filtre.value.categorie) {
             params.append('categorie_id', filtre.value.categorie);
+        }
+        if (filtre.value.article) {
+            params.append('article_id', filtre.value.article);
+        }
+        if (filtre.value.client) {
+            params.append('client', filtre.value.client);
         }
         if (filtre.value.dateDebut) {
             params.append('date_debut', filtre.value.dateDebut);
@@ -3885,11 +5307,9 @@ const exporter = async (format) => {
         // Ouvrir l'URL dans une nouvelle fenêtre pour déclencher le téléchargement
         // Les cookies de session sont transmis automatiquement par le navigateur
         window.open(url, '_blank');
-
-        console.log(`✅ Export ${format} lancé: ${url}`);
     } catch (error) {
         console.error("❌ Erreur lors de l'export:", error);
-        alert(`Erreur lors de l'export ${format.toUpperCase()}: ${error.message}`);
+        notifierErreur(`Erreur lors de l'export ${format.toUpperCase()}: ${error.message}`);
     }
 };
 </script>

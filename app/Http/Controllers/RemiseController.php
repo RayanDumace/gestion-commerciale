@@ -3,11 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Remise;
-use Illuminate\Http\Request;
+use App\Services\UuidForeignKeyResolver;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Validation\ValidationException;
 
 class RemiseController extends Controller
 {
@@ -70,8 +70,18 @@ class RemiseController extends Controller
         $remise = Remise::create($validated);
 
         // Associer les motifs
-        if (!empty($motifs)) {
-            $remise->motifs()->attach($motifs);
+        if (! empty($motifs)) {
+            $pivot = collect($motifs)
+                ->mapWithKeys(fn ($motifId) => [
+                    UuidForeignKeyResolver::pivotValue('remise_motif', 'motif_remise_uuid', 'motifs_remise', $motifId) => UuidForeignKeyResolver::pivotAttributes('remise_motif', [
+                        'remise_id' => $remise->id,
+                        'remise_uuid' => $remise->uuid,
+                        'motif_remise_id' => $motifId,
+                        'motif_remise_uuid' => UuidForeignKeyResolver::uuidForId('motifs_remise', $motifId),
+                    ]),
+                ])
+                ->toArray();
+            $remise->motifs()->attach($pivot);
         }
 
         $remise->load(['createdBy', 'motifs']);
@@ -111,7 +121,7 @@ class RemiseController extends Controller
     public function update(Request $request, Remise $remise): JsonResponse
     {
         $validated = $request->validate([
-            'code' => 'nullable|string|max:20|unique:remises,code,' . $remise->id . ',id',
+            'code' => 'nullable|string|max:20|unique:remises,code,'.$remise->id.',id',
             'libelle' => 'required|string|max:255',
             'description' => 'nullable|string',
             'taux_remise' => 'required|numeric|min:0',
@@ -140,7 +150,17 @@ class RemiseController extends Controller
         $remise->update($validated);
 
         // Synchroniser les motifs
-        $remise->motifs()->sync($motifs);
+        $pivot = collect($motifs)
+            ->mapWithKeys(fn ($motifId) => [
+                UuidForeignKeyResolver::pivotValue('remise_motif', 'motif_remise_uuid', 'motifs_remise', $motifId) => UuidForeignKeyResolver::pivotAttributes('remise_motif', [
+                    'remise_id' => $remise->id,
+                    'remise_uuid' => $remise->uuid,
+                    'motif_remise_id' => $motifId,
+                    'motif_remise_uuid' => UuidForeignKeyResolver::uuidForId('motifs_remise', $motifId),
+                ]),
+            ])
+            ->toArray();
+        $remise->motifs()->sync($pivot);
 
         $remise->load(['createdBy', 'updatedBy', 'motifs']);
 
@@ -164,6 +184,7 @@ class RemiseController extends Controller
         // TODO: Ajouter une vérification si la remise est utilisée dans des factures
 
         $remise->delete();
+
         return response()->json(['message' => 'Remise supprimée avec succès']);
     }
 
@@ -173,22 +194,23 @@ class RemiseController extends Controller
     public function toggleStatut(Remise $remise): JsonResponse
     {
         $remise->update([
-            'actif' => !$remise->actif,
-            'updated_by' => Auth::id()
+            'actif' => ! $remise->actif,
+            'updated_by' => Auth::id(),
+            'updated_by_uuid' => auth()->user()?->uuid,
         ]);
 
         $message = $remise->actif ? 'Remise activée' : 'Remise désactivée';
 
         return response()->json([
             'data' => $remise,
-            'message' => $message . ' avec succès'
+            'message' => $message.' avec succès',
         ]);
     }
 
     public function genererCodeRemise(Request $request): JsonResponse
     {
         $request->validate([
-            'type_remise' => 'required|in:pourcentage,montant_fixe,quantite'
+            'type_remise' => 'required|in:pourcentage,montant_fixe,quantite',
         ]);
 
         $code = $this->genererCode($request->type_remise);
@@ -221,8 +243,9 @@ class RemiseController extends Controller
         } catch (\Exception $e) {
             Log::error('Erreur lors de la récupération des remises actives', [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
+
             return response()->json(['error' => 'Erreur lors du chargement des remises'], 500);
         }
     }
@@ -271,7 +294,7 @@ class RemiseController extends Controller
         $prefix = $prefixes[$typeRemise] ?? 'REM';
 
         // Trouver le dernier code avec ce préfixe
-        $dernierCode = Remise::where('code', 'like', $prefix . '%')
+        $dernierCode = Remise::where('code', 'like', $prefix.'%')
             ->orderBy('code', 'desc')
             ->value('code');
 
@@ -284,6 +307,6 @@ class RemiseController extends Controller
         }
 
         // Formater avec des zéros de tête
-        return $prefix . str_pad($nouveauNumero, 3, '0', STR_PAD_LEFT);
+        return $prefix.str_pad($nouveauNumero, 3, '0', STR_PAD_LEFT);
     }
 }

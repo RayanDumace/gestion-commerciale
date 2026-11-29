@@ -4,12 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Banque;
 use App\Models\CompteBancaire;
-use App\Models\OperationBancaire;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Barryvdh\DomPDF\Facade\Pdf;
 
 class BanqueController extends Controller
 {
@@ -19,12 +17,38 @@ class BanqueController extends Controller
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    private function validationRules(?Banque $banque = null): array
+    {
+        $rules = Banque::rules($banque?->id);
+
+        return array_filter(
+            $rules,
+            fn (string $column): bool => \App\Services\UuidForeignKeyResolver::hasColumn('banques', $column),
+            ARRAY_FILTER_USE_KEY
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function attributesForSchema(array $validated): array
+    {
+        return array_intersect_key(
+            $validated,
+            array_flip(\App\Services\UuidForeignKeyResolver::existingColumns('banques', array_keys($validated)))
+        );
+    }
+
+    /**
      * Afficher la liste des banques avec pagination et filtres
      */
     public function index(Request $request)
     {
         $query = Banque::with(['comptesBancaires' => function ($q) {
-            $q->select('banque_id', DB::raw('count(*) as total_comptes'), DB::raw('sum(solde) as total_solde'));
+            $q->select('banque_uuid', DB::raw('count(*) as total_comptes'), DB::raw('sum(solde) as total_solde'));
         }]);
 
         // Filtres
@@ -32,8 +56,10 @@ class BanqueController extends Controller
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('code', 'like', "%{$search}%")
-                    ->orWhere('libelle', 'like', "%{$search}%")
-                    ->orWhere('pays', 'like', "%{$search}%");
+                    ->orWhere('libelle', 'like', "%{$search}%");
+                if (\App\Services\UuidForeignKeyResolver::hasColumn('banques', 'pays')) {
+                    $q->orWhere('pays', 'like', "%{$search}%");
+                }
             });
         }
 
@@ -45,14 +71,17 @@ class BanqueController extends Controller
             $query->parDevise($request->devise);
         }
 
-        if ($request->filled('statut')) {
+        if ($request->filled('statut') && \App\Services\UuidForeignKeyResolver::hasColumn('banques', 'actif')) {
             $query->where('actif', $request->statut === 'actif');
         }
 
         // Tri
         $sortBy = $request->get('sort_by', 'code');
+        if (! \App\Services\UuidForeignKeyResolver::hasColumn('banques', $sortBy)) {
+            $sortBy = 'code';
+        }
         $sortOrder = $request->get('sort_order', 'asc');
-        $query->orderBy($sortBy, $sortOrder);
+        $query->orderBy($sortBy, in_array(strtolower((string) $sortOrder), ['asc', 'desc'], true) ? $sortOrder : 'asc');
 
         $banques = $query->paginate(15);
 
@@ -80,34 +109,34 @@ class BanqueController extends Controller
     public function store(Request $request)
     {
         try {
-            $validated = $request->validate(Banque::rules(), Banque::messages());
+            $validated = $request->validate($this->validationRules(), Banque::messages());
 
             DB::beginTransaction();
 
-            $banque = Banque::create($validated);
+            $banque = Banque::create($this->attributesForSchema($validated));
 
             // Créer un compte bancaire par défaut si demandé
             if ($request->boolean('creer_compte_defaut')) {
                 CompteBancaire::create([
-                    'banque_id' => $banque->id,
-                    'numero_compte' => $banque->code . '001',
-                    'intitule' => 'Compte principal ' . $banque->libelle,
+                    'banque_id' => $banque->id, 'banque_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('banques', $banque->id),
+                    'numero_compte' => $banque->code.'001',
+                    'intitule' => 'Compte principal '.$banque->libelle,
                     'type_compte' => 'courant',
-                    'devise' => $banque->devise,
+                    'devise' => $banque->devise ?: 'FCFA',
                     'date_ouverture' => now(),
-                    'statut' => 'actif'
+                    'statut' => 'actif',
                 ]);
             }
 
             DB::commit();
 
-            Log::info('Banque créée', ['banque_id' => $banque->id, 'user_id' => auth()->id()]);
+            Log::info('Banque créée', ['banque_id' => $banque->id, 'banque_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('banques', $banque->id), 'user_id' => auth()->id()]);
 
             if ($request->wantsJson()) {
                 return response()->json([
                     'success' => true,
                     'message' => 'Banque créée avec succès',
-                    'banque' => $banque->load('comptesBancaires')
+                    'banque' => $banque->load('comptesBancaires'),
                 ], 201);
             }
 
@@ -121,7 +150,7 @@ class BanqueController extends Controller
                 return response()->json([
                     'success' => false,
                     'message' => 'Erreur lors de la création de la banque',
-                    'errors' => $e->getMessage()
+                    'errors' => $e->getMessage(),
                 ], 422);
             }
 
@@ -145,7 +174,7 @@ class BanqueController extends Controller
         if (request()->wantsJson()) {
             return response()->json([
                 'banque' => $banque,
-                'statistiques' => $statistiques
+                'statistiques' => $statistiques,
             ]);
         }
 
@@ -169,17 +198,17 @@ class BanqueController extends Controller
     public function update(Request $request, Banque $banque)
     {
         try {
-            $validated = $request->validate(Banque::rules($banque->id), Banque::messages());
+            $validated = $request->validate($this->validationRules($banque), Banque::messages());
 
-            $banque->update($validated);
+            $banque->update($this->attributesForSchema($validated));
 
-            Log::info('Banque modifiée', ['banque_id' => $banque->id, 'user_id' => auth()->id()]);
+            Log::info('Banque modifiée', ['banque_id' => $banque->id, 'banque_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('banques', $banque->id), 'user_id' => auth()->id()]);
 
             if ($request->wantsJson()) {
                 return response()->json([
                     'success' => true,
                     'message' => 'Banque mise à jour avec succès',
-                    'banque' => $banque
+                    'banque' => $banque,
                 ]);
             }
 
@@ -192,7 +221,7 @@ class BanqueController extends Controller
                 return response()->json([
                     'success' => false,
                     'message' => 'Erreur lors de la modification',
-                    'errors' => $e->getMessage()
+                    'errors' => $e->getMessage(),
                 ], 422);
             }
 
@@ -213,12 +242,12 @@ class BanqueController extends Controller
 
             $banque->delete();
 
-            Log::info('Banque supprimée', ['banque_id' => $banque->id, 'user_id' => auth()->id()]);
+            Log::info('Banque supprimée', ['banque_id' => $banque->id, 'banque_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('banques', $banque->id), 'user_id' => auth()->id()]);
 
             if (request()->wantsJson()) {
                 return response()->json([
                     'success' => true,
-                    'message' => 'Banque supprimée avec succès'
+                    'message' => 'Banque supprimée avec succès',
                 ]);
             }
 
@@ -230,7 +259,7 @@ class BanqueController extends Controller
             if (request()->wantsJson()) {
                 return response()->json([
                     'success' => false,
-                    'message' => $e->getMessage()
+                    'message' => $e->getMessage(),
                 ], 422);
             }
 
@@ -253,16 +282,16 @@ class BanqueController extends Controller
             }
 
             Log::info('Statut banque modifié', [
-                'banque_id' => $banque->id,
+                'banque_id' => $banque->id, 'banque_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('banques', $banque->id),
                 'nouveau_statut' => $banque->actif,
-                'user_id' => auth()->id()
+                'user_id' => auth()->id(),
             ]);
 
             if (request()->wantsJson()) {
                 return response()->json([
                     'success' => true,
                     'message' => $message,
-                    'actif' => $banque->actif
+                    'actif' => $banque->actif,
                 ]);
             }
 
@@ -273,7 +302,7 @@ class BanqueController extends Controller
             if (request()->wantsJson()) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Erreur lors de la modification du statut'
+                    'message' => 'Erreur lors de la modification du statut',
                 ], 422);
             }
 
@@ -329,7 +358,7 @@ class BanqueController extends Controller
             if ($request->wantsJson()) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Erreur lors de l\'export'
+                    'message' => 'Erreur lors de l\'export',
                 ], 500);
             }
 
@@ -354,7 +383,7 @@ class BanqueController extends Controller
                 ->count(),
             'montant_operations_mois' => $banque->operations()
                 ->whereMonth('date_operation', now()->month)
-                ->sum('montant')
+                ->sum('montant'),
         ];
     }
 
@@ -371,7 +400,7 @@ class BanqueController extends Controller
             'Sénégal' => 'Sénégal',
             'Togo' => 'Togo',
             'Bénin' => 'Bénin',
-            'Guinée-Bissau' => 'Guinée-Bissau'
+            'Guinée-Bissau' => 'Guinée-Bissau',
         ];
     }
 
@@ -384,7 +413,7 @@ class BanqueController extends Controller
             'FCFA' => 'FCFA (Franc CFA)',
             'EUR' => 'EUR (Euro)',
             'USD' => 'USD (Dollar US)',
-            'GBP' => 'GBP (Livre Sterling)'
+            'GBP' => 'GBP (Livre Sterling)',
         ];
     }
 
@@ -393,18 +422,18 @@ class BanqueController extends Controller
      */
     private function exportCSV($banques, $type)
     {
-        $delimiter = ";";
+        $delimiter = ';';
         $mime = $type === 'csv' ? 'text/csv' : 'text/plain';
 
         $headers = [
             'Content-Type' => $mime,
-            'Content-Disposition' => 'attachment; filename="banques.' . $type . '"',
+            'Content-Disposition' => 'attachment; filename="banques.'.$type.'"',
             'Cache-Control' => 'no-store, no-cache',
             'Pragma' => 'no-cache',
         ];
 
         $callback = function () use ($banques, $delimiter) {
-            $output = fopen("php://output", "w");
+            $output = fopen('php://output', 'w');
 
             // En-têtes
             fputcsv($output, [
@@ -417,7 +446,7 @@ class BanqueController extends Controller
                 'Devise',
                 'Statut',
                 'Nombre Comptes',
-                'Total Solde'
+                'Total Solde',
             ], $delimiter);
 
             // Données
@@ -432,7 +461,7 @@ class BanqueController extends Controller
                     $banque->devise,
                     $banque->actif ? 'Actif' : 'Inactif',
                     $banque->comptesBancaires->count(),
-                    number_format($banque->comptesBancaires->sum('solde'), 2, ',', ' ')
+                    number_format($banque->comptesBancaires->sum('solde'), 2, ',', ' '),
                 ], $delimiter);
             }
 
@@ -448,7 +477,7 @@ class BanqueController extends Controller
     private function exportPDF($banques)
     {
         $entreprise = \App\Models\ParametreSociete::first();
-        
+
         $pdf = Pdf::loadView('pdf.banques', [
             'banques' => $banques,
             'date_export' => now()->format('d/m/Y H:i'),
@@ -457,9 +486,9 @@ class BanqueController extends Controller
                 return $banque->comptesBancaires->sum('solde');
             }),
             'entreprise' => $entreprise,
-            'code_document' => 'BNQ-' . now()->format('YmdHis')
+            'code_document' => 'BNQ-'.now()->format('YmdHis'),
         ]);
 
-        return $pdf->download('banques_' . now()->format('Y-m-d') . '.pdf');
+        return $pdf->download('banques_'.now()->format('Y-m-d').'.pdf');
     }
 }

@@ -33,7 +33,7 @@
                         <div style="margin-bottom: 8px;"><strong style="color: #059669;">Centre:</strong> {{ $entreprise->centre_rattachement }}</div>
                     @endif
                     <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #a7f3d0; font-size: 7px;">
-                        © {{ date('Y') }} <strong style="color: #059669;">ExcelTax Safe X-I</strong>
+                        © {{ date('Y') }} <strong style="color: #059669;">Exceltax&nbsp; X-I</strong><br>Support : direction@bizgroupsarl.com
                     </div>
                 </div>
             </td>

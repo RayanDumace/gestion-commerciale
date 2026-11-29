@@ -165,6 +165,13 @@
             font-size: 7.5pt;
         }
     </style>
+    <style>
+        table.table th, table.table td,
+        table.items-table th, table.items-table td {
+            text-align: center !important;
+            vertical-align: middle !important;
+        }
+    </style>
 </head>
 <body>
     {{-- Bannière header --}}
@@ -252,35 +259,32 @@
                 <td style="width: 15%;" class="{{ $index === count($facture->lignes ?? []) - 1 ? 'table-row-last' : 'table-row' }}">
                     @php
                         $quantite = $ligne->quantite ?? 0;
-                        // Déterminer le type d'unité: utiliser type_unite si disponible, sinon prix_pour, sinon 'piece' par défaut
-                        $typeUnite = $ligne->type_unite ?? $ligne->prix_pour ?? 'piece';
-                        $multiplicateur = floatval($ligne->multiplicateur ?? 1);
+                        $typeUnite = \App\Support\DocumentUnitFormatter::type($ligne);
+                        $multiplicateur = \App\Support\DocumentUnitFormatter::multiplicateur($ligne);
                         $quantitePieces = ($typeUnite === 'pack' && $multiplicateur > 1) ? ($quantite * $multiplicateur) : null;
-                        $uniteAffichage = $typeUnite === 'pack' ? 'pack' : 'pièce';
+                        $uniteAffichage = \App\Support\DocumentUnitFormatter::unitePourQuantite($ligne, (float) $quantite);
                     @endphp
                     <p class="quantity-cell">
                         <strong>{{ number_format($quantite, 0, ',', ' ') }}</strong>
                         <span style="font-size: 6.5pt; color: #64748b;">
-                            {{ $uniteAffichage }}{{ $quantite > 1 ? 's' : '' }}
+                            {{ $uniteAffichage }}
                         </span>
                         @if($quantitePieces)
                             <br/><span style="font-size: 5.5pt; color: #94a3b8;">
-                                ({{ number_format($quantitePieces, 0, ',', ' ') }} pièces)
+                                {{ \App\Support\DocumentUnitFormatter::conversion($ligne, (float) $quantite) }}
                             </span>
                         @endif
-                        @if($ligne->unite)
-                            <br/><span style="font-size: 6.5pt;">{{ $ligne->unite }}</span>
-                        @endif
+                        <br/><span style="font-size: 6.5pt;">{{ $uniteAffichage }}</span>
                     </p>
                 </td>
                 <td style="width: 17.5%;" class="{{ $index === count($facture->lignes ?? []) - 1 ? 'table-row-last' : 'table-row' }}">
                     <p class="rate-cell">
-                        {{ number_format($ligne->prix_vente_ht, 2, ',', ' ') }} FCFA
+                        {{ \App\Support\NumberDisplay::format($ligne->prix_vente_ht, 2, ',', ' ') }} FCFA
                     </p>
                 </td>
                 <td style="width: 17.5%;" class="{{ $index === count($facture->lignes ?? []) - 1 ? 'table-row-last' : 'table-row' }}">
                     <p class="amount-cell">
-                        {{ number_format($ligne->total_ligne_ttc ?? ($ligne->quantite * $ligne->prix_vente_ht * (1 + ($ligne->taux_tva ?? 0) / 100)), 2, ',', ' ') }} FCFA
+                        {{ \App\Support\NumberDisplay::format($ligne->total_ligne_ttc ?? ($ligne->quantite * $ligne->prix_vente_ht * (1 + ($ligne->taux_tva ?? 0) / 100)), 2, ',', ' ') }} FCFA
                     </p>
                 </td>
             </tr>
@@ -300,7 +304,7 @@
             </td>
             <td style="width: 17.5%; background: transparent; border: none; padding: 0cm">
                 <p align="right" class="subtotal-value">
-                    {{ number_format($facture->montant_ht ?? $facture->total_ht ?? 0, 2, ',', ' ') }} FCFA
+                    {{ \App\Support\NumberDisplay::format($facture->montant_ht ?? $facture->total_ht ?? 0, 2, ',', ' ') }} FCFA
                 </p>
             </td>
         </tr>
@@ -313,7 +317,7 @@
             </td>
             <td style="width: 17.5%; background: transparent; border: none; padding: 0cm">
                 <p align="right" class="tax-value">
-                    {{ number_format($facture->montant_tva ?? 0, 2, ',', ' ') }} FCFA
+                    {{ \App\Support\NumberDisplay::format($facture->montant_tva ?? 0, 2, ',', ' ') }} FCFA
                 </p>
             </td>
         </tr>
@@ -326,7 +330,7 @@
             </td>
             <td style="width: 17.5%; background: transparent; border: none; padding: 0cm">
                 <p align="right" class="total-value">
-                    {{ number_format($facture->montant_ttc ?? $facture->total_ttc ?? 0, 2, ',', ' ') }} FCFA
+                    {{ \App\Support\NumberDisplay::format($facture->montant_ttc ?? $facture->total_ttc ?? 0, 2, ',', ' ') }} FCFA
                 </p>
             </td>
         </tr>

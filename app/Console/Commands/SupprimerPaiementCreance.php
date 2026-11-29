@@ -32,6 +32,7 @@ class SupprimerPaiementCreance extends Command
             $paiementId = (int) $this->argument('paiement_id');
             if ($paiementId <= 0) {
                 $this->error('Indiquez paiement_id ou --code-facture=BZFA10256');
+
                 return 1;
             }
         }
@@ -39,10 +40,12 @@ class SupprimerPaiementCreance extends Command
         $paiement = Paiement::with(['suiviCreance', 'suiviCreance.facture'])->find($paiementId);
         if (! $paiement) {
             $this->error("Paiement #{$paiementId} introuvable.");
+
             return 1;
         }
         if (! $paiement->suivi_creance_id || ! $paiement->suiviCreance) {
             $this->error('Ce paiement n\'est pas lié à une créance (suivi_creances). Suppression non autorisée.');
+
             return 1;
         }
 
@@ -58,7 +61,7 @@ class SupprimerPaiementCreance extends Command
         }
 
         $acompteInitial = (float) ($suiviCreance->acompte_initial ?? 0);
-        $sommePaiementsRestants = (float) Paiement::where('suivi_creance_id', $suiviCreance->id)
+        $sommePaiementsRestants = (float) Paiement::where('suivi_creance_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('suivi_creances', $suiviCreance->id))
             ->where('id', '!=', $paiement->id)
             ->sum('montant');
         $totalPaye = $acompteInitial + $sommePaiementsRestants;
@@ -66,7 +69,7 @@ class SupprimerPaiementCreance extends Command
         $montantRestant = max(0, $montantInitial - $totalPaye);
         $pourcentagePaye = $montantInitial > 0 ? round(($totalPaye / $montantInitial) * 100, 2) : 0;
 
-        $dernierPaiement = Paiement::where('suivi_creance_id', $suiviCreance->id)
+        $dernierPaiement = Paiement::where('suivi_creance_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('suivi_creances', $suiviCreance->id))
             ->where('id', '!=', $paiement->id)
             ->orderByDesc('date_paiement')
             ->first();
@@ -79,13 +82,14 @@ class SupprimerPaiementCreance extends Command
             ['Champ', 'Avant', 'Après'],
             [
                 ['montant_restant', $suiviCreance->montant_restant, $montantRestant],
-                ['pourcentage_paye', $suiviCreance->pourcentage_paye . '%', $pourcentagePaye . '%'],
+                ['pourcentage_paye', $suiviCreance->pourcentage_paye.'%', $pourcentagePaye.'%'],
                 ['date_dernier_paiement', $suiviCreance->date_dernier_paiement?->format('Y-m-d') ?? 'null', $dateDernierPaiement ? (\Carbon\Carbon::parse($dateDernierPaiement)->format('Y-m-d')) : 'null'],
             ]
         );
 
         if ($dryRun) {
             $this->info('Dry-run terminé. Lancez sans --dry-run pour appliquer.');
+
             return 0;
         }
 
@@ -115,6 +119,7 @@ class SupprimerPaiementCreance extends Command
             ]);
 
             $this->info("Paiement #{$paiementId} supprimé. Créance {$codeFacture} recalculée : reste {$montantRestant} FCFA ({$pourcentagePaye}% payé).");
+
             return 0;
         } catch (\Throwable $e) {
             DB::rollBack();
@@ -122,7 +127,8 @@ class SupprimerPaiementCreance extends Command
                 'paiement_id' => $paiementId,
                 'error' => $e->getMessage(),
             ]);
-            $this->error('Erreur : ' . $e->getMessage());
+            $this->error('Erreur : '.$e->getMessage());
+
             return 1;
         }
     }
@@ -132,18 +138,21 @@ class SupprimerPaiementCreance extends Command
         $facture = FactureVenteDirect::where('code_facture', $codeFacture)->first();
         if (! $facture) {
             $this->error("Facture avec code_facture \"{$codeFacture}\" introuvable.");
+
             return null;
         }
-        $suivi = SuiviCreance::where('facture_id', $facture->id)->first();
+        $suivi = SuiviCreance::where('facture_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('facture_vente_directs', $facture->id))->first();
         if (! $suivi) {
             $this->error("Aucune créance (suivi_creances) pour la facture {$codeFacture}.");
+
             return null;
         }
-        $paiements = Paiement::where('suivi_creance_id', $suivi->id)
+        $paiements = Paiement::where('suivi_creance_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('suivi_creances', $suivi->id))
             ->orderBy('date_paiement')
             ->get();
         if ($paiements->isEmpty()) {
             $this->error("Aucun paiement pour la créance {$codeFacture}.");
+
             return null;
         }
         if ($paiements->count() > 1) {
@@ -153,13 +162,15 @@ class SupprimerPaiementCreance extends Command
                 $paiements->map(fn (Paiement $p) => [
                     $p->id,
                     $p->date_paiement?->format('Y-m-d') ?? '-',
-                    number_format((float) $p->montant, 0, ',', ' ') . ' FCFA',
+                    number_format((float) $p->montant, 0, ',', ' ').' FCFA',
                     $p->reference ?? '-',
                 ])->toArray()
             );
-            $this->line('Exemple : php artisan creances:supprimer-paiement ' . $paiements->first()->id);
+            $this->line('Exemple : php artisan creances:supprimer-paiement '.$paiements->first()->id);
+
             return null;
         }
+
         return (int) $paiements->first()->id;
     }
 }

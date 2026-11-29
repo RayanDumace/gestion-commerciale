@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class ModePaiement extends Model
 {
-    use HasFactory;
+    use HasFactory, HasSyncUuid, SyncsUuidForeignKeys;
 
     protected $fillable = [
         'libelle',
@@ -44,8 +46,10 @@ class ModePaiement extends Model
         'iban',
         // Champs de métadonnées
         'parametres_specifiques',
-        'notes_internes'
-    ];
+        'notes_internes',
+
+        'updated_by_uuid',
+        'created_by_uuid', ];
 
     protected $casts = [
         'actif' => 'boolean',
@@ -60,23 +64,23 @@ class ModePaiement extends Model
         'montant_minimum' => 'decimal:2',
         'montant_maximum' => 'decimal:2',
         'ordre_affichage' => 'integer',
-        'parametres_specifiques' => 'array'
+        'parametres_specifiques' => 'array',
     ];
 
     // Relations
     public function paiements()
     {
-        return $this->hasMany(Paiement::class);
+        return $this->hasMany(Paiement::class, 'mode_paiement_uuid', 'uuid');
     }
 
     public function createur()
     {
-        return $this->belongsTo(User::class, 'created_by');
+        return $this->belongsTo(User::class, 'created_by_uuid', 'uuid');
     }
 
     public function modificateur()
     {
-        return $this->belongsTo(User::class, 'updated_by');
+        return $this->belongsTo(User::class, 'updated_by_uuid', 'uuid');
     }
 
     // Scopes
@@ -117,7 +121,7 @@ class ModePaiement extends Model
             'credit' => '💳',
             'crypto' => '₿',
             'paypal' => '🔵',
-            'stripe' => '💳'
+            'stripe' => '💳',
         ];
 
         $libelleLower = strtolower($this->libelle);
@@ -143,7 +147,7 @@ class ModePaiement extends Model
             'virement' => '#8B5CF6', // Violet
             'mobile' => '#F59E0B', // Orange
             'carte' => '#EF4444', // Rouge
-            'credit' => '#6B7280' // Gris
+            'credit' => '#6B7280', // Gris
         ];
 
         $libelleLower = strtolower($this->libelle);
@@ -160,6 +164,7 @@ class ModePaiement extends Model
     {
         $commission = $this->commission_fixe;
         $commission += ($montant * $this->commission_pourcentage / 100);
+
         return $commission;
     }
 
@@ -171,6 +176,7 @@ class ModePaiement extends Model
         if ($this->montant_maximum && $montant > $this->montant_maximum) {
             return false;
         }
+
         return true;
     }
 
@@ -203,5 +209,13 @@ class ModePaiement extends Model
     public function setCouleurAttribute($value)
     {
         $this->attributes['couleur'] = self::validerCouleur($value);
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'updated_by' => ['uuid' => 'updated_by_uuid', 'table' => 'users'],
+            'created_by' => ['uuid' => 'created_by_uuid', 'table' => 'users'],
+        ];
     }
 }

@@ -2,35 +2,120 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Article;
 use App\Models\CategorieArticle;
-use App\Models\TypeElementCompte;
-use App\Models\TauxTva;
 use App\Models\ParametreSociete;
+use App\Models\TypeElementCompte;
 use App\Services\CategorieArticleSyncService;
+use App\Services\UuidForeignKeyResolver;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Schema;
-use Barryvdh\DomPDF\Facade\Pdf;
 
 class CategorieArticleController extends Controller
 {
     // Liste des catégories avec nombre d'articles
-    public function index()
+    public function index(Request $request): JsonResponse
     {
-        $categories = CategorieArticle::withCount('articles')
-            ->with(['categorieParente', 'responsable', 'createdBy', 'updatedBy'])
-            ->orderBy('created_at', 'desc')
-            ->get();
+        $colonneParente = UuidForeignKeyResolver::columnFor('categorie_articles', 'categorie_parente_uuid');
+        $colonneResponsable = UuidForeignKeyResolver::columnFor('categorie_articles', 'responsable_uuid');
+        $colonneCategorieArticle = UuidForeignKeyResolver::columnFor('articles', 'categorie_uuid');
+
+        $query = CategorieArticle::query()
+            ->withCount('articles')
+            ->with([
+                'categorieParente:id,code,libelle',
+                'responsable:id,name,email',
+                'createdBy:id,name,email',
+                'updatedBy:id,name,email',
+            ]);
+
+        if ($request->filled('recherche')) {
+            $recherche = $request->string('recherche')->toString();
+            $query->where(function ($builder) use ($recherche) {
+                $builder->where('code', 'like', "%{$recherche}%")
+                    ->orWhere('libelle', 'like', "%{$recherche}%")
+                    ->orWhere('description', 'like', "%{$recherche}%");
+            });
+        }
+
+        if ($request->filled('type_element')) {
+            $query->where('type_element', $request->string('type_element')->toString());
+        }
+
+        if ($request->filled('statut')) {
+            $query->where('actif', $request->string('statut')->toString() === 'actif');
+        }
+
+        if ($request->filled('conditionnement')) {
+            $query->where('conditionnement', 'like', '%'.$request->string('conditionnement')->toString().'%');
+        }
+
+        if ($request->filled('date_debut')) {
+            $query->whereDate('created_at', '>=', $request->date('date_debut'));
+        }
+
+        if ($request->filled('date_fin')) {
+            $query->whereDate('created_at', '<=', $request->date('date_fin'));
+        }
+
+        if ($request->boolean('crees_aujourdhui')) {
+            $query->whereDate('created_at', today());
+        }
+
+        $query->latest()->latest('id');
+
+        if ($request->boolean('paginated')) {
+            $paginator = $query->paginate(10)->withQueryString();
+            $payload = $paginator->toArray();
+            $categorieStats = CategorieArticle::query()
+                ->selectRaw('COUNT(*) as total')
+                ->selectRaw('COALESCE(SUM(CASE WHEN actif = 1 THEN 1 ELSE 0 END), 0) as actives')
+                ->selectRaw('COALESCE(SUM(CASE WHEN '.$colonneParente.' IS NOT NULL THEN 1 ELSE 0 END), 0) as hierarchiques')
+                ->selectRaw('COALESCE(SUM(CASE WHEN '.$colonneResponsable.' IS NOT NULL THEN 1 ELSE 0 END), 0) as avec_responsable')
+                ->selectRaw('COALESCE(SUM(CASE WHEN synchronisation_erp = 1 THEN 1 ELSE 0 END), 0) as synchronisees')
+                ->selectRaw('COALESCE(SUM(CASE WHEN seuil_alerte > 0 THEN 1 ELSE 0 END), 0) as avec_alerte')
+                ->selectRaw('COALESCE(SUM(CASE WHEN DATE(created_at) = ? THEN 1 ELSE 0 END), 0) as creees_aujourdhui', [today()->toDateString()])
+                ->first();
+            $articleStats = Article::query()
+                ->selectRaw('COUNT(*) as total')
+                ->selectRaw('COUNT(DISTINCT '.$colonneCategorieArticle.') as categories_avec_articles')
+                ->first();
+            $payload['stats'] = [
+                'total' => (int) $categorieStats->total,
+                'actives' => (int) $categorieStats->actives,
+                'total_articles' => (int) $articleStats->total,
+                'avec_articles' => (int) $articleStats->categories_avec_articles,
+                'hierarchiques' => (int) $categorieStats->hierarchiques,
+                'avec_responsable' => (int) $categorieStats->avec_responsable,
+                'synchronisees' => (int) $categorieStats->synchronisees,
+                'avec_alerte' => (int) $categorieStats->avec_alerte,
+                'creees_aujourdhui' => (int) $categorieStats->creees_aujourdhui,
+            ];
+
+            return response()->json($payload);
+        }
+
+        $categories = $query->get();
+
         return response()->json($categories);
     }
 
     // Liste de toutes les catégories pour les formulaires
-    public function getAll()
+    public function getAll(Request $request): JsonResponse
     {
-        $categories = CategorieArticle::where('actif', true)
-            ->select('id', 'code', 'libelle', 'type_element')
+        $query = CategorieArticle::query()
+            ->select('id', 'code', 'libelle', 'type_element');
+
+        if (! $request->boolean('include_inactive')) {
+            $query->where('actif', true);
+        }
+
+        $categories = $query
             ->orderBy('libelle')
             ->get();
+
         return response()->json($categories);
     }
 
@@ -38,9 +123,9 @@ class CategorieArticleController extends Controller
     public function getTypesElements()
     {
         $typesElements = TypeElementCompte::getTypesActifs();
+
         return response()->json($typesElements);
     }
-
 
     // Liste des utilisateurs pour les responsables
     public function getUtilisateurs()
@@ -48,22 +133,22 @@ class CategorieArticleController extends Controller
         try {
             // Vérifier si la colonne 'actif' existe avant de l'utiliser
             $hasActifColumn = \Schema::hasColumn('users', 'actif');
-            
+
             $query = \App\Models\User::select('id', 'name', 'email');
-            
+
             if ($hasActifColumn) {
                 $query->where('actif', true);
             }
-            
+
             $utilisateurs = $query->orderBy('name')->get();
-            
+
             return response()->json($utilisateurs);
         } catch (\Exception $e) {
             Log::error('Erreur lors de la récupération des utilisateurs', [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
-            
+
             // Retourner une liste vide en cas d'erreur
             return response()->json([]);
         }
@@ -80,7 +165,11 @@ class CategorieArticleController extends Controller
             'actif' => 'boolean',
             // Nouveaux champs ERP
             'categorie_parente_id' => 'nullable|exists:categorie_articles,id',
+
+            'categorie_parente_uuid' => 'nullable|exists:categorie_articles,uuid',
             'responsable_id' => 'nullable|exists:users,id',
+
+            'responsable_uuid' => 'nullable|exists:users,uuid',
             'niveau_hierarchique' => 'nullable|integer|min:1|max:10',
             'seuil_alerte' => 'nullable|numeric|min:0',
             'stock_maximum' => 'nullable|numeric|min:0',
@@ -89,6 +178,11 @@ class CategorieArticleController extends Controller
             'tags' => 'nullable|string|max:500',
             'notes_internes' => 'nullable|string',
             'synchronisation_erp' => 'boolean',
+        ]);
+
+        $data = \App\Services\UuidForeignKeyResolver::resolve($data, [
+            'categorie_parente' => 'categorie_articles',
+            'responsable' => 'users',
         ]);
 
         // Valeurs par défaut pour les nouveaux champs
@@ -104,13 +198,14 @@ class CategorieArticleController extends Controller
         }
 
         $categorie = CategorieArticle::create($data);
+
         return response()->json($categorie->load(['createdBy', 'updatedBy']));
     }
 
     public function update(Request $request, CategorieArticle $categorie)
     {
         $data = $request->validate([
-            'code' => 'required|unique:categorie_articles,code,' . $categorie->id,
+            'code' => 'required|unique:categorie_articles,code,'.$categorie->id,
             'libelle' => 'required|string|max:255',
             'description' => 'nullable|string',
             'type_element' => 'required|in:matiere_premiere,marchandise,produit_fini,emballage,service,autre',
@@ -118,7 +213,11 @@ class CategorieArticleController extends Controller
             'actif' => 'boolean',
             // Nouveaux champs ERP
             'categorie_parente_id' => 'nullable|exists:categorie_articles,id',
+
+            'categorie_parente_uuid' => 'nullable|exists:categorie_articles,uuid',
             'responsable_id' => 'nullable|exists:users,id',
+
+            'responsable_uuid' => 'nullable|exists:users,uuid',
             'niveau_hierarchique' => 'nullable|integer|min:1|max:10',
             'seuil_alerte' => 'nullable|numeric|min:0',
             'stock_maximum' => 'nullable|numeric|min:0',
@@ -127,6 +226,11 @@ class CategorieArticleController extends Controller
             'tags' => 'nullable|string|max:500',
             'notes_internes' => 'nullable|string',
             'synchronisation_erp' => 'boolean',
+        ]);
+
+        $data = \App\Services\UuidForeignKeyResolver::resolve($data, [
+            'categorie_parente' => 'categorie_articles',
+            'responsable' => 'users',
         ]);
 
         // Valeurs par défaut pour les nouveaux champs
@@ -142,17 +246,18 @@ class CategorieArticleController extends Controller
         }
 
         $categorie->update($data);
+
         return response()->json($categorie->load(['createdBy', 'updatedBy']));
 
         // Synchronisation inverse si la catégorie provient de la gestion de production
-        $syncService = new CategorieArticleSyncService();
+        $syncService = new CategorieArticleSyncService;
         if ($syncService->canSync($categorie)) {
             try {
                 $syncService->syncToSource($categorie);
                 $categorie->refresh(); // Recharger les données mises à jour
             } catch (\Exception $e) {
                 // Log l'erreur mais ne pas faire échouer la mise à jour
-                Log::warning("Échec de la synchronisation inverse pour la catégorie {$categorie->id}: " . $e->getMessage());
+                Log::warning("Échec de la synchronisation inverse pour la catégorie {$categorie->id}: ".$e->getMessage());
             }
         }
 
@@ -165,6 +270,7 @@ class CategorieArticleController extends Controller
             return response()->json(['error' => 'Impossible de supprimer une catégorie qui contient des articles'], 400);
         }
         $categorie->delete();
+
         return response()->noContent();
     }
 
@@ -192,7 +298,7 @@ class CategorieArticleController extends Controller
         }
 
         if ($request->filled('conditionnement')) {
-            $query->where('conditionnement', 'like', '%' . $request->conditionnement . '%');
+            $query->where('conditionnement', 'like', '%'.$request->conditionnement.'%');
         }
 
         if ($request->filled('date_debut')) {
@@ -208,7 +314,6 @@ class CategorieArticleController extends Controller
         }
 
         $categories = $query->orderBy('code')->get();
-            
 
         // Ajouter les labels pour le type d'élément
         $categories->transform(function ($categorie) {
@@ -218,9 +323,10 @@ class CategorieArticleController extends Controller
                 'produit_fini' => 'Produit Fini',
                 'emballage' => 'Emballage',
                 'service' => 'Service',
-                'autre' => 'Autre'
+                'autre' => 'Autre',
             ];
             $categorie->type_element_label = $labels[$categorie->type_element] ?? $categorie->type_element;
+
             return $categorie;
         });
 
@@ -241,13 +347,13 @@ class CategorieArticleController extends Controller
                 properties: [
                     'format' => $format,
                     'total_categories' => $categories->count(),
-                    'exported_at' => now()->toISOString()
+                    'exported_at' => now()->toISOString(),
                 ]
             );
 
             // Générer le code avec l'ID du log créé
             $codeDocument = $log->code;
-            
+
             // Mettre à jour le log avec le code_document dans les properties
             $properties = $log->properties ?? [];
             $properties['code_document'] = $codeDocument;
@@ -256,18 +362,18 @@ class CategorieArticleController extends Controller
             // Récupérer les informations de la société depuis la base de données
             $entreprise = ParametreSociete::first();
 
-
             $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.categories-articles', [
                 'categories' => $categories,
                 'stats' => $stats,
                 'entreprise' => $entreprise,
-                'code_document' => $codeDocument
+                'code_document' => $codeDocument,
             ]);
 
             // Configuration du PDF - Orientation portrait pour plus de hauteur
             $pdf->setPaper('a4', 'portrait');
 
-            $filename = 'categories_articles_' . $codeDocument . '.pdf';
+            $filename = 'categories_articles_'.$codeDocument.'.pdf';
+
             return $pdf->download($filename);
         }
 
@@ -280,41 +386,41 @@ class CategorieArticleController extends Controller
                 properties: [
                     'format' => $format,
                     'total_categories' => $categories->count(),
-                    'exported_at' => now()->toISOString()
+                    'exported_at' => now()->toISOString(),
                 ]
             );
 
             // Générer le code avec l'ID du log créé
             $codeDocument = $log->code;
-            
+
             // Mettre à jour le log avec le code_document dans les properties
             $properties = $log->properties ?? [];
             $properties['code_document'] = $codeDocument;
             $log->update(['properties' => $properties]);
 
-            $filename = 'categories_articles_' . $codeDocument . '.csv';
+            $filename = 'categories_articles_'.$codeDocument.'.csv';
 
             $callback = function () use ($categories, $codeDocument) {
                 $file = fopen('php://output', 'w');
 
                 // Mentions légales
                 $mentionsLegales = [
-                    "============================================",
-                    "BOZA INVESTMENT",
+                    '============================================',
+                    'BOZA INVESTMENT',
                     "RAPPORT DES CATÉGORIES D'ARTICLES",
-                    "============================================",
-                    "",
-                    "CODE DU DOCUMENT : " . $codeDocument,
-                    "",
+                    '============================================',
+                    '',
+                    'CODE DU DOCUMENT : '.$codeDocument,
+                    '',
                     "Logiciel : Exceltax Safe X I - Système de Gestion d'Entreprise Intégré",
-                    "Version 1.0 - (c) " . date('Y') . " Exceltax Safe X I",
-                    "",
-                    "Ce document est généré automatiquement par BOZA INVESTMENT",
-                    "Toute reproduction ou modification non autorisée est interdite",
-                    "============================================",
-                    "",
+                    'Version 1.0 - (c) '.date('Y').' Exceltax Safe X I',
+                    '',
+                    'Ce document est généré automatiquement par BOZA INVESTMENT',
+                    'Toute reproduction ou modification non autorisée est interdite',
+                    '============================================',
+                    '',
                     "LISTE DES CATÉGORIES D'ARTICLES",
-                    ""
+                    '',
                 ];
 
                 foreach ($mentionsLegales as $ligne) {
@@ -322,7 +428,7 @@ class CategorieArticleController extends Controller
                 }
 
                 // BOM UTF-8 pour Excel
-                fprintf($file, chr(0xEF) . chr(0xBB) . chr(0xBF));
+                fprintf($file, chr(0xEF).chr(0xBB).chr(0xBF));
 
                 // En-têtes
                 fputcsv($file, [
@@ -343,7 +449,7 @@ class CategorieArticleController extends Controller
                     'Tags',
                     'Synchronisation ERP',
                     'Date Création',
-                    'Dernière Modification'
+                    'Dernière Modification',
                 ], ';');
 
                 // Données
@@ -366,7 +472,7 @@ class CategorieArticleController extends Controller
                         $categorie->tags ?? '',
                         $categorie->synchronisation_erp ? 'Oui' : 'Non',
                         $categorie->created_at?->format('d/m/Y H:i'),
-                        $categorie->updated_at?->format('d/m/Y H:i')
+                        $categorie->updated_at?->format('d/m/Y H:i'),
                     ], ';');
                 }
 
@@ -388,85 +494,85 @@ class CategorieArticleController extends Controller
                 properties: [
                     'format' => $format,
                     'total_categories' => $categories->count(),
-                    'exported_at' => now()->toISOString()
+                    'exported_at' => now()->toISOString(),
                 ]
             );
 
             // Générer le code avec l'ID du log créé
             $codeDocument = $log->code;
-            
+
             // Mettre à jour le log avec le code_document dans les properties
             $properties = $log->properties ?? [];
             $properties['code_document'] = $codeDocument;
             $log->update(['properties' => $properties]);
 
-            $filename = 'categories_articles_' . $codeDocument . '.txt';
+            $filename = 'categories_articles_'.$codeDocument.'.txt';
 
-            $content = str_repeat('=', 80) . "\n";
+            $content = str_repeat('=', 80)."\n";
             $content .= "BOZA INVESTMENT\n";
             $content .= "RAPPORT DES CATÉGORIES D'ARTICLES\n";
-            $content .= str_repeat('=', 80) . "\n\n";
-            $content .= "CODE DU DOCUMENT : " . $codeDocument . "\n\n";
+            $content .= str_repeat('=', 80)."\n\n";
+            $content .= 'CODE DU DOCUMENT : '.$codeDocument."\n\n";
             $content .= "Logiciel : Exceltax Safe X I - Système de Gestion d'Entreprise Intégré\n";
-            $content .= "Version 1.0 - (c) " . date('Y') . " Exceltax Safe X I \n\n";
+            $content .= 'Version 1.0 - (c) '.date('Y')." Exceltax Safe X I \n\n";
             $content .= "Ce document est généré automatiquement par BOZA INVESTMENT\n";
             $content .= "Toute reproduction ou modification non autorisée est interdite\n";
-            $content .= str_repeat('=', 80) . "\n\n";
+            $content .= str_repeat('=', 80)."\n\n";
             $content .= "STATISTIQUES :\n";
-            $content .= "Nombre de catégories : " . $stats['total'] . "\n";
-            $content .= "Catégories actives : " . $stats['actives'] . "\n";
-            $content .= "Total articles : " . $stats['total_articles'] . "\n\n";
-            $content .= str_repeat('=', 80) . "\n\n";
+            $content .= 'Nombre de catégories : '.$stats['total']."\n";
+            $content .= 'Catégories actives : '.$stats['actives']."\n";
+            $content .= 'Total articles : '.$stats['total_articles']."\n\n";
+            $content .= str_repeat('=', 80)."\n\n";
 
             foreach ($categories as $index => $categorie) {
-                $content .= ($index + 1) . ". " . $categorie->code . " - " . $categorie->libelle . "\n";
-                $content .= str_repeat('-', 80) . "\n";
-                $content .= "   Description      : " . ($categorie->description ?? 'Aucune description') . "\n";
-                $content .= "   Type             : " . $categorie->type_element_label . "\n";
-                $content .= "   Conditionnement  : " . ($categorie->conditionnement ?? '-') . "\n";
-                $content .= "   Statut           : " . ($categorie->actif ? 'Actif' : 'Inactif') . "\n";
-                $content .= "   Articles         : " . $categorie->articles_count . "\n";
+                $content .= ($index + 1).'. '.$categorie->code.' - '.$categorie->libelle."\n";
+                $content .= str_repeat('-', 80)."\n";
+                $content .= '   Description      : '.($categorie->description ?? 'Aucune description')."\n";
+                $content .= '   Type             : '.$categorie->type_element_label."\n";
+                $content .= '   Conditionnement  : '.($categorie->conditionnement ?? '-')."\n";
+                $content .= '   Statut           : '.($categorie->actif ? 'Actif' : 'Inactif')."\n";
+                $content .= '   Articles         : '.$categorie->articles_count."\n";
 
                 if ($categorie->categorieParente) {
-                    $content .= "   Parent           : " . $categorie->categorieParente->libelle . "\n";
+                    $content .= '   Parent           : '.$categorie->categorieParente->libelle."\n";
                 }
 
                 if ($categorie->responsable) {
-                    $content .= "   Responsable      : " . $categorie->responsable->name . "\n";
+                    $content .= '   Responsable      : '.$categorie->responsable->name."\n";
                 }
 
-                $content .= "   Niveau           : " . ($categorie->niveau_hierarchique ?? 1) . "\n";
+                $content .= '   Niveau           : '.($categorie->niveau_hierarchique ?? 1)."\n";
 
                 if ($categorie->seuil_alerte > 0) {
-                    $content .= "   Seuil Alerte     : " . $categorie->seuil_alerte . "\n";
+                    $content .= '   Seuil Alerte     : '.$categorie->seuil_alerte."\n";
                 }
 
                 if ($categorie->stock_maximum > 0) {
-                    $content .= "   Stock Maximum    : " . $categorie->stock_maximum . "\n";
+                    $content .= '   Stock Maximum    : '.$categorie->stock_maximum."\n";
                 }
 
                 if ($categorie->conditions_stockage) {
-                    $content .= "   Conditions       : " . $categorie->conditions_stockage . "\n";
+                    $content .= '   Conditions       : '.$categorie->conditions_stockage."\n";
                 }
 
                 if ($categorie->duree_conservation > 0) {
-                    $content .= "   Conservation     : " . $categorie->duree_conservation . " jours\n";
+                    $content .= '   Conservation     : '.$categorie->duree_conservation." jours\n";
                 }
 
                 if ($categorie->tags) {
-                    $content .= "   Tags             : " . $categorie->tags . "\n";
+                    $content .= '   Tags             : '.$categorie->tags."\n";
                 }
 
-                $content .= "   Synchro ERP      : " . ($categorie->synchronisation_erp ? 'Oui' : 'Non') . "\n";
-                $content .= "   Création         : " . $categorie->created_at?->format('d/m/Y H:i') . "\n";
-                $content .= "   Modification     : " . $categorie->updated_at?->format('d/m/Y H:i') . "\n";
+                $content .= '   Synchro ERP      : '.($categorie->synchronisation_erp ? 'Oui' : 'Non')."\n";
+                $content .= '   Création         : '.$categorie->created_at?->format('d/m/Y H:i')."\n";
+                $content .= '   Modification     : '.$categorie->updated_at?->format('d/m/Y H:i')."\n";
                 $content .= "\n";
             }
 
-            $content .= str_repeat('=', 80) . "\n";
+            $content .= str_repeat('=', 80)."\n";
             $content .= "                     Fin du rapport - BOZA INVESTMENT\n";
             $content .= "                     Logiciel : Exceltax Safe X I\n";
-            $content .= str_repeat('=', 80) . "\n";
+            $content .= str_repeat('=', 80)."\n";
 
             return response($content, 200, [
                 'Content-Type' => 'text/plain; charset=UTF-8',
@@ -477,7 +583,6 @@ class CategorieArticleController extends Controller
         return response()->json(['error' => 'Format invalide'], 400);
     }
 
-
     /**
      * Génère automatiquement le code de catégorie
      */
@@ -486,19 +591,19 @@ class CategorieArticleController extends Controller
         $typeElement = $request->input('type_element');
         $prefixe = $request->input('prefixe'); // Préfixe personnalisé
 
-        if (!$typeElement) {
+        if (! $typeElement) {
             return response()->json(['error' => 'Type d\'élément requis'], 400);
         }
 
         // Si aucun préfixe n'est fourni, utiliser les préfixes par défaut selon le type
-        if (!$prefixe) {
+        if (! $prefixe) {
             $prefixes = [
                 'marchandise' => 'MARC',
                 'matiere_premiere' => 'MATP',
                 'produit_fini' => 'PROD',
                 'emballage' => 'EMBL',
                 'service' => 'SERV',
-                'autre' => 'AUTR'
+                'autre' => 'AUTR',
             ];
             $prefixe = $prefixes[$typeElement] ?? 'AUTR';
         }
@@ -510,23 +615,23 @@ class CategorieArticleController extends Controller
         }
 
         // Trouver le dernier numéro pour ce préfixe spécifique
-        $derniereCategorie = CategorieArticle::where('code', 'LIKE', $prefixe . '%')
+        $derniereCategorie = CategorieArticle::where('code', 'LIKE', $prefixe.'%')
             ->orderBy('code', 'desc')
             ->first();
 
         $prochainNumero = 1;
         if ($derniereCategorie) {
             // Extraire le numéro du code existant (après le préfixe)
-            if (preg_match('/^' . preg_quote($prefixe, '/') . '(\d+)$/', $derniereCategorie->code, $matches)) {
+            if (preg_match('/^'.preg_quote($prefixe, '/').'(\d+)$/', $derniereCategorie->code, $matches)) {
                 $prochainNumero = (int) $matches[1] + 1;
             }
         }
 
         // Formater le numéro sur 4 chiffres
-        $nouveauCode = $prefixe . str_pad($prochainNumero, 4, '0', STR_PAD_LEFT);
+        $nouveauCode = $prefixe.str_pad($prochainNumero, 4, '0', STR_PAD_LEFT);
 
         return response()->json([
-            'code' => $nouveauCode
+            'code' => $nouveauCode,
         ]);
     }
 
@@ -535,7 +640,7 @@ class CategorieArticleController extends Controller
      */
     public function getSyncInfo(CategorieArticle $categorie)
     {
-        $syncService = new CategorieArticleSyncService();
+        $syncService = new CategorieArticleSyncService;
         $syncInfo = $syncService->getSyncInfo($categorie);
 
         return response()->json($syncInfo);
@@ -552,20 +657,20 @@ class CategorieArticleController extends Controller
                 'responsable',
                 'createdBy',
                 'updatedBy',
-                'articles'
+                'articles',
             ])->findOrFail($id);
 
             // Récupérer les informations de l'entreprise
             $entreprise = ParametreSociete::first();
 
             // Générer un code document unique
-            $codeDocument = 'CAT-DET-' . now()->format('Ymd-His') . '-' . strtoupper(substr(md5($categorie->code), 0, 6));
+            $codeDocument = 'CAT-DET-'.now()->format('Ymd-His').'-'.strtoupper(substr(md5($categorie->code), 0, 6));
 
             // Générer le PDF
             $pdf = Pdf::loadView('pdf.categorie-detail', [
                 'categorie' => $categorie,
                 'entreprise' => $entreprise,
-                'code_document' => $codeDocument
+                'code_document' => $codeDocument,
             ]);
 
             // Configuration du PDF
@@ -575,7 +680,7 @@ class CategorieArticleController extends Controller
             $pdf->setOption('margin-left', '8mm');
             $pdf->setOption('margin-right', '8mm');
 
-            $filename = 'categorie_' . $categorie->code . '_' . now()->format('Y-m-d') . '.pdf';
+            $filename = 'categorie_'.$categorie->code.'_'.now()->format('Y-m-d').'.pdf';
 
             return $pdf->download($filename);
 
@@ -583,12 +688,12 @@ class CategorieArticleController extends Controller
             Log::error('Erreur lors de la génération du PDF catégorie', [
                 'id' => $id,
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
 
             return response()->json([
                 'error' => 'Erreur lors de la génération du PDF',
-                'message' => $e->getMessage()
+                'message' => $e->getMessage(),
             ], 500);
         }
     }

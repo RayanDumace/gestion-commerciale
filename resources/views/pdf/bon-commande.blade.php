@@ -4,6 +4,13 @@
     <meta charset="UTF-8">
     <title>Bon de Commande - {{ $document->code_facture ?? 'BC' }}</title>
     @include('pdf.partials.styles')
+    <style>
+        table.table th, table.table td,
+        table.items-table th, table.items-table td {
+            text-align: center !important;
+            vertical-align: middle !important;
+        }
+    </style>
 </head>
 <body>
 @php
@@ -57,6 +64,12 @@
                         <div class="info-row">
                             <div class="info-row-key">Adresse</div>
                             <div class="info-row-value">{{ $document->client->adresse }}</div>
+                        </div>
+                    @endif
+                    @if($document->client && $document->client->rcc)
+                        <div class="info-row">
+                            <div class="info-row-key">RCC</div>
+                            <div class="info-row-value">{{ $document->client->rcc }}</div>
                         </div>
                     @endif
                 </div>
@@ -126,27 +139,26 @@
                         @endif
                     </td>
                     @php
-                        // Déterminer le type d'unité: utiliser prix_pour si disponible, sinon type_unite, sinon 'pack' par défaut
-                        $prixPour = $ligne->prix_pour ?? $ligne->type_unite ?? 'pack';
-                        $multiplicateur = floatval($ligne->multiplicateur ?? 1);
+                        $prixPour = \App\Support\DocumentUnitFormatter::type($ligne);
+                        $multiplicateur = \App\Support\DocumentUnitFormatter::multiplicateur($ligne);
                         $quantitePieces = ($prixPour === 'pack' && $multiplicateur > 1) ? ($quantite * $multiplicateur) : null;
-                        $uniteAffichage = $prixPour === 'pack' ? 'pack' : 'pièce';
+                        $uniteAffichage = \App\Support\DocumentUnitFormatter::unitePourQuantite($ligne, (float) $quantite);
                     @endphp
                     <td class="text-center">
                         <div>
                             <strong>{{ number_format($quantite, 0, ',', ' ') }}</strong>
                             <span style="font-size: 8px; color: #64748b;">
-                                {{ $uniteAffichage }}{{ $quantite > 1 ? 's' : '' }}
+                                {{ $uniteAffichage }}
                             </span>
                         </div>
                         @if($quantitePieces)
                             <div style="font-size: 8px; color: #94a3b8; margin-top: 2px;">
-                                ({{ number_format($quantitePieces, 0, ',', ' ') }} pièces)
+                                {{ \App\Support\DocumentUnitFormatter::conversion($ligne, (float) $quantite) }}
                             </div>
                         @endif
                     </td>
                     <td class="text-right">{{ number_format($prixHT, 0, ',', ' ') }} FCFA</td>
-                    <td class="text-right">{{ number_format($tva, 2, ',', ' ') }}%</td>
+                    <td class="text-right">{{ \App\Support\NumberDisplay::format($tva, 2, ',', ' ') }}%</td>
                     <td class="text-right">{{ number_format($ligneTTC, 0, ',', ' ') }} FCFA</td>
                 </tr>
             @empty
@@ -177,13 +189,13 @@
             @endif
             @if($tauxRemiseGlobal > 0)
                 <tr>
-                    <td class="summary-label">Remise (-{{ number_format($tauxRemiseGlobal, 2, ',', ' ') }}%)</td>
+                    <td class="summary-label">Remise (-{{ \App\Support\NumberDisplay::format($tauxRemiseGlobal, 2, ',', ' ') }}%)</td>
                     <td class="summary-value">-{{ number_format($montantRemiseGlobal, 0, ',', ' ') }} FCFA</td>
                 </tr>
             @endif
             @if($tauxEscompteGlobal > 0)
                 <tr>
-                    <td class="summary-label">Escompte (+{{ number_format($tauxEscompteGlobal, 2, ',', ' ') }}%)</td>
+                    <td class="summary-label">Escompte (+{{ \App\Support\NumberDisplay::format($tauxEscompteGlobal, 2, ',', ' ') }}%)</td>
                     <td class="summary-value">+{{ number_format($montantEscompteGlobal, 0, ',', ' ') }} FCFA</td>
                 </tr>
             @endif

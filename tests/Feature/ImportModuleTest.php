@@ -5,8 +5,12 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 beforeEach(function () {
+    \Illuminate\Support\Facades\URL::forceRootUrl('http://localhost');
+
     Schema::dropIfExists('users');
     Schema::dropIfExists('migrations');
     Schema::dropIfExists('activity_logs');
@@ -37,6 +41,47 @@ afterEach(function () {
     Schema::dropIfExists('migrations');
     Schema::dropIfExists('activity_logs');
 });
+
+it('importe toutes les lignes des fichiers dépassant mille éléments', function (string $extension) {
+    $authUser = User::withoutEvents(fn () => User::factory()->create());
+    $rows = [];
+
+    for ($index = 1; $index <= 1205; $index++) {
+        $rows[] = ['name' => 'Utilisateur '.$index, 'email' => 'import-'.$index.'@example.test'];
+    }
+
+    if ($extension === 'xlsx') {
+        $file = UploadedFile::fake()->create('users.xlsx');
+        $spreadsheet = new Spreadsheet;
+        $spreadsheet->getActiveSheet()->fromArray([
+            ['name', 'email'],
+            ...array_map(fn (array $row): array => array_values($row), $rows),
+        ]);
+        (new Xlsx($spreadsheet))->save($file->getPathname());
+        $spreadsheet->disconnectWorksheets();
+    } elseif ($extension === 'csv') {
+        $content = "name,email\n";
+        foreach ($rows as $row) {
+            $content .= implode(',', $row)."\n";
+        }
+        $file = UploadedFile::fake()->createWithContent('users.csv', $content);
+    } else {
+        $file = UploadedFile::fake()->createWithContent('users.json', json_encode($rows, JSON_THROW_ON_ERROR));
+    }
+
+    $this->actingAs($authUser)->postJson('/api/import', [
+        'file' => $file,
+        'type' => 'users',
+        'mode' => 'add',
+        'mapping' => json_encode(['name' => 'name', 'email' => 'email'], JSON_THROW_ON_ERROR),
+    ])->assertSuccessful()
+        ->assertJsonPath('total', 1205)
+        ->assertJsonPath('imported', 1205)
+        ->assertJsonPath('errors', 0);
+
+    expect(User::where('email', 'like', 'import-%@example.test')->count())->toBe(1205);
+    $this->assertDatabaseHas('users', ['email' => 'import-1205@example.test', 'name' => 'Utilisateur 1205']);
+})->with(['xlsx', 'csv', 'json']);
 
 it('expose un catalogue dynamique des tables importables', function () {
     $user = User::withoutEvents(fn () => User::factory()->create());
@@ -98,7 +143,7 @@ it('préserve les mots de passe déjà hashés lors de l\'importation', function
 
     // Créer un hash de mot de passe valide
     $hashedPassword = Hash::make('secret123');
-    
+
     $payload = [
         [
             'name' => 'Marie Martin',
@@ -136,5 +181,3 @@ it('préserve les mots de passe déjà hashés lors de l\'importation', function
     // Et doit toujours fonctionner pour la connexion
     expect(Hash::check('secret123', $importedUser->password))->toBeTrue();
 });
-
-

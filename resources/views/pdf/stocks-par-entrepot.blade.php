@@ -10,6 +10,13 @@
         .text-center { text-align: center; }
         @page { margin: 10mm 25mm 20mm 25mm; }
     </style>
+    <style>
+        table.table th, table.table td,
+        table.items-table th, table.items-table td {
+            text-align: center !important;
+            vertical-align: middle !important;
+        }
+    </style>
 </head>
 <body>
 @php
@@ -89,9 +96,8 @@
                     <td style="padding: 5px; border: 1px solid #000; font-size: 7px; text-align: right; font-weight: bold;">
                         @php
                             $stockPieces = floor($stock->stock_actuel);
-                            $stockPacks = floor($stockPieces / 24);
                         @endphp
-                        {{ number_format($stockPacks, 0, ',', ' ') }} packs ({{ number_format($stockPieces, 0, ',', ' ') }} pièces)
+                        {{ \App\Support\DocumentUnitFormatter::quantiteDeStock($stock, (float) $stockPieces) }}
                     </td>
                     <td style="padding: 5px; border: 1px solid #000; font-size: 7px;">{{ $stock->entrepot->libelle ?? 'N/A' }}</td>
                     <td style="padding: 5px; border: 1px solid #000; font-size: 7px; text-align: right;">{{ number_format(($stock->stock_actuel * ($stock->article->prix_achat ?? 0)), 0, ',', ' ') }}</td>

@@ -2,20 +2,20 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Auth;
-use App\Models\ParametreComptableGespro;
-use App\Models\EcritureComptableProduction;
 
 class OrdreProduction extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory, HasSyncUuid, SoftDeletes, SyncsUuidForeignKeys;
 
     protected $table = 'ordres_production';
 
@@ -36,8 +36,10 @@ class OrdreProduction extends Model
         'cout_matieres',
         'cout_main_oeuvre',
         'cout_total_estime',
-        'responsable_id'
-    ];
+        'responsable_id',
+
+        'responsable_uuid',
+        'article_produit_uuid', ];
 
     protected $casts = [
         'quantite_a_produire' => 'decimal:2',
@@ -53,22 +55,22 @@ class OrdreProduction extends Model
 
     public function article(): BelongsTo
     {
-        return $this->belongsTo(Article::class, 'article_produit_id');
+        return $this->belongsTo(Article::class, 'article_produit_uuid', 'uuid');
     }
 
     public function responsable(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'responsable_id');
+        return $this->belongsTo(User::class, 'responsable_uuid', 'uuid');
     }
 
     public function composants(): HasMany
     {
-        return $this->hasMany(ComposantOrdreProduction::class, 'ordre_production_id');
+        return $this->hasMany(ComposantOrdreProduction::class, 'ordre_production_uuid', 'uuid');
     }
 
     public function productions(): HasMany
     {
-        return $this->hasMany(Production::class, 'ordre_production_id');
+        return $this->hasMany(Production::class, 'ordre_production_uuid', 'uuid');
     }
 
     // Scopes
@@ -99,8 +101,9 @@ class OrdreProduction extends Model
             'en_attente' => 'En attente',
             'en_cours' => 'En cours',
             'termine' => 'Terminé',
-            'annule' => 'Annulé'
+            'annule' => 'Annulé',
         ];
+
         return $labels[$this->statut] ?? $this->statut;
     }
 
@@ -110,8 +113,9 @@ class OrdreProduction extends Model
             'basse' => 'Basse',
             'normale' => 'Normale',
             'haute' => 'Haute',
-            'urgente' => 'Urgente'
+            'urgente' => 'Urgente',
         ];
+
         return $labels[$this->priorite] ?? $this->priorite;
     }
 
@@ -120,6 +124,7 @@ class OrdreProduction extends Model
         if ($this->quantite_a_produire <= 0) {
             return 0;
         }
+
         return round(($this->quantite_produite / $this->quantite_a_produire) * 100, 2);
     }
 
@@ -152,13 +157,13 @@ class OrdreProduction extends Model
     // Méthodes d'action
     public function demarrer()
     {
-        if (!$this->peutEtreDemarre()) {
-            throw new \Exception('Cet ordre ne peut pas être démarré. Statut actuel: ' . $this->statut);
+        if (! $this->peutEtreDemarre()) {
+            throw new \Exception('Cet ordre ne peut pas être démarré. Statut actuel: '.$this->statut);
         }
 
         $this->update([
             'statut' => 'en_cours',
-            'date_debut_reelle' => now()
+            'date_debut_reelle' => now(),
         ]);
 
         return $this;
@@ -166,19 +171,19 @@ class OrdreProduction extends Model
 
     public function terminer($donneesProduction = [])
     {
-        if (!$this->peutEtreTermine()) {
-            throw new \Exception('Cet ordre ne peut pas être terminé. Statut actuel: ' . $this->statut);
+        if (! $this->peutEtreTermine()) {
+            throw new \Exception('Cet ordre ne peut pas être terminé. Statut actuel: '.$this->statut);
         }
 
         // Debug: Log des données reçues
         Log::info('Données de production reçues dans le modèle:', [
             'ordre_id' => $this->id,
             'quantite_produite' => $donneesProduction['quantite_produite'] ?? 'non définie',
-            'type_quantite' => isset($donneesProduction['quantite_produite']) ? gettype($donneesProduction['quantite_produite']) : 'non définie'
+            'type_quantite' => isset($donneesProduction['quantite_produite']) ? gettype($donneesProduction['quantite_produite']) : 'non définie',
         ]);
 
         // Validation des données de production
-        if (!isset($donneesProduction['quantite_produite']) || $donneesProduction['quantite_produite'] <= 0) {
+        if (! isset($donneesProduction['quantite_produite']) || $donneesProduction['quantite_produite'] <= 0) {
             throw new \Exception('La quantité produite doit être supérieure à 0');
         }
 
@@ -188,21 +193,21 @@ class OrdreProduction extends Model
             $this->update([
                 'statut' => 'termine',
                 'quantite_produite' => $donneesProduction['quantite_produite'],
-                'date_fin_reelle' => now()
+                'date_fin_reelle' => now(),
             ]);
 
             // Debug: Log après mise à jour
             Log::info('Ordre mis à jour:', [
                 'ordre_id' => $this->id,
                 'quantite_produite_sauvegardee' => $this->fresh()->quantite_produite,
-                'statut' => $this->fresh()->statut
+                'statut' => $this->fresh()->statut,
             ]);
 
             // Création de l'enregistrement de production
             $production = Production::create([
                 'numero' => $this->genererNumeroProduction(),
-                'ordre_production_id' => $this->id,
-                'article_id' => $this->article_produit_id,
+                'ordre_production_uuid' => \App\Services\UuidForeignKeyResolver::routeIdentifier($this),
+                'article_uuid' => $this->article_produit_uuid ?? \App\Services\UuidForeignKeyResolver::uuidForId('articles', $this->article_produit_id),
                 'quantite_produite' => $donneesProduction['quantite_produite'],
                 'quantite_conforme' => $donneesProduction['quantite_produite'],
                 'quantite_defectueuse' => 0,
@@ -217,11 +222,11 @@ class OrdreProduction extends Model
                     (($this->cout_matieres ?? 0) + ($this->cout_main_oeuvre ?? 0)) / $donneesProduction['quantite_produite'] : 0,
                 'statut' => 'termine',
                 'observations_qualite' => $donneesProduction['observations_qualite'] ?? null,
-                'responsable_id' => Auth::id(),
+                'responsable_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', Auth::id()),
                 'notes' => $donneesProduction['notes'] ?? null,
                 'valide' => true,
                 'date_validation' => now(),
-                'valide_par' => Auth::id(),
+                'valide_par_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', Auth::id()),
             ]);
 
             // Mise à jour des composants consommés
@@ -237,7 +242,7 @@ class OrdreProduction extends Model
 
             return [
                 'ordre' => $this->fresh(['article', 'responsable', 'composants.article']),
-                'production' => $production
+                'production' => $production,
             ];
         } catch (\Exception $e) {
             DB::rollBack();
@@ -247,13 +252,13 @@ class OrdreProduction extends Model
 
     public function annuler($raison = null)
     {
-        if (!in_array($this->statut, ['en_attente', 'en_cours'])) {
-            throw new \Exception('Cet ordre ne peut pas être annulé. Statut actuel: ' . $this->statut);
+        if (! in_array($this->statut, ['en_attente', 'en_cours'])) {
+            throw new \Exception('Cet ordre ne peut pas être annulé. Statut actuel: '.$this->statut);
         }
 
         $this->update([
             'statut' => 'annule',
-            'observations' => $raison ? ($this->observations . "\n\nAnnulé le " . now()->format('d/m/Y H:i') . " - Raison: " . $raison) : $this->observations
+            'observations' => $raison ? ($this->observations."\n\nAnnulé le ".now()->format('d/m/Y H:i').' - Raison: '.$raison) : $this->observations,
         ]);
 
         return $this;
@@ -266,7 +271,7 @@ class OrdreProduction extends Model
         $annee = date('Y');
         $mois = date('m');
 
-        $derniereProduction = \App\Models\Production::where('numero', 'like', $prefix . $annee . $mois . '%')
+        $derniereProduction = \App\Models\Production::where('numero', 'like', $prefix.$annee.$mois.'%')
             ->orderBy('numero', 'desc')
             ->first();
 
@@ -277,7 +282,7 @@ class OrdreProduction extends Model
             $nouveauNumero = 1;
         }
 
-        return $prefix . $annee . $mois . str_pad($nouveauNumero, 4, '0', STR_PAD_LEFT);
+        return $prefix.$annee.$mois.str_pad($nouveauNumero, 4, '0', STR_PAD_LEFT);
     }
 
     private function mettreAJourComposants($quantiteProduite)
@@ -289,12 +294,12 @@ class OrdreProduction extends Model
                     $quantiteConsommee = $composant->quantite_requise * $ratio;
 
                     $composant->update([
-                        'quantite_consommee' => $quantiteConsommee
+                        'quantite_consommee' => $quantiteConsommee,
                     ]);
                 }
             }
         } catch (\Exception $e) {
-            Log::error('Erreur lors de la mise à jour des composants: ' . $e->getMessage());
+            Log::error('Erreur lors de la mise à jour des composants: '.$e->getMessage());
         }
     }
 
@@ -303,9 +308,9 @@ class OrdreProduction extends Model
         try {
             // Placeholder pour la logique de mise à jour des stocks
             // Cette méthode sera implémentée selon les besoins spécifiques
-            Log::info('Mise à jour des stocks pour l\'ordre ' . $this->numero_ordre . ' - Quantité produite: ' . $quantiteProduite);
+            Log::info('Mise à jour des stocks pour l\'ordre '.$this->numero_ordre.' - Quantité produite: '.$quantiteProduite);
         } catch (\Exception $e) {
-            Log::error('Erreur lors de la mise à jour des stocks: ' . $e->getMessage());
+            Log::error('Erreur lors de la mise à jour des stocks: '.$e->getMessage());
         }
     }
 
@@ -325,14 +330,14 @@ class OrdreProduction extends Model
             if (($this->cout_matieres ?? 0) > 0) {
                 $this->creerEcritureComptable([
                     'type_ecriture' => 'consommation_mp',
-                    'libelle' => 'Consommation MP - Ordre ' . $this->numero_ordre,
+                    'libelle' => 'Consommation MP - Ordre '.$this->numero_ordre,
                     'description' => 'Sortie des matières premières consommées pour la production',
                     'compte_debit' => $comptes['consommation_mp'] ?? '6011',
                     'compte_credit' => $comptes['variation_stock_mp'] ?? '31',
                     'montant_debit' => $this->cout_matieres,
                     'montant_credit' => $this->cout_matieres,
                     'montant_ht' => $this->cout_matieres,
-                    'type_production' => 'mp'
+                    'type_production' => 'mp',
                 ]);
             }
 
@@ -342,14 +347,14 @@ class OrdreProduction extends Model
             if (($this->cout_main_oeuvre ?? 0) > 0) {
                 $this->creerEcritureComptable([
                     'type_ecriture' => 'main_oeuvre_directe',
-                    'libelle' => 'Main d\'œuvre directe - Ordre ' . $this->numero_ordre,
+                    'libelle' => 'Main d\'œuvre directe - Ordre '.$this->numero_ordre,
                     'description' => 'Charges de main d\'œuvre directe de production',
                     'compte_debit' => $comptes['main_oeuvre_directe'] ?? '621',
                     'compte_credit' => $comptes['cout_production'] ?? '37',
                     'montant_debit' => $this->cout_main_oeuvre,
                     'montant_credit' => $this->cout_main_oeuvre,
                     'montant_ht' => $this->cout_main_oeuvre,
-                    'type_production' => 'mp'
+                    'type_production' => 'mp',
                 ]);
             }
 
@@ -358,19 +363,19 @@ class OrdreProduction extends Model
             // Crédit : 37 - Production en cours
             $this->creerEcritureComptable([
                 'type_ecriture' => 'fin_production',
-                'libelle' => 'Entrée en stock PF - Ordre ' . $this->numero_ordre,
+                'libelle' => 'Entrée en stock PF - Ordre '.$this->numero_ordre,
                 'description' => 'Entrée en stock des produits finis selon normes OHADA',
                 'compte_debit' => $comptes['stock_produits_finis'] ?? '35',
                 'compte_credit' => $comptes['stock_en_cours'] ?? '37',
                 'montant_debit' => $coutTotal,
                 'montant_credit' => $coutTotal,
                 'montant_ht' => $coutTotal,
-                'type_production' => 'mp'
+                'type_production' => 'mp',
             ]);
 
-            Log::info('Écritures comptables OHADA créées pour l\'ordre ' . $this->numero_ordre);
+            Log::info('Écritures comptables OHADA créées pour l\'ordre '.$this->numero_ordre);
         } catch (\Exception $e) {
-            Log::error('Erreur lors de la création des écritures comptables OHADA: ' . $e->getMessage());
+            Log::error('Erreur lors de la création des écritures comptables OHADA: '.$e->getMessage());
             throw $e;
         }
     }
@@ -378,11 +383,14 @@ class OrdreProduction extends Model
     private function creerEcritureComptable($donnees)
     {
         $ecriture = EcritureComptableProduction::create([
-            'numero_ecriture' => (new EcritureComptableProduction())->genererNumero(),
+            'numero_ecriture' => (new EcritureComptableProduction)->genererNumero(),
             'date_ecriture' => now()->toDateString(),
             'libelle' => $donnees['libelle'],
             'description' => $donnees['description'],
-            'ordre_production_id' => $this->id, // Utiliser le bon champ
+            'ordre_production_id' => $this->id,
+
+            'ordre_production_uuid' => \App\Services\UuidForeignKeyResolver::routeIdentifier($this),
+            // Utiliser le bon champ
             'compte_debit' => $donnees['compte_debit'],
             'compte_credit' => $donnees['compte_credit'],
             'montant_debit' => $donnees['montant_debit'],
@@ -394,7 +402,10 @@ class OrdreProduction extends Model
             'type_production' => $donnees['type_production'],
             'statut' => 'brouillon',
             'responsable_id' => Auth::id(),
-            'notes' => 'Créée automatiquement lors de la finalisation de l\'ordre de production'
+
+            'responsable_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', Auth::id()),
+
+            'notes' => 'Créée automatiquement lors de la finalisation de l\'ordre de production',
         ]);
 
         return $ecriture;
@@ -408,17 +419,19 @@ class OrdreProduction extends Model
 
     public function getDureeEstimeeAttribute()
     {
-        if (!$this->date_debut || !$this->date_fin_prevue) {
+        if (! $this->date_debut || ! $this->date_fin_prevue) {
             return 0;
         }
+
         return \Carbon\Carbon::parse($this->date_debut)->diffInDays($this->date_fin_prevue);
     }
 
     public function getDureeReelleAttribute()
     {
-        if (!$this->date_debut_reelle || !$this->date_fin_reelle) {
+        if (! $this->date_debut_reelle || ! $this->date_fin_reelle) {
             return 0;
         }
+
         return \Carbon\Carbon::parse($this->date_debut_reelle)->diffInDays($this->date_fin_reelle);
     }
 
@@ -437,6 +450,15 @@ class OrdreProduction extends Model
         if ($this->quantite_a_produire <= 0) {
             return 0;
         }
+
         return round(($this->quantite_produite / $this->quantite_a_produire) * 100, 2);
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'responsable_id' => ['uuid' => 'responsable_uuid', 'table' => 'users'],
+            'article_produit_id' => ['uuid' => 'article_produit_uuid', 'table' => 'articles'],
+        ];
     }
 }

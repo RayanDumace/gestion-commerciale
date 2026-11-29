@@ -2,13 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\ResolvesSyncPivotKeys;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Permission extends Model
 {
-    use HasFactory;
+    use HasFactory, HasSyncUuid, ResolvesSyncPivotKeys;
 
     protected $fillable = [
         'name',
@@ -33,9 +35,13 @@ class Permission extends Model
      */
     public function roles(): BelongsToMany
     {
-        return $this->belongsToMany(Role::class, 'role_permissions')
-            ->withPivot('granted')
-            ->withTimestamps();
+        return $this->syncBelongsToMany(
+            Role::class,
+            'role_permissions',
+            'permission_uuid',
+            'role_uuid',
+            ['granted']
+        )->withTimestamps();
     }
 
     /**
@@ -43,9 +49,13 @@ class Permission extends Model
      */
     public function users(): BelongsToMany
     {
-        return $this->belongsToMany(User::class, 'user_permissions')
-            ->withPivot(['granted', 'assigned_by', 'assigned_at', 'expires_at'])
-            ->withTimestamps();
+        return $this->syncBelongsToMany(
+            User::class,
+            'user_permissions',
+            'permission_uuid',
+            'user_uuid',
+            ['granted', 'assigned_by_uuid', 'assigned_at', 'expires_at']
+        )->withTimestamps();
     }
 
     /**

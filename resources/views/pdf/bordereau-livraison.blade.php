@@ -16,6 +16,13 @@
         .text-center { text-align: center; }
         @page { margin: 10mm 25mm 20mm 25mm; }
     </style>
+    <style>
+        table.table th, table.table td,
+        table.items-table th, table.items-table td {
+            text-align: center !important;
+            vertical-align: middle !important;
+        }
+    </style>
 </head>
 <body>
 @php
@@ -103,45 +110,28 @@
             @forelse(($bordereau->articles ?? $bordereau->lignes ?? []) as $ligne)
             <tr style="{{ $index % 2 == 0 ? 'background-color: #f9fafb;' : 'background-color: white;' }}">
                 @php
-                    $typeUnite = $ligne->type_unite ?? $ligne->pivot->type_unite ?? null;
-                    $ligneConditionnement = $ligne->conditionnement ?? $ligne->pivot->conditionnement ?? null;
-                    $articleConditionnement = $ligne->article->conditionnement ?? $ligneConditionnement ?? null;
-                    $packSize = null;
-
-                    if ($articleConditionnement && preg_match('/P(\d+)/i', $articleConditionnement, $matches)) {
-                        $packSize = (int) $matches[1];
-                    }
-
-                    if ($typeUnite === 'piece') {
-                        $conditionnementLibelle = 'Pièce';
-                    } elseif ($typeUnite === 'pack') {
-                        $conditionnementLibelle = 'Pack de ' . number_format($packSize ?? 24, 0, ',', ' ');
-                    } elseif ($packSize) {
-                        $conditionnementLibelle = 'Pack de ' . number_format($packSize, 0, ',', ' ');
-                    } elseif ($articleConditionnement) {
-                        $conditionnementLibelle = strtoupper($articleConditionnement);
-                    } else {
-                        $conditionnementLibelle = '-';
-                    }
+                    $typeUnite = \App\Support\DocumentUnitFormatter::type($ligne);
+                    $conditionnementLibelle = \App\Support\DocumentUnitFormatter::unite($ligne);
                 @endphp
                 <td style="padding: 5px; border: 1px solid #000; font-size: 8px; text-align: center; font-weight: bold;">{{ $index }}</td>
                 <td style="padding: 5px; border: 1px solid #000; font-size: 8px;"><strong>{{ $ligne->article->nom ?? $ligne->designation ?? 'N/A' }}</strong></td>
                 @php
                     $quantite = $ligne->quantite_commande ?? $ligne->quantite ?? 0;
-                    $prixPour = $ligne->prix_pour ?? $typeUnite ?? 'pack';
-                    $multiplicateur = floatval($ligne->multiplicateur ?? ($packSize ?? 24));
+                    $prixPour = $typeUnite;
+                    $multiplicateur = \App\Support\DocumentUnitFormatter::multiplicateur($ligne);
                     $quantitePieces = ($prixPour === 'pack' && $multiplicateur > 1) ? ($quantite * $multiplicateur) : null;
+                    $uniteAffichage = \App\Support\DocumentUnitFormatter::unitePourQuantite($ligne, (float) $quantite);
                 @endphp
                 <td style="padding: 5px; border: 1px solid #000; font-size: 8px; text-align: center; font-weight: bold;">
                     <div>
                         <strong>{{ number_format($quantite, 0, ',', ' ') }}</strong>
                         <span style="font-size: 7px; color: #64748b;">
-                            {{ $prixPour === 'pack' ? ' pack' : ' pièce' }}{{ $quantite > 1 ? 's' : '' }}
+                            {{ $uniteAffichage }}
                         </span>
                     </div>
                     @if($quantitePieces)
                         <div style="font-size: 6px; color: #94a3b8;">
-                            ({{ number_format($quantitePieces, 0, ',', ' ') }} pièces)
+                            {{ \App\Support\DocumentUnitFormatter::conversion($ligne, (float) $quantite) }}
                         </div>
                     @endif
                 </td>
@@ -238,7 +228,6 @@
         </div>
     </div>
 
-    @include('pdf.partials.sales-filled-fields', ['document' => $bordereau])
 
     @include("pdf.partials.footers.{$modeleFooter}", ['entreprise' => $entreprise])
 </body>

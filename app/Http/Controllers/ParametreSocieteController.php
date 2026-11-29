@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\ParametreSociete;
+use App\Services\UuidForeignKeyResolver;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -34,6 +35,7 @@ class ParametreSocieteController extends Controller
     {
         try {
             $validated = $request->validate($this->validationRules());
+            $hasLogo = $request->hasFile('logo') || $request->filled('logo_data');
 
             if (($validated['devise'] ?? null) === 'CUSTOM' && empty($validated['devise_custom'])) {
                 return response()->json([
@@ -44,25 +46,27 @@ class ParametreSocieteController extends Controller
 
             $this->validateLogoFile($request);
 
-            if ($request->hasFile('logo') && !Schema::hasColumn('parametre_societes', 'logo_path')) {
+            if ($hasLogo && ! Schema::hasColumn('parametre_societes', 'logo_path')) {
                 throw new \RuntimeException(
                     'La colonne logo_path est absente. Executez les migrations de la base de donnees avant de televerser un logo.'
                 );
             }
 
             $payload = $this->normalizePayload($validated, $request);
-            $societeId = $request->input('id') ?: $request->input('societe_id');
-            $societe = $societeId
-                ? ParametreSociete::withoutGlobalScope('active_company_first')->findOrFail($societeId)
-                : null;
+            $identifier = $validated['societe_uuid']
+                ?? $validated['uuid']
+                ?? $validated['id']
+                ?? $validated['societe_id']
+                ?? null;
+            $societe = UuidForeignKeyResolver::findModel(ParametreSociete::class, $identifier);
 
             $activate = $request->boolean('activate') || ParametreSociete::withoutGlobalScope('active_company_first')->count() === 0;
 
-            $societe = DB::transaction(function () use ($request, $payload, $societe, $activate) {
+            $societe = DB::transaction(function () use ($request, $payload, $societe, $activate, $hasLogo) {
                 if ($activate) {
                     ParametreSociete::withoutGlobalScope('active_company_first')->update(['is_active' => false]);
                     $payload['is_active'] = true;
-                } elseif (!$societe) {
+                } elseif (! $societe) {
                     $payload['is_active'] = false;
                 }
 
@@ -76,7 +80,7 @@ class ParametreSocieteController extends Controller
                     $societe = ParametreSociete::create($payload);
                 }
 
-                if ($request->hasFile('logo')) {
+                if ($hasLogo) {
                     $logoPath = $this->storeLogo($request, $societe);
 
                     if (Schema::hasColumn('parametre_societes', 'logo_path')) {
@@ -116,24 +120,32 @@ class ParametreSocieteController extends Controller
         }
     }
 
-    public function activate(ParametreSociete $societe): JsonResponse
+    public function activate(Request $request, string $societe): JsonResponse
     {
+        $societeModel = null;
+
         try {
-            DB::transaction(function () use ($societe) {
+            $societeModel = UuidForeignKeyResolver::findModel(ParametreSociete::class, $societe);
+
+            if (! $societeModel) {
+                return response()->json(['message' => 'Société introuvable'], 404);
+            }
+
+            DB::transaction(function () use ($societeModel) {
                 ParametreSociete::withoutGlobalScope('active_company_first')->update(['is_active' => false]);
-                $societe->update(['is_active' => true]);
-                $this->syncLegacyActiveLogo($societe->fresh());
+                $societeModel->update(['is_active' => true]);
+                $this->syncLegacyActiveLogo($societeModel->fresh());
             });
 
             return response()->json([
                 'message' => 'Societe activee avec succes',
-                'active' => $societe->fresh(),
+                'active' => $societeModel->fresh(),
                 'societes' => $this->societesQuery()->get(),
             ]);
         } catch (\Exception $e) {
             Log::error('Erreur lors de l activation de la societe', [
                 'message' => $e->getMessage(),
-                'societe_id' => $societe->id,
+                'societe_id' => $societeModel?->id,
             ]);
 
             return response()->json([
@@ -156,7 +168,7 @@ class ParametreSocieteController extends Controller
                 $facture = $this->previewFacture();
                 $modeleCompletPath = "pdf.factures-completes.{$modeleFactureComplet}";
 
-                if (!view()->exists($modeleCompletPath)) {
+                if (! view()->exists($modeleCompletPath)) {
                     return response()->json([
                         'error' => 'Modele complet non trouve',
                         'message' => "Le modele '{$modeleFactureComplet}' n'existe pas.",
@@ -219,9 +231,7 @@ class ParametreSocieteController extends Controller
 
     private function validationRules(): array
     {
-        return [
-            'id' => 'nullable|integer|exists:parametre_societes,id',
-            'societe_id' => 'nullable|integer|exists:parametre_societes,id',
+        $rules = [
             'activate' => 'nullable|boolean',
             'nom' => 'required|string|max:255',
             'tel_1' => 'required|string|max:20',
@@ -257,7 +267,22 @@ class ParametreSocieteController extends Controller
             'modele_facture_type' => 'nullable|string|max:20|in:modulaire,complet',
             'modele_facture_complet' => 'nullable|string|max:50',
             'afficher_agences_construction' => 'nullable|boolean',
+            'presence_visible_roles' => 'nullable|array',
+            'presence_visible_roles.*' => 'string|max:100|exists:roles,name',
+            'logo_data' => 'nullable|string|max:7000000',
         ];
+
+        if (UuidForeignKeyResolver::hasColumn('parametre_societes', 'id')) {
+            $rules['id'] = 'nullable|integer|exists:parametre_societes,id';
+            $rules['societe_id'] = 'nullable|integer|exists:parametre_societes,id';
+        }
+
+        if (UuidForeignKeyResolver::hasColumn('parametre_societes', 'uuid')) {
+            $rules['uuid'] = 'nullable|exists:parametre_societes,uuid';
+            $rules['societe_uuid'] = 'nullable|exists:parametre_societes,uuid';
+        }
+
+        return $rules;
     }
 
     private function normalizePayload(array $validated, Request $request): array
@@ -277,11 +302,15 @@ class ParametreSocieteController extends Controller
             }
         }
 
-        $fillable = array_flip((new ParametreSociete())->getFillable());
+        $fillable = array_flip((new ParametreSociete)->getFillable());
         $payload = array_intersect_key($validated, $fillable);
-        unset($payload['logo_path']);
+        unset($payload['logo_path'], $payload['id'], $payload['societe_id'], $payload['societe_uuid'], $payload['uuid']);
 
         $payload['afficher_agences_construction'] = $request->boolean('afficher_agences_construction');
+
+        if (array_key_exists('presence_visible_roles', $validated)) {
+            $payload['presence_visible_roles'] = array_values(array_unique($validated['presence_visible_roles'] ?? []));
+        }
 
         if (array_key_exists('tva', $payload)) {
             $payload['tva'] = $payload['tva'] !== null ? (float) $payload['tva'] : null;
@@ -292,23 +321,33 @@ class ParametreSocieteController extends Controller
 
     private function validateLogoFile(Request $request): void
     {
+        if ($request->filled('logo_data')) {
+            $this->decodeLogoData($request->string('logo_data')->toString());
+
+            return;
+        }
+
         // hasFile() retourne false lorsqu'un fichier est bien present mais a ete
         // rejete par PHP (par exemple upload_max_filesize). Il faut donc inspecter
         // l'objet UploadedFile avant de tester sa validite, sinon la requete se
         // termine avec un faux message de succes et aucun logo enregistre.
-        if (!$request->file('logo')) {
+        if (! $request->file('logo')) {
             return;
         }
 
         $logoFile = $request->file('logo');
-        $extension = strtolower($logoFile->getClientOriginalExtension());
-        $mimeType = $logoFile->getMimeType();
-
-        if (!$logoFile->isValid()) {
+        if (! $logoFile->isValid()) {
             throw ValidationException::withMessages([
-                'logo' => 'Le fichier logo n est pas valide: ' . $logoFile->getErrorMessage(),
+                'logo' => match ($logoFile->getError()) {
+                    UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'Le logo dépasse la taille autorisée par le serveur. Réduisez sa taille ou contactez votre hébergeur.',
+                    UPLOAD_ERR_PARTIAL => 'Le transfert du logo est incomplet. Veuillez réessayer.',
+                    default => 'Le serveur n’a pas pu recevoir le logo. Veuillez réessayer ou contacter votre hébergeur.',
+                },
             ]);
         }
+
+        $extension = strtolower($logoFile->getClientOriginalExtension());
+        $mimeType = $logoFile->getMimeType();
 
         if ($logoFile->getSize() > 5120 * 1024) {
             throw ValidationException::withMessages([
@@ -316,7 +355,7 @@ class ParametreSocieteController extends Controller
             ]);
         }
 
-        if (!in_array($extension, ['jpg', 'jpeg', 'png'], true) || !in_array($mimeType, ['image/jpeg', 'image/jpg', 'image/png'], true)) {
+        if (! in_array($extension, ['jpg', 'jpeg', 'png'], true) || ! in_array($mimeType, ['image/jpeg', 'image/jpg', 'image/png'], true)) {
             throw ValidationException::withMessages([
                 'logo' => 'Le format du logo doit etre JPG ou PNG',
             ]);
@@ -328,51 +367,97 @@ class ParametreSocieteController extends Controller
         $logoFile = $request->file('logo');
         $logoDirectory = public_path('images/logo');
 
-        if (!File::exists($logoDirectory)) {
+        if (! File::exists($logoDirectory)) {
             File::makeDirectory($logoDirectory, 0755, true);
         }
 
-        $extension = strtolower($logoFile->getClientOriginalExtension());
-        $extension = $extension === 'jpeg' ? 'jpg' : $extension;
-        $fileName = 'logo-entreprise-' . $societe->id . '.' . $extension;
+        if ($logoFile) {
+            $extension = strtolower($logoFile->getClientOriginalExtension());
+            $extension = $extension === 'jpeg' ? 'jpg' : $extension;
+            $contents = null;
+        } else {
+            ['contents' => $contents, 'extension' => $extension] = $this->decodeLogoData(
+                $request->string('logo_data')->toString()
+            );
+        }
+
+        $fileName = 'logo-entreprise-'.$societe->id.'.'.$extension;
 
         foreach (['jpg', 'png', 'jpeg'] as $oldExtension) {
-            $oldPath = $logoDirectory . '/logo-entreprise-' . $societe->id . '.' . $oldExtension;
+            $oldPath = $logoDirectory.'/logo-entreprise-'.$societe->id.'.'.$oldExtension;
             if (File::exists($oldPath)) {
                 File::delete($oldPath);
             }
         }
 
-        $logoFile->move($logoDirectory, $fileName);
+        if ($logoFile) {
+            $logoFile->move($logoDirectory, $fileName);
+        } elseif (File::put($logoDirectory.'/'.$fileName, $contents) === false) {
+            throw new \RuntimeException('Le serveur n’a pas pu enregistrer le logo.');
+        }
 
-        return 'images/logo/' . $fileName;
+        return 'images/logo/'.$fileName;
+    }
+
+    /**
+     * @return array{contents: string, extension: string}
+     */
+    private function decodeLogoData(string $logoData): array
+    {
+        if (! preg_match('/\Adata:image\/(png|jpeg);base64,([A-Za-z0-9+\/=]+)\z/', $logoData, $matches)) {
+            throw ValidationException::withMessages([
+                'logo' => 'Le format du logo doit être JPG ou PNG.',
+            ]);
+        }
+
+        $contents = base64_decode($matches[2], true);
+
+        if ($contents === false || strlen($contents) > 5120 * 1024) {
+            throw ValidationException::withMessages([
+                'logo' => 'Le fichier logo est invalide ou trop volumineux (max 5MB).',
+            ]);
+        }
+
+        $imageInfo = @getimagesizefromstring($contents);
+        $mimeType = is_array($imageInfo) ? ($imageInfo['mime'] ?? null) : null;
+
+        if (! in_array($mimeType, ['image/jpeg', 'image/png'], true)) {
+            throw ValidationException::withMessages([
+                'logo' => 'Le contenu du logo doit être une image JPG ou PNG valide.',
+            ]);
+        }
+
+        return [
+            'contents' => $contents,
+            'extension' => $mimeType === 'image/png' ? 'png' : 'jpg',
+        ];
     }
 
     private function syncLegacyActiveLogo(?ParametreSociete $societe): void
     {
-        if (!$societe || !$societe->logo_path) {
+        if (! $societe || ! $societe->logo_path) {
             return;
         }
 
         $source = public_path($societe->logo_path);
-        if (!File::exists($source)) {
+        if (! File::exists($source)) {
             return;
         }
 
         $logoDirectory = public_path('images/logo');
-        if (!File::exists($logoDirectory)) {
+        if (! File::exists($logoDirectory)) {
             File::makeDirectory($logoDirectory, 0755, true);
         }
 
         foreach (['jpg', 'png', 'jpeg'] as $oldExtension) {
-            $legacyPath = $logoDirectory . '/logo-entreprise.' . $oldExtension;
+            $legacyPath = $logoDirectory.'/logo-entreprise.'.$oldExtension;
             if (File::exists($legacyPath)) {
                 File::delete($legacyPath);
             }
         }
 
         $extension = pathinfo($source, PATHINFO_EXTENSION) ?: 'png';
-        File::copy($source, $logoDirectory . '/logo-entreprise.' . $extension);
+        File::copy($source, $logoDirectory.'/logo-entreprise.'.$extension);
     }
 
     private function previewFacture(): object

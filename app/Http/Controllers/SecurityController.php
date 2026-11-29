@@ -2,10 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Role;
-use App\Models\Permission;
-use App\Models\User;
 use App\Models\ActivityLog;
+use App\Models\Permission;
+use App\Models\Role;
+use App\Models\User;
+use App\Services\UuidForeignKeyResolver;
 use App\Traits\FormatsDatesSafely;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -15,6 +16,7 @@ use Illuminate\Validation\Rule;
 class SecurityController extends Controller
 {
     use FormatsDatesSafely;
+
     /**
      * Afficher le tableau de bord de sécurité
      */
@@ -53,13 +55,15 @@ class SecurityController extends Controller
             $rolesData = $roles->map(function ($role) use ($controller) {
                 // Récupérer les valeurs brutes des attributs pour éviter le parsing automatique
                 $attributes = $role->getAttributes();
-                
+
                 $roleData = [
                     'id' => $role->id,
+                    'uuid' => UuidForeignKeyResolver::routeIdentifier($role),
                     'name' => $role->name,
                     'display_name' => $role->display_name,
                     'description' => $role->description,
                     'parent_id' => $role->parent_id,
+                    'parent_uuid' => $role->parent_uuid ?? UuidForeignKeyResolver::uuidForId('roles', $role->parent_id),
                     'level' => $role->level,
                     'is_system' => $role->is_system,
                     'is_active' => $role->is_active,
@@ -67,7 +71,7 @@ class SecurityController extends Controller
                     'created_at' => isset($attributes['created_at']) ? $controller->formatDateSafely($attributes['created_at']) : null,
                     'updated_at' => isset($attributes['updated_at']) ? $controller->formatDateSafely($attributes['updated_at']) : null,
                 ];
-                
+
                 // Ajouter les relations si elles sont chargées
                 if ($role->relationLoaded('parent') && $role->parent) {
                     $parentAttrs = $role->parent->getAttributes();
@@ -79,7 +83,7 @@ class SecurityController extends Controller
                 } else {
                     $roleData['parent'] = null;
                 }
-                
+
                 if ($role->relationLoaded('children')) {
                     $roleData['children'] = $role->children->map(function ($child) {
                         return [
@@ -91,7 +95,7 @@ class SecurityController extends Controller
                 } else {
                     $roleData['children'] = [];
                 }
-                
+
                 if ($role->relationLoaded('permissions')) {
                     $roleData['permissions'] = $role->permissions->map(function ($permission) {
                         return [
@@ -103,7 +107,7 @@ class SecurityController extends Controller
                 } else {
                     $roleData['permissions'] = [];
                 }
-                
+
                 return $roleData;
             });
 
@@ -111,12 +115,12 @@ class SecurityController extends Controller
         } catch (\Exception $e) {
             \Log::error('Erreur lors de la récupération des rôles', [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
-            
+
             return response()->json([
                 'error' => 'Erreur lors du chargement des rôles',
-                'message' => $e->getMessage()
+                'message' => $e->getMessage(),
             ], 500);
         }
     }
@@ -131,7 +135,12 @@ class SecurityController extends Controller
             'display_name' => 'required|string|max:255',
             'description' => 'nullable|string',
             'parent_id' => 'nullable|exists:roles,id',
+            'parent_uuid' => 'nullable|exists:roles,uuid',
             'level' => 'required|integer|min:0',
+        ]);
+
+        $validated = \App\Services\UuidForeignKeyResolver::resolve($validated, [
+            'parent' => 'roles',
         ]);
 
         $role = Role::create($validated);
@@ -147,7 +156,7 @@ class SecurityController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Rôle créé avec succès',
-            'role' => $role->load(['parent', 'children', 'permissions'])
+            'role' => $role->load(['parent', 'children', 'permissions']),
         ], 201);
     }
 
@@ -161,12 +170,18 @@ class SecurityController extends Controller
                 'required',
                 'string',
                 'max:255',
-                Rule::unique('roles', 'name')->ignore($role->id)
+                Rule::unique('roles', 'name')->ignore($role->id),
             ],
             'display_name' => 'required|string|max:255',
             'description' => 'nullable|string',
             'parent_id' => 'nullable|exists:roles,id',
+
+            'parent_uuid' => 'nullable|exists:roles,uuid',
             'level' => 'required|integer|min:0',
+        ]);
+
+        $validated = \App\Services\UuidForeignKeyResolver::resolve($validated, [
+            'parent' => 'roles',
         ]);
 
         $role->update($validated);
@@ -174,7 +189,7 @@ class SecurityController extends Controller
         // Logger l'activité avec avertissement spécial pour les rôles système
         $description = "Rôle '{$role->display_name}' modifié";
         if ($role->is_system) {
-            $description .= " ⚠️ (Rôle système)";
+            $description .= ' ⚠️ (Rôle système)';
         }
 
         ActivityLog::log(
@@ -187,7 +202,7 @@ class SecurityController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Rôle mis à jour avec succès',
-            'role' => $role->load(['parent', 'children', 'permissions'])
+            'role' => $role->load(['parent', 'children', 'permissions']),
         ]);
     }
 
@@ -197,7 +212,7 @@ class SecurityController extends Controller
     public function destroyRole(Request $request, Role $role)
     {
         $users = $role->users()
-            ->select('users.id', 'users.name', 'users.email')
+            ->select('users.id', 'users.uuid', 'users.name', 'users.email')
             ->get();
 
         $forceDelete = $request->boolean('force', false);
@@ -225,7 +240,7 @@ class SecurityController extends Controller
         // Logger l'activité avec avertissement spécial pour les rôles système
         $description = "Rôle '{$roleName}' supprimé";
         if ($isSystemRole) {
-            $description .= " ⚠️ (Rôle système)";
+            $description .= ' ⚠️ (Rôle système)';
         }
 
         if ($users->isNotEmpty()) {
@@ -245,7 +260,7 @@ class SecurityController extends Controller
             'success' => true,
             'message' => $users->isNotEmpty()
                 ? 'Rôle supprimé et utilisateurs détachés avec succès'
-                : 'Rôle supprimé avec succès'
+                : 'Rôle supprimé avec succès',
         ]);
     }
 
@@ -280,32 +295,32 @@ class SecurityController extends Controller
             foreach ($permissions as $permission) {
                 $module = $permission->module ?? 'general';
                 $metadata = $permission->metadata ?? [];
-                
+
                 // Si metadata est une string, la décoder
                 if (is_string($metadata)) {
                     $metadata = json_decode($metadata, true) ?? [];
                 }
 
                 $subCategory = $metadata['subcategory'] ?? null;
-                
+
                 // Construire manuellement le tableau pour éviter les problèmes de récursion
                 // Gérer les dates de manière sécurisée pour éviter les erreurs de parsing
                 $createdAt = null;
                 $updatedAt = null;
-                
+
                 // Récupérer les valeurs brutes des attributs pour éviter le parsing automatique
                 $attributes = $permission->getAttributes();
-                
+
                 // Formater created_at si présent
                 if (isset($attributes['created_at'])) {
                     $createdAt = $this->formatDateSafely($attributes['created_at']);
                 }
-                
+
                 // Formater updated_at si présent
                 if (isset($attributes['updated_at'])) {
                     $updatedAt = $this->formatDateSafely($attributes['updated_at']);
                 }
-                
+
                 $permissionArray = [
                     'id' => $permission->id,
                     'name' => $permission->name,
@@ -322,7 +337,7 @@ class SecurityController extends Controller
                 ];
 
                 // Initialiser la structure si nécessaire
-                if (!isset($organized[$module])) {
+                if (! isset($organized[$module])) {
                     $organized[$module] = [
                         '__direct__' => [],
                         '__subcategories__' => [],
@@ -332,7 +347,7 @@ class SecurityController extends Controller
                 // Ajouter la permission dans la bonne catégorie
                 if ($subCategory) {
                     // Permission dans une sous-catégorie
-                    if (!isset($organized[$module]['__subcategories__'][$subCategory])) {
+                    if (! isset($organized[$module]['__subcategories__'][$subCategory])) {
                         $organized[$module]['__subcategories__'][$subCategory] = [];
                     }
                     $organized[$module]['__subcategories__'][$subCategory][] = $permissionArray;
@@ -346,6 +361,7 @@ class SecurityController extends Controller
             uksort($organized, function ($a, $b) use ($moduleOrder) {
                 $orderA = $moduleOrder[$a] ?? 999;
                 $orderB = $moduleOrder[$b] ?? 999;
+
                 return $orderA <=> $orderB;
             });
 
@@ -356,11 +372,11 @@ class SecurityController extends Controller
             foreach ($organized as $module => &$data) {
                 $directPermissions = $data['__direct__'] ?? [];
                 $subcategories = $data['__subcategories__'] ?? [];
-                
-                if (!empty($directPermissions) && !empty($subcategories)) {
+
+                if (! empty($directPermissions) && ! empty($subcategories)) {
                     // Les deux : objet avec '__direct__' et les sous-catégories
                     $data = array_merge(['__direct__' => $directPermissions], $subcategories);
-                } elseif (!empty($directPermissions)) {
+                } elseif (! empty($directPermissions)) {
                     // Seulement des permissions directes : tableau
                     $data = $directPermissions;
                 } else {
@@ -374,12 +390,12 @@ class SecurityController extends Controller
         } catch (\Exception $e) {
             \Log::error('Erreur lors de la récupération des permissions', [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
-            
+
             return response()->json([
                 'error' => 'Erreur lors du chargement des permissions',
-                'message' => $e->getMessage()
+                'message' => $e->getMessage(),
             ], 500);
         }
     }
@@ -395,27 +411,22 @@ class SecurityController extends Controller
                 'permissions' => 'present|array',
             ]);
 
-            // Récupérer et nettoyer les IDs de permissions
-            $permissionIds = collect($request->input('permissions', []))
-                ->filter(fn($id) => !is_null($id) && $id !== '' && is_numeric($id))
-                ->map(fn($id) => (int) $id)
-                ->unique()
-                ->values()
-                ->all();
+            // Accepter des identifiants numériques (SQLite) ou des UUID (MySQL).
+            $permissionIds = UuidForeignKeyResolver::ids('permissions', $request->input('permissions', []));
 
             // Vérifier que tous les IDs existent dans la base de données
-            if (!empty($permissionIds)) {
+            if (! empty($permissionIds)) {
                 $existingIds = DB::table('permissions')
                     ->whereIn('id', $permissionIds)
                     ->pluck('id')
                     ->toArray();
 
                 $invalidIds = array_diff($permissionIds, $existingIds);
-                if (!empty($invalidIds)) {
+                if (! empty($invalidIds)) {
                     return response()->json([
                         'success' => false,
                         'message' => 'Certaines permissions sont invalides',
-                        'errors' => ['permissions' => ['Les permissions suivantes n\'existent pas: ' . implode(', ', $invalidIds)]],
+                        'errors' => ['permissions' => ['Les permissions suivantes n\'existent pas: '.implode(', ', $invalidIds)]],
                     ], 422);
                 }
             }
@@ -423,7 +434,15 @@ class SecurityController extends Controller
             // Synchroniser les permissions avec le rôle (peut être un tableau vide)
             $role->permissions()->sync(
                 collect($permissionIds)
-                    ->mapWithKeys(fn($permissionId) => [$permissionId => ['granted' => true]])
+                    ->mapWithKeys(fn ($permissionId) => [
+                        UuidForeignKeyResolver::pivotValue('role_permissions', 'permission_uuid', 'permissions', $permissionId) => UuidForeignKeyResolver::pivotAttributes('role_permissions', [
+                            'granted' => true,
+                            'role_id' => $role->id,
+                            'role_uuid' => $role->uuid,
+                            'permission_id' => $permissionId,
+                            'permission_uuid' => UuidForeignKeyResolver::uuidForId('permissions', $permissionId),
+                        ]),
+                    ])
                     ->toArray()
             );
 
@@ -447,12 +466,14 @@ class SecurityController extends Controller
             // Formater les données du rôle pour la réponse
             $roleData = [
                 'id' => $role->id,
+                'uuid' => UuidForeignKeyResolver::routeIdentifier($role),
                 'name' => $role->name,
                 'display_name' => $role->display_name,
                 'description' => $role->description,
                 'permissions' => $role->permissions->map(function ($permission) {
                     return [
                         'id' => $permission->id,
+                        'uuid' => $permission->uuid,
                         'name' => $permission->name,
                         'display_name' => $permission->display_name,
                         'module' => $permission->module,
@@ -475,7 +496,7 @@ class SecurityController extends Controller
             ], 422);
         } catch (\Exception $e) {
             \Log::error('Erreur lors de la mise à jour des permissions du rôle', [
-                'role_id' => $role->id,
+                'role_id' => $role->id, 'role_uuid' => UuidForeignKeyResolver::routeIdentifier($role),
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
             ]);
@@ -498,26 +519,26 @@ class SecurityController extends Controller
             // Utiliser un chargement eager sécurisé pour éviter les erreurs si une relation échoue
             $users = User::with([
                 'roles' => function ($query) {
-                    $query->select('roles.id', 'roles.name', 'roles.display_name', 'roles.description');
+                    $query->select('roles.id', 'roles.uuid', 'roles.name', 'roles.display_name', 'roles.description');
                 },
                 'permissions' => function ($query) {
-                    $query->select('permissions.id', 'permissions.name', 'permissions.display_name', 'permissions.module', 'permissions.resource', 'permissions.action');
-                }
+                    $query->select('permissions.id', 'permissions.uuid', 'permissions.name', 'permissions.display_name', 'permissions.module', 'permissions.resource', 'permissions.action');
+                },
             ])
                 ->orderBy('name')
                 ->get();
-            
+
             // Charger les authenticatables séparément pour éviter les erreurs
             foreach ($users as $user) {
-                if ($user->authenticatable_type && $user->authenticatable_id) {
+                if ($user->authenticatable_type && $user->authenticatableIdentifier()) {
                     try {
                         $user->load('authenticatable');
                     } catch (\Exception $e) {
                         \Log::warning('Erreur lors du chargement de l\'authenticatable', [
-                            'user_id' => $user->id,
+                            'user_id' => $user->id, 'user_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', $user->id),
                             'authenticatable_type' => $user->authenticatable_type,
-                            'authenticatable_id' => $user->authenticatable_id,
-                            'error' => $e->getMessage()
+                            'authenticatable_uuid' => $user->authenticatableIdentifier(),
+                            'error' => $e->getMessage(),
                         ]);
                     }
                 }
@@ -528,7 +549,7 @@ class SecurityController extends Controller
                 try {
                     // Vérifier si l'utilisateur est "orphelin" (authenticatable_type défini mais entité supprimée)
                     $isOrphan = false;
-                    if ($user->authenticatable_type !== null && $user->authenticatable_id !== null) {
+                    if ($user->authenticatable_type !== null && $user->authenticatableIdentifier() !== null) {
                         try {
                             // Vérifier d'abord via la relation (peut être affectée par des scopes)
                             if ($user->authenticatable === null) {
@@ -539,16 +560,17 @@ class SecurityController extends Controller
                                 $modelClass = $user->authenticatable_type;
                                 if (class_exists($modelClass)) {
                                     try {
-                                        $exists = $modelClass::withoutGlobalScopes()
-                                            ->where('id', $user->authenticatable_id)
-                                            ->exists();
-                                        $isOrphan = !$exists;
+                                        $exists = \App\Services\UuidForeignKeyResolver::findModel(
+                                            $modelClass,
+                                            $user->authenticatableIdentifier()
+                                        ) !== null;
+                                        $isOrphan = ! $exists;
                                     } catch (\Exception $e) {
                                         \Log::warning('Erreur lors de la vérification de l\'existence de l\'authenticatable', [
-                                            'user_id' => $user->id,
+                                            'user_id' => $user->id, 'user_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', $user->id),
                                             'model_class' => $modelClass,
-                                            'authenticatable_id' => $user->authenticatable_id,
-                                            'error' => $e->getMessage()
+                                            'authenticatable_uuid' => $user->authenticatableIdentifier(),
+                                            'error' => $e->getMessage(),
                                         ]);
                                         // En cas d'erreur, considérer comme orphelin par sécurité
                                         $isOrphan = true;
@@ -560,8 +582,8 @@ class SecurityController extends Controller
                             }
                         } catch (\Exception $e) {
                             \Log::warning('Erreur lors de la vérification de l\'utilisateur orphelin', [
-                                'user_id' => $user->id,
-                                'error' => $e->getMessage()
+                                'user_id' => $user->id, 'user_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', $user->id),
+                                'error' => $e->getMessage(),
                             ]);
                             // En cas d'erreur, considérer comme orphelin par sécurité
                             $isOrphan = true;
@@ -571,15 +593,17 @@ class SecurityController extends Controller
                     // Construire manuellement les données de l'utilisateur
                     $userData = [
                         'id' => $user->id,
+                        'uuid' => UuidForeignKeyResolver::routeIdentifier($user),
                         'name' => $user->name,
                         'email' => $user->email,
                         'authenticatable_type' => $user->authenticatable_type,
-                        'authenticatable_id' => $user->authenticatable_id,
+                        'authenticatable_id' => $user->authenticatableIdentifier(),
+                        'authenticatable_uuid' => $user->authenticatableIdentifier(),
                         'is_orphan' => $isOrphan, // Indicateur pour les utilisateurs orphelins
                         'created_at' => $this->formatDateSafely($user->created_at),
                         'updated_at' => $this->formatDateSafely($user->updated_at),
                     ];
-                    
+
                     // Obtenir les permissions de manière sécurisée
                     $permissions = [];
                     try {
@@ -600,30 +624,31 @@ class SecurityController extends Controller
                         }
                     } catch (\Exception $e) {
                         \Log::warning('Erreur lors de la récupération des permissions pour l\'utilisateur', [
-                            'user_id' => $user->id,
+                            'user_id' => $user->id, 'user_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', $user->id),
                             'error' => $e->getMessage(),
-                            'trace' => $e->getTraceAsString()
+                            'trace' => $e->getTraceAsString(),
                         ]);
                         // En cas d'erreur, retourner un tableau vide plutôt que de faire échouer la requête
                         $permissions = [];
                     }
-                    
+
                     $userData['permissions'] = $permissions;
-                    
+
                     // Formater les rôles - s'assurer que la relation est bien chargée
                     $roles = [];
                     try {
                         // Utiliser la collection de rôles déjà chargée
                         // Si elle n'est pas chargée, la charger
-                        if (!$user->relationLoaded('roles')) {
+                        if (! $user->relationLoaded('roles')) {
                             $user->load('roles');
                         }
-                        
+
                         // Utiliser directement la collection chargée (tous les rôles)
                         if ($user->roles && $user->roles->isNotEmpty()) {
                             $roles = $user->roles->map(function ($role) {
                                 return [
                                     'id' => $role->id ?? null,
+                                    'uuid' => UuidForeignKeyResolver::routeIdentifier($role),
                                     'name' => $role->name ?? null,
                                     'display_name' => $role->display_name ?? null,
                                     'description' => $role->description ?? null,
@@ -634,33 +659,35 @@ class SecurityController extends Controller
                         }
                     } catch (\Exception $e) {
                         \Log::warning('Erreur lors de la récupération des rôles pour l\'utilisateur', [
-                            'user_id' => $user->id,
+                            'user_id' => $user->id, 'user_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', $user->id),
                             'error' => $e->getMessage(),
-                            'trace' => $e->getTraceAsString()
+                            'trace' => $e->getTraceAsString(),
                         ]);
                         // En cas d'erreur, retourner un tableau vide plutôt que de faire échouer la requête
                         $roles = [];
                     }
-                    
+
                     $userData['roles'] = $roles;
-                    
+
                     return $userData;
                 } catch (\Exception $e) {
                     \Log::error('Erreur lors du formatage de l\'utilisateur', [
-                        'user_id' => $user->id ?? null,
+                        'user_id' => $user->id ?? null, 'user_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', $user->id ?? null),
                         'error' => $e->getMessage(),
-                        'trace' => $e->getTraceAsString()
+                        'trace' => $e->getTraceAsString(),
                     ]);
-                    
+
                     // Retourner les données de base même en cas d'erreur
                     return [
                         'id' => $user->id,
+                        'uuid' => UuidForeignKeyResolver::routeIdentifier($user),
                         'name' => $user->name,
                         'email' => $user->email,
                         'permissions' => [],
                         'roles' => [],
                         'authenticatable_type' => $user->authenticatable_type,
-                        'authenticatable_id' => $user->authenticatable_id,
+                        'authenticatable_id' => $user->authenticatableIdentifier(),
+                        'authenticatable_uuid' => $user->authenticatableIdentifier(),
                     ];
                 }
             });
@@ -669,12 +696,12 @@ class SecurityController extends Controller
         } catch (\Exception $e) {
             \Log::error('Erreur lors de la récupération des utilisateurs', [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
-            
+
             return response()->json([
                 'error' => 'Erreur lors du chargement des utilisateurs',
-                'message' => $e->getMessage()
+                'message' => $e->getMessage(),
             ], 500);
         }
     }
@@ -687,18 +714,31 @@ class SecurityController extends Controller
         try {
             $validated = $request->validate([
                 'roles' => 'required|array',
-                'roles.*' => 'exists:roles,id',
             ]);
+
+            $roleIds = UuidForeignKeyResolver::ids('roles', $validated['roles']);
+            $existingRoleIds = DB::table('roles')->whereIn('id', $roleIds)->pluck('id')->all();
+            if (count($roleIds) !== count($existingRoleIds)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Certains rôles sont invalides',
+                ], 422);
+            }
 
             // Synchroniser les rôles avec l'utilisateur
             $user->roles()->sync(
-                collect($validated['roles'])
-                    ->mapWithKeys(fn($roleId) => [
-                        $roleId => [
+                collect($roleIds)
+                    ->mapWithKeys(fn ($roleId) => [
+                        UuidForeignKeyResolver::pivotValue('user_roles', 'role_uuid', 'roles', $roleId) => UuidForeignKeyResolver::pivotAttributes('user_roles', [
+                            'user_id' => $user->id,
+                            'user_uuid' => $user->uuid,
+                            'role_id' => $roleId,
+                            'role_uuid' => UuidForeignKeyResolver::uuidForId('roles', $roleId),
                             'assigned_by' => Auth::id(),
+                            'assigned_by_uuid' => UuidForeignKeyResolver::uuidForId('users', Auth::id()),
                             'assigned_at' => now(),
                             'is_active' => true,
-                        ]
+                        ]),
                     ])
                     ->toArray()
             );
@@ -723,11 +763,13 @@ class SecurityController extends Controller
             // Formater les données de l'utilisateur pour la réponse
             $userData = [
                 'id' => $user->id,
+                'uuid' => UuidForeignKeyResolver::routeIdentifier($user),
                 'name' => $user->name,
                 'email' => $user->email,
                 'roles' => $user->roles->map(function ($role) {
                     return [
                         'id' => $role->id,
+                        'uuid' => $role->uuid,
                         'name' => $role->name,
                         'display_name' => $role->display_name,
                     ];
@@ -747,7 +789,7 @@ class SecurityController extends Controller
             ], 422);
         } catch (\Exception $e) {
             \Log::error('Erreur lors de l\'assignation des rôles à l\'utilisateur', [
-                'user_id' => $user->id,
+                'user_id' => $user->id, 'user_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', $user->id),
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
             ]);
@@ -765,7 +807,8 @@ class SecurityController extends Controller
      */
     public function getActivityLogs(Request $request)
     {
-        $activityLogController = new \App\Http\Controllers\ActivityLogController();
+        $activityLogController = new \App\Http\Controllers\ActivityLogController;
+
         return $activityLogController->index($request);
     }
 
@@ -816,7 +859,7 @@ class SecurityController extends Controller
                     $pivotData = [];
                     if (isset($role->pivot)) {
                         $pivotData = [
-                            'assigned_by' => $role->pivot->assigned_by ?? null,
+                            'assigned_by' => $role->pivot->assigned_by ?? null, 'assigned_by_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', $role->pivot->assigned_by ?? null),
                             'assigned_at' => $this->formatDateSafely($role->pivot->assigned_at ?? null),
                             'expires_at' => $this->formatDateSafely($role->pivot->expires_at ?? null),
                             'is_active' => $role->pivot->is_active ?? true,
@@ -826,6 +869,7 @@ class SecurityController extends Controller
 
                     return [
                         'id' => $role->id,
+                        'uuid' => UuidForeignKeyResolver::routeIdentifier($role),
                         'name' => $role->name ?? null,
                         'display_name' => $role->display_name ?? null,
                         'description' => $role->description ?? null,
@@ -842,6 +886,7 @@ class SecurityController extends Controller
 
                             return [
                                 'id' => $permission->id,
+                                'uuid' => UuidForeignKeyResolver::routeIdentifier($permission),
                                 'name' => $permission->name ?? null,
                                 'display_name' => $permission->display_name ?? null,
                                 'module' => $permission->module ?? null,
@@ -856,7 +901,7 @@ class SecurityController extends Controller
             return response()->json($roles);
         } catch (\Exception $e) {
             \Log::error('Erreur lors de la récupération des rôles de l\'utilisateur', [
-                'user_id' => $user->id,
+                'user_id' => $user->id, 'user_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', $user->id),
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
             ]);
@@ -874,6 +919,7 @@ class SecurityController extends Controller
     public function getUserPermissions(User $user)
     {
         $permissions = $user->getAllPermissions();
+
         return response()->json($permissions);
     }
 
@@ -886,7 +932,7 @@ class SecurityController extends Controller
         try {
             // Récupérer tous les utilisateurs avec un authenticatable_type défini
             $users = User::whereNotNull('authenticatable_type')
-                ->whereNotNull('authenticatable_id')
+                ->whereNotNull(User::authenticatableColumns()['key'])
                 ->with('authenticatable')
                 ->get();
 
@@ -959,7 +1005,7 @@ class SecurityController extends Controller
             $user->delete();
 
             \Log::info('Utilisateur supprimé manuellement', [
-                'user_id' => $userId,
+                'user_id' => $userId, 'user_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', $userId),
                 'user_name' => $userName,
             ]);
 
@@ -969,7 +1015,7 @@ class SecurityController extends Controller
             ]);
         } catch (\Exception $e) {
             \Log::error('Erreur lors de la suppression de l\'utilisateur', [
-                'user_id' => $user->id ?? null,
+                'user_id' => $user->id ?? null, 'user_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', $user->id ?? null),
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
             ]);
@@ -996,15 +1042,15 @@ class SecurityController extends Controller
                 ->get();
 
             // Créer deux listes : IDs et emails pour double vérification
-            $commerciauxVisiblesIds = $commerciauxVisibles->pluck('id')->toArray();
+            $commerciauxVisiblesIds = UuidForeignKeyResolver::keyValues('commerciaux', $commerciauxVisibles->pluck('id'));
             $commerciauxVisiblesEmails = $commerciauxVisibles->pluck('email')
                 ->filter()
-                ->map(fn($email) => strtolower(trim($email)))
+                ->map(fn ($email) => strtolower(trim($email)))
                 ->toArray();
 
             // Récupérer tous les utilisateurs liés à des commerciaux
             $usersCommerciaux = User::where('authenticatable_type', \App\Models\Commercial::class)
-                ->whereNotNull('authenticatable_id')
+                ->whereNotNull(User::authenticatableColumns()['key'])
                 ->get();
 
             $deletedIds = [];
@@ -1015,37 +1061,37 @@ class SecurityController extends Controller
             foreach ($usersCommerciaux as $user) {
                 $shouldDelete = false;
                 $reason = '';
-                
-                // Vérifier d'abord par ID
-                if (!in_array($user->authenticatable_id, $commerciauxVisiblesIds)) {
+
+                // Vérifier d'abord par identifiant UUID
+                if (! in_array($user->authenticatableIdentifier(), $commerciauxVisiblesIds)) {
                     $shouldDelete = true;
-                    $reason = 'Commercial ID ' . $user->authenticatable_id . ' non trouvé dans la liste visible';
+                    $reason = 'Commercial '.$user->authenticatableIdentifier().' non trouvé dans la liste visible';
                 } else {
                     // Double vérification par email : si l'email de l'utilisateur ne correspond à aucun commercial visible
                     $userEmail = strtolower(trim($user->email ?? ''));
-                    if ($userEmail && !in_array($userEmail, $commerciauxVisiblesEmails)) {
+                    if ($userEmail && ! in_array($userEmail, $commerciauxVisiblesEmails)) {
                         // L'email ne correspond à aucun commercial visible, supprimer
                         $shouldDelete = true;
-                        $reason = 'Email ' . $user->email . ' non trouvé dans la liste visible';
+                        $reason = 'Email '.$user->email.' non trouvé dans la liste visible';
                     }
                 }
-                
+
                 if ($shouldDelete) {
                     \Log::info('Suppression utilisateur commercial invalide', [
-                        'user_id' => $user->id,
+                        'user_id' => $user->id, 'user_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', $user->id),
                         'user_name' => $user->name,
                         'user_email' => $user->email,
-                        'commercial_id' => $user->authenticatable_id,
+                        'commercial_uuid' => $user->authenticatableIdentifier(),
                         'reason' => $reason,
                     ]);
-                    
+
                     // Le commercial n'est pas visible, supprimer l'utilisateur
                     $deletedIds[] = $user->id;
-                    
+
                     // Détacher les rôles et permissions
                     $user->roles()->detach();
                     $user->permissions()->detach();
-                    
+
                     // Supprimer l'utilisateur
                     $user->delete();
                     $deletedCount++;
@@ -1055,28 +1101,26 @@ class SecurityController extends Controller
             // Étape 2 : Créer les comptes manquants pour les commerciaux visibles sans compte
             foreach ($commerciauxVisibles as $commercial) {
                 // Vérifier si le commercial a déjà un compte utilisateur
-                $hasUser = User::where('authenticatable_type', \App\Models\Commercial::class)
-                    ->where('authenticatable_id', $commercial->id)
-                    ->exists();
+                $hasUserQuery = User::query();
+                User::applyAuthenticatableFilter($hasUserQuery, \App\Models\Commercial::class, $commercial->id);
+                $hasUser = $hasUserQuery->exists();
 
-                if (!$hasUser && $commercial->email) {
+                if (! $hasUser && $commercial->email) {
                     // Vérifier que l'email n'existe pas déjà
-                    if (!User::where('email', $commercial->email)->exists()) {
+                    if (! User::where('email', $commercial->email)->exists()) {
                         try {
                             // Générer un mot de passe initial
                             $passwordInitial = $commercial->matricule ?: \Illuminate\Support\Str::random(10);
-                            
-                            User::create([
+
+                            User::create(array_merge([
                                 'name' => $commercial->nom_complet,
                                 'email' => $commercial->email,
                                 'password' => \Illuminate\Support\Facades\Hash::make($passwordInitial),
-                                'authenticatable_type' => \App\Models\Commercial::class,
-                                'authenticatable_id' => $commercial->id,
-                            ]);
-                            
+                            ], User::authenticatableAttributes(\App\Models\Commercial::class, $commercial->id)));
+
                             $createdCount++;
                         } catch (\Exception $e) {
-                            \Log::warning("Erreur lors de la création du compte pour le commercial {$commercial->id}: " . $e->getMessage());
+                            \Log::warning("Erreur lors de la création du compte pour le commercial {$commercial->id}: ".$e->getMessage());
                         }
                     }
                 }
@@ -1089,12 +1133,19 @@ class SecurityController extends Controller
                 'commerciaux_visibles' => count($commerciauxVisiblesIds),
             ]);
 
-            $message = "Nettoyage terminé : ";
+            $message = 'Nettoyage terminé : ';
             $parts = [];
-            if ($deletedCount > 0) $parts[] = "{$deletedCount} utilisateur(s) supprimé(s)";
-            if ($createdCount > 0) $parts[] = "{$createdCount} compte(s) créé(s)";
-            if (empty($parts)) $message = "Aucune action nécessaire";
-            else $message .= implode(', ', $parts);
+            if ($deletedCount > 0) {
+                $parts[] = "{$deletedCount} utilisateur(s) supprimé(s)";
+            }
+            if ($createdCount > 0) {
+                $parts[] = "{$createdCount} compte(s) créé(s)";
+            }
+            if (empty($parts)) {
+                $message = 'Aucune action nécessaire';
+            } else {
+                $message .= implode(', ', $parts);
+            }
 
             return response()->json([
                 'success' => true,
@@ -1130,15 +1181,15 @@ class SecurityController extends Controller
                 ->get();
 
             // Créer deux listes : IDs et emails pour double vérification
-            $vendeursVisiblesIds = $vendeursVisibles->pluck('id')->toArray();
+            $vendeursVisiblesIds = UuidForeignKeyResolver::keyValues('vendeurs', $vendeursVisibles->pluck('id'));
             $vendeursVisiblesEmails = $vendeursVisibles->pluck('email')
                 ->filter()
-                ->map(fn($email) => strtolower(trim($email)))
+                ->map(fn ($email) => strtolower(trim($email)))
                 ->toArray();
 
             // Récupérer tous les utilisateurs liés à des vendeurs
             $usersVendeurs = User::where('authenticatable_type', \App\Models\Vendeur::class)
-                ->whereNotNull('authenticatable_id')
+                ->whereNotNull(User::authenticatableColumns()['key'])
                 ->get();
 
             $deletedIds = [];
@@ -1149,29 +1200,29 @@ class SecurityController extends Controller
             foreach ($usersVendeurs as $user) {
                 $shouldDelete = false;
                 $reason = '';
-                
-                // Vérifier d'abord par ID
-                if (!in_array($user->authenticatable_id, $vendeursVisiblesIds)) {
+
+                // Vérifier d'abord par identifiant UUID
+                if (! in_array($user->authenticatableIdentifier(), $vendeursVisiblesIds)) {
                     $shouldDelete = true;
-                    $reason = 'Vendeur ID ' . $user->authenticatable_id . ' non trouvé dans la liste visible';
+                    $reason = 'Vendeur '.$user->authenticatableIdentifier().' non trouvé dans la liste visible';
                 } else {
                     // Double vérification par email
                     $userEmail = strtolower(trim($user->email ?? ''));
-                    if ($userEmail && !in_array($userEmail, $vendeursVisiblesEmails)) {
+                    if ($userEmail && ! in_array($userEmail, $vendeursVisiblesEmails)) {
                         $shouldDelete = true;
-                        $reason = 'Email ' . $user->email . ' non trouvé dans la liste visible';
+                        $reason = 'Email '.$user->email.' non trouvé dans la liste visible';
                     }
                 }
-                
+
                 if ($shouldDelete) {
                     \Log::info('Suppression utilisateur vendeur invalide', [
-                        'user_id' => $user->id,
+                        'user_id' => $user->id, 'user_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', $user->id),
                         'user_name' => $user->name,
                         'user_email' => $user->email,
-                        'vendeur_id' => $user->authenticatable_id,
+                        'vendeur_uuid' => $user->authenticatableIdentifier(),
                         'reason' => $reason,
                     ]);
-                    
+
                     $deletedIds[] = $user->id;
                     $user->roles()->detach();
                     $user->permissions()->detach();
@@ -1182,23 +1233,23 @@ class SecurityController extends Controller
 
             // Étape 2 : Créer les comptes manquants pour les vendeurs visibles sans compte
             foreach ($vendeursVisibles as $vendeur) {
-                $hasUser = User::where('authenticatable_type', \App\Models\Vendeur::class)
-                    ->where('authenticatable_id', $vendeur->id)
-                    ->exists();
+                $hasUserQuery = User::query();
+                User::applyAuthenticatableFilter($hasUserQuery, \App\Models\Vendeur::class, $vendeur->id);
+                $hasUser = $hasUserQuery->exists();
 
-                if (!$hasUser) {
+                if (! $hasUser) {
                     // Générer un email si le vendeur n'en a pas
                     $email = $vendeur->email;
-                    if (!$email) {
-                        $identifiant = $vendeur->code ?: $vendeur->matricule ?: 'vendeur-' . $vendeur->id;
-                        $email = strtolower(str_replace([' ', '_'], ['-', '-'], $identifiant)) . '@exsafe.cm';
-                        
+                    if (! $email) {
+                        $identifiant = $vendeur->code ?: $vendeur->matricule ?: 'vendeur-'.$vendeur->id;
+                        $email = strtolower(str_replace([' ', '_'], ['-', '-'], $identifiant)).'@exsafe.cm';
+
                         $counter = 1;
                         while (User::where('email', $email)->exists()) {
-                            $email = strtolower(str_replace([' ', '_'], ['-', '-'], $identifiant)) . '-' . $counter . '@exsafe.cm';
+                            $email = strtolower(str_replace([' ', '_'], ['-', '-'], $identifiant)).'-'.$counter.'@exsafe.cm';
                             $counter++;
                         }
-                        
+
                         $vendeur->update(['email' => $email]);
                     } else {
                         // Vérifier que l'email n'existe pas déjà
@@ -1206,21 +1257,19 @@ class SecurityController extends Controller
                             continue;
                         }
                     }
-                    
+
                     try {
                         $passwordInitial = $vendeur->matricule ?: $vendeur->code ?: \Illuminate\Support\Str::random(10);
-                        
-                        User::create([
+
+                        User::create(array_merge([
                             'name' => $vendeur->nom_complet,
                             'email' => $email,
                             'password' => \Illuminate\Support\Facades\Hash::make($passwordInitial),
-                            'authenticatable_type' => \App\Models\Vendeur::class,
-                            'authenticatable_id' => $vendeur->id,
-                        ]);
-                        
+                        ], User::authenticatableAttributes(\App\Models\Vendeur::class, $vendeur->id)));
+
                         $createdCount++;
                     } catch (\Exception $e) {
-                        \Log::warning("Erreur lors de la création du compte pour le vendeur {$vendeur->id}: " . $e->getMessage());
+                        \Log::warning("Erreur lors de la création du compte pour le vendeur {$vendeur->id}: ".$e->getMessage());
                     }
                 }
             }
@@ -1232,12 +1281,19 @@ class SecurityController extends Controller
                 'vendeurs_visibles' => count($vendeursVisiblesIds),
             ]);
 
-            $message = "Nettoyage terminé : ";
+            $message = 'Nettoyage terminé : ';
             $parts = [];
-            if ($deletedCount > 0) $parts[] = "{$deletedCount} utilisateur(s) supprimé(s)";
-            if ($createdCount > 0) $parts[] = "{$createdCount} compte(s) créé(s)";
-            if (empty($parts)) $message = "Aucune action nécessaire";
-            else $message .= implode(', ', $parts);
+            if ($deletedCount > 0) {
+                $parts[] = "{$deletedCount} utilisateur(s) supprimé(s)";
+            }
+            if ($createdCount > 0) {
+                $parts[] = "{$createdCount} compte(s) créé(s)";
+            }
+            if (empty($parts)) {
+                $message = 'Aucune action nécessaire';
+            } else {
+                $message .= implode(', ', $parts);
+            }
 
             return response()->json([
                 'success' => true,
@@ -1273,15 +1329,15 @@ class SecurityController extends Controller
                 ->get();
 
             // Créer deux listes : IDs et emails pour double vérification
-            $caissiersVisiblesIds = $caissiersVisibles->pluck('id')->toArray();
+            $caissiersVisiblesIds = UuidForeignKeyResolver::keyValues('caissiers', $caissiersVisibles->pluck('id'));
             $caissiersVisiblesEmails = $caissiersVisibles->pluck('email')
                 ->filter()
-                ->map(fn($email) => strtolower(trim($email)))
+                ->map(fn ($email) => strtolower(trim($email)))
                 ->toArray();
 
             // Récupérer tous les utilisateurs liés à des caissiers
             $usersCaissiers = User::where('authenticatable_type', \App\Models\Caissier::class)
-                ->whereNotNull('authenticatable_id')
+                ->whereNotNull(User::authenticatableColumns()['key'])
                 ->get();
 
             $deletedIds = [];
@@ -1292,29 +1348,29 @@ class SecurityController extends Controller
             foreach ($usersCaissiers as $user) {
                 $shouldDelete = false;
                 $reason = '';
-                
-                // Vérifier d'abord par ID
-                if (!in_array($user->authenticatable_id, $caissiersVisiblesIds)) {
+
+                // Vérifier d'abord par identifiant UUID
+                if (! in_array($user->authenticatableIdentifier(), $caissiersVisiblesIds)) {
                     $shouldDelete = true;
-                    $reason = 'Caissier ID ' . $user->authenticatable_id . ' non trouvé dans la liste visible';
+                    $reason = 'Caissier '.$user->authenticatableIdentifier().' non trouvé dans la liste visible';
                 } else {
                     // Double vérification par email
                     $userEmail = strtolower(trim($user->email ?? ''));
-                    if ($userEmail && !in_array($userEmail, $caissiersVisiblesEmails)) {
+                    if ($userEmail && ! in_array($userEmail, $caissiersVisiblesEmails)) {
                         $shouldDelete = true;
-                        $reason = 'Email ' . $user->email . ' non trouvé dans la liste visible';
+                        $reason = 'Email '.$user->email.' non trouvé dans la liste visible';
                     }
                 }
-                
+
                 if ($shouldDelete) {
                     \Log::info('Suppression utilisateur caissier invalide', [
-                        'user_id' => $user->id,
+                        'user_id' => $user->id, 'user_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', $user->id),
                         'user_name' => $user->name,
                         'user_email' => $user->email,
-                        'caissier_id' => $user->authenticatable_id,
+                        'caissier_uuid' => $user->authenticatableIdentifier(),
                         'reason' => $reason,
                     ]);
-                    
+
                     $deletedIds[] = $user->id;
                     $user->roles()->detach();
                     $user->permissions()->detach();
@@ -1325,23 +1381,23 @@ class SecurityController extends Controller
 
             // Étape 2 : Créer les comptes manquants pour les caissiers visibles sans compte
             foreach ($caissiersVisibles as $caissier) {
-                $hasUser = User::where('authenticatable_type', \App\Models\Caissier::class)
-                    ->where('authenticatable_id', $caissier->id)
-                    ->exists();
+                $hasUserQuery = User::query();
+                User::applyAuthenticatableFilter($hasUserQuery, \App\Models\Caissier::class, $caissier->id);
+                $hasUser = $hasUserQuery->exists();
 
-                if (!$hasUser) {
+                if (! $hasUser) {
                     // Générer un email si le caissier n'en a pas
                     $email = $caissier->email;
-                    if (!$email) {
-                        $identifiant = $caissier->matricule ?: 'caissier-' . $caissier->id;
-                        $email = strtolower(str_replace([' ', '_'], ['-', '-'], $identifiant)) . '@exsafe.cm';
-                        
+                    if (! $email) {
+                        $identifiant = $caissier->matricule ?: 'caissier-'.$caissier->id;
+                        $email = strtolower(str_replace([' ', '_'], ['-', '-'], $identifiant)).'@exsafe.cm';
+
                         $counter = 1;
                         while (User::where('email', $email)->exists()) {
-                            $email = strtolower(str_replace([' ', '_'], ['-', '-'], $identifiant)) . '-' . $counter . '@exsafe.cm';
+                            $email = strtolower(str_replace([' ', '_'], ['-', '-'], $identifiant)).'-'.$counter.'@exsafe.cm';
                             $counter++;
                         }
-                        
+
                         $caissier->update(['email' => $email]);
                     } else {
                         // Vérifier que l'email n'existe pas déjà
@@ -1349,21 +1405,19 @@ class SecurityController extends Controller
                             continue;
                         }
                     }
-                    
+
                     try {
-                        $passwordInitial = $caissier->matricule ?: 'caissier' . $caissier->id;
-                        
-                        User::create([
+                        $passwordInitial = $caissier->matricule ?: 'caissier'.$caissier->id;
+
+                        User::create(array_merge([
                             'name' => $caissier->nom_complet,
                             'email' => $email,
                             'password' => \Illuminate\Support\Facades\Hash::make($passwordInitial),
-                            'authenticatable_type' => \App\Models\Caissier::class,
-                            'authenticatable_id' => $caissier->id,
-                        ]);
-                        
+                        ], User::authenticatableAttributes(\App\Models\Caissier::class, $caissier->id)));
+
                         $createdCount++;
                     } catch (\Exception $e) {
-                        \Log::warning("Erreur lors de la création du compte pour le caissier {$caissier->id}: " . $e->getMessage());
+                        \Log::warning("Erreur lors de la création du compte pour le caissier {$caissier->id}: ".$e->getMessage());
                     }
                 }
             }
@@ -1375,12 +1429,19 @@ class SecurityController extends Controller
                 'caissiers_visibles' => count($caissiersVisiblesIds),
             ]);
 
-            $message = "Nettoyage terminé : ";
+            $message = 'Nettoyage terminé : ';
             $parts = [];
-            if ($deletedCount > 0) $parts[] = "{$deletedCount} utilisateur(s) supprimé(s)";
-            if ($createdCount > 0) $parts[] = "{$createdCount} compte(s) créé(s)";
-            if (empty($parts)) $message = "Aucune action nécessaire";
-            else $message .= implode(', ', $parts);
+            if ($deletedCount > 0) {
+                $parts[] = "{$deletedCount} utilisateur(s) supprimé(s)";
+            }
+            if ($createdCount > 0) {
+                $parts[] = "{$createdCount} compte(s) créé(s)";
+            }
+            if (empty($parts)) {
+                $message = 'Aucune action nécessaire';
+            } else {
+                $message .= implode(', ', $parts);
+            }
 
             return response()->json([
                 'success' => true,

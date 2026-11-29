@@ -3,16 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Models\MatierePremiere;
-use App\Models\SerieLot;
 use App\Traits\FormatsDatesSafely;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class MatierePremiereController extends Controller
 {
     use FormatsDatesSafely;
+
     /**
      * Afficher la liste des matières premières
      */
@@ -28,11 +28,11 @@ class MatierePremiereController extends Controller
                 // Calculer la valeur du stock basée sur le stock_actuel en DB
                 $stock_actuel = $mp->attributes['stock_actuel'] ?? 0;
                 $valeur_stock = $stock_actuel * $mp->prix_achat_moyen;
-                
+
                 $attributes = $mp->getAttributes();
                 $data = $mp->toArray();
                 $data['valeur_stock'] = $valeur_stock;
-                
+
                 // Formater les dates de manière sécurisée
                 if (isset($attributes['created_at'])) {
                     $data['created_at'] = $controller->formatDateSafely($attributes['created_at']);
@@ -40,7 +40,7 @@ class MatierePremiereController extends Controller
                 if (isset($attributes['updated_at'])) {
                     $data['updated_at'] = $controller->formatDateSafely($attributes['updated_at']);
                 }
-                
+
                 return $data;
             });
 
@@ -48,8 +48,9 @@ class MatierePremiereController extends Controller
         } catch (\Exception $e) {
             Log::error('Erreur lors du chargement des matières premières', [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
+
             return response()->json(['error' => 'Erreur lors du chargement des matières premières'], 500);
         }
     }
@@ -68,7 +69,7 @@ class MatierePremiereController extends Controller
             $attributes = $matierePremiere->getAttributes();
             $data = $matierePremiere->toArray();
             $data['valeur_stock'] = $valeur_stock;
-            
+
             // Formater les dates de manière sécurisée
             if (isset($attributes['created_at'])) {
                 $data['created_at'] = $this->formatDateSafely($attributes['created_at']);
@@ -80,10 +81,11 @@ class MatierePremiereController extends Controller
             return response()->json($data);
         } catch (\Exception $e) {
             Log::error('Erreur lors du chargement de la matière première', [
-                'matiere_premiere_id' => $matierePremiere->id ?? null,
+                'matiere_premiere_id' => $matierePremiere->id ?? null, 'matiere_premiere_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('matieres_premieres', $matierePremiere->id ?? null),
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
+
             return response()->json(['error' => 'Erreur lors du chargement de la matière première'], 500);
         }
     }
@@ -101,6 +103,8 @@ class MatierePremiereController extends Controller
             'nom' => 'required|string|max:255',
             'description' => 'nullable|string',
             'categorie_id' => 'nullable|exists:categories_mp,id',
+
+            'categorie_uuid' => 'nullable|exists:categories_mp,uuid',
             'unite' => 'nullable|string|max:50',
             'seuil_alerte' => 'nullable|numeric|min:0',
             'stock_actuel' => 'nullable|numeric|min:0',
@@ -115,11 +119,18 @@ class MatierePremiereController extends Controller
             'conditions_stockage' => 'nullable|string|in:refrigere,congele,sec,humide,ventile,obscurite',
             'compte_comptable' => 'nullable|string|max:20',
             'responsable_id' => 'nullable|exists:users,id',
+
+            'responsable_uuid' => 'nullable|exists:users,uuid',
             'rotation_stocks' => 'nullable|integer|min:0',
             'consommation_mensuelle' => 'nullable|numeric|min:0',
             'cout_possession' => 'nullable|numeric|min:0|max:100',
             'niveau_criticite' => 'nullable|string|in:faible,moyen,eleve,critique',
-            'actif' => 'boolean'
+            'actif' => 'boolean',
+        ]);
+
+        $data = \App\Services\UuidForeignKeyResolver::resolve($data, [
+            'categorie' => 'categories_mp',
+            'responsable' => 'users',
         ]);
 
         // Valeurs par défaut
@@ -143,14 +154,14 @@ class MatierePremiereController extends Controller
             $matierePremiere->load(['categorie']);
 
             // Synchroniser automatiquement vers la table articles
-            $syncService = new \App\Services\ArticleSyncService();
+            $syncService = new \App\Services\ArticleSyncService;
             $syncService->syncMatierePremiere($matierePremiere);
 
             DB::commit();
 
             Log::info('Matière première créée et synchronisée', [
-                'matiere_premiere_id' => $matierePremiere->id,
-                'code' => $matierePremiere->code
+                'matiere_premiere_id' => $matierePremiere->id, 'matiere_premiere_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('matieres_premieres', $matierePremiere->id),
+                'code' => $matierePremiere->code,
             ]);
 
             return response()->json($matierePremiere, 201);
@@ -158,7 +169,7 @@ class MatierePremiereController extends Controller
             DB::rollBack();
             Log::error('Erreur lors de la création de la matière première', [
                 'error' => $e->getMessage(),
-                'data' => $data
+                'data' => $data,
             ]);
             throw $e;
         }
@@ -173,10 +184,12 @@ class MatierePremiereController extends Controller
         Log::info('Données reçues pour modification MP:', $request->all());
 
         $data = $request->validate([
-            'code' => 'required|string|unique:matieres_premieres,code,' . $matierePremiere->id . '|max:20',
+            'code' => 'required|string|unique:matieres_premieres,code,'.$matierePremiere->id.'|max:20',
             'nom' => 'required|string|max:255',
             'description' => 'nullable|string',
             'categorie_id' => 'nullable|exists:categories_mp,id',
+
+            'categorie_uuid' => 'nullable|exists:categories_mp,uuid',
             'unite' => 'nullable|string|max:50',
             'seuil_alerte' => 'nullable|numeric|min:0',
             'stock_actuel' => 'nullable|numeric|min:0',
@@ -191,11 +204,18 @@ class MatierePremiereController extends Controller
             'conditions_stockage' => 'nullable|string|in:refrigere,congele,sec,humide,ventile,obscurite',
             'compte_comptable' => 'nullable|string|max:20',
             'responsable_id' => 'nullable|exists:users,id',
+
+            'responsable_uuid' => 'nullable|exists:users,uuid',
             'rotation_stocks' => 'nullable|integer|min:0',
             'consommation_mensuelle' => 'nullable|numeric|min:0',
             'cout_possession' => 'nullable|numeric|min:0|max:100',
             'niveau_criticite' => 'nullable|string|in:faible,moyen,eleve,critique',
-            'actif' => 'boolean'
+            'actif' => 'boolean',
+        ]);
+
+        $data = \App\Services\UuidForeignKeyResolver::resolve($data, [
+            'categorie' => 'categories_mp',
+            'responsable' => 'users',
         ]);
 
         // Valeurs par défaut
@@ -223,7 +243,7 @@ class MatierePremiereController extends Controller
             $matierePremiere->valeur_stock = $stock_actuel * $matierePremiere->prix_achat_moyen;
 
             // Synchroniser automatiquement vers la table articles
-            $syncService = new \App\Services\ArticleSyncService();
+            $syncService = new \App\Services\ArticleSyncService;
             $syncService->syncMatierePremiere($matierePremiere);
 
             DB::commit();
@@ -235,9 +255,9 @@ class MatierePremiereController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Erreur lors de la mise à jour de la matière première', [
-                'matiere_premiere_id' => $matierePremiere->id,
+                'matiere_premiere_id' => $matierePremiere->id, 'matiere_premiere_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('matieres_premieres', $matierePremiere->id),
                 'error' => $e->getMessage(),
-                'data' => $data
+                'data' => $data,
             ]);
             throw $e;
         }
@@ -249,6 +269,7 @@ class MatierePremiereController extends Controller
     public function destroy(MatierePremiere $matierePremiere): JsonResponse
     {
         $matierePremiere->delete();
+
         return response()->json(null, 204);
     }
 
@@ -283,7 +304,7 @@ class MatierePremiereController extends Controller
                     'type' => 'entree',
                     'quantite' => $serie->quantite,
                     'raison' => 'Réception série/lot',
-                    'reference' => $serie->numero_lot
+                    'reference' => $serie->numero_lot,
                 ];
             });
 
@@ -307,7 +328,7 @@ class MatierePremiereController extends Controller
         // Plus tard, on pourra implémenter l'export réel
         return response()->json([
             'format' => $format,
-            'data' => $matieresPremieres
+            'data' => $matieresPremieres,
         ]);
     }
 
@@ -320,13 +341,13 @@ class MatierePremiereController extends Controller
         $prefixe = 'MP';
 
         // Trouver le dernier code utilisé pour cette année
-        $dernierCode = MatierePremiere::where('code', 'like', $prefixe . $annee . '%')
+        $dernierCode = MatierePremiere::where('code', 'like', $prefixe.$annee.'%')
             ->orderBy('code', 'desc')
             ->first();
 
         if ($dernierCode) {
             // Extraire le numéro séquentiel
-            $partieNumerique = substr($dernierCode->code, strlen($prefixe . $annee));
+            $partieNumerique = substr($dernierCode->code, strlen($prefixe.$annee));
             $dernierNumero = (int) $partieNumerique;
             $nouveauNumero = $dernierNumero + 1;
         } else {
@@ -334,7 +355,7 @@ class MatierePremiereController extends Controller
         }
 
         // Formater le code avec le numéro séquentiel sur 4 chiffres
-        $code = $prefixe . $annee . str_pad($nouveauNumero, 4, '0', STR_PAD_LEFT);
+        $code = $prefixe.$annee.str_pad($nouveauNumero, 4, '0', STR_PAD_LEFT);
 
         // Vérifier que le code n'existe pas déjà (au cas où)
         $tentatives = 0;
@@ -343,25 +364,25 @@ class MatierePremiereController extends Controller
         while (MatierePremiere::where('code', $code)->exists() && $tentatives < $maxTentatives) {
             $tentatives++;
             $nouveauNumero++;
-            $code = $prefixe . $annee . str_pad($nouveauNumero, 4, '0', STR_PAD_LEFT);
+            $code = $prefixe.$annee.str_pad($nouveauNumero, 4, '0', STR_PAD_LEFT);
         }
 
         // Si on a trop de tentatives, utiliser un timestamp
         if ($tentatives >= $maxTentatives) {
             $timestamp = time();
             $random = rand(1, 999);
-            $code = $prefixe . $annee . str_pad($random, 4, '0', STR_PAD_LEFT);
+            $code = $prefixe.$annee.str_pad($random, 4, '0', STR_PAD_LEFT);
 
             // S'assurer que le code est unique
             while (MatierePremiere::where('code', $code)->exists()) {
                 $random = rand(1, 999);
-                $code = $prefixe . $annee . str_pad($random, 4, '0', STR_PAD_LEFT);
+                $code = $prefixe.$annee.str_pad($random, 4, '0', STR_PAD_LEFT);
             }
         }
 
         return response()->json([
             'code' => $code,
-            'format' => $prefixe . $annee . 'XXXX (où XXXX est un numéro séquentiel)'
+            'format' => $prefixe.$annee.'XXXX (où XXXX est un numéro séquentiel)',
         ]);
     }
 }

@@ -22,10 +22,12 @@ class DecaissementRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'caisse_id' => ['required', 'exists:caisses,id'],
+            'caisse_id' => ['required_without:caisse_uuid', 'nullable', 'exists:caisses,id'],
+            'caisse_uuid' => ['required_without:caisse_id', 'nullable', 'exists:caisses,uuid'],
             'montant' => ['required', 'numeric', 'min:0.01'],
             'description' => ['required', 'string', 'max:1000'],
-            'caissier_id' => ['required', 'exists:caissiers,id'],
+            'caissier_id' => ['required_without:caissier_uuid', 'nullable', 'exists:caissiers,id'],
+            'caissier_uuid' => ['required_without:caissier_id', 'nullable', 'exists:caissiers,uuid'],
             'date_operation' => ['required', 'date'],
             'document' => ['nullable', 'string', 'max:255'],
             'motif' => ['required', 'string', 'max:500'],
@@ -65,5 +67,19 @@ class DecaissementRequest extends FormRequest
         $this->merge([
             'type_mouvement' => 'decaissement',
         ]);
+    }
+
+    public function validated($key = null, $default = null)
+    {
+        $data = parent::validated($key, $default);
+        if (is_array($data)) {
+            $data = \App\Services\UuidForeignKeyResolver::resolve($data, [
+                'caisse' => 'caisses',
+                'caissier' => 'caissiers',
+            ]);
+            $this->merge($data);
+        }
+
+        return $data;
     }
 }

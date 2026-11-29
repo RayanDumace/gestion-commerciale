@@ -2,17 +2,20 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use Illuminate\Http\JsonResponse;
-use App\Models\Livraison;
+use App\Models\Article;
 use App\Models\BordereauLivraison;
-use App\Models\BonCommande;
 use App\Models\Client;
-use App\Models\Transporteur;
-use App\Models\SortieStock;
 use App\Models\LigneSortieStock;
+use App\Models\Livraison;
+use App\Models\SortieStock;
+use App\Services\ConditionnementResolver;
+use App\Services\LivraisonCreationService;
+use App\Services\UuidForeignKeyResolver;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class LivraisonController extends Controller
 {
@@ -22,17 +25,20 @@ class LivraisonController extends Controller
     public function index(Request $request): JsonResponse
     {
         try {
-            $query = Livraison::with(['bordereau', 'client', 'transporteur', 'commenceur', 'termineur', 'annuleur']);
+            $query = Livraison::with(['bordereau', 'client', 'transporteur', 'commenceur', 'termineur', 'annuleur', 'points', 'tournee']);
 
             // Filtre par agence via la relation bordereau
             $user = auth()->user();
             $validAgencyIds = \App\Models\Agence::getValidAgencyIds();
-            
-            if ($user && !$user->canViewAllAgencies()) {
+
+            if ($user && ! $user->canViewAllAgencies()) {
                 $agenceId = $user->getAgenceId();
                 if ($agenceId && in_array($agenceId, $validAgencyIds)) {
                     $query->whereHas('bordereau', function ($bordereauQuery) use ($agenceId) {
-                        $bordereauQuery->where('agence_id', $agenceId);
+                        $bordereauQuery->where(
+                            UuidForeignKeyResolver::columnFor('bordereaux_livraison', 'agence_uuid'),
+                            UuidForeignKeyResolver::pivotValue('bordereaux_livraison', 'agence_uuid', 'agences', $agenceId)
+                        );
                     });
                 } else {
                     // Si l'utilisateur n'a pas d'agence ou si l'agence est en construction, ne rien retourner
@@ -40,9 +46,12 @@ class LivraisonController extends Controller
                 }
             } else {
                 // Pour les super admins/superviseurs, exclure les bordereaux des agences en construction
-                if (!empty($validAgencyIds)) {
+                if (! empty($validAgencyIds)) {
                     $query->whereHas('bordereau', function ($bordereauQuery) use ($validAgencyIds) {
-                        $bordereauQuery->whereIn('agence_id', $validAgencyIds);
+                        $bordereauQuery->whereIn(
+                            UuidForeignKeyResolver::columnFor('bordereaux_livraison', 'agence_uuid'),
+                            UuidForeignKeyResolver::keyValues('agences', $validAgencyIds)
+                        );
                     });
                 } else {
                     $query->whereRaw('1 = 0');
@@ -50,7 +59,7 @@ class LivraisonController extends Controller
             }
 
             // Recherche par code livraison, client
-            if ($request->has('recherche') && !empty($request->recherche)) {
+            if ($request->has('recherche') && ! empty($request->recherche)) {
                 $recherche = $request->recherche;
                 $query->where(function ($q) use ($recherche) {
                     $q->where('code_livraison', 'like', "%{$recherche}%")
@@ -62,68 +71,100 @@ class LivraisonController extends Controller
             }
 
             // Filtre par statut
-            if ($request->has('statut') && !empty($request->statut)) {
+            if ($request->has('statut') && ! empty($request->statut)) {
                 $query->where('statut', $request->statut);
             }
 
+            // Livraisons disponibles pour une nouvelle tournée
+            if ($request->boolean('sans_tournee')) {
+                $query->whereNull('tournee_id');
+            }
+
             // Filtre par date début
-            if ($request->has('date_debut') && !empty($request->date_debut)) {
+            if ($request->has('date_debut') && ! empty($request->date_debut)) {
                 $query->where('date_livraison', '>=', $request->date_debut);
             }
 
             // Filtre par date fin
-            if ($request->has('date_fin') && !empty($request->date_fin)) {
+            if ($request->has('date_fin') && ! empty($request->date_fin)) {
                 $query->where('date_livraison', '<=', $request->date_fin);
             }
 
-            $livraisons = $query->orderBy('created_at', 'desc')
-                ->get()
-                ->map(function ($livraison) {
-                    // Déterminer qui a effectué l'action selon le statut
-                    $actionPar = null;
-                    $actionLabel = null;
-                    switch ($livraison->statut) {
-                        case 'en_cours':
-                            if ($livraison->commenceur) {
-                                $actionPar = $livraison->commenceur->name;
-                                $actionLabel = 'Commencé par';
-                            }
-                            break;
-                        case 'terminee':
-                            if ($livraison->termineur) {
-                                $actionPar = $livraison->termineur->name;
-                                $actionLabel = 'Terminé par';
-                            } elseif ($livraison->commenceur) {
-                                // Si pas de termineur mais un commenceur, afficher le commenceur
-                                $actionPar = $livraison->commenceur->name;
-                                $actionLabel = 'Commencé par';
-                            }
-                            break;
-                        case 'annulee':
-                        case 'annulée':
-                            if ($livraison->annuleur) {
-                                $actionPar = $livraison->annuleur->name;
-                                $actionLabel = 'Annulé par';
-                            }
-                            break;
-                    }
+            $formaterLivraison = function ($livraison) {
+                // Déterminer qui a effectué l'action selon le statut
+                $actionPar = null;
+                $actionLabel = null;
+                switch ($livraison->statut) {
+                    case 'en_cours':
+                        if ($livraison->commenceur) {
+                            $actionPar = $livraison->commenceur->name;
+                            $actionLabel = 'Commencé par';
+                        }
+                        break;
+                    case 'terminee':
+                        if ($livraison->termineur) {
+                            $actionPar = $livraison->termineur->name;
+                            $actionLabel = 'Terminé par';
+                        } elseif ($livraison->commenceur) {
+                            // Si pas de termineur mais un commenceur, afficher le commenceur
+                            $actionPar = $livraison->commenceur->name;
+                            $actionLabel = 'Commencé par';
+                        }
+                        break;
+                    case 'annulee':
+                    case 'annulée':
+                        if ($livraison->annuleur) {
+                            $actionPar = $livraison->annuleur->name;
+                            $actionLabel = 'Annulé par';
+                        }
+                        break;
+                }
 
-                    return [
-                        'id' => $livraison->id,
-                        'code_livraison' => $livraison->code_livraison,
-                        'date_livraison' => $livraison->date_livraison->format('d/m/Y'),
-                        'bordereau_reference' => $livraison->bordereau ? $livraison->bordereau->numero_bordereau : 'N/A',
-                        'client' => $livraison->client ? $livraison->client->nom : 'N/A',
-                        'date_prevue' => $livraison->date_prevue->format('d/m/Y'),
-                        'type' => $livraison->type_livraison,
-                        'statut' => $livraison->statut,
-                        'commence_par' => $livraison->commenceur ? $livraison->commenceur->name : null,
-                        'termine_par' => $livraison->termineur ? $livraison->termineur->name : null,
-                        'annule_par' => $livraison->annuleur ? $livraison->annuleur->name : null,
-                        'action_par' => $actionPar,
-                        'action_label' => $actionLabel
-                    ];
-                });
+                return [
+                    'id' => $livraison->id,
+                    'code_livraison' => $livraison->code_livraison,
+                    'date_livraison' => $livraison->date_livraison->format('d/m/Y'),
+                    'bordereau_reference' => $livraison->bordereau ? $livraison->bordereau->numero_bordereau : 'N/A',
+                    'client' => $livraison->client ? $livraison->client->nom : 'N/A',
+                    'date_prevue' => $livraison->date_prevue->format('d/m/Y'),
+                    'type' => $livraison->type_livraison,
+                    'mode_livraison' => $livraison->mode_livraison ?? 'directe',
+                    'geolocalisation' => (bool) $livraison->geolocalisation,
+                    'statut' => $livraison->statut,
+                    'transporteur_id' => $livraison->transporteur_id, 'transporteur_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('transporteurs', $livraison->transporteur_id),
+                    'transporteur' => $livraison->transporteur?->nom,
+                    'progression' => $livraison->progression,
+                    'tournee_id' => $livraison->tournee_id,
+                    'code_tournee' => $livraison->tournee?->code_tournee,
+                    'ordre_tournee' => $livraison->ordre_tournee,
+                    'points' => $livraison->points->map(fn ($point) => [
+                        'id' => $point->id,
+                        'ordre' => $point->ordre,
+                        'libelle' => $point->libelle,
+                        'statut' => $point->statut,
+                        'date_validation' => $point->date_validation?->toIso8601String(),
+                    ])->values(),
+                    'commence_par' => $livraison->commenceur ? $livraison->commenceur->name : null, 'commence_par_uuid' => UuidForeignKeyResolver::keyValue('users', $livraison->commenceur?->id),
+                    'termine_par' => $livraison->termineur ? $livraison->termineur->name : null, 'termine_par_uuid' => UuidForeignKeyResolver::keyValue('users', $livraison->termineur?->id),
+                    'annule_par' => $livraison->annuleur ? $livraison->annuleur->name : null, 'annule_par_uuid' => UuidForeignKeyResolver::keyValue('users', $livraison->annuleur?->id),
+                    'action_par' => $actionPar,
+                    'action_label' => $actionLabel,
+                ];
+            };
+
+            $query->orderBy('created_at', 'desc');
+
+            if ($request->boolean('paginate')) {
+                $parPage = (int) $request->integer('per_page', 10);
+                $parPage = $parPage > 0 ? min($parPage, 100) : 10;
+
+                $paginateur = $query->paginate($parPage);
+                $paginateur->through($formaterLivraison);
+
+                return response()->json($paginateur);
+            }
+
+            $livraisons = $query->get()->map($formaterLivraison);
 
             return response()->json($livraisons);
         } catch (\Exception $e) {
@@ -137,7 +178,22 @@ class LivraisonController extends Controller
     public function show(Livraison $livraison): JsonResponse
     {
         try {
-            $livraison->load(['bordereau', 'client', 'transporteur', 'articles.article']);
+            $livraison->load([
+                'bordereau',
+                'client',
+                'transporteur.user',
+                'tournee',
+                'articles.article',
+                'points.articles.article',
+                'points.valideur',
+                'positions.user',
+            ]);
+
+            $livraison->setAttribute('progression', $livraison->progression);
+
+            if ($livraison->tournee) {
+                $livraison->tournee->loadCount('livraisons');
+            }
 
             return response()->json($livraison);
         } catch (\Exception $e) {
@@ -150,100 +206,55 @@ class LivraisonController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
+        if ($request->filled('transporteur_uuid') && ! $request->filled('transporteur_id')) {
+            $request->merge(['transporteur_id' => \App\Services\UuidForeignKeyResolver::value($request, 'transporteur', 'transporteurs')]);
+        }
+        if ($request->filled('bordereau_uuid') && ! $request->filled('bordereau_id')) {
+            $request->merge(['bordereau_id' => \App\Services\UuidForeignKeyResolver::value($request, 'bordereau', 'bordereaux_livraison')]);
+        }
+        $request->validate([
+            'bordereau_id' => 'required_without:bordereau_uuid|nullable|exists:bordereaux_livraison,id',
+
+            'bordereau_uuid' => 'required_without:bordereau_id|nullable|exists:bordereaux_livraison,uuid',
+            'date_livraison' => 'required|date',
+            'type_livraison' => 'required|in:complete,partielle,urgente,programmee',
+            'transporteur_id' => 'nullable|exists:transporteurs,id',
+
+            'transporteur_uuid' => 'nullable|exists:transporteurs,uuid',
+            'date_prevue' => 'required|date',
+            'heure_prevue' => 'nullable|string',
+            'adresse_livraison' => 'required|string|max:500',
+            'contact_livraison' => 'required|string|max:255',
+            'observations' => 'nullable|string|max:1000',
+            'remarques_livraison' => 'nullable|string|max:1000',
+            'articles' => 'required|array|min:1',
+        ]);
+
         try {
-            Log::info('Données reçues pour création livraison:', $request->all());
+            $bordereau = UuidForeignKeyResolver::findModel(
+                BordereauLivraison::class,
+                $request->bordereau_uuid ?: $request->bordereau_id
+            );
+            abort_if(! $bordereau, 404, 'Le bordereau sélectionné est introuvable.');
+            $bordereau->load('client');
+            $this->chargerArticlesDuBordereau($bordereau);
 
-            DB::beginTransaction();
-
-            $request->validate([
-                'bordereau_id' => 'required|exists:bordereaux_livraison,id',
-                'date_livraison' => 'required|date',
-                'type_livraison' => 'required|in:complete,partielle,urgente,programmee',
-                'transporteur_id' => 'nullable|exists:transporteurs,id',
-                'date_prevue' => 'required|date',
-                'heure_prevue' => 'nullable|string',
-                'adresse_livraison' => 'required|string|max:500',
-                'contact_livraison' => 'required|string|max:255',
-                'observations' => 'nullable|string|max:1000',
-                'remarques_livraison' => 'nullable|string|max:1000',
-                'articles' => 'required|array|min:1'
-            ]);
-
-            // Récupérer le bordereau avec ses articles pour récupérer type_unite
-            $bordereau = BordereauLivraison::with(['client', 'articles'])->findOrFail($request->bordereau_id);
-
-            // Vérifier que le bordereau est validé
-            if ($bordereau->statut !== 'valide') {
-                return response()->json(['error' => 'Le bordereau doit être validé pour créer une livraison'], 400);
-            }
-
-            // Générer le code de livraison basé sur le bordereau (BL → LI)
-            $codeLivraison = str_replace('BL', 'LI', $bordereau->numero_bordereau);
-
-            // Vérifier qu'une livraison active n'existe pas déjà pour ce bordereau
-            // (les livraisons annulées ne comptent pas)
-            $livraisonExistante = Livraison::where('code_livraison', $codeLivraison)
-                ->where('statut', '!=', 'annulee')
-                ->first();
-            if ($livraisonExistante) {
-                return response()->json([
-                    'error' => 'Une livraison active existe déjà pour ce bordereau',
-                    'livraison_existante' => $livraisonExistante->code_livraison,
-                    'statut' => $livraisonExistante->statut
-                ], 400);
-            }
-
-            $livraison = Livraison::create([
-                'code_livraison' => $codeLivraison,
-                'bordereau_id' => $request->bordereau_id,
-                'client_id' => $bordereau->client_id,
-                'facture_id' => null, // Explicitement null car pas encore facturé
-                'date_livraison' => $request->date_livraison,
-                'type_livraison' => $request->type_livraison,
-                'adresse_livraison' => $request->adresse_livraison,
-                'contact_livraison' => $request->contact_livraison,
-                'transporteur_id' => $request->transporteur_id,
-                'date_prevue' => $request->date_prevue,
-                'heure_prevue' => $request->heure_prevue,
-                'observations' => $request->observations,
-                'remarques_livraison' => $request->remarques_livraison,
-                'statut' => 'en_preparation'
-            ]);
-
-            // Créer les lignes de livraison avec les modifications
-            foreach ($request->articles as $article) {
-                if (!empty($article['designation']) && $article['quantite_livree'] > 0) {
-                    // Récupérer type_unite depuis les données ou depuis le bordereau
-                    $typeUnite = $article['type_unite'] ?? 'pack';
-                    // Si type_unite n'est pas fourni, le récupérer depuis la ligne correspondante du bordereau
-                    if (!$article['type_unite']) {
-                        $ligneBordereau = $bordereau->articles->firstWhere('article_id', $article['article_id']);
-                        if ($ligneBordereau) {
-                            $typeUnite = $ligneBordereau->type_unite ?? 'pack';
-                        }
-                    }
-                    
-                    $livraison->articles()->create([
-                        'article_id' => $article['article_id'],
-                        'quantite' => $article['quantite_livree'],
-                        'type_unite' => $typeUnite, // Ajouter type_unite
-                        'conditionnement' => null,
-                        'statut' => 'en_preparation',
-                        'remarques' => "Quantité commandée: {$article['quantite_commande']}, Écart: " . ($article['quantite_livree'] - $article['quantite_commande'])
-                    ]);
-                }
-            }
-
-            // Mettre à jour le statut du bordereau en "en_preparation"
-            $bordereau->update(['statut' => 'en_preparation']);
-            
-            Log::info('Statut du bordereau mis à jour:', [
-                'bordereau_id' => $bordereau->id,
-                'numero' => $bordereau->numero_bordereau,
-                'nouveau_statut' => 'en_preparation'
-            ]);
-
-            DB::commit();
+            $livraison = app(LivraisonCreationService::class)->creer(
+                $bordereau,
+                $request->input('articles', []),
+                [
+                    'date_livraison' => $request->date_livraison,
+                    'type_livraison' => $request->type_livraison,
+                    'adresse_livraison' => $request->adresse_livraison,
+                    'contact_livraison' => $request->contact_livraison,
+                    'transporteur_id' => $request->transporteur_id, 'transporteur_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('transporteurs', $request->transporteur_id),
+                    'date_prevue' => $request->date_prevue,
+                    'heure_prevue' => $request->heure_prevue,
+                    'observations' => $request->observations,
+                    'remarques_livraison' => $request->remarques_livraison,
+                    'statut' => 'en_preparation',
+                ]
+            );
 
             \App\Models\ActivityLog::log(
                 action: 'created',
@@ -253,12 +264,161 @@ class LivraisonController extends Controller
                 properties: ['code_livraison' => $livraison->code_livraison]
             );
 
-            return response()->json($livraison, 201);
+            return response()->json($livraison->fresh(), 201);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'error' => collect($e->errors())->flatten()->first(),
+                'details' => $e->errors(),
+            ], 422);
+        } catch (\Exception $e) {
+            Log::error('Erreur création livraison: '.$e->getMessage());
+
+            return response()->json(['error' => 'Erreur lors de la création de la livraison: '.$e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Configurer et affecter une livraison (livreur, mode, points, géolocalisation).
+     * La livraison passe au statut "assignee" (Affectée), le livreur la démarrera ensuite.
+     */
+    public function configurer(Request $request, Livraison $livraison): JsonResponse
+    {
+        try {
+            if (! in_array($livraison->statut, ['en_preparation', 'assignee'], true)) {
+                return response()->json(['error' => 'Cette livraison ne peut plus être configurée'], 400);
+            }
+
+            $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
+                'transporteur_id' => 'required_without:transporteur_uuid|nullable|exists:transporteurs,id',
+
+                'transporteur_uuid' => 'required_without:transporteur_id|nullable|exists:transporteurs,uuid',
+                'mode_livraison' => 'required|in:directe,multi_points',
+                'geolocalisation' => 'required|boolean',
+                'points' => 'required_if:mode_livraison,multi_points|array|min:2',
+                'points.*.libelle' => 'required|string|max:255',
+                'points.*.adresse' => 'nullable|string|max:500',
+                'points.*.contact' => 'nullable|string|max:255',
+                'points.*.date_prevue' => 'nullable|date',
+                'points.*.notes' => 'nullable|string|max:1000',
+                'points.*.articles' => 'required|array|min:1',
+                'points.*.articles.*.ligne_livraison_id' => 'required|integer',
+                'points.*.articles.*.quantite' => 'required|integer|min:0',
+            ]);
+
+            if ($validator->fails()) {
+                return response()->json(['error' => 'Erreur de validation', 'details' => $validator->errors()], 422);
+            }
+
+            $data = $validator->validated();
+
+            $livraison->load('articles');
+
+            if ($livraison->articles->isEmpty()) {
+                return response()->json(['error' => 'Impossible de configurer une livraison sans article'], 422);
+            }
+
+            $lignesParId = $livraison->articles->keyBy('id');
+
+            $points = $data['mode_livraison'] === 'multi_points'
+                ? $data['points']
+                : [[
+                    'libelle' => 'Livraison directe',
+                    'adresse' => $livraison->adresse_livraison,
+                    'contact' => $livraison->contact_livraison,
+                    'notes' => null,
+                    'articles' => $livraison->articles->map(fn ($ligne) => [
+                        'ligne_livraison_id' => $ligne->id,
+                        'quantite' => $ligne->quantite,
+                    ])->all(),
+                ]];
+
+            // Vérifier que les quantités réparties ne dépassent pas les quantités livrées
+            $quantitesAllouees = [];
+            foreach ($points as $index => $point) {
+                foreach ($point['articles'] as $allocation) {
+                    $ligneId = (int) $allocation['ligne_livraison_id'];
+                    if (! $lignesParId->has($ligneId)) {
+                        return response()->json([
+                            'error' => 'Erreur de validation',
+                            'details' => ['points.'.$index.'.articles' => ['La ligne de livraison ne fait pas partie de cette livraison.']],
+                        ], 422);
+                    }
+
+                    $quantitesAllouees[$ligneId] = ($quantitesAllouees[$ligneId] ?? 0) + (int) $allocation['quantite'];
+                }
+            }
+
+            foreach ($quantitesAllouees as $ligneId => $quantite) {
+                $ligne = $lignesParId->get($ligneId);
+                if ($quantite > $ligne->quantite) {
+                    return response()->json([
+                        'error' => 'Erreur de validation',
+                        'details' => ['points' => ['La quantité répartie dépasse la quantité de la ligne pour l\'article #'.$ligne->article_id.'.']],
+                    ], 422);
+                }
+            }
+
+            DB::beginTransaction();
+
+            $livraison->points()->delete();
+
+            $livraison->update([
+                'transporteur_id' => $data['transporteur_id'] ?? null,
+                'transporteur_uuid' => UuidForeignKeyResolver::pivotValue('livraisons', 'transporteur_uuid', 'transporteurs', $data['transporteur_id'] ?? null),
+                'mode_livraison' => $data['mode_livraison'],
+                'geolocalisation' => (bool) $data['geolocalisation'],
+                'statut' => 'assignee',
+            ]);
+
+            foreach ($points as $index => $point) {
+                $pointCree = $livraison->points()->create([
+                    'ordre' => $index + 1,
+                    'libelle' => $point['libelle'],
+                    'adresse' => $point['adresse'] ?? null,
+                    'contact' => $point['contact'] ?? null,
+                    'date_prevue' => $point['date_prevue'] ?? null,
+                    'notes' => $point['notes'] ?? null,
+                    'statut' => \App\Models\LivraisonPoint::STATUT_EN_ATTENTE,
+                ]);
+
+                foreach ($point['articles'] as $allocation) {
+                    $ligne = $lignesParId->get((int) $allocation['ligne_livraison_id']);
+
+                    $pointCree->articles()->create([
+                        'ligne_livraison_id' => $ligne->id,
+                        'article_id' => $ligne->article_id, 'article_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('articles', $ligne->article_id),
+                        'quantite' => (int) $allocation['quantite'],
+                        'type_unite' => $ligne->type_unite,
+                        'conditionnement' => $ligne->conditionnement,
+                        'multiplicateur' => $ligne->multiplicateur,
+                    ]);
+                }
+            }
+
+            DB::commit();
+
+            \App\Models\ActivityLog::log(
+                action: 'updated',
+                user: auth()->user(),
+                model: $livraison,
+                description: "Livraison configurée et affectée ({$livraison->code_livraison})",
+                properties: [
+                    'code_livraison' => $livraison->code_livraison,
+                    'transporteur_id' => $livraison->transporteur_id, 'transporteur_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('transporteurs', $livraison->transporteur_id),
+                    'mode_livraison' => $livraison->mode_livraison,
+                    'geolocalisation' => $livraison->geolocalisation,
+                ]
+            );
+
+            return response()->json([
+                'message' => 'Livraison configurée et affectée au livreur',
+                'livraison' => $livraison->fresh()->load('points.articles.article', 'transporteur'),
+            ]);
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Erreur création livraison: ' . $e->getMessage());
-            Log::error('Stack trace: ' . $e->getTraceAsString());
-            return response()->json(['error' => 'Erreur lors de la création de la livraison: ' . $e->getMessage()], 500);
+            Log::error('Erreur configuration livraison: '.$e->getMessage());
+
+            return response()->json(['error' => 'Erreur lors de la configuration de la livraison: '.$e->getMessage()], 500);
         }
     }
 
@@ -266,14 +426,14 @@ class LivraisonController extends Controller
      * Commencer une livraison
      * C'est à ce moment que les produits sortent et que le stock est déduit
      */
-    public function commencer(Livraison $livraison): JsonResponse
+    public function commencer(Request $request, Livraison $livraison): JsonResponse
     {
         try {
-            Log::info('Démarrage livraison:', ['livraison_id' => $livraison->id, 'statut_actuel' => $livraison->statut]);
+            Log::info('Démarrage livraison:', ['livraison_id' => $livraison->id, 'livraison_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('livraisons', $livraison->id), 'statut_actuel' => $livraison->statut]);
 
-            // Vérifier que la livraison est en préparation
-            if ($livraison->statut !== 'en_preparation') {
-                return response()->json(['error' => 'Seules les livraisons en préparation peuvent être démarrées'], 400);
+            // Vérifier que la livraison peut être démarrée
+            if (! in_array($livraison->statut, ['en_preparation', 'assignee'], true)) {
+                return response()->json(['error' => 'Cette livraison ne peut plus être démarrée'], 400);
             }
 
             DB::beginTransaction();
@@ -282,7 +442,8 @@ class LivraisonController extends Controller
             $livraison->update([
                 'statut' => 'en_cours',
                 'date_debut' => now(),
-                'commence_par' => auth()->id()
+                'commence_par' => auth()->id(),
+                'commence_par_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', auth()->id()),
             ]);
 
             \App\Models\ActivityLog::log(
@@ -293,33 +454,34 @@ class LivraisonController extends Controller
                 properties: ['code_livraison' => $livraison->code_livraison]
             );
 
-            Log::info('Statut livraison mis à jour:', ['livraison_id' => $livraison->id, 'nouveau_statut' => 'en_cours']);
+            Log::info('Statut livraison mis à jour:', ['livraison_id' => $livraison->id, 'livraison_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('livraisons', $livraison->id), 'nouveau_statut' => 'en_cours']);
 
             // Charger le bordereau avec l'agence et ses articles (lignes)
-            $livraison->load('bordereau.agence', 'bordereau.articles', 'bordereau.client', 'bordereau.bonCommande', 'transporteur', 'articles');
+            $livraison->load('bordereau.agence', 'bordereau.client', 'bordereau.bonCommande', 'transporteur', 'articles');
+            $this->chargerArticlesDuBordereau($livraison->bordereau);
 
             // Si le bordereau est lié à une facture vente directe, NE PAS déduire le stock ni créer de mouvement
             if ($livraison->bordereau->facture_vente_direct_id) {
                 Log::info('Livraison issue d\'une facture vente directe : pas de déduction du stock', [
-                    'livraison_id' => $livraison->id,
-                    'bordereau_id' => $livraison->bordereau->id,
-                    'facture_vente_direct_id' => $livraison->bordereau->facture_vente_direct_id
+                    'livraison_id' => $livraison->id, 'livraison_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('livraisons', $livraison->id),
+                    'bordereau_id' => $livraison->bordereau->id, 'bordereau_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('bordereaux_livraison', $livraison->bordereau->id),
+                    'facture_vente_direct_id' => $livraison->bordereau->facture_vente_direct_id, 'facture_vente_direct_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('facture_vente_directs', $livraison->bordereau->facture_vente_direct_id),
                 ]);
             } else {
                 // Créer une sortie de stock pour la livraison
-                $numeroCommande = $livraison->bordereau->bon_commande_id 
+                $numeroCommande = $livraison->bordereau->bon_commande_id
                     ? ($livraison->bordereau->bonCommande->code_bon_commande ?? $livraison->bordereau->numero_bordereau)
                     : ($livraison->bordereau->numero_bordereau ?? $livraison->code_livraison);
-                
-                $clientNom = $livraison->bordereau->client 
+
+                $clientNom = $livraison->bordereau->client
                     ? ($livraison->bordereau->client->nom ?? 'Client inconnu')
                     : 'Client inconnu';
-                
+
                 $dateCommande = $livraison->bordereau->date_bordereau ?? now()->toDateString();
-                $modeLivraison = $livraison->transporteur 
+                $modeLivraison = $livraison->transporteur
                     ? ($livraison->transporteur->nom ?? 'Non spécifié')
                     : 'Non spécifié';
-                
+
                 // Générer un numéro de sortie de stock basé sur le numéro du bordereau
                 // Remplacer le préfixe "BL" par "BS" dans le numéro du bordereau
                 $numeroBordereau = $livraison->bordereau->numero_bordereau ?? '';
@@ -328,158 +490,172 @@ class LivraisonController extends Controller
                     $numeroSortie = str_replace('BL', 'BS', $numeroBordereau);
                 } else {
                     // Fallback si le numéro du bordereau n'est pas au format attendu
-                    $numeroSortie = 'BS' . str_pad((string)$livraison->bordereau->agence_id, 2, '0', STR_PAD_LEFT) . 
-                                    now()->format('ymdHis') . str_pad((string)$livraison->id, 3, '0', STR_PAD_LEFT);
+                    $numeroSortie = 'BS'.str_pad((string) $livraison->bordereau->agence_id, 2, '0', STR_PAD_LEFT).
+                                    now()->format('ymdHis').str_pad((string) $livraison->id, 3, '0', STR_PAD_LEFT);
                 }
-                
+
                 // Vérifier l'unicité du numéro (au cas où plusieurs sorties seraient créées pour le même bordereau)
                 $compteur = 1;
                 $numeroOriginal = $numeroSortie;
                 while (SortieStock::where('numero', $numeroSortie)->exists()) {
-                    $numeroSortie = $numeroOriginal . '-' . str_pad((string)$compteur, 2, '0', STR_PAD_LEFT);
+                    $numeroSortie = $numeroOriginal.'-'.str_pad((string) $compteur, 2, '0', STR_PAD_LEFT);
                     $compteur++;
                 }
-                
-                $sortieStock = SortieStock::create([
+
+                $sortieStock = SortieStock::create(UuidForeignKeyResolver::pivotAttributes('sorties_stock', [
                     'numero' => $numeroSortie,
                     'date_sortie' => now()->toDateString(),
                     'motif' => 'Livraison Client',
                     'entrepot_id' => $livraison->bordereau->agence_id,
+                    'entrepot_uuid' => UuidForeignKeyResolver::pivotValue('sorties_stock', 'entrepot_uuid', 'agences', $livraison->bordereau->agence_id),
                     'client' => $clientNom,
                     'numero_commande' => $numeroCommande,
                     'date_commande' => $dateCommande,
                     'mode_livraison' => $modeLivraison,
-                    'commentaire' => 'Sortie automatique pour livraison ' . $livraison->code_livraison,
+                    'commentaire' => 'Sortie automatique pour livraison '.$livraison->code_livraison,
                     'statut' => 'validee',
                     'valide_par' => auth()->id(),
-                    'date_validation' => now()
-                ]);
-                
+                    'valide_par_uuid' => UuidForeignKeyResolver::pivotValue('sorties_stock', 'valide_par_uuid', 'users', auth()->id()),
+                    'date_validation' => now(),
+                ]));
+
                 Log::info('Sortie de stock créée pour livraison:', [
-                    'sortie_stock_id' => $sortieStock->id,
+                    'sortie_stock_id' => $sortieStock->id, 'sortie_stock_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('sorties_stock', $sortieStock->id),
                     'numero' => $numeroSortie,
-                    'livraison_id' => $livraison->id,
-                    'code_livraison' => $livraison->code_livraison
+                    'livraison_id' => $livraison->id, 'livraison_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('livraisons', $livraison->id),
+                    'code_livraison' => $livraison->code_livraison,
                 ]);
-                
+
                 // Déduire le stock pour chaque article au démarrage de la livraison
                 foreach ($livraison->articles as $articleLigne) {
                     // Utiliser type_unite depuis LigneLivraison si disponible, sinon depuis le bordereau
                     $typeUnite = $articleLigne->type_unite ?? null;
-                    if (!$typeUnite) {
+                    if (! $typeUnite) {
                         // Trouver la ligne correspondante dans le bordereau pour obtenir le type_unite
-                        $ligneBordereau = $livraison->bordereau->articles->firstWhere('article_id', $articleLigne->article_id);
+                        $ligneBordereau = $livraison->bordereau->articles->firstWhere(
+                            UuidForeignKeyResolver::columnFor('lignes_bordereau_livraison', 'article_uuid'),
+                            UuidForeignKeyResolver::pivotValue('lignes_bordereau_livraison', 'article_uuid', 'articles', $articleLigne->article_id)
+                        );
                         $typeUnite = $ligneBordereau ? ($ligneBordereau->type_unite ?? 'pack') : 'pack';
                     }
-                    
+
                     // Charger l'article pour obtenir le conditionnement
-                    $article = DB::table('articles')->find($articleLigne->article_id);
-                    
+                    $article = Article::with('categorie')->find($articleLigne->article_id);
+
                     // Calculer la quantité en pièces unitaires en fonction du type_unite
                     $quantiteEnPieces = $articleLigne->quantite;
-                    
+
                     // Si c'est un pack, multiplier par le conditionnement
-                    if ($typeUnite === 'pack' && $article && $article->conditionnement) {
-                        // Parser le conditionnement (ex: P24, P12, etc.)
-                        if (preg_match('/P(\d+)/i', $article->conditionnement, $matches)) {
-                            $piecesParPack = (int)$matches[1];
-                            $quantiteEnPieces = $articleLigne->quantite * $piecesParPack;
-                            
-                            Log::info('Conversion quantité en pièces (pack):', [
-                                'article_id' => $articleLigne->article_id,
-                                'conditionnement' => $article->conditionnement,
-                                'quantite_packs' => $articleLigne->quantite,
-                                'pieces_par_pack' => $piecesParPack,
-                                'quantite_pieces' => $quantiteEnPieces,
-                                'type_unite' => $typeUnite
-                            ]);
-                        }
+                    if ($typeUnite === 'pack' && $article) {
+                        $piecesParPack = (float) $articleLigne->multiplicateur > 1
+                            ? (float) $articleLigne->multiplicateur
+                            : app(ConditionnementResolver::class)->forArticle($article)['multiplicateur'];
+                        $quantiteEnPieces = $articleLigne->quantite * $piecesParPack;
+
+                        Log::info('Conversion quantité en pièces (pack):', [
+                            'article_id' => $articleLigne->article_id, 'article_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('articles', $articleLigne->article_id),
+                            'conditionnement' => $article->conditionnement,
+                            'quantite_packs' => $articleLigne->quantite,
+                            'pieces_par_pack' => $piecesParPack,
+                            'quantite_pieces' => $quantiteEnPieces,
+                            'type_unite' => $typeUnite,
+                        ]);
                     } else {
                         // C'est déjà en pièces, pas de conversion nécessaire
                         Log::info('Quantité déjà en pièces:', [
-                            'article_id' => $articleLigne->article_id,
+                            'article_id' => $articleLigne->article_id, 'article_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('articles', $articleLigne->article_id),
                             'quantite_pieces' => $quantiteEnPieces,
-                            'type_unite' => $typeUnite
+                            'type_unite' => $typeUnite,
                         ]);
                     }
-                    
+
                     Log::info('Traitement article pour déduction stock:', [
-                        'article_id' => $articleLigne->article_id,
+                        'article_id' => $articleLigne->article_id, 'article_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('articles', $articleLigne->article_id),
                         'quantite_livree' => $articleLigne->quantite,
                         'type_unite' => $typeUnite,
-                        'quantite_pieces_a_deduire' => $quantiteEnPieces
+                        'quantite_pieces_a_deduire' => $quantiteEnPieces,
                     ]);
 
                     // Vérifier si le bordereau a une agence
-                    if (!$livraison->bordereau->agence_id) {
-                        Log::warning('Bordereau sans agence:', ['bordereau_id' => $livraison->bordereau->id]);
+                    if (! $livraison->bordereau->agence_id) {
+                        Log::warning('Bordereau sans agence:', ['bordereau_id' => $livraison->bordereau->id, 'bordereau_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('bordereaux_livraison', $livraison->bordereau->id)]);
+
                         continue; // Passer à l'article suivant
                     }
 
                     // Diminuer le stock de l'article (en pièces)
+                    $colonneArticleStock = UuidForeignKeyResolver::columnFor('stocks_par_agence', 'article_uuid');
+                    $colonneEntrepotStock = UuidForeignKeyResolver::columnFor('stocks_par_agence', 'entrepot_uuid');
+                    $valeurArticleStock = UuidForeignKeyResolver::pivotValue('stocks_par_agence', 'article_uuid', 'articles', $articleLigne->article_id);
+                    $valeurEntrepotStock = UuidForeignKeyResolver::pivotValue('stocks_par_agence', 'entrepot_uuid', 'agences', $livraison->bordereau->agence_id);
+
                     $stock = DB::table('stocks_par_agence')
-                        ->where('article_id', $articleLigne->article_id)
-                        ->where('entrepot_id', $livraison->bordereau->agence_id)
+                        ->where($colonneArticleStock, $valeurArticleStock)
+                        ->where($colonneEntrepotStock, $valeurEntrepotStock)
                         ->first();
 
                     if ($stock) {
                         $nouveauStock = $stock->stock_actuel - $quantiteEnPieces;
-                        
+
                         DB::table('stocks_par_agence')
-                            ->where('article_id', $articleLigne->article_id)
-                            ->where('entrepot_id', $livraison->bordereau->agence_id)
+                            ->where($colonneArticleStock, $valeurArticleStock)
+                            ->where($colonneEntrepotStock, $valeurEntrepotStock)
                             ->update([
                                 'stock_actuel' => $nouveauStock,
-                                'updated_at' => now()
+                                'updated_at' => now(),
                             ]);
 
                         Log::info('Stock déduit:', [
-                            'article_id' => $articleLigne->article_id,
+                            'article_id' => $articleLigne->article_id, 'article_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('articles', $articleLigne->article_id),
                             'ancien_stock' => $stock->stock_actuel,
                             'quantite_deduite_pieces' => $quantiteEnPieces,
-                            'nouveau_stock' => $nouveauStock
+                            'nouveau_stock' => $nouveauStock,
                         ]);
                     } else {
                         Log::warning('Stock non trouvé:', [
-                            'article_id' => $articleLigne->article_id,
-                            'entrepot_id' => $livraison->bordereau->agence_id
+                            'article_id' => $articleLigne->article_id, 'article_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('articles', $articleLigne->article_id),
+                            'entrepot_id' => $livraison->bordereau->agence_id, 'entrepot_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('agences', $livraison->bordereau->agence_id),
                         ]);
                     }
 
                     // Créer un mouvement de stock de sortie (en pièces)
-                    DB::table('mouvements_stock')->insert([
+                    DB::table('mouvements_stock')->insert(UuidForeignKeyResolver::pivotAttributes('mouvements_stock', [
                         'article_id' => $articleLigne->article_id,
+                        'article_uuid' => UuidForeignKeyResolver::pivotValue('mouvements_stock', 'article_uuid', 'articles', $articleLigne->article_id),
                         'agence_id' => $livraison->bordereau->agence_id,
+                        'agence_uuid' => UuidForeignKeyResolver::pivotValue('mouvements_stock', 'agence_uuid', 'agences', $livraison->bordereau->agence_id),
                         'type' => 'sortie',
                         'quantite' => $quantiteEnPieces,  // En pièces
                         'date' => now(),
-                        'numero' => 'LIV-' . $livraison->code_livraison,
+                        'numero' => 'LIV-'.$livraison->code_livraison,
                         'prix_unitaire' => 0,
                         'montant_total_ht' => 0,
                         'created_at' => now(),
-                        'updated_at' => now()
-                    ]);
+                        'updated_at' => now(),
+                    ]));
 
                     Log::info('Mouvement de stock créé:', [
-                        'article_id' => $articleLigne->article_id,
+                        'article_id' => $articleLigne->article_id, 'article_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('articles', $articleLigne->article_id),
                         'quantite_livree' => $articleLigne->quantite,
                         'type_unite' => $typeUnite,
                         'quantite_pieces' => $quantiteEnPieces,
                         'type' => 'sortie',
-                        'numero' => 'LIV-' . $livraison->code_livraison
+                        'numero' => 'LIV-'.$livraison->code_livraison,
                     ]);
-                    
+
                     // Créer une ligne de sortie de stock (quantité en pièces)
-                    LigneSortieStock::create([
+                    LigneSortieStock::create(UuidForeignKeyResolver::pivotAttributes('lignes_sorties_stock', [
                         'sortie_stock_id' => $sortieStock->id,
+                        'sortie_stock_uuid' => UuidForeignKeyResolver::pivotValue('lignes_sorties_stock', 'sortie_stock_uuid', 'sorties_stock', $sortieStock->id),
                         'article_id' => $articleLigne->article_id,
-                        'quantite' => (int)$quantiteEnPieces
-                    ]);
-                    
+                        'article_uuid' => UuidForeignKeyResolver::pivotValue('lignes_sorties_stock', 'article_uuid', 'articles', $articleLigne->article_id),
+                        'quantite' => (int) $quantiteEnPieces,
+                    ]));
+
                     Log::info('Ligne de sortie de stock créée:', [
-                        'sortie_stock_id' => $sortieStock->id,
-                        'article_id' => $articleLigne->article_id,
-                        'quantite_pieces' => $quantiteEnPieces
+                        'sortie_stock_id' => $sortieStock->id, 'sortie_stock_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('sorties_stock', $sortieStock->id),
+                        'article_id' => $articleLigne->article_id, 'article_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('articles', $articleLigne->article_id),
+                        'quantite_pieces' => $quantiteEnPieces,
                     ]);
 
                     // Mettre à jour le statut de l'article en "en_cours"
@@ -489,25 +665,26 @@ class LivraisonController extends Controller
 
             // Mettre à jour le statut du bordereau en "en_cours"
             $livraison->bordereau->update(['statut' => 'en_cours']);
-            
+
             Log::info('Statut du bordereau mis à jour:', [
-                'bordereau_id' => $livraison->bordereau->id,
+                'bordereau_id' => $livraison->bordereau->id, 'bordereau_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('bordereaux_livraison', $livraison->bordereau->id),
                 'numero' => $livraison->bordereau->numero_bordereau,
-                'nouveau_statut' => 'en_cours'
+                'nouveau_statut' => 'en_cours',
             ]);
 
             DB::commit();
-            Log::info('Livraison démarrée avec succès et stock déduit:', ['livraison_id' => $livraison->id]);
-            
+            Log::info('Livraison démarrée avec succès et stock déduit:', ['livraison_id' => $livraison->id, 'livraison_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('livraisons', $livraison->id)]);
+
             return response()->json([
                 'message' => 'Livraison commencée avec succès. Le stock a été déduit.',
-                'livraison' => $livraison->fresh()
+                'livraison' => $livraison->fresh(),
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Erreur démarrage livraison: ' . $e->getMessage());
-            Log::error('Stack trace: ' . $e->getTraceAsString());
-            return response()->json(['error' => 'Erreur lors du démarrage de la livraison: ' . $e->getMessage()], 500);
+            Log::error('Erreur démarrage livraison: '.$e->getMessage());
+            Log::error('Stack trace: '.$e->getTraceAsString());
+
+            return response()->json(['error' => 'Erreur lors du démarrage de la livraison: '.$e->getMessage()], 500);
         }
     }
 
@@ -515,10 +692,10 @@ class LivraisonController extends Controller
      * Terminer une livraison
      * Note: Le stock a déjà été déduit lors du démarrage de la livraison
      */
-    public function terminer(Livraison $livraison): JsonResponse
+    public function terminer(Request $request, Livraison $livraison): JsonResponse
     {
         try {
-            Log::info('Finalisation livraison:', ['livraison_id' => $livraison->id, 'statut_actuel' => $livraison->statut]);
+            Log::info('Finalisation livraison:', ['livraison_id' => $livraison->id, 'livraison_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('livraisons', $livraison->id), 'statut_actuel' => $livraison->statut]);
 
             // Vérifier que la livraison est en cours
             if ($livraison->statut !== 'en_cours') {
@@ -532,7 +709,8 @@ class LivraisonController extends Controller
                 'statut' => 'terminee',
                 'date_effective' => now(),
                 'heure_effective' => now(),
-                'termine_par' => auth()->id()
+                'termine_par' => auth()->id(),
+                'termine_par_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', auth()->id()),
             ]);
 
             \App\Models\ActivityLog::log(
@@ -543,55 +721,56 @@ class LivraisonController extends Controller
                 properties: ['code_livraison' => $livraison->code_livraison]
             );
 
-            Log::info('Statut livraison mis à jour:', ['livraison_id' => $livraison->id, 'nouveau_statut' => 'terminee']);
+            Log::info('Statut livraison mis à jour:', ['livraison_id' => $livraison->id, 'livraison_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('livraisons', $livraison->id), 'nouveau_statut' => 'terminee']);
 
             // Mettre à jour le statut de tous les articles en "livre"
             foreach ($livraison->articles as $articleLigne) {
                 $articleLigne->update(['statut' => 'livre']);
-                
+
                 Log::info('Article marqué comme livré:', [
-                    'article_id' => $articleLigne->article_id,
-                    'quantite' => $articleLigne->quantite
+                    'article_id' => $articleLigne->article_id, 'article_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('articles', $articleLigne->article_id),
+                    'quantite' => $articleLigne->quantite,
                 ]);
             }
 
             // Mettre à jour le statut du bordereau en "livre"
             $livraison->load('bordereau.bonCommande');
             $livraison->bordereau->update(['statut' => 'livre']);
-            
+
             Log::info('Statut du bordereau mis à jour:', [
-                'bordereau_id' => $livraison->bordereau->id,
+                'bordereau_id' => $livraison->bordereau->id, 'bordereau_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('bordereaux_livraison', $livraison->bordereau->id),
                 'numero' => $livraison->bordereau->numero_bordereau,
-                'nouveau_statut' => 'livre'
+                'nouveau_statut' => 'livre',
             ]);
 
             // Mettre à jour le statut du bon de commande associé en "valide"
             if ($livraison->bordereau->bon_commande_id && $livraison->bordereau->bonCommande) {
                 $bonCommande = $livraison->bordereau->bonCommande;
                 // Ne mettre à jour que si le BC n'est pas déjà validé ou annulé
-                if (!in_array($bonCommande->statut, ['valide', 'validee', 'annule', 'annulee'])) {
+                if (! in_array($bonCommande->statut, ['valide', 'validee', 'annule', 'annulee'])) {
                     $bonCommande->update(['statut' => 'valide']);
                     Log::info('Statut du bon de commande mis à jour en "valide" après livraison terminée', [
-                        'bon_commande_id' => $bonCommande->id,
+                        'bon_commande_id' => $bonCommande->id, 'bon_commande_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('bons_commande', $bonCommande->id),
                         'code_bon_commande' => $bonCommande->code_bon_commande,
-                        'bordereau_id' => $livraison->bordereau->id,
-                        'livraison_id' => $livraison->id
+                        'bordereau_id' => $livraison->bordereau->id, 'bordereau_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('bordereaux_livraison', $livraison->bordereau->id),
+                        'livraison_id' => $livraison->id, 'livraison_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('livraisons', $livraison->id),
                     ]);
                 }
             }
 
             DB::commit();
-            Log::info('Livraison terminée avec succès:', ['livraison_id' => $livraison->id]);
-            
+            Log::info('Livraison terminée avec succès:', ['livraison_id' => $livraison->id, 'livraison_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('livraisons', $livraison->id)]);
+
             return response()->json([
                 'message' => 'Livraison terminée avec succès',
-                'livraison' => $livraison->fresh()
+                'livraison' => $livraison->fresh(),
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Erreur finalisation livraison: ' . $e->getMessage());
-            Log::error('Stack trace: ' . $e->getTraceAsString());
-            return response()->json(['error' => 'Erreur lors de la finalisation de la livraison: ' . $e->getMessage()], 500);
+            Log::error('Erreur finalisation livraison: '.$e->getMessage());
+            Log::error('Stack trace: '.$e->getTraceAsString());
+
+            return response()->json(['error' => 'Erreur lors de la finalisation de la livraison: '.$e->getMessage()], 500);
         }
     }
 
@@ -602,7 +781,7 @@ class LivraisonController extends Controller
     public function annuler(Request $request, Livraison $livraison): JsonResponse
     {
         try {
-            Log::info('Annulation livraison:', ['livraison_id' => $livraison->id, 'statut_actuel' => $livraison->statut]);
+            Log::info('Annulation livraison:', ['livraison_id' => $livraison->id, 'livraison_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('livraisons', $livraison->id), 'statut_actuel' => $livraison->statut]);
 
             // Vérifier que la livraison peut être annulée
             if ($livraison->statut === 'terminee') {
@@ -615,7 +794,7 @@ class LivraisonController extends Controller
 
             // Validation du motif
             $request->validate([
-                'motif' => 'required|string|max:500'
+                'motif' => 'required|string|max:500',
             ]);
 
             DB::beginTransaction();
@@ -626,102 +805,112 @@ class LivraisonController extends Controller
             // Si la livraison était en cours, restaurer le stock
             // SAUF si le bordereau est lié à une facture vente directe (stock déjà déduit à la validation de la facture)
             if ($livraison->statut === 'en_cours') {
-                $livraison->load('bordereau.agence', 'bordereau.articles');
-                
+                $livraison->load('bordereau.agence');
+                $this->chargerArticlesDuBordereau($livraison->bordereau);
+
                 if ($livraison->bordereau->facture_vente_direct_id) {
                     Log::info('Livraison issue d\'une facture vente directe : pas de restauration du stock', [
-                        'livraison_id' => $livraison->id,
-                        'bordereau_id' => $livraison->bordereau->id,
-                        'facture_vente_direct_id' => $livraison->bordereau->facture_vente_direct_id
+                        'livraison_id' => $livraison->id, 'livraison_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('livraisons', $livraison->id),
+                        'bordereau_id' => $livraison->bordereau->id, 'bordereau_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('bordereaux_livraison', $livraison->bordereau->id),
+                        'facture_vente_direct_id' => $livraison->bordereau->facture_vente_direct_id, 'facture_vente_direct_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('facture_vente_directs', $livraison->bordereau->facture_vente_direct_id),
                     ]);
                 } else {
                     Log::info('Restauration du stock pour livraison annulée');
-                    
+
                     foreach ($livraison->articles as $articleLigne) {
-                    // Utiliser type_unite depuis LigneLivraison si disponible, sinon depuis le bordereau
-                    $typeUnite = $articleLigne->type_unite ?? null;
-                    if (!$typeUnite) {
-                        // Trouver la ligne correspondante dans le bordereau pour obtenir le type_unite
-                        $ligneBordereau = $livraison->bordereau->articles->firstWhere('article_id', $articleLigne->article_id);
-                        $typeUnite = $ligneBordereau ? ($ligneBordereau->type_unite ?? 'pack') : 'pack';
-                    }
-                    
-                    // Charger l'article pour obtenir le conditionnement
-                    $article = DB::table('articles')->find($articleLigne->article_id);
-                    
-                    // Calculer la quantité en pièces unitaires en fonction du type_unite
-                    $quantiteEnPieces = $articleLigne->quantite;
-                    
-                    // Si c'est un pack, multiplier par le conditionnement
-                    if ($typeUnite === 'pack' && $article && $article->conditionnement) {
-                        // Parser le conditionnement (ex: P24, P12, etc.)
-                        if (preg_match('/P(\d+)/i', $article->conditionnement, $matches)) {
-                            $piecesParPack = (int)$matches[1];
+                        // Utiliser type_unite depuis LigneLivraison si disponible, sinon depuis le bordereau
+                        $typeUnite = $articleLigne->type_unite ?? null;
+                        if (! $typeUnite) {
+                            // Trouver la ligne correspondante dans le bordereau pour obtenir le type_unite
+                            $ligneBordereau = $livraison->bordereau->articles->firstWhere(
+                                UuidForeignKeyResolver::columnFor('lignes_bordereau_livraison', 'article_uuid'),
+                                UuidForeignKeyResolver::pivotValue('lignes_bordereau_livraison', 'article_uuid', 'articles', $articleLigne->article_id)
+                            );
+                            $typeUnite = $ligneBordereau ? ($ligneBordereau->type_unite ?? 'pack') : 'pack';
+                        }
+
+                        // Charger l'article pour obtenir le conditionnement
+                        $article = Article::with('categorie')->find($articleLigne->article_id);
+
+                        // Calculer la quantité en pièces unitaires en fonction du type_unite
+                        $quantiteEnPieces = $articleLigne->quantite;
+
+                        // Si c'est un pack, multiplier par le conditionnement
+                        if ($typeUnite === 'pack' && $article) {
+                            $piecesParPack = (float) $articleLigne->multiplicateur > 1
+                                ? (float) $articleLigne->multiplicateur
+                                : app(ConditionnementResolver::class)->forArticle($article)['multiplicateur'];
                             $quantiteEnPieces = $articleLigne->quantite * $piecesParPack;
-                            
+
                             Log::info('Conversion quantité en pièces pour restauration (pack):', [
-                                'article_id' => $articleLigne->article_id,
+                                'article_id' => $articleLigne->article_id, 'article_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('articles', $articleLigne->article_id),
                                 'conditionnement' => $article->conditionnement,
                                 'quantite_packs' => $articleLigne->quantite,
                                 'pieces_par_pack' => $piecesParPack,
                                 'quantite_pieces' => $quantiteEnPieces,
-                                'type_unite' => $typeUnite
+                                'type_unite' => $typeUnite,
+                            ]);
+                        } else {
+                            // C'est déjà en pièces, pas de conversion nécessaire
+                            Log::info('Quantité déjà en pièces pour restauration:', [
+                                'article_id' => $articleLigne->article_id, 'article_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('articles', $articleLigne->article_id),
+                                'quantite_pieces' => $quantiteEnPieces,
+                                'type_unite' => $typeUnite,
                             ]);
                         }
-                    } else {
-                        // C'est déjà en pièces, pas de conversion nécessaire
-                        Log::info('Quantité déjà en pièces pour restauration:', [
-                            'article_id' => $articleLigne->article_id,
-                            'quantite_pieces' => $quantiteEnPieces,
-                            'type_unite' => $typeUnite
-                        ]);
-                    }
-                    
-                    // Restaurer le stock (en pièces)
-                    $stock = DB::table('stocks_par_agence')
-                        ->where('article_id', $articleLigne->article_id)
-                        ->where('entrepot_id', $livraison->bordereau->agence_id)
-                        ->first();
 
-                    if ($stock) {
-                        $nouveauStock = $stock->stock_actuel + $quantiteEnPieces;
-                        
-                        DB::table('stocks_par_agence')
-                            ->where('article_id', $articleLigne->article_id)
-                            ->where('entrepot_id', $livraison->bordereau->agence_id)
-                            ->update([
-                                'stock_actuel' => $nouveauStock,
-                                'updated_at' => now()
+                        // Restaurer le stock (en pièces)
+                        $colonneArticleStock = UuidForeignKeyResolver::columnFor('stocks_par_agence', 'article_uuid');
+                        $colonneEntrepotStock = UuidForeignKeyResolver::columnFor('stocks_par_agence', 'entrepot_uuid');
+                        $valeurArticleStock = UuidForeignKeyResolver::pivotValue('stocks_par_agence', 'article_uuid', 'articles', $articleLigne->article_id);
+                        $valeurEntrepotStock = UuidForeignKeyResolver::pivotValue('stocks_par_agence', 'entrepot_uuid', 'agences', $livraison->bordereau->agence_id);
+
+                        $stock = DB::table('stocks_par_agence')
+                            ->where($colonneArticleStock, $valeurArticleStock)
+                            ->where($colonneEntrepotStock, $valeurEntrepotStock)
+                            ->first();
+
+                        if ($stock) {
+                            $nouveauStock = $stock->stock_actuel + $quantiteEnPieces;
+
+                            DB::table('stocks_par_agence')
+                                ->where($colonneArticleStock, $valeurArticleStock)
+                                ->where($colonneEntrepotStock, $valeurEntrepotStock)
+                                ->update([
+                                    'stock_actuel' => $nouveauStock,
+                                    'updated_at' => now(),
+                                ]);
+
+                            Log::info('Stock restauré:', [
+                                'article_id' => $articleLigne->article_id, 'article_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('articles', $articleLigne->article_id),
+                                'ancien_stock' => $stock->stock_actuel,
+                                'quantite_restauree_pieces' => $quantiteEnPieces,
+                                'nouveau_stock' => $nouveauStock,
                             ]);
+                        }
 
-                        Log::info('Stock restauré:', [
+                        // Créer un mouvement de stock d'annulation (entrée en pièces)
+                        DB::table('mouvements_stock')->insert(UuidForeignKeyResolver::pivotAttributes('mouvements_stock', [
                             'article_id' => $articleLigne->article_id,
-                            'ancien_stock' => $stock->stock_actuel,
-                            'quantite_restauree_pieces' => $quantiteEnPieces,
-                            'nouveau_stock' => $nouveauStock
+                            'article_uuid' => UuidForeignKeyResolver::pivotValue('mouvements_stock', 'article_uuid', 'articles', $articleLigne->article_id),
+                            'agence_id' => $livraison->bordereau->agence_id,
+                            'agence_uuid' => UuidForeignKeyResolver::pivotValue('mouvements_stock', 'agence_uuid', 'agences', $livraison->bordereau->agence_id),
+                            'type' => 'entrée',  // Avec accent
+                            'quantite' => $quantiteEnPieces,  // En pièces
+                            'date' => now(),
+                            'numero' => 'ANN-'.$livraison->code_livraison,
+                            'prix_unitaire' => 0,
+                            'montant_total_ht' => 0,
+                            'created_at' => now(),
+                            'updated_at' => now(),
+                        ]));
+
+                        Log::info('Mouvement d\'annulation créé:', [
+                            'article_id' => $articleLigne->article_id, 'article_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('articles', $articleLigne->article_id),
+                            'quantite_packs' => $articleLigne->quantite,
+                            'quantite_pieces' => $quantiteEnPieces,
+                            'numero' => 'ANN-'.$livraison->code_livraison,
                         ]);
-                    }
-
-                    // Créer un mouvement de stock d'annulation (entrée en pièces)
-                    DB::table('mouvements_stock')->insert([
-                        'article_id' => $articleLigne->article_id,
-                        'agence_id' => $livraison->bordereau->agence_id,
-                        'type' => 'entrée',  // Avec accent
-                        'quantite' => $quantiteEnPieces,  // En pièces
-                        'date' => now(),
-                        'numero' => 'ANN-' . $livraison->code_livraison,
-                        'prix_unitaire' => 0,
-                        'montant_total_ht' => 0,
-                        'created_at' => now(),
-                        'updated_at' => now()
-                    ]);
-
-                    Log::info('Mouvement d\'annulation créé:', [
-                        'article_id' => $articleLigne->article_id,
-                        'quantite_packs' => $articleLigne->quantite,
-                        'quantite_pieces' => $quantiteEnPieces,
-                        'numero' => 'ANN-' . $livraison->code_livraison
-                    ]);
                     }
                 }
             }
@@ -731,7 +920,8 @@ class LivraisonController extends Controller
                 'statut' => 'annulee',
                 'motif_annulation' => $request->motif,
                 'annule_par' => auth()->id(),
-                'date_annulation' => now()
+                'annule_par_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', auth()->id()),
+                'date_annulation' => now(),
             ]);
 
             \App\Models\ActivityLog::log(
@@ -745,24 +935,25 @@ class LivraisonController extends Controller
             // Remettre le bordereau à "valide"
             $livraison->load('bordereau');
             $livraison->bordereau->update(['statut' => 'valide']);
-            
+
             Log::info('Bordereau remis à "valide":', [
-                'bordereau_id' => $livraison->bordereau->id,
-                'numero' => $livraison->bordereau->numero_bordereau
+                'bordereau_id' => $livraison->bordereau->id, 'bordereau_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('bordereaux_livraison', $livraison->bordereau->id),
+                'numero' => $livraison->bordereau->numero_bordereau,
             ]);
 
             DB::commit();
-            Log::info('Livraison annulée avec succès:', ['livraison_id' => $livraison->id]);
-            
+            Log::info('Livraison annulée avec succès:', ['livraison_id' => $livraison->id, 'livraison_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('livraisons', $livraison->id)]);
+
             return response()->json([
-                'message' => 'Livraison annulée avec succès' . ($statutAvantAnnulation === 'en_cours' ? '. Le stock a été restauré.' : ''),
-                'livraison' => $livraison->fresh()
+                'message' => 'Livraison annulée avec succès'.($statutAvantAnnulation === 'en_cours' ? '. Le stock a été restauré.' : ''),
+                'livraison' => $livraison->fresh(),
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Erreur annulation livraison: ' . $e->getMessage());
-            Log::error('Stack trace: ' . $e->getTraceAsString());
-            return response()->json(['error' => 'Erreur lors de l\'annulation de la livraison: ' . $e->getMessage()], 500);
+            Log::error('Erreur annulation livraison: '.$e->getMessage());
+            Log::error('Stack trace: '.$e->getTraceAsString());
+
+            return response()->json(['error' => 'Erreur lors de l\'annulation de la livraison: '.$e->getMessage()], 500);
         }
     }
 
@@ -783,7 +974,7 @@ class LivraisonController extends Controller
             $nouveauNumero = 1;
         }
 
-        return sprintf("LIV-%s-%04d", $annee, $nouveauNumero);
+        return sprintf('LIV-%s-%04d', $annee, $nouveauNumero);
     }
 
     /**
@@ -792,53 +983,62 @@ class LivraisonController extends Controller
     public function statistiques(Request $request): JsonResponse
     {
         try {
-            Log::info('Calcul des statistiques de livraison', ['request_params' => $request->all()]);
-            
-            // Appliquer les filtres d'agence comme dans la méthode index
             $query = Livraison::query();
-            
-            // Filtre par agence via la relation bordereau
+
             $user = auth()->user();
             $validAgencyIds = \App\Models\Agence::getValidAgencyIds();
-            
-            if ($user && !$user->canViewAllAgencies()) {
+
+            if ($user && ! $user->canViewAllAgencies()) {
                 $agenceId = $user->getAgenceId();
                 if ($agenceId && in_array($agenceId, $validAgencyIds)) {
                     $query->whereHas('bordereau', function ($bordereauQuery) use ($agenceId) {
-                        $bordereauQuery->where('agence_id', $agenceId);
+                        $bordereauQuery->where(
+                            UuidForeignKeyResolver::columnFor('bordereaux_livraison', 'agence_uuid'),
+                            UuidForeignKeyResolver::pivotValue('bordereaux_livraison', 'agence_uuid', 'agences', $agenceId)
+                        );
                     });
                 } else {
                     $query->whereRaw('1 = 0');
                 }
+            } elseif (! empty($validAgencyIds)) {
+                $query->whereHas('bordereau', function ($bordereauQuery) use ($validAgencyIds) {
+                    $bordereauQuery->whereIn(
+                        UuidForeignKeyResolver::columnFor('bordereaux_livraison', 'agence_uuid'),
+                        UuidForeignKeyResolver::keyValues('agences', $validAgencyIds)
+                    );
+                });
             } else {
-                // Pour les super admins/superviseurs, exclure les bordereaux des agences en construction
-                if (!empty($validAgencyIds)) {
-                    $query->whereHas('bordereau', function ($bordereauQuery) use ($validAgencyIds) {
-                        $bordereauQuery->whereIn('agence_id', $validAgencyIds);
-                    });
-                } else {
-                    $query->whereRaw('1 = 0');
-                }
+                $query->whereRaw('1 = 0');
             }
-            
+
+            $lignes = (clone $query)
+                ->selectRaw('COUNT(*) as total_livraisons')
+                ->selectRaw("SUM(CASE WHEN statut = 'en_preparation' THEN 1 ELSE 0 END) as livraisons_en_preparation")
+                ->selectRaw("SUM(CASE WHEN statut = 'assignee' THEN 1 ELSE 0 END) as livraisons_assignees")
+                ->selectRaw("SUM(CASE WHEN statut = 'en_cours' THEN 1 ELSE 0 END) as livraisons_en_cours")
+                ->selectRaw("SUM(CASE WHEN statut = 'terminee' THEN 1 ELSE 0 END) as livraisons_terminees")
+                ->selectRaw("SUM(CASE WHEN statut = 'annulee' THEN 1 ELSE 0 END) as livraisons_annulees")
+                ->first();
+
             $stats = [
-                'total_livraisons' => (clone $query)->count(),
-                'livraisons_en_preparation' => (clone $query)->where('statut', 'en_preparation')->count(),
-                'livraisons_en_cours' => (clone $query)->where('statut', 'en_cours')->count(),
-                'livraisons_terminees' => (clone $query)->where('statut', 'terminee')->count(),
-                'livraisons_annulees' => (clone $query)->where('statut', 'annulee')->count()
+                'total_livraisons' => (int) ($lignes->total_livraisons ?? 0),
+                'livraisons_en_preparation' => (int) ($lignes->livraisons_en_preparation ?? 0),
+                'livraisons_assignees' => (int) ($lignes->livraisons_assignees ?? 0),
+                'livraisons_en_cours' => (int) ($lignes->livraisons_en_cours ?? 0),
+                'livraisons_terminees' => (int) ($lignes->livraisons_terminees ?? 0),
+                'livraisons_annulees' => (int) ($lignes->livraisons_annulees ?? 0),
             ];
 
-            Log::info('Statistiques calculées avec succès', $stats);
             return response()->json($stats);
         } catch (\Exception $e) {
             Log::error('Erreur lors du calcul des statistiques de livraison', [
                 'message' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
                 'file' => $e->getFile(),
-                'line' => $e->getLine()
+                'line' => $e->getLine(),
             ]);
-            return response()->json(['error' => 'Erreur lors du calcul des statistiques: ' . $e->getMessage()], 500);
+
+            return response()->json(['error' => 'Erreur lors du calcul des statistiques: '.$e->getMessage()], 500);
         }
     }
 
@@ -849,7 +1049,7 @@ class LivraisonController extends Controller
     {
         try {
             // Vérifier l'authentification
-            if (!auth()->check()) {
+            if (! auth()->check()) {
                 return response()->json(['error' => 'Non authentifié'], 401);
             }
 
@@ -859,7 +1059,7 @@ class LivraisonController extends Controller
                 'bordereau.agence',
                 'bordereau',
                 'transporteur',
-                'articles.article'
+                'articles.article.categorie',
             ]);
 
             // Créer le log pour avoir un code document unique
@@ -868,15 +1068,15 @@ class LivraisonController extends Controller
                 user: auth()->user(),
                 description: "Export PDF bon de livraison ({$livraison->code_livraison})",
                 properties: [
-                    'livraison_id' => $livraison->id,
+                    'livraison_id' => $livraison->id, 'livraison_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('livraisons', $livraison->id),
                     'code_livraison' => $livraison->code_livraison,
-                    'exported_at' => now()->toISOString()
+                    'exported_at' => now()->toISOString(),
                 ]
             );
 
             // Générer le code avec l'ID du log créé
             $codeDocument = $log->code;
-            
+
             // Mettre à jour le log avec le code_document dans les properties
             $properties = $log->properties ?? [];
             $properties['code_document'] = $codeDocument;
@@ -889,24 +1089,27 @@ class LivraisonController extends Controller
             $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.livraison', [
                 'livraison' => $livraison,
                 'entreprise' => $entreprise,
-                'code_document' => $codeDocument
+                'code_document' => $codeDocument,
             ]);
 
             // Définir les options du PDF
             $pdf->setPaper('a4', 'portrait');
 
             // Nom du fichier avec code document
-            $filename = 'bon_livraison_' . $codeDocument . '.pdf';
+            $filename = 'bon_livraison_'.$codeDocument.'.pdf';
 
             // Télécharger le PDF
             return $pdf->download($filename);
         } catch (\Exception $e) {
-            Log::error('Erreur génération PDF livraison: ' . $e->getMessage(), [
+            Log::error('Erreur génération PDF livraison: '.$e->getMessage(), [
                 'livraison_id' => $livraison->id ?? 'unknown',
+                'livraison_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('livraisons', $livraison->id ?? 'unknown'),
                 'user_id' => auth()->id(),
-                'trace' => $e->getTraceAsString()
+                'user_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', auth()->id()),
+                'trace' => $e->getTraceAsString(),
             ]);
-            return response()->json(['error' => 'Erreur lors de la génération du PDF: ' . $e->getMessage()], 500);
+
+            return response()->json(['error' => 'Erreur lors de la génération du PDF: '.$e->getMessage()], 500);
         }
     }
 
@@ -916,7 +1119,7 @@ class LivraisonController extends Controller
     public function pdfListe(Request $request)
     {
         try {
-            if (!auth()->check()) {
+            if (! auth()->check()) {
                 return response()->json(['error' => 'Non authentifié'], 401);
             }
 
@@ -926,9 +1129,9 @@ class LivraisonController extends Controller
             // Appliquer les filtres
             if ($request->filled('recherche')) {
                 $query->where(function ($q) use ($request) {
-                    $q->where('code_livraison', 'like', '%' . $request->recherche . '%')
+                    $q->where('code_livraison', 'like', '%'.$request->recherche.'%')
                         ->orWhereHas('client', function ($clientQuery) use ($request) {
-                            $clientQuery->where('nom', 'like', '%' . $request->recherche . '%');
+                            $clientQuery->where('nom', 'like', '%'.$request->recherche.'%');
                         });
                 });
             }
@@ -964,23 +1167,23 @@ class LivraisonController extends Controller
                 'filtres' => $request->all(),
                 'note' => $note,
                 'entreprise' => $entreprise,
-                'date_generation' => now()
+                'date_generation' => now(),
             ]);
 
             $pdf->setPaper('a4', 'landscape');
-            $filename = 'liste_livraisons_' . date('Y-m-d_His') . '.pdf';
+            $filename = 'liste_livraisons_'.date('Y-m-d_His').'.pdf';
 
             return $pdf->download($filename);
 
         } catch (\Exception $e) {
             Log::error('Erreur lors de la génération du PDF liste livraisons', [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
 
             return response()->json([
                 'error' => 'Erreur lors de la génération du PDF',
-                'message' => $e->getMessage()
+                'message' => $e->getMessage(),
             ], 500);
         }
     }
@@ -991,19 +1194,20 @@ class LivraisonController extends Controller
     public function getCommentaireImpression($id)
     {
         try {
-            $livraison = Livraison::findOrFail($id);
-            
+            $livraison = UuidForeignKeyResolver::findModel(Livraison::class, $id);
+            abort_if(! $livraison, 404, 'La livraison sélectionnée est introuvable.');
+
             return response()->json([
-                'commentaire_impression' => $livraison->commentaire_impression
+                'commentaire_impression' => $livraison->commentaire_impression,
             ]);
         } catch (\Exception $e) {
             Log::error('Erreur lors de la récupération du commentaire', [
                 'id' => $id,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
-            
+
             return response()->json([
-                'error' => 'Erreur lors de la récupération du commentaire'
+                'error' => 'Erreur lors de la récupération du commentaire',
             ], 500);
         }
     }
@@ -1014,10 +1218,11 @@ class LivraisonController extends Controller
     public function updateCommentaireImpression(Request $request, $id)
     {
         try {
-            $livraison = Livraison::findOrFail($id);
-            
+            $livraison = UuidForeignKeyResolver::findModel(Livraison::class, $id);
+            abort_if(! $livraison, 404, 'La livraison sélectionnée est introuvable.');
+
             $livraison->update([
-                'commentaire_impression' => $request->commentaire_impression
+                'commentaire_impression' => $request->commentaire_impression,
             ]);
 
             \App\Models\ActivityLog::log(
@@ -1027,20 +1232,38 @@ class LivraisonController extends Controller
                 description: "Livraison modifiée ({$livraison->code_livraison})",
                 properties: ['code_livraison' => $livraison->code_livraison]
             );
-            
+
             return response()->json([
                 'message' => 'Commentaire sauvegardé avec succès',
-                'livraison' => $livraison
+                'livraison' => $livraison,
             ]);
         } catch (\Exception $e) {
             Log::error('Erreur lors de la mise à jour du commentaire', [
                 'id' => $id,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
-            
+
             return response()->json([
-                'error' => 'Erreur lors de la sauvegarde du commentaire'
+                'error' => 'Erreur lors de la sauvegarde du commentaire',
             ], 500);
         }
+    }
+
+    private function chargerArticlesDuBordereau(?BordereauLivraison $bordereau): void
+    {
+        if (! $bordereau) {
+            return;
+        }
+
+        app(LivraisonCreationService::class)->chargerArticles($bordereau);
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributs
+     * @return array<string, mixed>
+     */
+    private function attributsArticleLigne(array $attributs): array
+    {
+        return UuidForeignKeyResolver::pivotAttributes('lignes_livraison', $attributs);
     }
 }

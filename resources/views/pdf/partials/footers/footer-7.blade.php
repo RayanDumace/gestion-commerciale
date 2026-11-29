@@ -43,7 +43,7 @@
         </tr>
     </table>
     <div style="text-align: center; margin-top: 12px; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 6px; color: #94a3b8;">
-        © {{ date('Y') }} <strong style="color: #64748b;">ExcelTax Safe X-I</strong> · <a href="https://bizgroupsarl.com" style="color: #64748b; text-decoration: none;">bizgroupsarl.com</a>
+        © {{ date('Y') }} <strong style="color: #64748b;">Exceltax&nbsp; X-I</strong><br>Support : direction@bizgroupsarl.com
     </div>
 </div>
 

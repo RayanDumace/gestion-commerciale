@@ -23,11 +23,13 @@ class MouvementCaisseRequest extends FormRequest
     public function rules(): array
     {
         $rules = [
-            'caisse_id' => ['required', 'exists:caisses,id'],
+            'caisse_id' => ['required_without:caisse_uuid', 'nullable', 'exists:caisses,id'],
+            'caisse_uuid' => ['required_without:caisse_id', 'nullable', 'exists:caisses,uuid'],
             'type_mouvement' => ['required', Rule::in(['entree', 'sortie', 'transfert'])],
             'montant' => ['required', 'numeric', 'min:0.01'],
             'description' => ['nullable', 'string', 'max:1000'],
-            'caissier_id' => ['required', 'exists:caissiers,id'],
+            'caissier_id' => ['required_without:caissier_uuid', 'nullable', 'exists:caissiers,id'],
+            'caissier_uuid' => ['required_without:caissier_id', 'nullable', 'exists:caissiers,uuid'],
             'date_operation' => ['required', 'date'],
             'statut' => ['nullable', Rule::in(['en_attente', 'valide', 'annule'])],
             'motif' => ['nullable', 'string', 'max:500'],
@@ -35,7 +37,8 @@ class MouvementCaisseRequest extends FormRequest
 
         // Si c'est un transfert, la caisse de destination est obligatoire
         if ($this->type_mouvement === 'transfert') {
-            $rules['caisse_destination_id'] = ['required', 'exists:caisses,id', 'different:caisse_id'];
+            $rules['caisse_destination_id'] = ['required_without:caisse_destination_uuid', 'nullable', 'exists:caisses,id', 'different:caisse_id'];
+            $rules['caisse_destination_uuid'] = ['required_without:caisse_destination_id', 'nullable', 'exists:caisses,uuid'];
         }
 
         return $rules;
@@ -63,5 +66,20 @@ class MouvementCaisseRequest extends FormRequest
             'caisse_destination_id.different' => 'La caisse de destination doit être différente de la caisse source.',
             'statut.in' => 'Le statut doit être en_attente, valide ou annule.',
         ];
+    }
+
+    public function validated($key = null, $default = null)
+    {
+        $data = parent::validated($key, $default);
+        if (is_array($data)) {
+            $data = \App\Services\UuidForeignKeyResolver::resolve($data, [
+                'caisse' => 'caisses',
+                'caissier' => 'caissiers',
+                'caisse_destination' => 'caisses',
+            ]);
+            $this->merge($data);
+        }
+
+        return $data;
     }
 }

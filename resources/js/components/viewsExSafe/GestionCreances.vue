@@ -1,14 +1,12 @@
 <template>
-    <div class="min-h-screen bg-gradient-to-br from-blue-50 via-white to-indigo-50">
+    <div class="min-h-screen bg-slate-50">
         <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
             <!-- En-tête avec design amélioré -->
-            <div
-                class="mb-8 rounded-2xl border border-gray-100 bg-gradient-to-br from-white via-blue-50/30 to-indigo-50/30 p-8 shadow-xl backdrop-blur-sm"
-            >
+            <div class="mb-8 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
                 <div class="mb-6 flex flex-col items-start justify-between lg:flex-row lg:items-center">
                     <div class="mb-4 lg:mb-0">
                         <div class="flex items-center space-x-3">
-                            <div class="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 p-3">
+                            <div class="rounded-lg bg-indigo-600 p-2.5">
                                 <svg class="h-8 w-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path
                                         stroke-linecap="round"
@@ -19,10 +17,8 @@
                                 </svg>
                             </div>
                             <div>
-                                <h1 class="bg-gradient-to-r from-gray-800 to-gray-600 bg-clip-text text-3xl font-bold text-transparent">
-                                    Gestion des Créances & Échéances
-                                </h1>
-                                <p class="mt-1 text-gray-600">Suivi complet des créances clients et gestion des échéances</p>
+                                <h1 class="text-2xl font-semibold tracking-tight text-slate-900">Gestion des Créances & Échéances</h1>
+                                <p class="mt-1 text-sm text-slate-500">Suivi complet des créances clients et gestion des échéances</p>
                             </div>
                         </div>
                     </div>
@@ -53,17 +49,15 @@
                 </div>
 
                 <!-- Statistiques avec design moderne -->
-                <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
-                    <div
-                        class="transform rounded-xl bg-gradient-to-br from-blue-500 via-blue-600 to-indigo-600 p-6 text-white shadow-xl backdrop-blur-sm transition-all duration-300 hover:scale-105 hover:shadow-2xl"
-                    >
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+                    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                         <div class="flex items-center justify-between">
                             <div class="flex-1">
-                                <p class="mb-1 text-xs font-medium text-blue-100">Total Créances</p>
-                                <p class="mb-1 text-xl font-bold">{{ formatMontant(statistiques.total_echeances) }}</p>
-                                <p class="text-xs text-blue-200">{{ statistiques.nombre_echeances }} factures</p>
+                                <p class="text-xs font-medium tracking-wide text-slate-500 uppercase">Total Créances</p>
+                                <p class="mt-2 text-xl font-semibold text-slate-900">{{ formatMontant(statistiques.total_echeances) }}</p>
+                                <p class="mt-1 text-xs text-slate-500">{{ statistiques.nombre_echeances }} facture(s)</p>
                             </div>
-                            <div class="bg-opacity-30 ml-2 flex-shrink-0 rounded-xl bg-blue-400/40 p-3 backdrop-blur-sm">
+                            <div class="ml-3 flex-shrink-0 rounded-lg bg-indigo-50 p-2.5 text-indigo-600">
                                 <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path
                                         stroke-linecap="round"
@@ -76,16 +70,14 @@
                         </div>
                     </div>
 
-                    <div
-                        class="transform rounded-xl bg-gradient-to-br from-green-500 via-green-600 to-emerald-600 p-6 text-white shadow-xl backdrop-blur-sm transition-all duration-300 hover:scale-105 hover:shadow-2xl"
-                    >
+                    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                         <div class="flex items-center justify-between">
                             <div class="flex-1">
-                                <p class="mb-1 text-xs font-medium text-green-100">À Venir (7j)</p>
-                                <p class="mb-1 text-xl font-bold">{{ formatMontant(statistiques.a_venir_7j) }}</p>
-                                <p class="text-xs text-green-200">{{ statistiques.nombre_a_venir_7j }} factures</p>
+                                <p class="text-xs font-medium tracking-wide text-slate-500 uppercase">À Venir (7j)</p>
+                                <p class="mt-2 text-xl font-semibold text-slate-900">{{ formatMontant(statistiques.a_venir_7j) }}</p>
+                                <p class="mt-1 text-xs text-slate-500">{{ statistiques.nombre_a_venir_7j }} facture(s)</p>
                             </div>
-                            <div class="bg-opacity-30 ml-2 flex-shrink-0 rounded-xl bg-green-400/40 p-3 backdrop-blur-sm">
+                            <div class="ml-3 flex-shrink-0 rounded-lg bg-emerald-50 p-2.5 text-emerald-600">
                                 <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path
                                         stroke-linecap="round"
@@ -98,20 +90,18 @@
                         </div>
                     </div>
 
-                    <div
-                        class="transform rounded-xl bg-gradient-to-br from-yellow-500 via-orange-500 to-red-500 p-6 text-white shadow-xl backdrop-blur-sm transition-all duration-300 hover:scale-105 hover:shadow-2xl"
-                    >
+                    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                         <div class="flex items-center justify-between">
                             <div class="flex-1">
-                                <p class="mb-1 text-xs font-medium text-yellow-100">En Retard</p>
-                                <p class="mb-1 text-xl font-bold">{{ formatMontant(statistiques.en_retard) }}</p>
-                                <p class="text-xs text-yellow-200">{{ statistiques.nombre_en_retard }} factures</p>
-                                <p v-if="statistiques.nombre_recouvrement_escalade > 0" class="mt-1 text-xs text-yellow-100/90">
+                                <p class="text-xs font-medium tracking-wide text-slate-500 uppercase">En Retard</p>
+                                <p class="mt-2 text-xl font-semibold text-slate-900">{{ formatMontant(statistiques.en_retard) }}</p>
+                                <p class="mt-1 text-xs text-slate-500">{{ statistiques.nombre_en_retard }} facture(s)</p>
+                                <p v-if="statistiques.nombre_recouvrement_escalade > 0" class="mt-1 text-xs text-amber-600">
                                     dont retard &gt; 30 j (escalade) : {{ statistiques.nombre_recouvrement_escalade }} facture(s),
                                     {{ formatMontant(statistiques.recouvrement_escalade) }}
                                 </p>
                             </div>
-                            <div class="bg-opacity-30 ml-2 flex-shrink-0 rounded-xl bg-yellow-400/40 p-3 backdrop-blur-sm">
+                            <div class="ml-3 flex-shrink-0 rounded-lg bg-amber-50 p-2.5 text-amber-600">
                                 <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path
                                         stroke-linecap="round"
@@ -124,20 +114,18 @@
                         </div>
                     </div>
 
-                    <div
-                        class="transform rounded-xl bg-gradient-to-br from-red-500 via-red-600 to-pink-600 p-6 text-white shadow-xl backdrop-blur-sm transition-all duration-300 hover:scale-105 hover:shadow-2xl"
-                    >
+                    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                         <div class="flex items-center justify-between">
                             <div class="flex-1">
-                                <p class="mb-1 text-xs font-medium text-red-100">Recouvrement</p>
-                                <p class="mb-1 text-xl font-bold">{{ formatMontant(statistiques.recouvrement) }}</p>
-                                <p class="text-xs text-red-200">{{ statistiques.nombre_recouvrement }} factures</p>
-                                <p v-if="statistiques.nombre_recouvrement_escalade > 0" class="mt-1 text-xs text-red-100/90">
+                                <p class="text-xs font-medium tracking-wide text-slate-500 uppercase">Recouvrement</p>
+                                <p class="mt-2 text-xl font-semibold text-slate-900">{{ formatMontant(statistiques.recouvrement) }}</p>
+                                <p class="mt-1 text-xs text-slate-500">{{ statistiques.nombre_recouvrement }} facture(s)</p>
+                                <p v-if="statistiques.nombre_recouvrement_escalade > 0" class="mt-1 text-xs text-rose-600">
                                     dont retard &gt; 30 j (escalade) : {{ statistiques.nombre_recouvrement_escalade }} facture(s),
                                     {{ formatMontant(statistiques.recouvrement_escalade) }}
                                 </p>
                             </div>
-                            <div class="bg-opacity-30 ml-2 flex-shrink-0 rounded-xl bg-red-400/40 p-3 backdrop-blur-sm">
+                            <div class="ml-3 flex-shrink-0 rounded-lg bg-rose-50 p-2.5 text-rose-600">
                                 <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
                                 </svg>
@@ -232,7 +220,7 @@
             </div>
 
             <!-- Onglets -->
-            <div class="mb-8 rounded-2xl border border-gray-100 bg-white shadow-xl backdrop-blur-sm">
+            <div class="mb-8 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-gray-200">
                     <nav class="flex space-x-8 px-6" aria-label="Tabs">
                         <button
@@ -298,10 +286,10 @@
                     <!-- Onglet Échéances -->
                     <div v-if="ongletActif === 'echeances'" class="space-y-6">
                         <!-- Filtres Échéances -->
-                        <div class="rounded-xl border-2 border-blue-200 bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 p-6 shadow-xl">
-                            <div class="mb-6 flex items-center space-x-3 border-b-2 border-blue-200 pb-4">
-                                <div class="rounded-xl bg-gradient-to-r from-blue-500 to-blue-600 p-3 shadow-lg">
-                                    <svg class="h-6 w-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+                            <div class="mb-6 flex items-center space-x-3 border-b border-slate-100 pb-4">
+                                <div class="rounded-lg bg-indigo-600 p-2.5">
+                                    <svg class="h-5 w-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path
                                             stroke-linecap="round"
                                             stroke-linejoin="round"
@@ -310,7 +298,7 @@
                                         ></path>
                                     </svg>
                                 </div>
-                                <h3 class="text-2xl font-bold text-gray-900">🔍 Filtres Échéances</h3>
+                                <h3 class="text-lg font-semibold text-slate-900">🔍 Filtres Échéances</h3>
                             </div>
                             <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                                 <div class="relative">
@@ -482,22 +470,32 @@
                                 <div
                                     class="rounded-lg border-2 border-blue-300 bg-white/80 px-6 py-3 text-center text-base font-bold text-gray-800 shadow-md backdrop-blur-sm"
                                 >
-                                    📊 {{ echeances.length }} échéance(s) trouvée(s)
+                                    📊 {{ pagination.echeances.total }} échéance(s) trouvée(s)
                                 </div>
                             </div>
                         </div>
 
                         <!-- Tableau des échéances -->
-                        <div class="overflow-hidden rounded-xl border border-gray-100 bg-white shadow-xl">
+                        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                             <div class="overflow-x-auto">
-                                <table class="min-w-full divide-y divide-gray-200">
+                                <table class="tableau-creances min-w-full divide-y divide-gray-200">
                                     <thead class="bg-gray-50">
                                         <tr>
                                             <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Client</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Agence</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Facture</th>
+                                            <th
+                                                class="hidden px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase lg:table-cell"
+                                            >
+                                                Agence
+                                            </th>
+                                            <th
+                                                class="hidden px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase md:table-cell"
+                                            >
+                                                Facture
+                                            </th>
                                             <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Montant</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">
+                                            <th
+                                                class="hidden px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase xl:table-cell"
+                                            >
                                                 Taux de Remboursement
                                             </th>
                                             <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">
@@ -515,26 +513,27 @@
                                             <td class="px-6 py-4 whitespace-nowrap">
                                                 <div class="text-sm font-medium text-gray-900">{{ echeance.client_nom || 'N/A' }}</div>
                                                 <div class="text-sm text-gray-500">{{ echeance.client_code || 'N/A' }}</div>
+                                                <div class="text-xs text-gray-400 md:hidden">{{ echeance.numero_facture || 'N/A' }}</div>
                                             </td>
-                                            <td class="px-6 py-4 whitespace-nowrap">
+                                            <td class="hidden px-6 py-4 whitespace-nowrap lg:table-cell">
                                                 <div class="text-sm font-medium text-gray-900">
                                                     {{ echeance.agence_nom || echeance.agence_libelle || 'N/A' }}
                                                 </div>
                                             </td>
-                                            <td class="px-6 py-4 whitespace-nowrap">
+                                            <td class="hidden px-6 py-4 whitespace-nowrap md:table-cell">
                                                 <div class="text-sm text-gray-900">{{ echeance.numero_facture || 'N/A' }}</div>
                                             </td>
 
                                             <td class="px-6 py-4 whitespace-nowrap">
                                                 <div class="text-sm font-medium text-gray-900">{{ formatMontant(echeance.montant) }}</div>
                                             </td>
-                                            <td class="px-6 py-4 whitespace-nowrap">
+                                            <td class="hidden px-6 py-4 whitespace-nowrap xl:table-cell">
                                                 <div class="flex items-center space-x-2">
                                                     <div
                                                         class="text-sm font-semibold"
                                                         :class="getTauxRemboursementClass(echeance.taux_remboursement || 0)"
                                                     >
-                                                        {{ (echeance.taux_remboursement || 0).toFixed(2) }}%
+                                                        {{ trimDecimalZeros((echeance.taux_remboursement || 0).toFixed(2)) }}%
                                                     </div>
                                                     <div class="h-2 w-16 overflow-hidden rounded-full bg-gray-200">
                                                         <div
@@ -607,15 +606,30 @@
                                     </tbody>
                                 </table>
                             </div>
+
+                            <div v-if="chargement.echeances && echeances.length === 0" class="space-y-3 border-t border-slate-100 p-6">
+                                <Skeleton v-for="n in 5" :key="n" class="h-10 w-full" />
+                            </div>
+                            <div v-else-if="!chargement.echeances && echeances.length === 0" class="py-12 text-center">
+                                <h3 class="text-sm font-medium text-slate-900">Aucune échéance</h3>
+                                <p class="mt-1 text-sm text-slate-500">Aucune échéance ne correspond à vos critères de recherche.</p>
+                            </div>
+
+                            <PaginationSimple
+                                :pagination="pagination.echeances"
+                                label="échéance(s)"
+                                :disabled="chargement.echeances"
+                                @change="changerPage('echeances', $event)"
+                            />
                         </div>
                     </div>
 
                     <!-- Onglet Clients -->
                     <div v-if="ongletActif === 'clients'" class="space-y-6">
                         <!-- Filtres Clients -->
-                        <div class="rounded-xl border border-green-100 bg-gradient-to-r from-green-50 via-emerald-50 to-teal-50 p-6 shadow-lg">
+                        <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
                             <div class="mb-4 flex items-center space-x-2">
-                                <div class="rounded-lg bg-green-500 p-2">
+                                <div class="rounded-lg bg-emerald-600 p-2">
                                     <svg class="h-5 w-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path
                                             stroke-linecap="round"
@@ -625,7 +639,7 @@
                                         ></path>
                                     </svg>
                                 </div>
-                                <h3 class="text-xl font-bold text-gray-900">👥 Filtres Clients</h3>
+                                <h3 class="text-lg font-semibold text-slate-900">👥 Filtres Clients</h3>
                             </div>
                             <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
                                 <div>
@@ -664,7 +678,7 @@
                                 </button>
                                 <div class="flex items-center space-x-3">
                                     <div class="rounded-lg bg-white/50 px-4 py-2 text-sm font-medium text-gray-700 backdrop-blur-sm">
-                                        👥 {{ clientsListe.length }} client(s) trouvé(s)
+                                        👥 {{ pagination.clients.total }} client(s) trouvé(s)
                                     </div>
                                     <button
                                         @click="exporterPDFClients"
@@ -684,14 +698,20 @@
                             </div>
                         </div>
 
-                        <div class="overflow-hidden rounded-xl border border-gray-100 bg-white shadow-xl">
+                        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                             <div class="overflow-x-auto">
-                                <table class="min-w-full divide-y divide-gray-200">
+                                <table class="tableau-creances min-w-full divide-y divide-gray-200">
                                     <thead class="bg-gradient-to-r from-gray-50 to-gray-100">
                                         <tr>
                                             <th class="px-6 py-4 text-left text-xs font-semibold tracking-wider text-gray-600 uppercase">Client</th>
-                                            <th class="px-6 py-4 text-left text-xs font-semibold tracking-wider text-gray-600 uppercase">Type</th>
-                                            <th class="px-6 py-4 text-left text-xs font-semibold tracking-wider text-gray-600 uppercase">
+                                            <th
+                                                class="hidden px-6 py-4 text-left text-xs font-semibold tracking-wider text-gray-600 uppercase md:table-cell"
+                                            >
+                                                Type
+                                            </th>
+                                            <th
+                                                class="hidden px-6 py-4 text-left text-xs font-semibold tracking-wider text-gray-600 uppercase lg:table-cell"
+                                            >
                                                 Délai Échéance
                                             </th>
                                             <th class="px-6 py-4 text-left text-xs font-semibold tracking-wider text-gray-600 uppercase">
@@ -707,8 +727,9 @@
                                             <td class="px-6 py-4 whitespace-nowrap">
                                                 <div class="text-sm font-medium text-gray-900">{{ client.nom }}</div>
                                                 <div class="text-sm text-gray-500">{{ client.code }}</div>
+                                                <div class="text-xs text-gray-400 md:hidden">{{ getTypeClientLabel(client.type_client) }}</div>
                                             </td>
-                                            <td class="px-6 py-4 whitespace-nowrap">
+                                            <td class="hidden px-6 py-4 whitespace-nowrap md:table-cell">
                                                 <span
                                                     class="inline-flex rounded-full px-2 text-xs leading-5 font-semibold"
                                                     :class="getTypeClientClass(client.type_client)"
@@ -716,7 +737,7 @@
                                                     {{ getTypeClientLabel(client.type_client) }}
                                                 </span>
                                             </td>
-                                            <td class="px-6 py-4 whitespace-nowrap">
+                                            <td class="hidden px-6 py-4 whitespace-nowrap lg:table-cell">
                                                 <div class="text-sm" :class="getDelaiEcheanceClass(client.delai_echeance)">
                                                     {{ client.delai_echeance }} jours
                                                 </div>
@@ -726,7 +747,7 @@
                                                     <button
                                                         v-if="client.echeances_actives > 0"
                                                         @click="voirCreancesClient(client)"
-                                                        class="inline-flex cursor-pointer items-center rounded-full bg-blue-100 px-3 py-1 text-sm font-semibold text-blue-800 transition-all duration-200 hover:scale-110 hover:bg-blue-200"
+                                                        class="inline-flex cursor-pointer items-center rounded-full bg-blue-100 px-3 py-1 text-sm font-semibold text-blue-800 transition-colors hover:bg-blue-200"
                                                         title="Cliquer pour voir les détails"
                                                     >
                                                         {{ client.echeances_actives }}
@@ -746,6 +767,21 @@
                                     </tbody>
                                 </table>
                             </div>
+
+                            <div v-if="chargement.clients && clientsListe.length === 0" class="space-y-3 border-t border-slate-100 p-6">
+                                <Skeleton v-for="n in 5" :key="n" class="h-10 w-full" />
+                            </div>
+                            <div v-else-if="!chargement.clients && clientsListe.length === 0" class="py-12 text-center">
+                                <h3 class="text-sm font-medium text-slate-900">Aucun client</h3>
+                                <p class="mt-1 text-sm text-slate-500">Aucun client ne correspond à vos critères de recherche.</p>
+                            </div>
+
+                            <PaginationSimple
+                                :pagination="pagination.clients"
+                                label="client(s)"
+                                :disabled="chargement.clients"
+                                @change="changerPage('clients', $event)"
+                            />
                         </div>
                     </div>
 
@@ -902,41 +938,52 @@
                                     </button>
                                 </div>
                                 <div class="rounded-lg bg-white/50 px-4 py-2 text-sm font-medium text-gray-700 backdrop-blur-sm">
-                                    💳 {{ paiements.length }} paiement(s) trouvé(s)
+                                    💳 {{ pagination.paiements.total }} paiement(s) trouvé(s)
                                 </div>
                             </div>
                         </div>
 
                         <!-- Tableau des paiements -->
-                        <div class="overflow-hidden rounded-xl border border-gray-100 bg-white shadow-xl">
+                        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                             <div class="overflow-x-auto">
-                                <table class="min-w-full divide-y divide-gray-200">
+                                <table class="tableau-creances min-w-full divide-y divide-gray-200">
                                     <thead class="bg-gradient-to-r from-gray-50 to-gray-100">
                                         <tr>
-                                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Numéro</th>
+                                            <th
+                                                class="hidden px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase md:table-cell"
+                                            >
+                                                Numéro
+                                            </th>
                                             <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Client</th>
                                             <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Date</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">
+                                            <th
+                                                class="hidden px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase lg:table-cell"
+                                            >
                                                 Mode Paiement
                                             </th>
                                             <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Montant</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Référence</th>
+                                            <th
+                                                class="hidden px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase xl:table-cell"
+                                            >
+                                                Référence
+                                            </th>
                                             <!-- <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Statut</th> -->
                                             <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Actions</th>
                                         </tr>
                                     </thead>
                                     <tbody class="divide-y divide-gray-200 bg-white">
                                         <tr v-for="paiement in paiements" :key="paiement.id" class="hover:bg-gray-50">
-                                            <td class="px-6 py-4 text-sm font-medium whitespace-nowrap text-gray-900">
+                                            <td class="hidden px-6 py-4 text-sm font-medium whitespace-nowrap text-gray-900 md:table-cell">
                                                 {{ paiement.numero_facture || 'N/A' }}
                                             </td>
                                             <td class="px-6 py-4 whitespace-nowrap">
                                                 <div class="text-sm font-medium text-gray-900">{{ paiement.client_nom }}</div>
+                                                <div class="text-xs text-gray-400 md:hidden">{{ paiement.numero_facture || 'N/A' }}</div>
                                             </td>
                                             <td class="px-6 py-4 whitespace-nowrap">
                                                 <div class="text-sm text-gray-900">{{ formatDate(paiement.date_paiement) }}</div>
                                             </td>
-                                            <td class="px-6 py-4 whitespace-nowrap">
+                                            <td class="hidden px-6 py-4 whitespace-nowrap lg:table-cell">
                                                 <span
                                                     :class="getModePaiementClass(paiement.mode_paiement)"
                                                     class="rounded-full px-2 py-1 text-xs font-medium"
@@ -947,7 +994,7 @@
                                             <td class="px-6 py-4 whitespace-nowrap">
                                                 <div class="text-sm font-medium text-gray-900">{{ formatMontant(paiement.montant) }}</div>
                                             </td>
-                                            <td class="px-6 py-4 whitespace-nowrap">
+                                            <td class="hidden px-6 py-4 whitespace-nowrap xl:table-cell">
                                                 <div class="text-sm text-gray-900">{{ paiement.reference || '-' }}</div>
                                             </td>
                                             <!-- <td class="px-6 py-4 whitespace-nowrap">
@@ -960,11 +1007,39 @@
                                             </td> -->
                                             <td class="px-6 py-4 text-sm font-medium whitespace-nowrap">
                                                 <div class="flex space-x-2">
-                                                    <button @click="voirDetailsPaiement(paiement)" class="text-blue-600 hover:text-blue-900">
-                                                        👁️
+                                                    <button
+                                                        @click="voirDetailsPaiement(paiement)"
+                                                        class="text-blue-600 hover:text-blue-900"
+                                                        title="Voir les détails"
+                                                    >
+                                                        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path
+                                                                stroke-linecap="round"
+                                                                stroke-linejoin="round"
+                                                                stroke-width="2"
+                                                                d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                                                            ></path>
+                                                            <path
+                                                                stroke-linecap="round"
+                                                                stroke-linejoin="round"
+                                                                stroke-width="2"
+                                                                d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                                                            ></path>
+                                                        </svg>
                                                     </button>
-                                                    <button @click="imprimerPaiement(paiement)" class="text-green-600 hover:text-green-900">
-                                                        🖨️
+                                                    <button
+                                                        @click="imprimerPaiement(paiement)"
+                                                        class="text-green-600 hover:text-green-900"
+                                                        title="Imprimer le reçu"
+                                                    >
+                                                        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path
+                                                                stroke-linecap="round"
+                                                                stroke-linejoin="round"
+                                                                stroke-width="2"
+                                                                d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"
+                                                            ></path>
+                                                        </svg>
                                                     </button>
                                                 </div>
                                             </td>
@@ -972,6 +1047,21 @@
                                     </tbody>
                                 </table>
                             </div>
+
+                            <div v-if="chargement.paiements && paiements.length === 0" class="space-y-3 border-t border-slate-100 p-6">
+                                <Skeleton v-for="n in 5" :key="n" class="h-10 w-full" />
+                            </div>
+                            <div v-else-if="!chargement.paiements && paiements.length === 0" class="py-12 text-center">
+                                <h3 class="text-sm font-medium text-slate-900">Aucun paiement</h3>
+                                <p class="mt-1 text-sm text-slate-500">Aucun paiement ne correspond à vos critères de recherche.</p>
+                            </div>
+
+                            <PaginationSimple
+                                :pagination="pagination.paiements"
+                                label="paiement(s)"
+                                :disabled="chargement.paiements"
+                                @change="changerPage('paiements', $event)"
+                            />
                         </div>
                     </div>
 
@@ -1157,9 +1247,9 @@
                         </div>
 
                         <!-- Filtres Recouvrement -->
-                        <div class="rounded-xl border border-red-100 bg-gradient-to-r from-red-50 via-orange-50 to-pink-50 p-6 shadow-lg">
+                        <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
                             <div class="mb-4 flex items-center space-x-2">
-                                <div class="rounded-lg bg-red-500 p-2">
+                                <div class="rounded-lg bg-rose-600 p-2">
                                     <svg class="h-5 w-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path
                                             stroke-linecap="round"
@@ -1169,7 +1259,7 @@
                                         ></path>
                                     </svg>
                                 </div>
-                                <h3 class="text-xl font-bold text-gray-900">🚨 Filtres Recouvrement</h3>
+                                <h3 class="text-lg font-semibold text-slate-900">🚨 Filtres Recouvrement</h3>
                             </div>
                             <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-5">
                                 <div>
@@ -1238,30 +1328,38 @@
                                     </button>
                                 </div>
                                 <div class="rounded-lg bg-white/50 px-4 py-2 text-sm font-medium text-gray-700 backdrop-blur-sm">
-                                    🚨 {{ creancesRecouvrement.length }} créance(s) en recouvrement
+                                    🚨 {{ pagination.recouvrement.total }} créance(s) en recouvrement
                                 </div>
                             </div>
                         </div>
 
                         <!-- Tableau des créances en recouvrement -->
-                        <div class="overflow-hidden rounded-xl border border-gray-100 bg-white shadow-xl">
+                        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                             <div class="overflow-x-auto">
-                                <table class="min-w-full divide-y divide-gray-200">
+                                <table class="tableau-creances min-w-full divide-y divide-gray-200">
                                     <thead class="bg-gradient-to-r from-red-50 to-orange-50">
                                         <tr>
                                             <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Client</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Facture</th>
+                                            <th
+                                                class="hidden px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase md:table-cell"
+                                            >
+                                                Facture
+                                            </th>
                                             <!-- <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">
                                                 Date Facture
                                             </th> -->
-                                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">
+                                            <th
+                                                class="hidden px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase lg:table-cell"
+                                            >
                                                 Date Échéance
                                             </th>
                                             <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Montant Dû</th>
                                             <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">
                                                 Jours de Retard
                                             </th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">
+                                            <th
+                                                class="hidden px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase xl:table-cell"
+                                            >
                                                 ⚠️ Niveau / Action
                                             </th>
                                             <!-- <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">
@@ -1280,7 +1378,7 @@
                                         <tr v-for="creance in creancesRecouvrement" :key="creance.id" class="hover:bg-red-50">
                                             <td class="px-6 py-4 whitespace-nowrap">
                                                 <div class="flex items-center">
-                                                    <div class="h-10 w-10 flex-shrink-0">
+                                                    <div class="hidden h-10 w-10 flex-shrink-0 sm:block">
                                                         <div class="flex h-10 w-10 items-center justify-center rounded-full bg-red-100">
                                                             <svg class="h-5 w-5 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                                 <path
@@ -1292,21 +1390,22 @@
                                                             </svg>
                                                         </div>
                                                     </div>
-                                                    <div class="ml-4">
+                                                    <div class="sm:ml-4">
                                                         <div class="text-sm font-medium text-gray-900">{{ creance.client_nom || 'N/A' }}</div>
                                                         <div class="text-sm text-gray-500">{{ creance.client_code || 'N/A' }}</div>
+                                                        <div class="text-xs text-gray-400 md:hidden">{{ creance.numero_facture || 'N/A' }}</div>
                                                     </div>
                                                 </div>
                                             </td>
                                             <!-- <td class="px-6 py-4 whitespace-nowrap">
                                                 <div class="text-sm text-gray-900">{{ creance.numero_facture || 'N/A' }}</div>
                                             </td> -->
-                                            <td class="px-6 py-4 whitespace-nowrap">
+                                            <td class="hidden px-6 py-4 whitespace-nowrap md:table-cell">
                                                 <div class="text-sm text-gray-900">
                                                     {{ formatDate(creance.date_creation || creance.date_facture) }}
                                                 </div>
                                             </td>
-                                            <td class="px-6 py-4 whitespace-nowrap">
+                                            <td class="hidden px-6 py-4 whitespace-nowrap lg:table-cell">
                                                 <div class="text-sm text-gray-900">{{ formatDate(creance.date_echeance) }}</div>
                                             </td>
                                             <td class="px-6 py-4 whitespace-nowrap">
@@ -1323,7 +1422,7 @@
                                                     </span>
 
                                                     <!-- Barre de progression des niveaux de recouvrement -->
-                                                    <div class="w-full">
+                                                    <div class="hidden w-full sm:block">
                                                         <div class="mb-1 flex justify-between text-xs text-gray-600">
                                                             <span>{{ getNiveauRecouvrement(creance.jours_retard).label }}</span>
                                                             <span>Niveau {{ getNiveauRecouvrement(creance.jours_retard).niveau }}/4</span>
@@ -1341,7 +1440,7 @@
                                                     </div>
                                                 </div>
                                             </td>
-                                            <td class="px-6 py-4 whitespace-nowrap">
+                                            <td class="hidden px-6 py-4 whitespace-nowrap xl:table-cell">
                                                 <div class="space-y-2">
                                                     <!-- Badge Niveau de gravité -->
                                                     <span
@@ -1466,18 +1565,110 @@
                                     </tbody>
                                 </table>
                             </div>
+
+                            <div v-if="chargement.recouvrement && creancesRecouvrement.length === 0" class="space-y-3 border-t border-slate-100 p-6">
+                                <Skeleton v-for="n in 5" :key="n" class="h-10 w-full" />
+                            </div>
+                            <div v-else-if="!chargement.recouvrement && creancesRecouvrement.length === 0" class="py-12 text-center">
+                                <h3 class="text-sm font-medium text-slate-900">Aucune créance en recouvrement</h3>
+                                <p class="mt-1 text-sm text-slate-500">Aucune créance en recouvrement ne correspond à vos critères.</p>
+                            </div>
+
+                            <PaginationSimple
+                                :pagination="pagination.recouvrement"
+                                label="créance(s)"
+                                :disabled="chargement.recouvrement"
+                                @change="changerPage('recouvrement', $event)"
+                            />
                         </div>
                     </div>
-                </div>
 
-                <!-- Onglet Créances Soldées -->
-                <div v-if="ongletActif === 'soldees'" class="space-y-6">
-                    <!-- Statistiques des créances soldées -->
-                    <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
-                        <div class="rounded-lg border-l-4 border-green-500 bg-white p-4 shadow">
-                            <div class="flex items-center">
-                                <div class="rounded-lg bg-green-100 p-2">
-                                    <svg class="h-6 w-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <!-- Onglet Créances Soldées -->
+                    <div v-if="ongletActif === 'soldees'" class="space-y-6">
+                        <!-- Statistiques des créances soldées -->
+                        <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
+                            <div class="rounded-lg border-l-4 border-green-500 bg-white p-4 shadow">
+                                <div class="flex items-center">
+                                    <div class="rounded-lg bg-green-100 p-2">
+                                        <svg class="h-6 w-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                stroke-width="2"
+                                                d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+                                            ></path>
+                                        </svg>
+                                    </div>
+                                    <div class="ml-4">
+                                        <p class="text-sm font-medium text-gray-600">Total Soldées</p>
+                                        <p class="text-2xl font-bold text-gray-900">{{ formatNombre(statsSoldees.totalCreances) }}</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="rounded-lg border-l-4 border-blue-500 bg-white p-4 shadow">
+                                <div class="flex items-center">
+                                    <div class="rounded-lg bg-blue-100 p-2">
+                                        <svg class="h-6 w-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                stroke-width="2"
+                                                d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1"
+                                            ></path>
+                                        </svg>
+                                    </div>
+                                    <div class="ml-4">
+                                        <p class="text-sm font-medium text-gray-600">Montant Total Soldé</p>
+                                        <p class="text-2xl font-bold text-gray-900">{{ formatMontant(statsSoldees.montantTotal) }}</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="rounded-lg border-l-4 border-purple-500 bg-white p-4 shadow">
+                                <div class="flex items-center">
+                                    <div class="rounded-lg bg-purple-100 p-2">
+                                        <svg class="h-6 w-6 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                stroke-width="2"
+                                                d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
+                                            ></path>
+                                        </svg>
+                                    </div>
+                                    <div class="ml-4">
+                                        <p class="text-sm font-medium text-gray-600">Délai Moyen de Règlement</p>
+                                        <p class="text-2xl font-bold text-gray-900">{{ statsSoldees.delaiMoyenReglement }} j</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="rounded-lg border-l-4 border-orange-500 bg-white p-4 shadow">
+                                <div class="flex items-center">
+                                    <div class="rounded-lg bg-orange-100 p-2">
+                                        <svg class="h-6 w-6 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                stroke-width="2"
+                                                d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"
+                                            ></path>
+                                        </svg>
+                                    </div>
+                                    <div class="ml-4">
+                                        <p class="text-sm font-medium text-gray-600">Taux de Recouvrement</p>
+                                        <p class="text-2xl font-bold text-gray-900">{{ statsSoldees.tauxRecouvrement }}%</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Filtres Créances Soldées -->
+                        <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+                            <div class="mb-4 flex items-center space-x-2">
+                                <div class="rounded-lg bg-emerald-600 p-2">
+                                    <svg class="h-5 w-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path
                                             stroke-linecap="round"
                                             stroke-linejoin="round"
@@ -1486,325 +1677,287 @@
                                         ></path>
                                     </svg>
                                 </div>
-                                <div class="ml-4">
-                                    <p class="text-sm font-medium text-gray-600">Total Soldées</p>
-                                    <p class="text-2xl font-bold text-gray-900">{{ formatNombre(statsSoldees.totalCreances) }}</p>
+                                <h3 class="text-lg font-semibold text-slate-900">✅ Filtres Créances Soldées</h3>
+                            </div>
+                            <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-5">
+                                <div>
+                                    <label class="mb-2 block text-sm font-semibold text-gray-700">👤 Client</label>
+                                    <select v-model="filtresSoldees.client_id" class="input-modern">
+                                        <option value="">Tous les clients</option>
+                                        <option v-for="client in clients" :key="client.id" :value="client.id">
+                                            {{ client.nom }}
+                                        </option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="mb-2 block text-sm font-semibold text-gray-700">📅 Date début</label>
+                                    <input type="date" v-model="filtresSoldees.date_debut" class="input-modern" />
+                                </div>
+                                <div>
+                                    <label class="mb-2 block text-sm font-semibold text-gray-700">📅 Date fin</label>
+                                    <input type="date" v-model="filtresSoldees.date_fin" class="input-modern" />
+                                </div>
+                                <div>
+                                    <label class="mb-2 block text-sm font-semibold text-gray-700">💰 Montant min (FCFA)</label>
+                                    <input type="number" v-model="filtresSoldees.montant_min" class="input-modern" placeholder="0" />
+                                </div>
+                                <div>
+                                    <label class="mb-2 block text-sm font-semibold text-gray-700">💰 Montant max (FCFA)</label>
+                                    <input type="number" v-model="filtresSoldees.montant_max" class="input-modern" placeholder="∞" />
                                 </div>
                             </div>
-                        </div>
-
-                        <div class="rounded-lg border-l-4 border-blue-500 bg-white p-4 shadow">
-                            <div class="flex items-center">
-                                <div class="rounded-lg bg-blue-100 p-2">
-                                    <svg class="h-6 w-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path
-                                            stroke-linecap="round"
-                                            stroke-linejoin="round"
-                                            stroke-width="2"
-                                            d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1"
-                                        ></path>
-                                    </svg>
-                                </div>
-                                <div class="ml-4">
-                                    <p class="text-sm font-medium text-gray-600">Montant Total Soldé</p>
-                                    <p class="text-2xl font-bold text-gray-900">{{ formatMontant(statsSoldees.montantTotal) }}</p>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="rounded-lg border-l-4 border-purple-500 bg-white p-4 shadow">
-                            <div class="flex items-center">
-                                <div class="rounded-lg bg-purple-100 p-2">
-                                    <svg class="h-6 w-6 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path
-                                            stroke-linecap="round"
-                                            stroke-linejoin="round"
-                                            stroke-width="2"
-                                            d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-                                        ></path>
-                                    </svg>
-                                </div>
-                                <div class="ml-4">
-                                    <p class="text-sm font-medium text-gray-600">Délai Moyen de Règlement</p>
-                                    <p class="text-2xl font-bold text-gray-900">{{ statsSoldees.delaiMoyenReglement }} j</p>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="rounded-lg border-l-4 border-orange-500 bg-white p-4 shadow">
-                            <div class="flex items-center">
-                                <div class="rounded-lg bg-orange-100 p-2">
-                                    <svg class="h-6 w-6 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path
-                                            stroke-linecap="round"
-                                            stroke-linejoin="round"
-                                            stroke-width="2"
-                                            d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"
-                                        ></path>
-                                    </svg>
-                                </div>
-                                <div class="ml-4">
-                                    <p class="text-sm font-medium text-gray-600">Taux de Recouvrement</p>
-                                    <p class="text-2xl font-bold text-gray-900">{{ statsSoldees.tauxRecouvrement }}%</p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Filtres Créances Soldées -->
-                    <div class="rounded-xl border border-green-100 bg-gradient-to-r from-green-50 via-emerald-50 to-teal-50 p-6 shadow-lg">
-                        <div class="mb-4 flex items-center space-x-2">
-                            <div class="rounded-lg bg-green-500 p-2">
-                                <svg class="h-5 w-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        stroke-width="2"
-                                        d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                                    ></path>
-                                </svg>
-                            </div>
-                            <h3 class="text-xl font-bold text-gray-900">✅ Filtres Créances Soldées</h3>
-                        </div>
-                        <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-5">
-                            <div>
-                                <label class="mb-2 block text-sm font-semibold text-gray-700">👤 Client</label>
-                                <select v-model="filtresSoldees.client_id" class="input-modern">
-                                    <option value="">Tous les clients</option>
-                                    <option v-for="client in clients" :key="client.id" :value="client.id">
-                                        {{ client.nom }}
-                                    </option>
-                                </select>
-                            </div>
-                            <div>
-                                <label class="mb-2 block text-sm font-semibold text-gray-700">📅 Date début</label>
-                                <input type="date" v-model="filtresSoldees.date_debut" class="input-modern" />
-                            </div>
-                            <div>
-                                <label class="mb-2 block text-sm font-semibold text-gray-700">📅 Date fin</label>
-                                <input type="date" v-model="filtresSoldees.date_fin" class="input-modern" />
-                            </div>
-                            <div>
-                                <label class="mb-2 block text-sm font-semibold text-gray-700">💰 Montant min (FCFA)</label>
-                                <input type="number" v-model="filtresSoldees.montant_min" class="input-modern" placeholder="0" />
-                            </div>
-                            <div>
-                                <label class="mb-2 block text-sm font-semibold text-gray-700">💰 Montant max (FCFA)</label>
-                                <input type="number" v-model="filtresSoldees.montant_max" class="input-modern" placeholder="∞" />
-                            </div>
-                        </div>
-                        <div class="mt-6 flex items-center justify-between">
-                            <button @click="reinitialiserFiltresSoldees" class="btn-secondary-modern">
-                                <svg class="mr-2 h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        stroke-width="2"
-                                        d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                                    ></path>
-                                </svg>
-                                Réinitialiser
-                            </button>
-                            <div class="flex space-x-3">
-                                <button @click="exporterCreancesSoldees" class="btn-action btn-action-secondary">
+                            <div class="mt-6 flex items-center justify-between">
+                                <button @click="reinitialiserFiltresSoldees" class="btn-secondary-modern">
                                     <svg class="mr-2 h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path
                                             stroke-linecap="round"
                                             stroke-linejoin="round"
                                             stroke-width="2"
-                                            d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                                            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
                                         ></path>
                                     </svg>
-                                    Export Excel
+                                    Réinitialiser
                                 </button>
-                                <div class="rounded-lg bg-white/50 px-4 py-2 text-sm font-medium text-gray-700 backdrop-blur-sm">
-                                    ✅ {{ creancesSoldees.length }} créance(s) soldée(s)
+                                <div class="flex space-x-3">
+                                    <button @click="exporterCreancesSoldees" class="btn-action btn-action-secondary">
+                                        <svg class="mr-2 h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                stroke-width="2"
+                                                d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                                            ></path>
+                                        </svg>
+                                        Export Excel
+                                    </button>
+                                    <div class="rounded-lg bg-white/50 px-4 py-2 text-sm font-medium text-gray-700 backdrop-blur-sm">
+                                        ✅ {{ pagination.soldees.total }} créance(s) soldée(s)
+                                    </div>
                                 </div>
                             </div>
                         </div>
-                    </div>
 
-                    <!-- Actions en lot -->
-                    <div class="rounded-xl border border-green-100 bg-gradient-to-r from-green-50 via-emerald-50 to-teal-50 p-4 shadow-lg">
-                        <div class="flex flex-wrap items-center justify-between gap-4">
-                            <div class="flex items-center space-x-2">
-                                <svg class="h-5 w-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        stroke-width="2"
-                                        d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                                    ></path>
-                                </svg>
-                                <h3 class="text-lg font-bold text-gray-900">Actions sur les créances soldées</h3>
-                            </div>
-                            <div class="flex space-x-3">
-                                <button @click="genererRapportSoldees" class="btn-action btn-action-primary">
-                                    <svg class="mr-2 h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <!-- Actions en lot -->
+                        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                            <div class="flex flex-wrap items-center justify-between gap-4">
+                                <div class="flex items-center space-x-2">
+                                    <svg class="h-5 w-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path
                                             stroke-linecap="round"
                                             stroke-linejoin="round"
                                             stroke-width="2"
-                                            d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                                            d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
                                         ></path>
                                     </svg>
-                                    Rapport de Recouvrement
-                                </button>
-                                <button @click="exporterPDFSoldees" class="btn-action btn-action-secondary">
-                                    <svg class="mr-2 h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path
-                                            stroke-linecap="round"
-                                            stroke-linejoin="round"
-                                            stroke-width="2"
-                                            d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"
-                                        ></path>
-                                    </svg>
-                                    Export PDF
-                                </button>
+                                    <h3 class="text-lg font-bold text-gray-900">Actions sur les créances soldées</h3>
+                                </div>
+                                <div class="flex space-x-3">
+                                    <button @click="genererRapportSoldees" class="btn-action btn-action-primary">
+                                        <svg class="mr-2 h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                stroke-width="2"
+                                                d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                                            ></path>
+                                        </svg>
+                                        Rapport de Recouvrement
+                                    </button>
+                                    <button @click="exporterPDFSoldees" class="btn-action btn-action-secondary">
+                                        <svg class="mr-2 h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                stroke-width="2"
+                                                d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"
+                                            ></path>
+                                        </svg>
+                                        Export PDF
+                                    </button>
+                                </div>
                             </div>
                         </div>
-                    </div>
 
-                    <!-- Tableau des créances soldées -->
-                    <div class="overflow-hidden rounded-xl border border-gray-100 bg-white shadow-xl">
-                        <div class="overflow-x-auto">
-                            <table class="min-w-full divide-y divide-gray-200">
-                                <thead class="bg-gray-50">
-                                    <tr>
-                                        <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Client</th>
-                                        <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Facture</th>
-                                        <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Date Facture</th>
-                                        <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Date Échéance</th>
-                                        <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">
-                                            Montant Initial
-                                        </th>
-                                        <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Date Soldé</th>
-                                        <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">
-                                            Délai Règlement
-                                        </th>
-                                        <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">📈 Historique</th>
-                                        <th class="px-6 py-3 text-right text-xs font-medium tracking-wider text-gray-500 uppercase">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-gray-200 bg-white">
-                                    <tr v-for="creance in creancesSoldees" :key="creance.id" class="transition-colors duration-200 hover:bg-gray-50">
-                                        <td class="px-6 py-4 whitespace-nowrap">
-                                            <div class="flex items-center">
-                                                <div class="ml-2">
-                                                    <div class="text-sm font-medium text-gray-900">{{ creance.client_nom }}</div>
-                                                    <div class="text-sm text-gray-500">{{ creance.client_code }}</div>
+                        <!-- Tableau des créances soldées -->
+                        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                            <div class="overflow-x-auto">
+                                <table class="tableau-creances min-w-full divide-y divide-gray-200">
+                                    <thead class="bg-gray-50">
+                                        <tr>
+                                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Client</th>
+                                            <th
+                                                class="hidden px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase md:table-cell"
+                                            >
+                                                Facture
+                                            </th>
+                                            <th
+                                                class="hidden px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase lg:table-cell"
+                                            >
+                                                Date Facture
+                                            </th>
+                                            <th
+                                                class="hidden px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase lg:table-cell"
+                                            >
+                                                Date Échéance
+                                            </th>
+                                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">
+                                                Montant Initial
+                                            </th>
+                                            <th
+                                                class="hidden px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase md:table-cell"
+                                            >
+                                                Date Soldé
+                                            </th>
+                                            <th
+                                                class="hidden px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase xl:table-cell"
+                                            >
+                                                Délai Règlement
+                                            </th>
+                                            <th
+                                                class="hidden px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase xl:table-cell"
+                                            >
+                                                📈 Historique
+                                            </th>
+                                            <th class="px-6 py-3 text-right text-xs font-medium tracking-wider text-gray-500 uppercase">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-gray-200 bg-white">
+                                        <tr
+                                            v-for="creance in creancesSoldees"
+                                            :key="creance.id"
+                                            class="transition-colors duration-200 hover:bg-gray-50"
+                                        >
+                                            <td class="px-6 py-4 whitespace-nowrap">
+                                                <div class="flex items-center">
+                                                    <div class="sm:ml-2">
+                                                        <div class="text-sm font-medium text-gray-900">{{ creance.client_nom }}</div>
+                                                        <div class="text-sm text-gray-500">{{ creance.client_code }}</div>
+                                                        <div class="text-xs text-gray-400 md:hidden">{{ creance.numero_facture }}</div>
+                                                    </div>
                                                 </div>
-                                            </div>
-                                        </td>
-                                        <td class="px-6 py-4 whitespace-nowrap">
-                                            <div class="text-sm font-medium text-gray-900">{{ creance.numero_facture }}</div>
-                                        </td>
-                                        <td class="px-6 py-4 whitespace-nowrap">
-                                            <div class="text-sm text-gray-900">
-                                                {{ formatDate(creance.date_facture) }}
-                                            </div>
-                                        </td>
-                                        <td class="px-6 py-4 whitespace-nowrap">
-                                            <div class="text-sm text-gray-900">
-                                                {{ formatDate(creance.date_echeance) }}
-                                            </div>
-                                        </td>
-                                        <td class="px-6 py-4 whitespace-nowrap">
-                                            <div class="text-sm font-medium text-gray-900">
-                                                {{ formatMontant(creance.montant_initial || creance.montant) }}
-                                            </div>
-                                        </td>
-                                        <td class="px-6 py-4 whitespace-nowrap">
-                                            <div class="text-sm text-gray-900">
-                                                {{ formatDate(creance.date_dernier_paiement) }}
-                                            </div>
-                                        </td>
-                                        <td class="px-6 py-4 whitespace-nowrap">
-                                            <span
-                                                class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium"
-                                                :class="
-                                                    (creance.delai_reglement || 0) <= 0
-                                                        ? 'bg-green-100 text-green-800'
-                                                        : (creance.delai_reglement || 0) <= 30
-                                                          ? 'bg-yellow-100 text-yellow-800'
-                                                          : 'bg-red-100 text-red-800'
-                                                "
-                                            >
-                                                {{ creance.delai_reglement || 0 }} jours
-                                            </span>
-                                        </td>
-                                        <td class="px-6 py-4 whitespace-nowrap">
-                                            <button
-                                                @click="voirHistoriqueRelances(creance)"
-                                                class="inline-flex items-center rounded-md bg-blue-50 px-3 py-2 text-xs font-medium text-blue-700 hover:bg-blue-100"
-                                                title="Voir l'historique des relances"
-                                            >
-                                                <svg class="mr-1 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path
-                                                        stroke-linecap="round"
-                                                        stroke-linejoin="round"
-                                                        stroke-width="2"
-                                                        d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
-                                                    ></path>
-                                                </svg>
-                                                Historique
-                                            </button>
-                                        </td>
-                                        <td class="px-6 py-4 text-right text-sm font-medium whitespace-nowrap">
-                                            <div class="flex justify-end space-x-2">
-                                                <button
-                                                    @click="voirDetails(creance)"
-                                                    class="text-blue-600 hover:text-blue-900"
-                                                    title="Voir les détails"
+                                            </td>
+                                            <td class="hidden px-6 py-4 whitespace-nowrap md:table-cell">
+                                                <div class="text-sm font-medium text-gray-900">{{ creance.numero_facture }}</div>
+                                            </td>
+                                            <td class="hidden px-6 py-4 whitespace-nowrap lg:table-cell">
+                                                <div class="text-sm text-gray-900">
+                                                    {{ formatDate(creance.date_facture) }}
+                                                </div>
+                                            </td>
+                                            <td class="hidden px-6 py-4 whitespace-nowrap lg:table-cell">
+                                                <div class="text-sm text-gray-900">
+                                                    {{ formatDate(creance.date_echeance) }}
+                                                </div>
+                                            </td>
+                                            <td class="px-6 py-4 whitespace-nowrap">
+                                                <div class="text-sm font-medium text-gray-900">
+                                                    {{ formatMontant(creance.montant_initial || creance.montant) }}
+                                                </div>
+                                            </td>
+                                            <td class="hidden px-6 py-4 whitespace-nowrap md:table-cell">
+                                                <div class="text-sm text-gray-900">
+                                                    {{ formatDate(creance.date_dernier_paiement) }}
+                                                </div>
+                                            </td>
+                                            <td class="hidden px-6 py-4 whitespace-nowrap xl:table-cell">
+                                                <span
+                                                    class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium"
+                                                    :class="
+                                                        (creance.delai_reglement || 0) <= 0
+                                                            ? 'bg-green-100 text-green-800'
+                                                            : (creance.delai_reglement || 0) <= 30
+                                                              ? 'bg-yellow-100 text-yellow-800'
+                                                              : 'bg-red-100 text-red-800'
+                                                    "
                                                 >
-                                                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    {{ creance.delai_reglement || 0 }} jours
+                                                </span>
+                                            </td>
+                                            <td class="hidden px-6 py-4 whitespace-nowrap xl:table-cell">
+                                                <button
+                                                    @click="voirHistoriqueRelances(creance)"
+                                                    class="inline-flex items-center rounded-md bg-blue-50 px-3 py-2 text-xs font-medium text-blue-700 hover:bg-blue-100"
+                                                    title="Voir l'historique des relances"
+                                                >
+                                                    <svg class="mr-1 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                         <path
                                                             stroke-linecap="round"
                                                             stroke-linejoin="round"
                                                             stroke-width="2"
-                                                            d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                                                        ></path>
-                                                        <path
-                                                            stroke-linecap="round"
-                                                            stroke-linejoin="round"
-                                                            stroke-width="2"
-                                                            d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                                                            d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
                                                         ></path>
                                                     </svg>
+                                                    Historique
                                                 </button>
-                                                <button
-                                                    @click="exporterCreanceSoldee(creance)"
-                                                    class="text-green-600 hover:text-green-900"
-                                                    title="Exporter cette créance"
-                                                >
-                                                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                        <path
-                                                            stroke-linecap="round"
-                                                            stroke-linejoin="round"
-                                                            stroke-width="2"
-                                                            d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                                                        ></path>
-                                                    </svg>
-                                                </button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
+                                            </td>
+                                            <td class="px-6 py-4 text-right text-sm font-medium whitespace-nowrap">
+                                                <div class="flex justify-end space-x-2">
+                                                    <button
+                                                        @click="voirDetails(creance)"
+                                                        class="text-blue-600 hover:text-blue-900"
+                                                        title="Voir les détails"
+                                                    >
+                                                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path
+                                                                stroke-linecap="round"
+                                                                stroke-linejoin="round"
+                                                                stroke-width="2"
+                                                                d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                                                            ></path>
+                                                            <path
+                                                                stroke-linecap="round"
+                                                                stroke-linejoin="round"
+                                                                stroke-width="2"
+                                                                d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                                                            ></path>
+                                                        </svg>
+                                                    </button>
+                                                    <button
+                                                        @click="exporterCreanceSoldee(creance)"
+                                                        class="text-green-600 hover:text-green-900"
+                                                        title="Exporter cette créance"
+                                                    >
+                                                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path
+                                                                stroke-linecap="round"
+                                                                stroke-linejoin="round"
+                                                                stroke-width="2"
+                                                                d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                                                            ></path>
+                                                        </svg>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
 
-                        <!-- État vide -->
-                        <div v-if="creancesSoldees.length === 0" class="py-12 text-center">
-                            <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    stroke-width="2"
-                                    d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                                ></path>
-                            </svg>
-                            <h3 class="mt-2 text-sm font-medium text-gray-900">Aucune créance soldée</h3>
-                            <p class="mt-1 text-sm text-gray-500">Aucune créance soldée ne correspond à vos critères de recherche.</p>
+                            <!-- État de chargement -->
+                            <div v-if="chargement.soldees && creancesSoldees.length === 0" class="space-y-3 border-t border-slate-100 p-6">
+                                <Skeleton v-for="n in 5" :key="n" class="h-10 w-full" />
+                            </div>
+
+                            <!-- État vide -->
+                            <div v-else-if="!chargement.soldees && creancesSoldees.length === 0" class="py-12 text-center">
+                                <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        stroke-width="2"
+                                        d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+                                    ></path>
+                                </svg>
+                                <h3 class="mt-2 text-sm font-medium text-gray-900">Aucune créance soldée</h3>
+                                <p class="mt-1 text-sm text-gray-500">Aucune créance soldée ne correspond à vos critères de recherche.</p>
+                            </div>
+
+                            <PaginationSimple
+                                :pagination="pagination.soldees"
+                                label="créance(s) soldée(s)"
+                                :disabled="chargement.soldees"
+                                @change="changerPage('soldees', $event)"
+                            />
                         </div>
                     </div>
                 </div>
@@ -2482,7 +2635,7 @@
 
                         <!-- Table responsive -->
                         <div class="overflow-hidden rounded-lg border border-gray-200">
-                            <table class="min-w-full divide-y divide-gray-200">
+                            <table class="tableau-creances min-w-full divide-y divide-gray-200">
                                 <thead class="bg-gradient-to-r from-gray-50 to-gray-100">
                                     <tr>
                                         <th class="px-4 py-3 text-left text-xs font-semibold tracking-wider text-gray-700 uppercase">Date</th>
@@ -3311,7 +3464,7 @@
 
                     <!-- Tableau des créances -->
                     <div class="overflow-hidden rounded-xl border border-gray-200 shadow-lg">
-                        <table class="min-w-full divide-y divide-gray-200">
+                        <table class="tableau-creances min-w-full divide-y divide-gray-200">
                             <thead class="bg-gradient-to-r from-gray-50 to-gray-100">
                                 <tr>
                                     <th class="px-6 py-4 text-left text-xs font-semibold tracking-wider text-gray-700 uppercase">Facture</th>
@@ -3757,8 +3910,12 @@
 </template>
 
 <script setup lang="ts">
+import PaginationSimple from '@/components/ui/PaginationSimple.vue';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useDataRefresh } from '@/composables/useDataRefresh';
 import { usePermissions } from '@/composables/usePermissions';
 import axiosInstance from '@/lib/axios';
+import { trimDecimalZeros } from '@/lib/numberDisplay';
 import { getDownloadUrl } from '@/utils/url';
 import { usePage } from '@inertiajs/vue3';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
@@ -3811,6 +3968,10 @@ const addAgenceFilter = (params: URLSearchParams) => {
     // Appliquer le filtre uniquement pour les caissiers simples
     if (isCurrentUserCaissier.value && currentCaissierAgenceId.value) {
         params.append('agence_id', currentCaissierAgenceId.value.toString());
+        const agence = agences.value?.find((a: any) => String(a?.id) === String(currentCaissierAgenceId.value));
+        if (agence?.uuid) {
+            params.append('agence_uuid', agence.uuid);
+        }
     }
     return params;
 };
@@ -3937,17 +4098,34 @@ interface Paiement {
     observations?: string;
 }
 
-// État réactif
-const ongletActif = ref('echeances');
-const echeances = ref<Echeance[]>([]);
-const clientsListe = ref<Client[]>([]);
-const paiements = ref<Paiement[]>([]);
-const clients = ref<Client[]>([]);
-const agences = ref<any[]>([]);
-const modesPaiement = ref<ModePaiement[]>([]);
-const caissesActives = ref<any[]>([]);
-const alertes = ref<any[]>([]);
-const statistiques = ref({
+interface PaginationMeta {
+    current_page: number;
+    last_page: number;
+    per_page: number;
+    total: number;
+    from: number | null;
+    to: number | null;
+}
+
+const paginationVide = (): PaginationMeta => ({
+    current_page: 1,
+    last_page: 1,
+    per_page: 10,
+    total: 0,
+    from: null,
+    to: null,
+});
+
+const extrairePagination = (donnees: any): PaginationMeta => ({
+    current_page: Number(donnees?.current_page ?? 1),
+    last_page: Number(donnees?.last_page ?? 1),
+    per_page: Number(donnees?.per_page ?? 10),
+    total: Number(donnees?.total ?? 0),
+    from: donnees?.from ?? null,
+    to: donnees?.to ?? null,
+});
+
+const statistiquesVides = () => ({
     total_echeances: 0,
     nombre_echeances: 0,
     a_venir_7j: 0,
@@ -3960,11 +4138,61 @@ const statistiques = ref({
     nombre_recouvrement_escalade: 0,
 });
 
+// État réactif
+const ongletActif = ref('echeances');
+const echeances = ref<Echeance[]>([]);
+const clientsListe = ref<Client[]>([]);
+const paiements = ref<Paiement[]>([]);
+const clients = ref<Client[]>([]);
+const agences = ref<any[]>([]);
+const modesPaiement = ref<ModePaiement[]>([]);
+const caissesActives = ref<any[]>([]);
+const alertes = ref<any[]>([]);
+const statistiques = ref(statistiquesVides());
+
+const pagination = ref<Record<string, PaginationMeta>>({
+    echeances: paginationVide(),
+    clients: paginationVide(),
+    paiements: paginationVide(),
+    recouvrement: paginationVide(),
+    soldees: paginationVide(),
+});
+
+const chargement = ref<Record<string, boolean>>({
+    echeances: true,
+    clients: false,
+    paiements: false,
+    recouvrement: false,
+    soldees: false,
+});
+
+const changerPage = (onglet: string, page: number): void => {
+    pagination.value[onglet].current_page = page;
+
+    if (onglet === 'echeances') {
+        rechargerDonnees();
+    } else if (onglet === 'clients') {
+        chargerClientsListe();
+    } else if (onglet === 'paiements') {
+        chargerPaiements();
+    } else if (onglet === 'recouvrement') {
+        chargerCreancesRecouvrement();
+    } else if (onglet === 'soldees') {
+        chargerCreancesSoldees();
+    }
+};
+
+const reinitialiserPage = (onglet: string): void => {
+    pagination.value[onglet].current_page = 1;
+};
+
 const filtres = ref({
     code_facture: '',
     client_id: '',
+    client_uuid: null,
     client_nom: '',
     agence_id: '',
+    agence_uuid: null,
     statut: '',
     date_debut: '',
     date_fin: '',
@@ -3997,6 +4225,7 @@ const filtresPaiements = ref({
 
 const filtresRecouvrement = ref({
     client_id: '',
+    client_uuid: null,
     jours_retard_min: '',
     relances_min: '',
     montant_min: '',
@@ -4031,6 +4260,7 @@ const creancesRecouvrement = ref<Echeance[]>([]);
 const creancesSoldees = ref<Echeance[]>([]);
 const filtresSoldees = ref({
     client_id: '',
+    client_uuid: null,
     date_debut: '',
     date_fin: '',
     montant_min: '',
@@ -4096,9 +4326,12 @@ const paiement = ref({
 
 // Méthodes
 const rechargerDonnees = async () => {
+    chargement.value.echeances = true;
     try {
         // Construire les paramètres de filtrage
         const params = new URLSearchParams();
+        params.append('page', String(pagination.value.echeances.current_page));
+        params.append('per_page', '10');
 
         if (filtres.value.code_facture) {
             params.append('code_facture', filtres.value.code_facture);
@@ -4129,6 +4362,10 @@ const rechargerDonnees = async () => {
         if (filtres.value.agence_id && filtres.value.agence_id !== '') {
             // Convertir en string pour l'URL
             params.append('agence_id', String(filtres.value.agence_id));
+            const selectedAgence = agences.value?.find((a: any) => String(a?.id) === String(filtres.value.agence_id));
+            if (selectedAgence?.uuid) {
+                params.append('agence_uuid', selectedAgence.uuid);
+            }
         } else {
             // Si aucun filtre manuel, appliquer le filtre automatique pour les caissiers
             addAgenceFilter(params);
@@ -4141,42 +4378,17 @@ const rechargerDonnees = async () => {
             paramsObject[key] = value;
         });
 
-        console.log('Filtres envoyés:', {
-            agence_id: filtres.value.agence_id,
-            code_facture: filtres.value.code_facture,
-            client_id: filtres.value.client_id,
-            statut: filtres.value.statut,
-        });
-        console.log('Params object pour axios:', paramsObject);
-
         const response = await axiosInstance.get('/api/factures/creances/liste', {
             params: paramsObject,
         });
 
-        // Les données sont déjà formatées correctement par le backend
-        if (response.data.success && response.data.data) {
-            // Filtrer les créances avec montants résiduels très faibles (< 2 FCFA)
-            const toleranceArrondi = 2.0;
-            const creancesFiltrees = response.data.data.filter((creance: any) => {
-                const resteAPayer = parseFloat(creance.reste_a_payer) || 0;
-                const montantRestant = parseFloat(creance.montant_restant) || resteAPayer;
-                const montantInitial = parseFloat(creance.montant_ttc) || parseFloat(creance.montant_initial) || 0;
-
-                // Calculer le pourcentage payé
-                const totalPaye = montantInitial - montantRestant;
-                const pourcentagePaye = montantInitial > 0 ? (totalPaye / montantInitial) * 100 : 0;
-
-                // Exclure si montant restant < tolérance OU si pourcentage payé >= 99.5%
-                return !(montantRestant < toleranceArrondi || pourcentagePaye >= 99.5);
-            });
-
-            echeances.value = creancesFiltrees.map((creance: any) => {
-                // Extraire l'ID original si c'est un ID composite (suivi_X ou facture_X)
+        // Les filtres, les statistiques et la pagination sont calculés côté serveur
+        if (response.data.success && Array.isArray(response.data.data)) {
+            echeances.value = response.data.data.map((creance: any) => {
                 let originalId = creance.id;
                 let suiviCreanceId = creance.suivi_creance_id;
                 let factureOriginalId = creance.facture_original_id;
 
-                // Si l'ID est un composite, extraire l'ID original
                 if (typeof creance.id === 'string') {
                     if (creance.id.startsWith('suivi_')) {
                         originalId = parseInt(creance.id.replace('suivi_', ''));
@@ -4188,96 +4400,65 @@ const rechargerDonnees = async () => {
                 }
 
                 return {
-                    id: creance.id, // ID composite pour la clé Vue (évite les doublons)
-                    original_id: originalId, // ID original pour les appels API
+                    id: creance.id,
+                    original_id: originalId,
                     suivi_creance_id: suiviCreanceId,
                     facture_original_id: factureOriginalId,
                     client_id: creance.client_id,
+                    client_uuid: creance.client_uuid ?? null,
                     client_nom: creance.client_nom,
                     client_code: creance.client_code,
                     numero_facture: creance.numero_facture,
                     date_facture: creance.date_facture,
                     date_echeance: creance.date_echeance,
                     montant: parseFloat(creance.reste_a_payer) || 0,
-                    montant_initial: parseFloat(creance.montant_ttc) || 0, // Montant total TTC de la facture
+                    montant_initial: parseFloat(creance.montant_ttc) || 0,
                     taux_remboursement: parseFloat(creance.taux_remboursement) || 0,
                     jours_restants: creance.jours_restants,
                     jours_retard: creance.jours_retard,
                     statut: creance.statut,
                     facture_id: creance.facture_id,
-                    source: creance.source, // 'suivi_creances' ou 'facture_vente_directs'
+                    source: creance.source,
                     agence_nom: creance.agence_nom || creance.agence?.nom || creance.agence?.libelle || null,
                     agence_libelle: creance.agence_libelle || creance.agence?.libelle || creance.agence?.nom || null,
                 };
             });
 
-            // Recalculer les statistiques à partir de la liste filtrée (affichée) pour que les cartes correspondent au tableau.
-            // Recouvrement = même chose qu'En Retard : toute créance dont l'échéance est dépassée (aligné avec l'onglet Recouvrement).
-            const restes = (c: any) => parseFloat(c.reste_a_payer) || parseFloat(c.montant_restant) || 0;
-            const aVenir = creancesFiltrees.filter((c: any) => c.statut === 'a_venir');
-            const enRetard = creancesFiltrees.filter((c: any) => c.statut === 'retard');
-            const recouvrementEscalade = creancesFiltrees.filter((c: any) => (c.jours_retard ?? 0) > 30);
-            statistiques.value = {
-                total_echeances: creancesFiltrees.reduce((s: number, c: any) => s + restes(c), 0),
-                nombre_echeances: creancesFiltrees.length,
-                a_venir_7j: aVenir.reduce((s: number, c: any) => s + restes(c), 0),
-                nombre_a_venir_7j: aVenir.length,
-                en_retard: enRetard.reduce((s: number, c: any) => s + restes(c), 0),
-                nombre_en_retard: enRetard.length,
-                recouvrement: enRetard.reduce((s: number, c: any) => s + restes(c), 0),
-                nombre_recouvrement: enRetard.length,
-                recouvrement_escalade: recouvrementEscalade.reduce((s: number, c: any) => s + restes(c), 0),
-                nombre_recouvrement_escalade: recouvrementEscalade.length,
-            };
+            statistiques.value = { ...statistiquesVides(), ...(response.data.statistiques ?? {}) };
+            pagination.value.echeances = extrairePagination(response.data.pagination);
         } else {
             echeances.value = [];
-            statistiques.value = {
-                total_echeances: 0,
-                nombre_echeances: 0,
-                a_venir_7j: 0,
-                nombre_a_venir_7j: 0,
-                en_retard: 0,
-                nombre_en_retard: 0,
-                recouvrement: 0,
-                nombre_recouvrement: 0,
-                recouvrement_escalade: 0,
-                nombre_recouvrement_escalade: 0,
-            };
+            statistiques.value = statistiquesVides();
+            pagination.value.echeances = paginationVide();
         }
     } catch (error) {
         console.error('Erreur lors du chargement des créances:', error);
         echeances.value = [];
-        statistiques.value = {
-            total_echeances: 0,
-            nombre_echeances: 0,
-            a_venir_7j: 0,
-            nombre_a_venir_7j: 0,
-            en_retard: 0,
-            nombre_en_retard: 0,
-            recouvrement: 0,
-            nombre_recouvrement: 0,
-            recouvrement_escalade: 0,
-            nombre_recouvrement_escalade: 0,
-        };
+        statistiques.value = statistiquesVides();
+        pagination.value.echeances = paginationVide();
+    } finally {
+        chargement.value.echeances = false;
     }
 };
 
 const chargerClients = async () => {
     try {
-        const params = new URLSearchParams();
-        addAgenceFilter(params);
-        const url = params.toString() ? `/api/factures/creances/clients?${params.toString()}` : '/api/factures/creances/clients';
-        const response = await axiosInstance.get(url);
-        clients.value = response.data;
+        // Référentiel complet pour les listes déroulantes (non paginé côté serveur)
+        const response = await axiosInstance.get('/clients', { params: { compact: 1 } });
+        const liste = Array.isArray(response.data?.data) ? response.data.data : response.data;
+        clients.value = Array.isArray(liste) ? liste : [];
     } catch (error) {
         console.error('Erreur lors du chargement des clients:', error);
     }
 };
 
 const chargerClientsListe = async () => {
+    chargement.value.clients = true;
     try {
         // Construire les paramètres de filtrage
         const params = new URLSearchParams();
+        params.append('page', String(pagination.value.clients.current_page));
+        params.append('per_page', '10');
 
         if (filtresClients.value.type_client) {
             params.append('type_client', filtresClients.value.type_client);
@@ -4295,17 +4476,24 @@ const chargerClientsListe = async () => {
         // Ajouter le filtre agence_id si l'utilisateur est un caissier
         addAgenceFilter(params);
 
-        const response = await axiosInstance.get(`/api/factures/creances/clients?${params.toString()}`);
-        clientsListe.value = response.data;
+        const response = await axiosInstance.get('/api/factures/creances/clients', { params });
+        clientsListe.value = Array.isArray(response.data?.data) ? response.data.data : response.data;
+        pagination.value.clients = extrairePagination(response.data?.pagination);
     } catch (error) {
         console.error('Erreur lors du chargement de la liste des clients:', error);
+        clientsListe.value = [];
+    } finally {
+        chargement.value.clients = false;
     }
 };
 
 const chargerPaiements = async () => {
+    chargement.value.paiements = true;
     try {
         // Construire les paramètres de filtrage
         const params = new URLSearchParams();
+        params.append('page', String(pagination.value.paiements.current_page));
+        params.append('per_page', '10');
 
         if (filtresPaiements.value.client) {
             params.append('client_nom', filtresPaiements.value.client);
@@ -4330,10 +4518,10 @@ const chargerPaiements = async () => {
         addAgenceFilter(params);
 
         // Utiliser la nouvelle API des factures
-        const response = await axiosInstance.get(`/api/factures/paiements/liste?${params.toString()}`);
-        console.log('Réponse API paiements:', response.data);
+        const response = await axiosInstance.get('/api/factures/paiements/liste', { params });
 
         if (response.data.success && response.data.data) {
+            pagination.value.paiements = extrairePagination(response.data.pagination);
             paiements.value = response.data.data.map((p: any) => ({
                 id: p.id,
                 numero_reglement: p.numero,
@@ -4382,13 +4570,19 @@ const chargerPaiements = async () => {
             modesPaiement: 0,
             totalModesDisponibles: 0,
         };
+        pagination.value.paiements = paginationVide();
+    } finally {
+        chargement.value.paiements = false;
     }
 };
 
 const chargerCreancesRecouvrement = async () => {
+    chargement.value.recouvrement = true;
     try {
         // Construire les paramètres de filtrage
         const params = new URLSearchParams();
+        params.append('page', String(pagination.value.recouvrement.current_page));
+        params.append('per_page', '10');
 
         if (filtresRecouvrement.value.client_id) {
             params.append('client_id', filtresRecouvrement.value.client_id);
@@ -4410,12 +4604,14 @@ const chargerCreancesRecouvrement = async () => {
         addAgenceFilter(params);
 
         // Utiliser la nouvelle API de recouvrement
-        const response = await axiosInstance.get(`/api/factures/creances/recouvrement?${params.toString()}`);
+        const response = await axiosInstance.get('/api/factures/creances/recouvrement', { params });
 
         if (response.data.success && response.data.data) {
+            pagination.value.recouvrement = extrairePagination(response.data.pagination);
             creancesRecouvrement.value = response.data.data.map((creance: any) => ({
                 id: creance.id,
                 client_id: creance.client_id,
+                client_uuid: creance.client_uuid ?? null,
                 client_nom: creance.client_nom,
                 client_code: creance.client_code,
                 numero_facture: creance.numero_facture,
@@ -4445,17 +4641,11 @@ const chargerCreancesRecouvrement = async () => {
                 };
             }
 
-            // Calculer les statistiques des relances
-            const totalRelancesEnvoyees = creancesRecouvrement.value.reduce((sum, c) => sum + (c.nombre_relances || 0), 0);
-            const relancesTraitees = 0; // À implémenter avec table relances
-            const relancesLues = 0; // À implémenter avec table relances
-            const tauxReponse = 0; // À implémenter avec table relances
-
             statsRelances.value = {
-                totalRelances: totalRelancesEnvoyees,
-                relancesTraitees,
-                relancesLues,
-                tauxReponse,
+                totalRelances: statsRecouvrement.value.totalRelances,
+                relancesTraitees: 0,
+                relancesLues: 0,
+                tauxReponse: 0,
             };
         } else {
             creancesRecouvrement.value = [];
@@ -4481,6 +4671,9 @@ const chargerCreancesRecouvrement = async () => {
             relancesLues: 0,
             tauxReponse: 0,
         };
+        pagination.value.recouvrement = paginationVide();
+    } finally {
+        chargement.value.recouvrement = false;
     }
 };
 
@@ -4796,11 +4989,9 @@ const enregistrerPaiement = (echeance: Echeance) => {
 };
 
 const onModePaiementChange = () => {
-    console.log('Mode de paiement changé:', paiement.value.mode_paiement);
     if (paiement.value.mode_paiement) {
         const modeId = parseInt(paiement.value.mode_paiement);
         paiement.value.mode_paiement_selectionne = modesPaiement.value.find((mode) => mode.id === modeId);
-        console.log('Mode sélectionné:', paiement.value.mode_paiement_selectionne);
     } else {
         paiement.value.mode_paiement_selectionne = null;
     }
@@ -4950,17 +5141,22 @@ const enregistrerPaiementConfirme = async () => {
 
         enregistrementPaiementEnCours.value = true;
 
+        const selectedModePaiement = modesPaiement.value?.find((m: any) => String(m?.id) === String(paiement.value.mode_paiement));
+        const selectedCaisse = caissesActives.value?.find((c: any) => String(c?.id) === String(paiement.value.caisse_id));
         const payload: Record<string, unknown> = {
             facture_id: paiement.value.creance_id,
+            facture_uuid: (paiement.value as any).creance_uuid ?? (paiement.value as any).facture_uuid ?? null,
             type_creance: paiement.value.type_creance ?? undefined,
             montant: paiement.value.montant,
             mode_paiement_id: paiement.value.mode_paiement,
+            mode_paiement_uuid: selectedModePaiement?.uuid ?? null,
             date_paiement: paiement.value.date_paiement,
             reference: paiement.value.reference,
             observations: paiement.value.observations,
             numero_cheque: paiement.value.numero_cheque,
             banque_emetteur: paiement.value.banque_emetteur,
             caisse_id: paiement.value.caisse_id,
+            caisse_uuid: selectedCaisse?.uuid ?? null,
         };
         // Envoyer le code facture pour validation côté backend (évite enregistrement sur mauvaise créance)
         if (paiement.value.numero_facture?.trim()) {
@@ -5068,6 +5264,7 @@ const suggererFactures = async () => {
             try {
                 const params: any = {
                     code_facture: filtres.value.code_facture,
+                    per_page: 10,
                 };
                 // Ajouter le filtre agence_id si l'utilisateur est un caissier (mais pas superviseur)
                 if (isCurrentUserCaissier.value && currentCaissierAgenceId.value && !isSuperviseurCaissier.value && !isSuperAdmin.value) {
@@ -5156,6 +5353,8 @@ const voirCreancesClient = async (client: any) => {
         // Charger les créances du client
         const paramsClient: any = {
             client_id: client.id,
+            client_uuid: null,
+            per_page: 50,
         };
         // Ajouter le filtre agence_id si l'utilisateur est un caissier (mais pas superviseur)
         if (isCurrentUserCaissier.value && currentCaissierAgenceId.value && !isSuperviseurCaissier.value && !isSuperAdmin.value) {
@@ -5190,8 +5389,10 @@ const reinitialiserFiltresEcheances = () => {
     filtres.value = {
         code_facture: '',
         client_id: '',
+        client_uuid: null,
         client_nom: '',
         agence_id: '',
+        agence_uuid: null,
         statut: '',
         date_debut: '',
         date_fin: '',
@@ -5230,6 +5431,7 @@ const reinitialiserFiltresPaiements = () => {
 const reinitialiserFiltresRecouvrement = () => {
     filtresRecouvrement.value = {
         client_id: '',
+        client_uuid: null,
         jours_retard_min: '',
         relances_min: '',
         montant_min: '',
@@ -5241,6 +5443,7 @@ const reinitialiserFiltresRecouvrement = () => {
 const reinitialiserFiltresSoldees = () => {
     filtresSoldees.value = {
         client_id: '',
+        client_uuid: null,
         date_debut: '',
         date_fin: '',
         montant_min: '',
@@ -5625,11 +5828,12 @@ const getModePaiementLabel = (mode: string) => {
 
 const voirDetailsPaiement = async (paiement: Paiement) => {
     try {
-        // Charger les détails complets du paiement depuis l'API
+        // Ne charger que le paiement demandé au lieu de parcourir toute la liste
         const params = new URLSearchParams();
         addAgenceFilter(params);
-        const url = params.toString() ? `/api/factures/paiements/liste?${params.toString()}` : '/api/factures/paiements/liste';
-        const response = await axiosInstance.get(url);
+        params.append('id', String(paiement.id));
+        params.append('per_page', '1');
+        const response = await axiosInstance.get('/api/factures/paiements/liste', { params });
 
         if (response.data.success && response.data.data) {
             // Trouver le paiement spécifique
@@ -5658,24 +5862,14 @@ const voirDetailsPaiement = async (paiement: Paiement) => {
 
 const voirDetailsPaiementOld = async (paiement: Paiement) => {
     try {
-        console.log('=== DÉBUT VOIR DETAILS PAIEMENT ===');
-        console.log('Paiement reçu:', paiement);
-
         // Essayer de récupérer les détails complets depuis l'API suivi-creances
         try {
-            console.log('Tentative de récupération des détails depuis /api/factures/' + paiement.id);
             const response = await axiosInstance.get(`/api/factures/${paiement.id}`);
-            console.log('Réponse API suivi-creances:', response.data);
 
             if (response.data.success && response.data.suivi_creance) {
                 const suiviCreance = response.data.suivi_creance;
                 const facture = suiviCreance.facture || {};
                 const client = suiviCreance.client || {};
-
-                console.log('=== DONNÉES SUIVI CRÉANCE RÉCUPÉRÉES ===');
-                console.log('Suivi créance complet:', suiviCreance);
-                console.log('Facture associée:', facture);
-                console.log('Client associé:', client);
 
                 // Extraire les informations financières complètes
                 const montantInitial = parseFloat(suiviCreance.montant_initial) || parseFloat(suiviCreance.montant) || paiement.montant;
@@ -5703,29 +5897,20 @@ const voirDetailsPaiementOld = async (paiement: Paiement) => {
                     client: client,
                     facture: suiviCreance.facture,
                 } as Echeance;
-
-                console.log('=== OBJET ECHEANCE SELECTIONNEE CRÉÉ AVEC DONNÉES API ===');
-                console.log('Montant initial final:', echeanceSelectionnee.value.montant_initial);
-                console.log('Acompte initial final:', echeanceSelectionnee.value.acompte_initial);
-                console.log('Montant restant final:', echeanceSelectionnee.value.montant_restant);
-                console.log('Pourcentage payé final:', echeanceSelectionnee.value.pourcentage_paye);
             } else {
                 throw new Error('Aucune donnée suivi_creance disponible');
             }
         } catch (apiError) {
-            console.log('Erreur API ou pas de données, tentative de récupération depuis la liste complète des suivi_creances');
             console.error('Erreur API:', apiError);
 
             // Fallback: essayer de récupérer depuis la liste complète des suivi_creances
             try {
-                console.log('Tentative de récupération depuis /api/factures/creances/liste (liste complète)');
                 const paramsFallback = new URLSearchParams();
                 addAgenceFilter(paramsFallback);
                 const urlFallback = paramsFallback.toString()
                     ? `/api/factures/creances/liste?${paramsFallback.toString()}`
                     : '/api/factures/creances/liste';
                 const suiviCreancesResponse = await axiosInstance.get(urlFallback);
-                console.log('Réponse liste suivi_creances:', suiviCreancesResponse.data);
 
                 if (suiviCreancesResponse.data.success && suiviCreancesResponse.data.data) {
                     // Chercher le suivi_creance correspondant par facture ou client
@@ -5737,13 +5922,6 @@ const voirDetailsPaiementOld = async (paiement: Paiement) => {
                     });
 
                     if (suiviCreance) {
-                        console.log('=== SUIVI CRÉANCE TROUVÉ DANS LA LISTE ===');
-                        console.log('Suivi créance trouvé:', suiviCreance);
-                        console.log('Montant initial trouvé:', suiviCreance.montant_initial);
-                        console.log('Acompte initial trouvé:', suiviCreance.acompte_initial);
-                        console.log('Montant restant trouvé:', suiviCreance.montant_restant);
-                        console.log('Pourcentage payé trouvé:', suiviCreance.pourcentage_paye);
-
                         // Utiliser les vraies données du suivi_creance trouvé
                         const montantInitial = parseFloat(suiviCreance.montant_initial) || 0;
                         const acompteInitial = parseFloat(suiviCreance.acompte_initial) || 0;
@@ -5770,12 +5948,6 @@ const voirDetailsPaiementOld = async (paiement: Paiement) => {
                             client: suiviCreance.client,
                             facture: suiviCreance.facture,
                         } as Echeance;
-
-                        console.log('=== OBJET ECHEANCE CRÉÉ AVEC SUIVI CRÉANCE DE LA LISTE ===');
-                        console.log('Montant initial final:', echeanceSelectionnee.value.montant_initial);
-                        console.log('Acompte initial final:', echeanceSelectionnee.value.acompte_initial);
-                        console.log('Montant restant final:', echeanceSelectionnee.value.montant_restant);
-                        console.log('Pourcentage payé final:', echeanceSelectionnee.value.pourcentage_paye);
                     } else {
                         throw new Error('Aucun suivi_creance trouvé dans la liste');
                     }
@@ -5783,7 +5955,6 @@ const voirDetailsPaiementOld = async (paiement: Paiement) => {
                     throw new Error('Pas de données de suivi_creances disponibles');
                 }
             } catch (suiviCreancesError) {
-                console.log('Erreur lors de la récupération de la liste des suivi_creances, utilisation des données locales');
                 console.error('Erreur suivi_creances:', suiviCreancesError);
 
                 // Fallback final: données locales sans facture_id (ne jamais utiliser paiement.id comme facture_id)
@@ -5802,12 +5973,6 @@ const voirDetailsPaiementOld = async (paiement: Paiement) => {
                     statut: paiement.statut || 'valide',
                     // facture_id intentionnellement non défini pour éviter d'afficher l'historique d'une mauvaise facture
                 } as Echeance;
-
-                console.log('=== OBJET ECHEANCE SELECTIONNEE CRÉÉ AVEC DONNÉES LOCALES ===');
-                console.log('Montant initial final:', echeanceSelectionnee.value.montant_initial);
-                console.log('Acompte initial final:', echeanceSelectionnee.value.acompte_initial);
-                console.log('Montant restant final:', echeanceSelectionnee.value.montant_restant);
-                console.log('Pourcentage payé final:', echeanceSelectionnee.value.pourcentage_paye);
             }
         }
 
@@ -5828,12 +5993,10 @@ const voirDetailsPaiementOld = async (paiement: Paiement) => {
 };
 
 const imprimerPaiement = (paiement: Paiement) => {
-    console.log('Impression du paiement:', paiement.numero_reglement || paiement.id);
     // Logique d'impression à implémenter
 };
 
 const exporterExcelPaiements = () => {
-    console.log('Export Excel des paiements');
     // Logique d'export Excel à implémenter
 };
 
@@ -6012,7 +6175,6 @@ const marquerIrrec = async (creance: Echeance) => {
     if (confirm(`Voulez-vous marquer la créance ${creance.numero_facture} comme irrécouvrable ?`)) {
         try {
             // À implémenter selon l'API backend
-            console.log('Marquer comme irrécouvrable:', creance.id);
             alert('Fonctionnalité à implémenter');
         } catch (error) {
             console.error('Erreur:', error);
@@ -6022,7 +6184,6 @@ const marquerIrrec = async (creance: Echeance) => {
 };
 
 const exporterExcelRecouvrement = () => {
-    console.log('Export Excel du recouvrement');
     // Logique d'export Excel à implémenter
 };
 
@@ -6039,7 +6200,6 @@ const exporterPDFRecouvrement = () => {
 };
 
 const genererRapportRecouvrement = () => {
-    console.log('Génération du rapport de recouvrement');
     // Logique de génération de rapport à implémenter
 };
 
@@ -6079,7 +6239,6 @@ const getStatutSuiviLabel = (statut: string | undefined) => {
 };
 
 const voirHistoriqueRelances = (creance: Echeance) => {
-    console.log('Voir historique des relances pour:', creance);
     // TODO: Implémenter la modal d'historique des relances
     alert(`📋 Historique des relances pour ${creance.client_nom}\n\nCette fonctionnalité sera bientôt disponible !`);
 };
@@ -6091,8 +6250,6 @@ const genererDonneesTest = async () => {
         )
     ) {
         try {
-            console.log('🚀 Génération des données de test en cours...');
-
             const response = await axiosInstance.post('/api/recouvrement/creer-donnees-test');
 
             if (response.data.success) {
@@ -6120,9 +6277,12 @@ const genererDonneesTest = async () => {
 
 // Méthodes pour l'onglet Créances Soldées
 const chargerCreancesSoldees = async () => {
+    chargement.value.soldees = true;
     try {
         // Construire les paramètres de filtrage
         const params = new URLSearchParams();
+        params.append('page', String(pagination.value.soldees.current_page));
+        params.append('per_page', '10');
 
         if (filtresSoldees.value.client_id) {
             params.append('client_id', filtresSoldees.value.client_id);
@@ -6144,12 +6304,14 @@ const chargerCreancesSoldees = async () => {
         addAgenceFilter(params);
 
         // Utiliser la nouvelle API des factures
-        const response = await axiosInstance.get(`/api/factures/creances/soldees?${params.toString()}`);
+        const response = await axiosInstance.get('/api/factures/creances/soldees', { params });
 
         if (response.data.success && response.data.data) {
+            pagination.value.soldees = extrairePagination(response.data.pagination);
             creancesSoldees.value = response.data.data.map((creance: any) => ({
                 id: creance.id,
                 client_id: creance.client_id,
+                client_uuid: creance.client_uuid ?? null,
                 client_nom: creance.client_nom,
                 client_code: creance.client_code,
                 numero_facture: creance.numero_facture,
@@ -6169,20 +6331,13 @@ const chargerCreancesSoldees = async () => {
                 pourcentage_paye: creance.source === 'suivi_creances' ? (creance.pourcentage_paye ?? 100) : creance.pourcentage_paye,
             }));
 
-            // Calculer les statistiques des créances soldées
-            const totalCreances = creancesSoldees.value.length;
-            const montantTotal = creancesSoldees.value.reduce((sum, c) => sum + (c.montant_initial || 0), 0);
-            const delaiMoyenReglement =
-                totalCreances > 0
-                    ? Math.round(creancesSoldees.value.reduce((sum, c) => sum + Math.abs(c.delai_reglement || 0), 0) / totalCreances)
-                    : 0;
-            const tauxRecouvrement = 100; // Par définition, toutes les créances soldées ont un taux de 100%
-
+            // Statistiques globales fournies par le backend (indépendantes de la page affichée)
+            const stats = response.data.statistiques ?? {};
             statsSoldees.value = {
-                totalCreances,
-                montantTotal,
-                delaiMoyenReglement,
-                tauxRecouvrement,
+                totalCreances: stats.total_creances_soldees ?? 0,
+                montantTotal: stats.montant_total ?? 0,
+                delaiMoyenReglement: Math.abs(stats.delai_moyen_reglement ?? 0),
+                tauxRecouvrement: 100,
             };
         } else {
             creancesSoldees.value = [];
@@ -6202,6 +6357,9 @@ const chargerCreancesSoldees = async () => {
             delaiMoyenReglement: 0,
             tauxRecouvrement: 0,
         };
+        pagination.value.soldees = paginationVide();
+    } finally {
+        chargement.value.soldees = false;
     }
 };
 
@@ -6245,30 +6403,26 @@ const exporterPDFSoldees = () => {
     window.open(getDownloadUrl(`/api/factures/creances/soldees/pdf?${params.toString()}`), '_blank');
 };
 
-// Debounce pour les filtres
-let debounceTimer: any = null;
+// Un seul timer par onglet : les rafales de filtres ne produisent qu'une requête
+const timersFiltres: Record<string, ReturnType<typeof setTimeout> | null> = {};
+const rechargerAvecDebounce = (onglet: string, callback: () => void): void => {
+    if (timersFiltres[onglet]) {
+        clearTimeout(timersFiltres[onglet]!);
+    }
+    timersFiltres[onglet] = setTimeout(() => {
+        reinitialiserPage(onglet);
+        callback();
+    }, 300);
+};
 
-// Watchers avec debounce optimisé
 watch(
     () => filtres.value.code_facture,
-    () => {
-        // Debounce de 300ms pour le code facture
-        if (debounceTimer) clearTimeout(debounceTimer);
-        debounceTimer = setTimeout(() => {
-            rechargerDonnees();
-        }, 300);
-    },
+    () => rechargerAvecDebounce('echeances', rechargerDonnees),
 );
 
 watch(
     () => filtres.value.client_nom,
-    () => {
-        // Debounce de 300ms pour le nom client
-        if (debounceTimer) clearTimeout(debounceTimer);
-        debounceTimer = setTimeout(() => {
-            rechargerDonnees();
-        }, 300);
-    },
+    () => rechargerAvecDebounce('echeances', rechargerDonnees),
 );
 
 watch(
@@ -6280,62 +6434,40 @@ watch(
         filtres.value.montant_min,
         filtres.value.montant_max,
     ],
-    () => {
-        // Application immédiate pour ces filtres
-        rechargerDonnees();
-    },
+    () => rechargerAvecDebounce('echeances', rechargerDonnees),
     { deep: true },
 );
 
-watch(
-    filtresClients,
-    () => {
-        chargerClientsListe();
-    },
-    { deep: true },
-);
+watch(filtresClients, () => rechargerAvecDebounce('clients', chargerClientsListe), { deep: true });
 
-watch(
-    filtresPaiements,
-    () => {
-        chargerPaiements();
-    },
-    { deep: true },
-);
+watch(filtresPaiements, () => rechargerAvecDebounce('paiements', chargerPaiements), { deep: true });
+
+const chargerDonneesOnglet = async (onglet = ongletActif.value): Promise<void> => {
+    if (onglet === 'clients') {
+        await chargerClientsListe();
+    } else if (onglet === 'paiements') {
+        await chargerPaiements();
+    } else if (onglet === 'recouvrement') {
+        await chargerCreancesRecouvrement();
+    } else if (onglet === 'soldees') {
+        await chargerCreancesSoldees();
+    }
+};
 
 watch(ongletActif, (nouvelOnglet) => {
-    if (nouvelOnglet === 'clients') {
-        chargerClientsListe();
-    } else if (nouvelOnglet === 'paiements') {
-        chargerPaiements();
-    } else if (nouvelOnglet === 'recouvrement') {
-        chargerCreancesRecouvrement();
-    } else if (nouvelOnglet === 'soldees') {
-        chargerCreancesSoldees();
+    if (nouvelOnglet !== 'echeances') {
+        chargerDonneesOnglet(nouvelOnglet);
     }
 });
 
-watch(
-    filtresRecouvrement,
-    () => {
-        chargerCreancesRecouvrement();
-    },
-    { deep: true },
-);
+watch(filtresRecouvrement, () => rechargerAvecDebounce('recouvrement', chargerCreancesRecouvrement), { deep: true });
 
-watch(
-    filtresSoldees,
-    () => {
-        chargerCreancesSoldees();
-    },
-    { deep: true },
-);
+watch(filtresSoldees, () => rechargerAvecDebounce('soldees', chargerCreancesSoldees), { deep: true });
 
 // Watcher pour le formulaire de paiement
 watch(
     () => paiement.value.mode_paiement,
     (newValue) => {
-        console.log('Watcher mode_paiement:', newValue);
         onModePaiementChange();
     },
 );
@@ -6454,38 +6586,45 @@ watch(
     () => filtres.value.agence_id,
     (newValue, oldValue) => {
         if (newValue !== oldValue) {
-            console.log('Agence changée:', { newValue, oldValue });
+            reinitialiserPage('echeances');
             rechargerDonnees();
         }
     },
 );
 
-// Initialisation
-onMounted(() => {
-    chargerClients();
-    chargerAgences();
-    chargerModesPaiement();
-    chargerCaisses();
-    rechargerDonnees();
-    actualiserAlertes();
-});
+// Les référentiels (clients, agences, modes de paiement, caisses) changent rarement :
+// on les charge une fois puis uniquement lors d'une synchronisation de données.
+const chargerReferentiels = async (): Promise<void> => {
+    await Promise.all([chargerClients(), chargerAgences(), chargerModesPaiement(), chargerCaisses()]);
+};
+
+const rafraichirModule = async (): Promise<void> => {
+    await Promise.all([chargerReferentiels(), rechargerDonnees(), actualiserAlertes(), chargerDonneesOnglet()]);
+};
+
+useDataRefresh(
+    ['creances', 'factures', 'clients', 'agences', 'modes-paiement', 'caisses', 'reglements', 'encaissements', 'tresorerie'],
+    rafraichirModule,
+);
+
+onMounted(rafraichirModule);
 </script>
 
 <style module>
 .btn-primary-modern {
-    @apply transform rounded-xl bg-gradient-to-r from-blue-600 via-blue-700 to-indigo-600 px-6 py-3 font-semibold text-white shadow-lg backdrop-blur-sm transition-all duration-300 hover:scale-105 hover:from-blue-700 hover:via-indigo-700 hover:to-purple-700 hover:shadow-xl;
+    @apply inline-flex items-center justify-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700 focus:ring-2 focus:ring-indigo-500/30 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60;
 }
 
 .btn-secondary-modern {
-    @apply transform rounded-xl bg-gradient-to-r from-gray-500 via-gray-600 to-gray-700 px-6 py-3 font-semibold text-white shadow-lg backdrop-blur-sm transition-all duration-300 hover:scale-105 hover:from-gray-600 hover:via-gray-700 hover:to-gray-800 hover:shadow-xl;
+    @apply inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:bg-slate-50 focus:ring-2 focus:ring-slate-400/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60;
 }
 
 .input {
-    @apply w-full rounded-lg border border-gray-300 px-3 py-2 transition-all duration-200 focus:border-transparent focus:ring-2 focus:ring-blue-500 focus:outline-none;
+    @apply w-full rounded-lg border border-slate-300 px-3 py-2 transition-colors focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none;
 }
 
 .input-modern {
-    @apply w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-gray-900 shadow-sm backdrop-blur-sm transition-all duration-300 hover:border-blue-300 hover:shadow-md focus:border-blue-500 focus:ring-4 focus:ring-blue-500/20 focus:outline-none;
+    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm transition-colors placeholder:text-slate-400 hover:border-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none;
 }
 
 /* Animations pour le modal */
@@ -6630,5 +6769,43 @@ onMounted(() => {
 
 .tooltip-success {
     @apply rounded-lg border border-green-200 bg-green-50 p-2 text-xs text-gray-600;
+}
+</style>
+
+<style scoped>
+/* Tableaux responsives : la colonne Actions reste épinglée à droite (toujours visible,
+   sans défilement horizontal) et les cellules sont compactées sur petit écran. */
+.tableau-creances tbody tr {
+    background-color: #ffffff;
+}
+
+.tableau-creances th:last-child,
+.tableau-creances td:last-child {
+    position: sticky;
+    right: 0;
+    background-color: inherit;
+    box-shadow: -8px 0 10px -8px rgba(15, 23, 42, 0.18);
+}
+
+.tableau-creances thead th:last-child {
+    z-index: 6;
+    background-color: #f9fafb;
+}
+
+.tableau-creances tbody td:last-child {
+    z-index: 5;
+}
+
+@media (max-width: 767px) {
+    .tableau-creances th,
+    .tableau-creances td {
+        padding-left: 0.5rem;
+        padding-right: 0.5rem;
+    }
+
+    .tableau-creances th:first-child,
+    .tableau-creances td:first-child {
+        padding-left: 0.75rem;
+    }
 }
 </style>

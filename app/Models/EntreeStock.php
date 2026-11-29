@@ -2,16 +2,20 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\NormalizesSyncColumns;
+use App\Models\Concerns\ResolvesSyncRelationKeys;
+use App\Models\Concerns\SyncsUuidForeignKeys;
+use App\Traits\FiltersByAgency;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
-use App\Traits\FiltersByAgency;
 
 class EntreeStock extends Model
 {
-    use HasFactory, SoftDeletes, FiltersByAgency;
+    use FiltersByAgency, HasFactory, HasSyncUuid, NormalizesSyncColumns, ResolvesSyncRelationKeys, SoftDeletes, SyncsUuidForeignKeys;
 
     protected $table = 'entrees_stock';
 
@@ -67,8 +71,17 @@ class EntreeStock extends Model
         'cree_par',
         'modifie_par',
         'supprime_par',
-        'supprime_le'
-    ];
+        'supprime_le',
+
+        'valide_par_uuid',
+        'agence_origine_uuid',
+        'entrepot_source_uuid',
+        'entrepot_uuid',
+        'agence_destination_uuid',
+        'agence_source_uuid',
+        'cree_par_uuid',
+        'modifie_par_uuid',
+        'supprime_par_uuid', ];
 
     protected $casts = [
         'date_entree' => 'date',
@@ -88,34 +101,50 @@ class EntreeStock extends Model
 
     protected $appends = ['motif_specific_info'];
 
+    /**
+     * Liste canonique des motifs d'entrée acceptés.
+     *
+     * @var list<string>
+     */
+    public const MOTIFS = [
+        'Achat Fournisseur',
+        'Retour Client',
+        'Retour de Marchandise',
+        'Correction d\'Inventaire',
+        'Erreur de Comptage',
+        'Approvisionnement',
+        'Transfert Interne',
+        'Autre',
+    ];
+
     public function lignes()
     {
-        return $this->hasMany(LigneEntreeStock::class);
+        return $this->syncHasMany(LigneEntreeStock::class, 'entree_stock_uuid', 'entree_stock_id');
     }
 
     public function entrepot()
     {
-        return $this->belongsTo(Agence::class);
+        return $this->syncBelongsTo(Agence::class, 'entrepot_uuid', 'entrepot_id');
     }
 
     public function valideur()
     {
-        return $this->belongsTo(User::class, 'valide_par');
+        return $this->syncBelongsTo(User::class, 'valide_par_uuid', 'valide_par');
     }
 
     public function createurUtilisateur()
     {
-        return $this->belongsTo(User::class, 'cree_par');
+        return $this->syncBelongsTo(User::class, 'cree_par_uuid', 'cree_par');
     }
 
     public function modificateurUtilisateur()
     {
-        return $this->belongsTo(User::class, 'modifie_par');
+        return $this->syncBelongsTo(User::class, 'modifie_par_uuid', 'modifie_par');
     }
 
     public function suppresseurUtilisateur()
     {
-        return $this->belongsTo(User::class, 'supprime_par');
+        return $this->syncBelongsTo(User::class, 'supprime_par_uuid', 'supprime_par');
     }
 
     // Scopes pour filtrer par statut
@@ -140,15 +169,17 @@ class EntreeStock extends Model
         $this->update([
             'statut' => 'validee',
             'valide_par' => $userId ?? Auth::id(),
-            'date_validation' => now()
+
+            'valide_par_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', $userId ?? Auth::id()),
+            'date_validation' => now(),
         ]);
 
         // Gestion spéciale pour les transferts internes
         if ($this->motif === 'Transfert Interne') {
             $this->traiterTransfertInterne($userId);
-        } else if ($this->motif === 'Approvisionnement') {
+        } elseif ($this->motif === 'Approvisionnement') {
             $this->traiterApprovisionnement($userId);
-        } else if (strpos($this->motif, 'Transfert -') === 0) {
+        } elseif (strpos($this->motif, 'Transfert -') === 0) {
             // Gestion des transferts créés depuis une sortie de stock
             // L'agence source a déjà été débitée lors de la validation de la sortie
             // Ici, on crédite uniquement l'agence de destination
@@ -165,7 +196,7 @@ class EntreeStock extends Model
                     'quantite' => $ligne->quantite,
                     'ligne_entrepot_id' => $ligne->entrepot_id,
                     'entree_entrepot_id' => $this->entrepot_id,
-                    'entrepot_id_utilise' => $ligne->entrepot_id ?? $this->entrepot_id
+                    'entrepot_id_utilise' => $ligne->entrepot_id ?? $this->entrepot_id,
                 ]);
 
                 // Pour tous les motifs : augmenter le stock dans la table articles
@@ -177,15 +208,12 @@ class EntreeStock extends Model
                 $entrepotId = $ligne->entrepot_id ?? $this->entrepot_id;
 
                 $stockParEntrepot = \App\Models\StockParEntrepot::firstOrCreate(
-                    [
-                        'article_id' => $article->id,
-                        'entrepot_id' => $entrepotId
-                    ],
+                    \App\Models\StockParEntrepot::identityAttributes($article->id, $entrepotId),
                     [
                         'stock_actuel' => 0,
                         'stock_min' => $article->stock_min,
                         'stock_max' => $article->stock_max,
-                        'seuil_alerte' => $article->seuil_alerte
+                        'seuil_alerte' => $article->seuil_alerte,
                     ]
                 );
                 $stockParEntrepot->ajouterStock($ligne->quantite);
@@ -205,13 +233,13 @@ class EntreeStock extends Model
                                 Log::info('Quantité déduite de la production:', [
                                     'production_id' => $production->id,
                                     'quantite_deduite' => $ligne->quantite,
-                                    'nouvelle_quantite' => $nouvelleQuantite
+                                    'nouvelle_quantite' => $nouvelleQuantite,
                                 ]);
                             } else {
                                 Log::warning('Quantité insuffisante dans la production:', [
                                     'production_id' => $production->id,
                                     'quantite_disponible' => $production->stock_actuel,
-                                    'quantite_demandee' => $ligne->quantite
+                                    'quantite_demandee' => $ligne->quantite,
                                 ]);
                             }
                         }
@@ -249,7 +277,7 @@ class EntreeStock extends Model
             'entree_id' => $this->id,
             'agence_origine' => $this->agence_origine,
             'agence_destination' => $this->agence_destination,
-            'entrepot_id' => $this->entrepot_id
+            'entrepot_id' => $this->entrepot_id,
         ]);
 
         // 1. Créer la sortie de stock dans l'agence source et la valider (débit source)
@@ -271,10 +299,19 @@ class EntreeStock extends Model
         foreach ($this->lignes as $ligneEntree) {
             \App\Models\LigneSortieStock::create([
                 'sortie_stock_id' => $sortieStock->id,
+
+                'sortie_stock_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('sorties_stock', $sortieStock->id),
+
                 'article_id' => $ligneEntree->article_id,
+
+                'article_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('articles', $ligneEntree->article_id),
+
                 'quantite' => $ligneEntree->quantite,
                 'unite' => $ligneEntree->unite,
-                'entrepot_id' => $this->agence_origine, // Agence source
+                'entrepot_id' => $this->agence_origine,
+
+                'entrepot_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('agences', $this->agence_origine),
+                // Agence source
             ]);
         }
 
@@ -288,8 +325,8 @@ class EntreeStock extends Model
             // Pas de modification de $article->stock_actuel
 
             // Diminuer le stock dans l'agence source
-            $stockParEntrepotSource = \App\Models\StockParEntrepot::where('article_id', $article->id)
-                ->where('entrepot_id', $this->agence_origine)
+            $stockParEntrepotSource = \App\Models\StockParEntrepot::where('article_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('articles', $article->id))
+                ->where('entrepot_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $this->agence_origine))
                 ->first();
 
             if ($stockParEntrepotSource) {
@@ -298,22 +335,28 @@ class EntreeStock extends Model
                     'article_id' => $article->id,
                     'agence_source' => $this->agence_origine,
                     'quantite_retiree' => $ligne->quantite,
-                    'nouveau_stock' => $stockParEntrepotSource->stock_actuel
+                    'nouveau_stock' => $stockParEntrepotSource->stock_actuel,
                 ]);
             } else {
                 // Créer un enregistrement avec stock négatif si nécessaire
                 \App\Models\StockParEntrepot::create([
                     'article_id' => $article->id,
+
+                    'article_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('articles', $article->id),
+
                     'entrepot_id' => $this->agence_origine,
+
+                    'entrepot_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('agences', $this->agence_origine),
+
                     'stock_actuel' => -$ligne->quantite,
                     'stock_min' => $article->stock_min,
                     'stock_max' => $article->stock_max,
-                    'seuil_alerte' => $article->seuil_alerte
+                    'seuil_alerte' => $article->seuil_alerte,
                 ]);
                 Log::info('Stock négatif créé dans l\'agence source', [
                     'article_id' => $article->id,
                     'agence_source' => $this->agence_origine,
-                    'stock_negatif' => -$ligne->quantite
+                    'stock_negatif' => -$ligne->quantite,
                 ]);
             }
         }
@@ -323,8 +366,8 @@ class EntreeStock extends Model
             $article = $ligne->article;
 
             // Augmenter le stock dans l'agence destination
-            $stockParEntrepotDest = \App\Models\StockParEntrepot::where('article_id', $article->id)
-                ->where('entrepot_id', $this->agence_destination)
+            $stockParEntrepotDest = \App\Models\StockParEntrepot::where('article_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('articles', $article->id))
+                ->where('entrepot_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $this->agence_destination))
                 ->first();
 
             if ($stockParEntrepotDest) {
@@ -333,22 +376,28 @@ class EntreeStock extends Model
                     'article_id' => $article->id,
                     'agence_destination' => $this->agence_destination,
                     'quantite_ajoutee' => $ligne->quantite,
-                    'nouveau_stock' => $stockParEntrepotDest->stock_actuel
+                    'nouveau_stock' => $stockParEntrepotDest->stock_actuel,
                 ]);
             } else {
                 // Créer un enregistrement pour l'agence destination
                 \App\Models\StockParEntrepot::create([
                     'article_id' => $article->id,
+
+                    'article_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('articles', $article->id),
+
                     'entrepot_id' => $this->agence_destination,
+
+                    'entrepot_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('agences', $this->agence_destination),
+
                     'stock_actuel' => $ligne->quantite,
                     'stock_min' => $article->stock_min,
                     'stock_max' => $article->stock_max,
-                    'seuil_alerte' => $article->seuil_alerte
+                    'seuil_alerte' => $article->seuil_alerte,
                 ]);
                 Log::info('Stock créé dans l\'agence destination', [
                     'article_id' => $article->id,
                     'agence_destination' => $this->agence_destination,
-                    'stock_initial' => $ligne->quantite
+                    'stock_initial' => $ligne->quantite,
                 ]);
             }
         }
@@ -357,7 +406,7 @@ class EntreeStock extends Model
             'entree_id' => $this->id,
             'sortie_id' => $sortieStock->id,
             'agence_source' => $this->agence_origine,
-            'agence_destination' => $this->agence_destination
+            'agence_destination' => $this->agence_destination,
         ]);
     }
 
@@ -371,7 +420,7 @@ class EntreeStock extends Model
             'entree_id' => $this->id,
             'entrepot_source' => $this->entrepot_source,
             'entrepot_destination' => $this->entrepot_id,
-            'motif' => $this->motif
+            'motif' => $this->motif,
         ]);
 
         // Pour chaque ligne, créditer uniquement l'agence de destination
@@ -382,8 +431,8 @@ class EntreeStock extends Model
             // Pas de modification de $article->stock_actuel
 
             // Créditer uniquement l'agence de destination
-            $stockParEntrepotDest = \App\Models\StockParEntrepot::where('article_id', $article->id)
-                ->where('entrepot_id', $this->entrepot_id)
+            $stockParEntrepotDest = \App\Models\StockParEntrepot::where('article_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('articles', $article->id))
+                ->where('entrepot_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $this->entrepot_id))
                 ->first();
 
             if ($stockParEntrepotDest) {
@@ -392,22 +441,28 @@ class EntreeStock extends Model
                     'article_id' => $article->id,
                     'agence_destination' => $this->entrepot_id,
                     'quantite_ajoutee' => $ligne->quantite,
-                    'nouveau_stock' => $stockParEntrepotDest->stock_actuel
+                    'nouveau_stock' => $stockParEntrepotDest->stock_actuel,
                 ]);
             } else {
                 // Créer un enregistrement pour l'agence de destination
                 \App\Models\StockParEntrepot::create([
                     'article_id' => $article->id,
+
+                    'article_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('articles', $article->id),
+
                     'entrepot_id' => $this->entrepot_id,
+
+                    'entrepot_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('agences', $this->entrepot_id),
+
                     'stock_actuel' => $ligne->quantite,
                     'stock_min' => $article->stock_min,
                     'stock_max' => $article->stock_max,
-                    'seuil_alerte' => $article->seuil_alerte
+                    'seuil_alerte' => $article->seuil_alerte,
                 ]);
                 Log::info('Stock créé dans l\'agence de destination', [
                     'article_id' => $article->id,
                     'agence_destination' => $this->entrepot_id,
-                    'stock_initial' => $ligne->quantite
+                    'stock_initial' => $ligne->quantite,
                 ]);
             }
         }
@@ -415,7 +470,7 @@ class EntreeStock extends Model
         Log::info('Réception du transfert traitée avec succès', [
             'entree_id' => $this->id,
             'agence_source' => $this->entrepot_source,
-            'agence_destination' => $this->entrepot_id
+            'agence_destination' => $this->entrepot_id,
         ]);
     }
 
@@ -434,21 +489,29 @@ class EntreeStock extends Model
             'entree_id' => $this->id,
             'agence_origine' => $this->agence_origine,
             'agence_destination' => $this->agence_destination,
-            'entrepot_id' => $this->entrepot_id
+            'entrepot_id' => $this->entrepot_id,
         ]);
 
         // 1. Créer la sortie de stock dans le dépôt d'origine
         $sortieStock = \App\Models\SortieStock::create([
             'numero' => $this->genererNumeroSortieApprovisionnement($this->numero),
-            'date_sortie' => $this->date_entree, // Même date que l'entrée
+            'date_sortie' => $this->date_entree, // Même date que l'entrée,
             'motif' => 'Approvisionnement',
-            'entrepot_id' => $this->agence_origine, // Dépôt d'origine
-            'entrepot_destination' => $this->agence_destination, // Agence destination
+            'entrepot_id' => $this->agence_origine,
+
+            'entrepot_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('agences', $this->agence_origine), // Dépôt d'origine,
+            'entrepot_destination' => $this->agence_destination,
+
+            'entrepot_destination_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('agences', $this->agence_destination),
+            // Agence destination,
             'responsable_transfert' => $this->responsable_approvisionnement,
             'date_transfert' => now(),
             'motif_transfert' => 'Approvisionnement',
-            'statut' => 'validee', // Automatiquement validée
+            'statut' => 'validee', // Automatiquement validée,
             'valide_par' => $userId ?? Auth::id(),
+
+            'valide_par_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', $userId ?? Auth::id()),
+
             'date_validation' => now(),
         ]);
 
@@ -471,8 +534,8 @@ class EntreeStock extends Model
             // Pas de modification de $article->stock_actuel
 
             // Diminuer le stock dans le dépôt d'origine
-            $stockParEntrepotSource = \App\Models\StockParEntrepot::where('article_id', $article->id)
-                ->where('entrepot_id', $this->agence_origine)
+            $stockParEntrepotSource = \App\Models\StockParEntrepot::where('article_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('articles', $article->id))
+                ->where('entrepot_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $this->agence_origine))
                 ->first();
 
             if ($stockParEntrepotSource) {
@@ -481,28 +544,34 @@ class EntreeStock extends Model
                     'article_id' => $article->id,
                     'depot_origine' => $this->agence_origine,
                     'quantite_retiree' => $ligne->quantite,
-                    'nouveau_stock' => $stockParEntrepotSource->stock_actuel
+                    'nouveau_stock' => $stockParEntrepotSource->stock_actuel,
                 ]);
             } else {
                 // Créer un enregistrement avec stock négatif si nécessaire
                 \App\Models\StockParEntrepot::create([
                     'article_id' => $article->id,
+
+                    'article_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('articles', $article->id),
+
                     'entrepot_id' => $this->agence_origine,
+
+                    'entrepot_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('agences', $this->agence_origine),
+
                     'stock_actuel' => -$ligne->quantite,
                     'stock_min' => $article->stock_min,
                     'stock_max' => $article->stock_max,
-                    'seuil_alerte' => $article->seuil_alerte
+                    'seuil_alerte' => $article->seuil_alerte,
                 ]);
                 Log::info('Stock négatif créé dans le dépôt d\'origine', [
                     'article_id' => $article->id,
                     'depot_origine' => $this->agence_origine,
-                    'stock_negatif' => -$ligne->quantite
+                    'stock_negatif' => -$ligne->quantite,
                 ]);
             }
 
             // Augmenter le stock dans l'agence de destination
-            $stockParEntrepotDest = \App\Models\StockParEntrepot::where('article_id', $article->id)
-                ->where('entrepot_id', $this->agence_destination)
+            $stockParEntrepotDest = \App\Models\StockParEntrepot::where('article_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('articles', $article->id))
+                ->where('entrepot_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $this->agence_destination))
                 ->first();
 
             if ($stockParEntrepotDest) {
@@ -511,22 +580,28 @@ class EntreeStock extends Model
                     'article_id' => $article->id,
                     'agence_destination' => $this->agence_destination,
                     'quantite_ajoutee' => $ligne->quantite,
-                    'nouveau_stock' => $stockParEntrepotDest->stock_actuel
+                    'nouveau_stock' => $stockParEntrepotDest->stock_actuel,
                 ]);
             } else {
                 // Créer un enregistrement pour l'agence de destination
                 \App\Models\StockParEntrepot::create([
                     'article_id' => $article->id,
+
+                    'article_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('articles', $article->id),
+
                     'entrepot_id' => $this->agence_destination,
+
+                    'entrepot_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('agences', $this->agence_destination),
+
                     'stock_actuel' => $ligne->quantite,
                     'stock_min' => $article->stock_min,
                     'stock_max' => $article->stock_max,
-                    'seuil_alerte' => $article->seuil_alerte
+                    'seuil_alerte' => $article->seuil_alerte,
                 ]);
                 Log::info('Stock créé dans l\'agence de destination', [
                     'article_id' => $article->id,
                     'agence_destination' => $this->agence_destination,
-                    'stock_initial' => $ligne->quantite
+                    'stock_initial' => $ligne->quantite,
                 ]);
             }
         }
@@ -535,7 +610,7 @@ class EntreeStock extends Model
             'entree_id' => $this->id,
             'sortie_id' => $sortieStock->id,
             'depot_origine' => $this->agence_origine,
-            'agence_destination' => $this->agence_destination
+            'agence_destination' => $this->agence_destination,
         ]);
     }
 
@@ -562,8 +637,8 @@ class EntreeStock extends Model
                     // Pas de modification de $article->stock_actuel
 
                     // Retirer le stock de l'agence de destination
-                    $stockParEntrepotDest = \App\Models\StockParEntrepot::where('article_id', $article->id)
-                        ->where('entrepot_id', $this->entrepot_id)
+                    $stockParEntrepotDest = \App\Models\StockParEntrepot::where('article_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('articles', $article->id))
+                        ->where('entrepot_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $this->entrepot_id))
                         ->first();
 
                     if ($stockParEntrepotDest) {
@@ -572,8 +647,8 @@ class EntreeStock extends Model
 
                     // Remettre le stock dans l'agence source
                     if ($this->entrepot_source) {
-                        $stockParEntrepotSource = \App\Models\StockParEntrepot::where('article_id', $article->id)
-                            ->where('entrepot_id', $this->entrepot_source)
+                        $stockParEntrepotSource = \App\Models\StockParEntrepot::where('article_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('articles', $article->id))
+                            ->where('entrepot_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $this->entrepot_source))
                             ->first();
 
                         if ($stockParEntrepotSource) {
@@ -582,11 +657,17 @@ class EntreeStock extends Model
                             // Créer un enregistrement pour l'agence source si nécessaire
                             \App\Models\StockParEntrepot::create([
                                 'article_id' => $article->id,
+
+                                'article_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('articles', $article->id),
+
                                 'entrepot_id' => $this->entrepot_source,
+
+                                'entrepot_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('agences', $this->entrepot_source),
+
                                 'stock_actuel' => $ligne->quantite,
                                 'stock_min' => $article->stock_min,
                                 'stock_max' => $article->stock_max,
-                                'seuil_alerte' => $article->seuil_alerte
+                                'seuil_alerte' => $article->seuil_alerte,
                             ]);
                         }
                     }
@@ -604,8 +685,8 @@ class EntreeStock extends Model
                     // Utiliser l'entrepot_id de la ligne si disponible, sinon celui de l'entrée
                     $entrepotId = $ligne->entrepot_id ?? $this->entrepot_id;
 
-                    $stockParEntrepot = \App\Models\StockParEntrepot::where('article_id', $article->id)
-                        ->where('entrepot_id', $entrepotId)
+                    $stockParEntrepot = \App\Models\StockParEntrepot::where('article_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('articles', $article->id))
+                        ->where('entrepot_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $entrepotId))
                         ->first();
 
                     if ($stockParEntrepot) {
@@ -624,8 +705,11 @@ class EntreeStock extends Model
         $this->update([
             'statut' => 'rejetee',
             'valide_par' => $userId ?? Auth::id(),
+
+            'valide_par_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', $userId ?? Auth::id()),
+
             'date_validation' => now(),
-            'motif_rejet' => $motif
+            'motif_rejet' => $motif,
         ]);
     }
 
@@ -658,9 +742,9 @@ class EntreeStock extends Model
     public function getValidationRules()
     {
         $rules = [
-            'numero' => 'required|string|unique:entrees_stock,numero,' . $this->id,
+            'numero' => 'required|string|unique:entrees_stock,numero,'.$this->id,
             'date_entree' => 'required|date',
-            'motif' => 'required|string|in:Achat Fournisseur,Retour Client,Approvisionnement,Transfert Interne,Autre,Correction d\'Inventaire',
+            'motif' => 'required|string|in:'.implode(',', self::MOTIFS),
             'document_source' => 'nullable|string',
             'entrepot_id' => 'required|integer|exists:agences,id',
             'commentaire' => 'nullable|string',
@@ -670,6 +754,19 @@ class EntreeStock extends Model
             'lignes.*.unite' => 'required|string',
             'lignes.*.prix_achat' => 'nullable|numeric|min:0',
             'lignes.*.date_peremption' => 'nullable|date',
+            // Champs communs à plusieurs motifs
+            'client' => 'nullable|string|max:255',
+            'numero_facture_client' => 'nullable|string|max:255',
+            'date_facture_client' => 'nullable|date',
+            'motif_retour' => 'nullable|string|max:255',
+            'etat_produit' => 'nullable|string|max:255',
+            'remise_stock_possible' => 'nullable|string|max:255',
+            'type_correction' => 'nullable|string|max:255',
+            'stock_theorique' => 'nullable|numeric|min:0',
+            'stock_physique' => 'nullable|numeric|min:0',
+            'responsable_inventaire' => 'nullable|string|max:255',
+            'date_inventaire' => 'nullable|date',
+            'detail_motif' => 'nullable|string|max:500',
         ];
 
         // Ajouter les règles selon le motif
@@ -686,12 +783,29 @@ class EntreeStock extends Model
                 $rules['motif_retour'] = 'required|string|in:defaut_produit,erreur_commande,non_conforme,expire,autre';
                 break;
 
+            case 'Retour de Marchandise':
+                $rules['motif_retour'] = 'required|string|max:255';
+                $rules['etat_produit'] = 'required|string|max:255';
+                $rules['remise_stock_possible'] = 'required|string|in:oui,non,partielle';
+                $rules['client'] = 'nullable|string|max:255';
+                $rules['numero_facture_client'] = 'nullable|string|max:255';
+                $rules['date_facture_client'] = 'nullable|date';
+                break;
+
             case 'Correction d\'Inventaire':
                 $rules['type_correction'] = 'required|string|in:ajustement_positif,ajustement_negatif,correction_erreur,inventaire_physique';
                 $rules['stock_theorique'] = 'nullable|numeric|min:0';
                 $rules['stock_physique'] = 'required|numeric|min:0';
                 $rules['responsable_inventaire'] = 'required|string|max:255';
                 $rules['date_inventaire'] = 'required|date';
+                break;
+
+            case 'Erreur de Comptage':
+                $rules['stock_theorique'] = 'required|numeric|min:0';
+                $rules['stock_physique'] = 'required|numeric|min:0';
+                $rules['responsable_inventaire'] = 'required|string|max:255';
+                $rules['date_inventaire'] = 'required|date';
+                $rules['detail_motif'] = 'required|string|max:500';
                 break;
 
             case 'Approvisionnement':
@@ -745,6 +859,18 @@ class EntreeStock extends Model
                 }
                 break;
 
+            case 'Retour de Marchandise':
+                if (empty($this->motif_retour)) {
+                    $errors[] = 'Le motif du retour de marchandise est obligatoire';
+                }
+                if (empty($this->etat_produit)) {
+                    $errors[] = 'L\'état du produit est obligatoire pour un retour de marchandise';
+                }
+                if (empty($this->remise_stock_possible)) {
+                    $errors[] = 'La remise en stock possible est obligatoire pour un retour de marchandise';
+                }
+                break;
+
             case 'Correction d\'Inventaire':
                 if (empty($this->type_correction)) {
                     $errors[] = 'Le type de correction est obligatoire';
@@ -757,6 +883,24 @@ class EntreeStock extends Model
                 }
                 if (empty($this->date_inventaire)) {
                     $errors[] = 'La date d\'inventaire est obligatoire';
+                }
+                break;
+
+            case 'Erreur de Comptage':
+                if ($this->stock_theorique === null || $this->stock_theorique === '') {
+                    $errors[] = 'Le stock théorique est obligatoire pour une erreur de comptage';
+                }
+                if ($this->stock_physique === null || $this->stock_physique === '') {
+                    $errors[] = 'Le stock physique est obligatoire pour une erreur de comptage';
+                }
+                if (empty($this->responsable_inventaire)) {
+                    $errors[] = 'Le responsable du comptage est obligatoire';
+                }
+                if (empty($this->date_inventaire)) {
+                    $errors[] = 'La date du comptage est obligatoire';
+                }
+                if (empty($this->detail_motif)) {
+                    $errors[] = 'La précision de l\'erreur de comptage est obligatoire';
                 }
                 break;
 
@@ -809,7 +953,7 @@ class EntreeStock extends Model
                     'fournisseur' => $this->fournisseur,
                     'numero_facture' => $this->numero_facture_fournisseur,
                     'date_facture' => $this->date_facture_fournisseur,
-                    'conditions_paiement' => $this->conditions_paiement
+                    'conditions_paiement' => $this->conditions_paiement,
                 ];
 
             case 'Retour Client':
@@ -819,7 +963,17 @@ class EntreeStock extends Model
                     'date_facture' => $this->date_facture_client,
                     'motif_retour' => $this->motif_retour,
                     'etat_produit' => $this->etat_produit,
-                    'remise_stock_possible' => $this->remise_stock_possible
+                    'remise_stock_possible' => $this->remise_stock_possible,
+                ];
+
+            case 'Retour de Marchandise':
+                return [
+                    'client' => $this->client,
+                    'numero_facture' => $this->numero_facture_client,
+                    'date_facture' => $this->date_facture_client,
+                    'motif_retour' => $this->motif_retour,
+                    'etat_produit' => $this->etat_produit,
+                    'remise_stock_possible' => $this->remise_stock_possible,
                 ];
 
             case 'Correction d\'Inventaire':
@@ -829,7 +983,17 @@ class EntreeStock extends Model
                     'stock_physique' => $this->stock_physique,
                     'ecart' => $this->stock_physique - ($this->stock_theorique ?? 0),
                     'responsable' => $this->responsable_inventaire,
-                    'date_inventaire' => $this->date_inventaire
+                    'date_inventaire' => $this->date_inventaire,
+                ];
+
+            case 'Erreur de Comptage':
+                return [
+                    'stock_theorique' => $this->stock_theorique,
+                    'stock_physique' => $this->stock_physique,
+                    'ecart' => $this->stock_physique - ($this->stock_theorique ?? 0),
+                    'responsable' => $this->responsable_inventaire,
+                    'date_inventaire' => $this->date_inventaire,
+                    'detail_motif' => $this->detail_motif,
                 ];
 
             default:
@@ -852,7 +1016,7 @@ class EntreeStock extends Model
                     'fournisseur' => 'Fournisseur',
                     'numero_facture_fournisseur' => 'N° Facture fournisseur',
                     'date_facture_fournisseur' => 'Date facture fournisseur',
-                    'conditions_paiement' => 'Conditions de paiement'
+                    'conditions_paiement' => 'Conditions de paiement',
                 ];
 
             case 'Retour Client':
@@ -862,7 +1026,17 @@ class EntreeStock extends Model
                     'date_facture_client' => 'Date facture client',
                     'motif_retour' => 'Motif du retour',
                     'etat_produit' => 'État du produit',
-                    'remise_stock_possible' => 'Remise en stock possible'
+                    'remise_stock_possible' => 'Remise en stock possible',
+                ];
+
+            case 'Retour de Marchandise':
+                return [
+                    'client' => 'Client / Provenance',
+                    'numero_facture_client' => 'N° Facture',
+                    'date_facture_client' => 'Date facture',
+                    'motif_retour' => 'Motif du retour',
+                    'etat_produit' => 'État du produit',
+                    'remise_stock_possible' => 'Remise en stock possible',
                 ];
 
             case 'Correction d\'Inventaire':
@@ -871,7 +1045,16 @@ class EntreeStock extends Model
                     'stock_theorique' => 'Stock théorique',
                     'stock_physique' => 'Stock physique',
                     'responsable_inventaire' => 'Responsable inventaire',
-                    'date_inventaire' => 'Date inventaire'
+                    'date_inventaire' => 'Date inventaire',
+                ];
+
+            case 'Erreur de Comptage':
+                return [
+                    'stock_theorique' => 'Stock théorique',
+                    'stock_physique' => 'Stock physique',
+                    'responsable_inventaire' => 'Responsable du comptage',
+                    'date_inventaire' => 'Date du comptage',
+                    'detail_motif' => 'Précision de l\'erreur',
                 ];
 
             default:
@@ -890,8 +1073,8 @@ class EntreeStock extends Model
                         '30_jours' => '30 jours',
                         '60_jours' => '60 jours',
                         '90_jours' => '90 jours',
-                        'autre' => 'Autre'
-                    ]
+                        'autre' => 'Autre',
+                    ],
                 ];
 
             case 'Retour Client':
@@ -901,19 +1084,42 @@ class EntreeStock extends Model
                         'erreur_commande' => 'Erreur de commande',
                         'non_conforme' => 'Produit non conforme',
                         'expire' => 'Produit expiré',
-                        'autre' => 'Autre'
+                        'autre' => 'Autre',
                     ],
                     'etat_produit' => [
                         'bon_etat' => 'Bon état',
                         'legerement_endommage' => 'Légèrement endommagé',
                         'tres_endommage' => 'Très endommagé',
-                        'inutilisable' => 'Inutilisable'
+                        'inutilisable' => 'Inutilisable',
                     ],
                     'remise_stock_possible' => [
                         'oui' => 'Oui',
                         'non' => 'Non',
-                        'partielle' => 'Partielle'
-                    ]
+                        'partielle' => 'Partielle',
+                    ],
+                ];
+
+            case 'Retour de Marchandise':
+                return [
+                    'motif_retour' => [
+                        'retour_client' => 'Retour client',
+                        'erreur_livraison' => 'Erreur de livraison',
+                        'produit_non_conforme' => 'Produit non conforme',
+                        'produit_endommage' => 'Produit endommagé',
+                        'surcharge_stock' => 'Surcharge de stock',
+                        'autre' => 'Autre',
+                    ],
+                    'etat_produit' => [
+                        'bon_etat' => 'Bon état',
+                        'legerement_endommage' => 'Légèrement endommagé',
+                        'tres_endommage' => 'Très endommagé',
+                        'inutilisable' => 'Inutilisable',
+                    ],
+                    'remise_stock_possible' => [
+                        'oui' => 'Oui',
+                        'non' => 'Non',
+                        'partielle' => 'Partielle',
+                    ],
                 ];
 
             case 'Correction d\'Inventaire':
@@ -922,12 +1128,27 @@ class EntreeStock extends Model
                         'ajustement_positif' => 'Ajustement positif',
                         'ajustement_negatif' => 'Ajustement négatif',
                         'correction_erreur' => 'Correction d\'erreur',
-                        'inventaire_physique' => 'Inventaire physique'
-                    ]
+                        'inventaire_physique' => 'Inventaire physique',
+                    ],
                 ];
 
             default:
                 return [];
         }
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'valide_par' => ['uuid' => 'valide_par_uuid', 'table' => 'users'],
+            'agence_origine' => ['uuid' => 'agence_origine_uuid', 'table' => 'agences'],
+            'entrepot_source' => ['uuid' => 'entrepot_source_uuid', 'table' => 'agences'],
+            'entrepot_id' => ['uuid' => 'entrepot_uuid', 'table' => 'agences'],
+            'agence_destination' => ['uuid' => 'agence_destination_uuid', 'table' => 'agences'],
+            'agence_source' => ['uuid' => 'agence_source_uuid', 'table' => 'agences'],
+            'cree_par' => ['uuid' => 'cree_par_uuid', 'table' => 'users'],
+            'modifie_par' => ['uuid' => 'modifie_par_uuid', 'table' => 'users'],
+            'supprime_par' => ['uuid' => 'supprime_par_uuid', 'table' => 'users'],
+        ];
     }
 }

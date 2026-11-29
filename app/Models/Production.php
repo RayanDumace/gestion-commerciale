@@ -2,13 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Production extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory, HasSyncUuid, SoftDeletes, SyncsUuidForeignKeys;
 
     protected $table = 'productions';
 
@@ -36,8 +38,12 @@ class Production extends Model
         'notes',
         'valide',
         'date_validation',
-        'valide_par'
-    ];
+        'valide_par',
+
+        'ordre_production_uuid',
+        'article_uuid',
+        'responsable_uuid',
+        'valide_par_uuid', ];
 
     protected $casts = [
         'date_production' => 'date',
@@ -53,33 +59,33 @@ class Production extends Model
         'quantite_defectueuse' => 'decimal:3',
         'stock_actuel' => 'decimal:3',
         'valide' => 'boolean',
-        'date_validation' => 'datetime'
+        'date_validation' => 'datetime',
     ];
 
     // Relations
     public function ordreProduction()
     {
-        return $this->belongsTo(OrdreProduction::class, 'ordre_production_id');
+        return $this->belongsTo(OrdreProduction::class, 'ordre_production_uuid', 'uuid');
     }
 
     public function article()
     {
-        return $this->belongsTo(Article::class, 'article_id');
+        return $this->belongsTo(Article::class, 'article_uuid', 'uuid');
     }
 
     // public function entrepot()
     // {
-    //     return $this->belongsTo(Entrepot::class, 'entrepot_id');
+    //     return $this->belongsTo(Entrepot::class, 'entrepot_uuid', 'uuid');
     // }
 
     public function responsable()
     {
-        return $this->belongsTo(User::class, 'responsable_id');
+        return $this->belongsTo(User::class, 'responsable_uuid', 'uuid');
     }
 
     public function composants()
     {
-        return $this->hasMany(ComposantProduction::class);
+        return $this->hasMany(ComposantProduction::class, 'production_uuid', 'uuid');
     }
 
     // Scopes
@@ -104,8 +110,9 @@ class Production extends Model
         $labels = [
             'en_cours' => 'En cours',
             'termine' => 'Terminé',
-            'annule' => 'Annulé'
+            'annule' => 'Annulé',
         ];
+
         return $labels[$this->statut] ?? $this->statut;
     }
 
@@ -114,14 +121,18 @@ class Production extends Model
         $classes = [
             'en_cours' => 'bg-blue-100 text-blue-800',
             'termine' => 'bg-green-100 text-green-800',
-            'annule' => 'bg-red-100 text-red-800'
+            'annule' => 'bg-red-100 text-red-800',
         ];
+
         return $classes[$this->statut] ?? 'bg-gray-100 text-gray-800';
     }
 
     public function getProgressionAttribute()
     {
-        if ($this->quantite_produite <= 0) return 0;
+        if ($this->quantite_produite <= 0) {
+            return 0;
+        }
+
         return min(($this->quantite_conforme / $this->quantite_produite) * 100, 100);
     }
 
@@ -154,11 +165,21 @@ class Production extends Model
     {
         $coutTotal = ($this->cout_materiaux ?? 0) + ($this->cout_main_oeuvre ?? 0) + ($this->cout_indirect ?? 0);
         $this->attributes['cout_total'] = $coutTotal;
-        
+
         if ($this->quantite_produite > 0) {
             $this->attributes['cout_unitaire'] = $coutTotal / $this->quantite_produite;
         } else {
             $this->attributes['cout_unitaire'] = 0;
         }
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'ordre_production_id' => ['uuid' => 'ordre_production_uuid', 'table' => 'ordres_production'],
+            'article_id' => ['uuid' => 'article_uuid', 'table' => 'articles'],
+            'responsable_id' => ['uuid' => 'responsable_uuid', 'table' => 'users'],
+            'valide_par' => ['uuid' => 'valide_par_uuid', 'table' => 'users'],
+        ];
     }
 }

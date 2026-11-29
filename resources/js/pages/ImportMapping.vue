@@ -1,14 +1,18 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
-import { computed, onMounted, ref } from 'vue';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import axiosInstance from '@/lib/axios';
+import { Head } from '@inertiajs/vue3';
+import { ChevronDown } from 'lucide-vue-next';
+import { computed, onMounted, ref } from 'vue';
+
+defineProps<{ title?: string }>();
 
 interface UnmappedRecord {
-    id: number;
+    id: string | number;
+    uuid: string | null;
     identifier: string;
     date: string | null;
 }
@@ -30,9 +34,15 @@ interface UnmappedTable {
 interface Mapping {
     table: string;
     field: string;
-    record_id: number;
-    target_id: number | null;
+    record_id: string | number | null;
+    record_uuid: string | null;
+    target_id: string | number | null;
+    target_uuid: string | null;
 }
+
+type MappingIdentifier = string | number;
+
+const recordIdentifier = (record: UnmappedRecord): MappingIdentifier => record.uuid ?? record.id;
 
 const loading = ref(false);
 const unmappedTables = ref<UnmappedTable[]>([]);
@@ -41,8 +51,6 @@ const availableTargets = ref<Map<string, UnmappedRecord[]>>(new Map());
 const searchTarget = ref('');
 const bulkMappings = ref<Map<string, Mapping>>(new Map());
 const loadingTargets = ref(false);
-const expandedFields = ref<Map<string, boolean>>(new Map());
-
 const hasUnmappedRecords = computed(() => {
     return unmappedTables.value.length > 0;
 });
@@ -53,21 +61,55 @@ const totalUnmapped = computed(() => {
     }, 0);
 });
 
+const expandedTables = ref<Set<string>>(new Set());
+const expandedFields = ref<Set<string>>(new Set());
+
+const fieldExpansionKey = (tableName: string, fieldName: string): string => `${tableName}_${fieldName}`;
+
+const toggleTable = (tableName: string): void => {
+    const next = new Set(expandedTables.value);
+
+    if (next.has(tableName)) {
+        next.delete(tableName);
+    } else {
+        next.add(tableName);
+    }
+
+    expandedTables.value = next;
+};
+
+const toggleField = (tableName: string, fieldName: string): void => {
+    const key = fieldExpansionKey(tableName, fieldName);
+    const next = new Set(expandedFields.value);
+
+    if (next.has(key)) {
+        next.delete(key);
+    } else {
+        next.add(key);
+    }
+
+    expandedFields.value = next;
+};
+
 const loadUnmappedRecords = async () => {
     loading.value = true;
     try {
         const response = await axiosInstance.get('/api/import-mapping/unmapped');
         if (response.data?.success) {
             unmappedTables.value = response.data.tables || [];
-            
+
+            if (expandedTables.value.size === 0 && unmappedTables.value.length > 0) {
+                expandedTables.value = new Set([unmappedTables.value[0].table]);
+            }
+
             // Charger automatiquement les catégories et autres tables fréquemment utilisées
             const targetTables = new Set<string>();
-            unmappedTables.value.forEach(table => {
-                table.fields.forEach(field => {
+            unmappedTables.value.forEach((table) => {
+                table.fields.forEach((field) => {
                     targetTables.add(field.target_table);
                 });
             });
-            
+
             // Charger les catégories d'articles, catégories MP et utilisateurs en priorité
             const priorityTables = ['categorie_articles', 'categories_mp', 'users'];
             for (const table of priorityTables) {
@@ -113,17 +155,6 @@ const loadAvailableTargets = async (targetTable: string, search: string = '', ke
     }
 };
 
-const toggleFieldExpansion = async (table: string, field: string, targetTable: string) => {
-    const key = `${table}_${field}`;
-    const isExpanded = expandedFields.value.get(key) || false;
-    
-    if (!isExpanded && availableTargets.value && !availableTargets.value.has(targetTable)) {
-        await loadAvailableTargets(targetTable, '', targetTable);
-    }
-    
-    expandedFields.value.set(key, !isExpanded);
-};
-
 const getAvailableTargetsForField = (targetTable: string): UnmappedRecord[] => {
     if (!availableTargets.value) {
         return [];
@@ -131,12 +162,14 @@ const getAvailableTargetsForField = (targetTable: string): UnmappedRecord[] => {
     return availableTargets.value.get(targetTable) || [];
 };
 
-const openMappingModal = async (table: string, field: string, recordId: number, targetTable: string) => {
+const openMappingModal = async (table: string, field: string, record: UnmappedRecord, targetTable: string) => {
     selectedMapping.value = {
         table,
         field,
-        record_id: recordId,
+        record_id: record.id ?? null,
+        record_uuid: record.uuid ?? null,
         target_id: null,
+        target_uuid: null,
     };
     searchTarget.value = '';
     if (!availableTargets.value || !availableTargets.value.has(targetTable)) {
@@ -155,7 +188,7 @@ const emit = defineEmits<{
 }>();
 
 const updateMapping = async () => {
-    if (!selectedMapping.value || !selectedMapping.value.target_id) {
+    if (!selectedMapping.value || (selectedMapping.value.target_uuid === null && selectedMapping.value.target_id === null)) {
         if (window.$toast) {
             window.$toast.warning('Veuillez sélectionner un enregistrement cible');
         }
@@ -187,31 +220,51 @@ const updateMapping = async () => {
     }
 };
 
-const addToBulkMapping = (table: string, field: string, recordId: number, targetId: number | null) => {
-    if (!targetId) return;
-    
-    const key = `${table}_${field}_${recordId}`;
+const addToBulkMapping = (table: string, field: string, record: UnmappedRecord, target: UnmappedRecord | null) => {
+    if (!target) return;
+
+    const key = `${table}_${field}_${recordIdentifier(record)}`;
     bulkMappings.value.set(key, {
         table,
         field,
-        record_id: recordId,
-        target_id: targetId,
+        record_id: record.id ?? null,
+        record_uuid: record.uuid ?? null,
+        target_id: target.id ?? null,
+        target_uuid: target.uuid ?? null,
     });
 };
 
-const removeFromBulkMapping = (table: string, field: string, recordId: number) => {
-    const key = `${table}_${field}_${recordId}`;
+const removeFromBulkMapping = (table: string, field: string, record: UnmappedRecord) => {
+    const key = `${table}_${field}_${recordIdentifier(record)}`;
     bulkMappings.value.delete(key);
 };
 
-const isInBulkMapping = (table: string, field: string, recordId: number): boolean => {
-    const key = `${table}_${field}_${recordId}`;
-    return bulkMappings.value.has(key);
+const getBulkMappingTarget = (table: string, field: string, record: UnmappedRecord): MappingIdentifier | null => {
+    const key = `${table}_${field}_${recordIdentifier(record)}`;
+    const mapping = bulkMappings.value.get(key);
+
+    return mapping?.target_uuid ?? mapping?.target_id ?? null;
 };
 
-const getBulkMappingTarget = (table: string, field: string, recordId: number): number | null => {
-    const key = `${table}_${field}_${recordId}`;
-    return bulkMappings.value.get(key)?.target_id || null;
+const handleBulkSelect = (table: string, field: string, targetTable: string, record: UnmappedRecord, event: Event): void => {
+    const value = (event.target as HTMLSelectElement).value;
+    const target =
+        value === '' ? null : (getAvailableTargetsForField(targetTable).find((candidate) => String(recordIdentifier(candidate)) === value) ?? null);
+
+    if (target) {
+        addToBulkMapping(table, field, record, target);
+    } else {
+        removeFromBulkMapping(table, field, record);
+    }
+};
+
+const selectedTargetIdentifier = (): MappingIdentifier | null => selectedMapping.value?.target_uuid ?? selectedMapping.value?.target_id ?? null;
+
+const selectTarget = (target: UnmappedRecord): void => {
+    if (!selectedMapping.value) return;
+
+    selectedMapping.value.target_id = target.id ?? null;
+    selectedMapping.value.target_uuid = target.uuid ?? null;
 };
 
 const updateBulkMappings = async () => {
@@ -228,7 +281,7 @@ const updateBulkMappings = async () => {
         const response = await axiosInstance.post('/api/import-mapping/update-bulk', {
             mappings,
         });
-        
+
         if (response.data?.success) {
             if (window.$toast) {
                 window.$toast.success(response.data.message || `${response.data.updated} mapping(s) mis à jour avec succès`);
@@ -277,8 +330,8 @@ onMounted(() => {
             <div>
                 <h1 class="text-3xl font-bold text-gray-900">Correction des mappings d'import</h1>
                 <p class="mt-2 text-sm text-gray-600">
-                    Corrigez les dépendances circulaires entre tables après l'import de données.
-                    Les clés étrangères qui n'existaient pas lors de l'import ont été mises à null.
+                    Corrigez les dépendances circulaires entre tables après l'import de données. Les clés étrangères qui n'existaient pas lors de
+                    l'import ont été mises à null.
                 </p>
             </div>
 
@@ -286,9 +339,7 @@ onMounted(() => {
             <Card v-if="hasUnmappedRecords">
                 <CardHeader>
                     <CardTitle>Enregistrements nécessitant une correction</CardTitle>
-                    <CardDescription>
-                        {{ totalUnmapped }} enregistrement(s) avec des clés étrangères manquantes
-                    </CardDescription>
+                    <CardDescription> {{ totalUnmapped }} enregistrement(s) avec des clés étrangères manquantes </CardDescription>
                 </CardHeader>
             </Card>
 
@@ -300,39 +351,66 @@ onMounted(() => {
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
                         <h3 class="mt-4 text-lg font-medium text-gray-900">Aucun mapping à corriger</h3>
-                        <p class="mt-2 text-sm text-gray-500">
-                            Tous les enregistrements ont leurs clés étrangères correctement mappées.
-                        </p>
+                        <p class="mt-2 text-sm text-gray-500">Tous les enregistrements ont leurs clés étrangères correctement mappées.</p>
                     </div>
                 </CardContent>
             </Card>
 
             <!-- Liste des enregistrements non mappés -->
             <div v-if="!loading && hasUnmappedRecords" class="space-y-6">
-                <div v-for="table in unmappedTables" :key="table.table" class="space-y-4">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>{{ table.label }}</CardTitle>
-                            <CardDescription>
-                                {{ table.fields.reduce((sum, field) => sum + field.count, 0) }} enregistrement(s) à corriger
-                            </CardDescription>
+                <div v-for="table in unmappedTables" :key="table.table">
+                    <Card class="overflow-hidden">
+                        <CardHeader class="p-0">
+                            <button
+                                type="button"
+                                class="flex w-full items-center justify-between gap-4 px-6 py-4 text-left hover:bg-gray-50"
+                                :aria-expanded="expandedTables.has(table.table)"
+                                @click="toggleTable(table.table)"
+                            >
+                                <span class="flex flex-wrap items-center gap-3">
+                                    <span class="text-lg font-semibold text-gray-900">{{ table.label }}</span>
+                                    <span class="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">
+                                        {{ table.fields.reduce((sum, field) => sum + field.count, 0) }} enregistrement(s) à corriger
+                                    </span>
+                                </span>
+                                <span class="flex shrink-0 items-center gap-2 text-sm text-gray-500">
+                                    {{ table.fields.length }} catégorie(s)
+                                    <ChevronDown
+                                        class="h-5 w-5 text-gray-400 transition-transform"
+                                        :class="{ 'rotate-180': expandedTables.has(table.table) }"
+                                    />
+                                </span>
+                            </button>
                         </CardHeader>
-                        <CardContent>
-                            <div v-for="field in table.fields" :key="field.field" class="space-y-4 border-b border-gray-200 pb-4 last:border-b-0 last:pb-0">
-                                <div class="flex items-center justify-between">
-                                    <div>
-                                        <h4 class="font-medium text-gray-900">{{ field.field }}</h4>
-                                        <p class="text-sm text-gray-500">
-                                            Vers {{ field.target_label }} ({{ field.count }} enregistrement(s))
-                                        </p>
-                                    </div>
-                                </div>
-                                
-                                <!-- Liste des enregistrements -->
-                                <div class="space-y-2">
+                        <CardContent v-show="expandedTables.has(table.table)" class="space-y-3 border-t border-gray-200">
+                            <div v-for="field in table.fields" :key="field.field" class="overflow-hidden rounded-lg border border-gray-200">
+                                <button
+                                    type="button"
+                                    class="flex w-full items-center justify-between gap-4 px-4 py-3 text-left hover:bg-gray-50"
+                                    :aria-expanded="expandedFields.has(fieldExpansionKey(table.table, field.field))"
+                                    @click="toggleField(table.table, field.field)"
+                                >
+                                    <span class="flex flex-wrap items-center gap-2">
+                                        <span class="font-medium text-gray-900">{{ field.field }}</span>
+                                        <span class="text-sm text-gray-500">Vers {{ field.target_label }}</span>
+                                        <span class="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">
+                                            {{ field.count }}
+                                        </span>
+                                    </span>
+                                    <ChevronDown
+                                        class="h-5 w-5 shrink-0 text-gray-400 transition-transform"
+                                        :class="{ 'rotate-180': expandedFields.has(fieldExpansionKey(table.table, field.field)) }"
+                                    />
+                                </button>
+
+                                <!-- Liste des enregistrements de la catégorie -->
+                                <div
+                                    v-show="expandedFields.has(fieldExpansionKey(table.table, field.field))"
+                                    class="space-y-2 border-t border-gray-200 p-3"
+                                >
                                     <div
                                         v-for="record in field.records"
-                                        :key="record.id"
+                                        :key="recordIdentifier(record)"
                                         class="flex items-center justify-between rounded-lg border border-gray-200 bg-white p-3 hover:bg-gray-50"
                                     >
                                         <div class="flex-1">
@@ -344,29 +422,22 @@ onMounted(() => {
                                         <div class="flex items-center space-x-2">
                                             <!-- Sélection rapide pour mapping en lot -->
                                             <select
-                                                :value="getBulkMappingTarget(table.table, field.field, record.id)"
-                                                @change="(e) => {
-                                                    const targetId = e.target.value ? Number(e.target.value) : null;
-                                                    if (targetId) {
-                                                        addToBulkMapping(table.table, field.field, record.id, targetId);
-                                                    } else {
-                                                        removeFromBulkMapping(table.table, field.field, record.id);
-                                                    }
-                                                }"
+                                                :value="getBulkMappingTarget(table.table, field.field, record)"
+                                                @change="handleBulkSelect(table.table, field.field, field.target_table, record, $event)"
                                                 @focus="handleSelectFocus(field.target_table)"
-                                                class="rounded-md border border-gray-300 px-3 py-1.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                                                class="rounded-md border border-gray-300 px-3 py-1.5 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
                                             >
                                                 <option :value="null">Sélectionner...</option>
                                                 <option
                                                     v-for="target in getAvailableTargetsForField(field.target_table)"
-                                                    :key="target.id"
-                                                    :value="target.id"
+                                                    :key="recordIdentifier(target)"
+                                                    :value="recordIdentifier(target)"
                                                 >
-                                                    {{ target.identifier || `ID ${target.id}` }}
+                                                    {{ target.identifier || `ID ${recordIdentifier(target)}` }}
                                                 </option>
                                             </select>
                                             <Button
-                                                @click="openMappingModal(table.table, field.field, record.id, field.target_table)"
+                                                @click="openMappingModal(table.table, field.field, record, field.target_table)"
                                                 variant="outline"
                                                 size="sm"
                                             >
@@ -388,9 +459,7 @@ onMounted(() => {
                                 <p class="font-medium text-gray-900">{{ bulkMappings.size }} mapping(s) sélectionné(s)</p>
                                 <p class="text-sm text-gray-500">Cliquez sur "Appliquer les mappings" pour les mettre à jour</p>
                             </div>
-                            <Button @click="updateBulkMappings" :disabled="loading">
-                                Appliquer les mappings
-                            </Button>
+                            <Button @click="updateBulkMappings" :disabled="loading"> Appliquer les mappings </Button>
                         </div>
                     </CardContent>
                 </Card>
@@ -408,26 +477,22 @@ onMounted(() => {
 
             <!-- Bouton de rafraîchissement -->
             <div class="flex justify-end">
-                <Button @click="loadUnmappedRecords" :disabled="loading" variant="outline">
-                    Rafraîchir
-                </Button>
+                <Button @click="loadUnmappedRecords" :disabled="loading" variant="outline"> Rafraîchir </Button>
             </div>
         </div>
 
         <!-- Modal de mapping détaillé -->
         <div
             v-if="selectedMapping"
-            class="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50"
+            class="bg-opacity-50 fixed inset-0 z-50 flex items-center justify-center bg-black"
             @click.self="closeMappingModal"
         >
             <div class="mx-4 w-full max-w-2xl rounded-lg bg-white shadow-xl">
                 <div class="border-b border-gray-200 px-6 py-4">
                     <h3 class="text-lg font-semibold text-gray-900">Corriger le mapping</h3>
-                    <p class="mt-1 text-sm text-gray-500">
-                        Sélectionnez l'enregistrement cible pour remplacer la valeur null
-                    </p>
+                    <p class="mt-1 text-sm text-gray-500">Sélectionnez l'enregistrement cible pour remplacer la valeur null</p>
                 </div>
-                
+
                 <div class="max-h-96 space-y-4 overflow-y-auto p-6">
                     <!-- Recherche -->
                     <div>
@@ -435,7 +500,13 @@ onMounted(() => {
                         <Input
                             id="search"
                             v-model="searchTarget"
-                            @input="handleSearchTarget(unmappedTables.find(t => t.table === selectedMapping.table)?.fields.find(f => f.field === selectedMapping.field)?.target_table || '')"
+                            @input="
+                                handleSearchTarget(
+                                    unmappedTables
+                                        .find((t) => t.table === selectedMapping.table)
+                                        ?.fields.find((f) => f.field === selectedMapping.field)?.target_table || '',
+                                )
+                            "
                             placeholder="Rechercher par identifiant..."
                             class="mt-1"
                         />
@@ -447,22 +518,32 @@ onMounted(() => {
                     </div>
                     <div v-else class="space-y-2">
                         <div
-                            v-for="target in getAvailableTargetsForField(unmappedTables.find(t => t.table === selectedMapping.table)?.fields.find(f => f.field === selectedMapping.field)?.target_table || '')"
-                            :key="target.id"
-                            @click="selectedMapping.target_id = target.id"
+                            v-for="target in getAvailableTargetsForField(
+                                unmappedTables.find((t) => t.table === selectedMapping.table)?.fields.find((f) => f.field === selectedMapping.field)
+                                    ?.target_table || '',
+                            )"
+                            :key="recordIdentifier(target)"
+                            @click="selectTarget(target)"
                             :class="[
                                 'cursor-pointer rounded-lg border p-3 transition-colors',
-                                selectedMapping.target_id === target.id
+                                selectedTargetIdentifier() === recordIdentifier(target)
                                     ? 'border-blue-500 bg-blue-50'
-                                    : 'border-gray-200 hover:bg-gray-50'
+                                    : 'border-gray-200 hover:bg-gray-50',
                             ]"
                         >
-                            <div class="font-medium text-gray-900">{{ target.identifier || `ID ${target.id}` }}</div>
-                            <div v-if="target.date" class="text-sm text-gray-500">
-                                Date: {{ new Date(target.date).toLocaleDateString('fr-FR') }}
-                            </div>
+                            <div class="font-medium text-gray-900">{{ target.identifier || `ID ${recordIdentifier(target)}` }}</div>
+                            <div v-if="target.date" class="text-sm text-gray-500">Date: {{ new Date(target.date).toLocaleDateString('fr-FR') }}</div>
                         </div>
-                        <div v-if="getAvailableTargetsForField(unmappedTables.find(t => t.table === selectedMapping.table)?.fields.find(f => f.field === selectedMapping.field)?.target_table || '').length === 0" class="py-8 text-center text-sm text-gray-500">
+                        <div
+                            v-if="
+                                getAvailableTargetsForField(
+                                    unmappedTables
+                                        .find((t) => t.table === selectedMapping.table)
+                                        ?.fields.find((f) => f.field === selectedMapping.field)?.target_table || '',
+                                ).length === 0
+                            "
+                            class="py-8 text-center text-sm text-gray-500"
+                        >
                             Aucun enregistrement trouvé
                         </div>
                     </div>
@@ -470,16 +551,11 @@ onMounted(() => {
 
                 <div class="border-t border-gray-200 px-6 py-4">
                     <div class="flex justify-end space-x-3">
-                        <Button @click="closeMappingModal" variant="outline">
-                            Annuler
-                        </Button>
-                        <Button @click="updateMapping" :disabled="!selectedMapping.target_id || loading">
-                            Appliquer
-                        </Button>
+                        <Button @click="closeMappingModal" variant="outline"> Annuler </Button>
+                        <Button @click="updateMapping" :disabled="selectedTargetIdentifier() === null || loading"> Appliquer </Button>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 </template>
-

@@ -2,13 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\ResolvesSyncRelationKeys;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Builder;
 
 class Transporteur extends Model
 {
-    use HasFactory;
+    use HasFactory, HasSyncUuid, ResolvesSyncRelationKeys;
 
     protected $table = 'transporteurs';
 
@@ -29,7 +31,7 @@ class Transporteur extends Model
         'tarif_base',
         'notes',
         'date_agrement',
-        'date_expiration_agrement'
+        'date_expiration_agrement',
     ];
 
     protected $casts = [
@@ -39,14 +41,14 @@ class Transporteur extends Model
         'tarif_base' => 'decimal:2',
         'capacite_charge' => 'decimal:2',
         'created_at' => 'datetime',
-        'updated_at' => 'datetime'
+        'updated_at' => 'datetime',
     ];
 
     protected $attributes = [
         'actif' => true,
         'pays' => 'Burkina Faso',
         'tarif_base' => 0,
-        'capacite_charge' => 0
+        'capacite_charge' => 0,
     ];
 
     /**
@@ -54,7 +56,7 @@ class Transporteur extends Model
      */
     public function bordereauxLivraison()
     {
-        return $this->hasMany(BordereauLivraison::class);
+        return $this->syncHasMany(BordereauLivraison::class, 'transporteur_uuid', 'transporteur_id');
     }
 
     /**
@@ -62,7 +64,17 @@ class Transporteur extends Model
      */
     public function livraisons()
     {
-        return $this->hasMany(Livraison::class);
+        return $this->syncHasMany(Livraison::class, 'transporteur_uuid', 'transporteur_id');
+    }
+
+    /**
+     * Compte de connexion associé (le transporteur est aussi livreur)
+     */
+    public function user()
+    {
+        $columns = User::authenticatableColumns();
+
+        return $this->morphOne(User::class, 'authenticatable', 'authenticatable_type', $columns['key'], $columns['owner_key']);
     }
 
     /**
@@ -96,9 +108,9 @@ class Transporteur extends Model
     {
         return $query->where(function ($q) use ($term) {
             $q->where('nom', 'like', "%{$term}%")
-              ->orWhere('contact_principal', 'like', "%{$term}%")
-              ->orWhere('telephone', 'like', "%{$term}%")
-              ->orWhere('email', 'like', "%{$term}%");
+                ->orWhere('contact_principal', 'like', "%{$term}%")
+                ->orWhere('telephone', 'like', "%{$term}%")
+                ->orWhere('email', 'like', "%{$term}%");
         });
     }
 
@@ -124,7 +136,8 @@ class Transporteur extends Model
     public function getNomCompletAttribute(): string
     {
         $statut = $this->actif ? ' (Actif)' : ' (Inactif)';
-        return $this->nom . $statut;
+
+        return $this->nom.$statut;
     }
 
     /**
@@ -135,8 +148,8 @@ class Transporteur extends Model
         $adresse = $this->adresse ?? '';
         $ville = $this->ville ? ", {$this->ville}" : '';
         $pays = $this->pays ? ", {$this->pays}" : '';
-        
-        return trim($adresse . $ville . $pays, ', ');
+
+        return trim($adresse.$ville.$pays, ', ');
     }
 
     /**
@@ -147,8 +160,8 @@ class Transporteur extends Model
         $contact = $this->contact_principal ?? '';
         $telephone = $this->telephone ? " - {$this->telephone}" : '';
         $email = $this->email ? " ({$this->email})" : '';
-        
-        return $contact . $telephone . $email;
+
+        return $contact.$telephone.$email;
     }
 
     /**
@@ -156,10 +169,10 @@ class Transporteur extends Model
      */
     public function getAgrementExpireAttribute(): bool
     {
-        if (!$this->date_expiration_agrement) {
+        if (! $this->date_expiration_agrement) {
             return false;
         }
-        
+
         return $this->date_expiration_agrement->isPast();
     }
 
@@ -168,18 +181,18 @@ class Transporteur extends Model
      */
     public function getStatutAgrementAttribute(): string
     {
-        if (!$this->numero_agrement) {
+        if (! $this->numero_agrement) {
             return 'Non renseigné';
         }
-        
+
         if ($this->agrement_expire) {
             return 'Expiré';
         }
-        
+
         if ($this->date_expiration_agrement && $this->date_expiration_agrement->diffInDays(now()) <= 30) {
             return 'Expire bientôt';
         }
-        
+
         return 'Valide';
     }
 
@@ -191,13 +204,13 @@ class Transporteur extends Model
         $totalLivraisons = $this->livraisons()->count();
         $livraisonsTerminees = $this->livraisons()->where('statut', 'terminee')->count();
         $tauxReussite = $totalLivraisons > 0 ? round(($livraisonsTerminees / $totalLivraisons) * 100, 2) : 0;
-        
+
         return [
             'total_livraisons' => $totalLivraisons,
             'livraisons_terminees' => $livraisonsTerminees,
             'taux_reussite' => $tauxReussite,
             'bordereaux_valides' => $this->bordereauxLivraison()->where('statut', 'valide')->count(),
-            'bordereaux_en_attente' => $this->bordereauxLivraison()->where('statut', 'en_attente')->count()
+            'bordereaux_en_attente' => $this->bordereauxLivraison()->where('statut', 'en_attente')->count(),
         ];
     }
 
@@ -207,6 +220,7 @@ class Transporteur extends Model
     public function activer(): bool
     {
         $this->actif = true;
+
         return $this->save();
     }
 
@@ -216,6 +230,7 @@ class Transporteur extends Model
     public function desactiver(): bool
     {
         $this->actif = false;
+
         return $this->save();
     }
 
@@ -224,7 +239,8 @@ class Transporteur extends Model
      */
     public function toggleStatut(): bool
     {
-        $this->actif = !$this->actif;
+        $this->actif = ! $this->actif;
+
         return $this->save();
     }
 
@@ -243,14 +259,14 @@ class Transporteur extends Model
     {
         $livraisonsCount = $this->livraisons()->count();
         $bordereauxCount = $this->bordereauxLivraison()->count();
-        
+
         return [
             'peut_supprimer' => $this->peutEtreSupprime(),
             'livraisons_count' => $livraisonsCount,
             'bordereaux_count' => $bordereauxCount,
-            'message' => $this->peutEtreSupprime() 
-                ? 'Ce transporteur peut être supprimé.' 
-                : "Ce transporteur a {$livraisonsCount} livraison(s) et {$bordereauxCount} bordereau(x) associé(s). Supprimez d'abord ces éléments."
+            'message' => $this->peutEtreSupprime()
+                ? 'Ce transporteur peut être supprimé.'
+                : "Ce transporteur a {$livraisonsCount} livraison(s) et {$bordereauxCount} bordereau(x) associé(s). Supprimez d'abord ces éléments.",
         ];
     }
 
@@ -259,10 +275,10 @@ class Transporteur extends Model
      */
     public function getZonesCouverture(): array
     {
-        if (!$this->zone_couverture) {
+        if (! $this->zone_couverture) {
             return [];
         }
-        
+
         return array_map('trim', explode(',', $this->zone_couverture));
     }
 
@@ -280,6 +296,7 @@ class Transporteur extends Model
     public function couvreZone(string $zone): bool
     {
         $zones = $this->getZonesCouverture();
+
         return in_array($zone, $zones);
     }
 
@@ -289,31 +306,31 @@ class Transporteur extends Model
     public function calculerTarif(float $distance = 0, float $poids = 0): float
     {
         $tarif = $this->tarif_base;
-        
+
         // Logique de calcul du tarif selon la distance et le poids
         if ($distance > 0) {
             $tarif += $distance * 0.5; // 0.5 FCFA par km
         }
-        
+
         if ($poids > 0) {
             $tarif += $poids * 100; // 100 FCFA par kg
         }
-        
+
         return round($tarif, 2);
     }
 
     /**
      * Méthode pour obtenir les statistiques mensuelles
      */
-    public function getStatistiquesMensuelles(int $mois = null, int $annee = null): array
+    public function getStatistiquesMensuelles(?int $mois = null, ?int $annee = null): array
     {
         $mois = $mois ?? now()->month;
         $annee = $annee ?? now()->year;
-        
+
         $livraisons = $this->livraisons()
             ->whereYear('date_livraison', $annee)
             ->whereMonth('date_livraison', $mois);
-        
+
         return [
             'mois' => $mois,
             'annee' => $annee,
@@ -324,7 +341,7 @@ class Transporteur extends Model
                 ->whereYear('date_bordereau', $annee)
                 ->whereMonth('date_bordereau', $mois)
                 ->where('statut', 'valide')
-                ->count()
+                ->count(),
         ];
     }
 }

@@ -1,68 +1,68 @@
 <?php
 
-use App\Http\Controllers\BanqueController;
 use App\Http\Controllers\AgenceController;
-use App\Http\Controllers\TauxTvaController;
-use App\Http\Controllers\RemiseController;
-use App\Http\Controllers\ParametreSocieteController;
-use App\Http\Controllers\DatabaseSettingsController;
-use App\Http\Controllers\UtilisateurController;
+use App\Http\Controllers\ArticleController;
+use App\Http\Controllers\AvoirController;
+use App\Http\Controllers\BanqueController;
+use App\Http\Controllers\BillingFormatController;
+use App\Http\Controllers\BordereauLivraisonController;
+use App\Http\Controllers\CategorieArticleController;
+use App\Http\Controllers\CategorieMarchandiseController;
+use App\Http\Controllers\CategorieMPController;
+use App\Http\Controllers\ChiffreMensuelComptableController;
+use App\Http\Controllers\ChiffresAffairesController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\CommerciauxController;
-use App\Http\Controllers\ChiffresAffairesController;
-use App\Http\Controllers\ArticleController;
-use App\Http\Controllers\FactureVenteDirectController;
-use App\Http\Controllers\CategorieArticleController;
-use App\Http\Controllers\EntreeStockController;
-use App\Http\Controllers\SortieStockController;
-use App\Http\Controllers\MouvementStockController;
-use App\Http\Controllers\EcritureComptableController;
-use App\Http\Controllers\PlanComptableController;
+use App\Http\Controllers\CommissionController;
 use App\Http\Controllers\ComptabilisationController;
 use App\Http\Controllers\CompteStandardController;
-use App\Http\Controllers\InventaireController;
-use App\Http\Controllers\ModePaiementController;
-use App\Http\Controllers\VendeurController;
-use App\Http\Controllers\VendeurDashboardController;
-use App\Http\Controllers\ChiffreMensuelComptableController;
-use App\Http\Controllers\TypeElementCompteController;
-use App\Http\Controllers\MatierePremiereController;
-use App\Http\Controllers\SerieLotController;
-use App\Http\Controllers\OrdreProductionController;
-use App\Http\Controllers\ProductionController;
-
-use App\Http\Controllers\CategorieMPController;
-use App\Http\Controllers\CategorieMarchandiseController;
-use App\Http\Controllers\MarchandiseController;
-use App\Http\Controllers\SortieStockMPController;
-use App\Http\Controllers\AvoirController;
-use App\Http\Controllers\ProformaController;
-use App\Http\Controllers\ReglementController;
-use App\Http\Controllers\ParametreComptableMPController;
-use App\Http\Controllers\OrdreProductionMPController;
-use App\Http\Controllers\OrdreProductionMarchandiseController;
-use App\Http\Controllers\MatierePremiereProduiteController;
-use App\Http\Controllers\MarchandiseProduiteController;
+use App\Http\Controllers\DatabaseSettingsController;
+use App\Http\Controllers\EcritureComptableController;
 use App\Http\Controllers\EcritureComptableProductionController;
+use App\Http\Controllers\EntreeStockController;
+use App\Http\Controllers\FactureVenteDirectController;
+use App\Http\Controllers\InventaireController;
+use App\Http\Controllers\LivraisonController;
+use App\Http\Controllers\MarchandiseController;
+use App\Http\Controllers\MarchandiseProduiteController;
+use App\Http\Controllers\MatierePremiereController;
+use App\Http\Controllers\MatierePremiereProduiteController;
+use App\Http\Controllers\ModePaiementController;
+use App\Http\Controllers\MotifRemiseController;
+use App\Http\Controllers\MouvementStockController;
+use App\Http\Controllers\OrdreProductionController;
+use App\Http\Controllers\OrdreProductionMarchandiseController;
+use App\Http\Controllers\OrdreProductionMPController;
+use App\Http\Controllers\ParametreComptableGesComController;
+use App\Http\Controllers\ParametreComptableMPController;
+use App\Http\Controllers\ParametreFacturationController;
+use App\Http\Controllers\ParametreSocieteController;
+use App\Http\Controllers\PlanComptableController;
+use App\Http\Controllers\ProformaController;
+use App\Http\Controllers\RapportAnalysesController;
+use App\Http\Controllers\RapportChiffreAffaireController;
+use App\Http\Controllers\ReglementController;
+use App\Http\Controllers\RemiseController;
+use App\Http\Controllers\SerieLotController;
+use App\Http\Controllers\SortieStockController;
+use App\Http\Controllers\SortieStockMPController;
 use App\Http\Controllers\StockParEntrepotController;
 use App\Http\Controllers\SuiviArticlesController;
-use App\Http\Controllers\TransporteurController;
-use App\Http\Controllers\BordereauLivraisonController;
-use App\Http\Controllers\LivraisonController;
-use App\Http\Controllers\CommissionController;
-use App\Http\Controllers\TypeAvoirController;
-use App\Http\Controllers\UserPasswordController;
+use App\Http\Controllers\SuiviLivraisonController;
 use App\Http\Controllers\SuperUtilisateurController;
-use App\Http\Controllers\TauxRemiseController;
 use App\Http\Controllers\TauxPrecompteController;
+use App\Http\Controllers\TauxRemiseController;
+use App\Http\Controllers\TauxTvaController;
+use App\Http\Controllers\TourneeController;
+use App\Http\Controllers\TransporteurController;
+use App\Http\Controllers\TypeAvoirController;
+use App\Http\Controllers\TypeElementCompteController;
+use App\Http\Controllers\UserPasswordController;
+use App\Http\Controllers\UtilisateurController;
+use App\Http\Controllers\VendeurController;
+use App\Http\Controllers\VendeurDashboardController;
 use App\Http\Controllers\VilleController;
-use App\Http\Controllers\ParametreComptableGesComController;
-use App\Http\Controllers\ParametreFacturationController;
-use App\Http\Controllers\ParametreComptableGesproController;
-use App\Http\Controllers\MotifRemiseController;
-use App\Http\Controllers\DocumentReferenceController;
-use App\Http\Controllers\BillingFormatController;
-
+use App\Services\RapportAnalysesService;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -76,7 +76,7 @@ Route::get('/csrf-token', function () {
 
     return response()->json([
         'token' => $token,
-        'message' => 'Token CSRF rafraîchi avec succès'
+        'message' => 'Token CSRF rafraîchi avec succès',
     ]);
 })->name('csrf.token');
 
@@ -98,6 +98,10 @@ Route::get('accueil', function () {
 Route::get('gestion-livraisons', function () {
     return Inertia::render('viewsExSafe/GestionLivraisons');
 })->name('gestion-livraisons');
+
+Route::get('suivi-livraisons', function () {
+    return Inertia::render('viewsExSafe/SuiviLivraisons');
+})->name('suivi-livraisons');
 
 Route::get('ecritures-comptables', function () {
     return Inertia::render('EcrituresComptables');
@@ -216,7 +220,7 @@ Route::get('categories', function () {
 
 Route::get('articles/categorie/{id}', function ($id) {
     return Inertia::render('viewsExSafe/ArticlesCategorie', [
-        'categorieId' => $id
+        'categorieId' => $id,
     ]);
 })->name('articles.categorie');
 
@@ -252,13 +256,35 @@ Route::get('ecritures-comptables-production', function () {
     return Inertia::render('viewsExSafe/EcrituresComptablesProduction');
 })->name('ecritures-comptables-production');
 
+Route::get('ordre-production', function () {
+    return Inertia::render('viewsExSafe/OrdreProduction');
+})->name('ordre-production');
+
+Route::get('production', function () {
+    return Inertia::render('viewsExSafe/Production');
+})->name('production');
+
+Route::get('ecritures-production', function () {
+    return Inertia::render('viewsExSafe/EcrituresProduction');
+})->name('ecritures-production');
+
+Route::get('parametres-comptables-gespro', function () {
+    return Inertia::render('viewsExSafe/ParametresComptablesGesPro');
+})->name('parametres-comptables-gespro');
+
+Route::get('ecritures-comptables-gespro', function () {
+    return Inertia::render('viewsExSafe/EcrituresComptablesGesPro');
+})->name('ecritures-comptables-gespro');
+
+Route::get('rapports-analyses', [RapportAnalysesController::class, 'index'])
+    ->middleware('auth')
+    ->name('rapports-analyses');
 
 Route::get('/banques', [BanqueController::class, 'index']);
 Route::post('/banques', [BanqueController::class, 'store']);
 Route::put('/banques/{banque}', [BanqueController::class, 'update']);
 Route::delete('/banques/{banque}', [BanqueController::class, 'destroy']);
 Route::get('/banques/export', [BanqueController::class, 'export']);
-
 
 Route::get('/agences', [AgenceController::class, 'index']);
 Route::post('/agences', [AgenceController::class, 'store']);
@@ -273,7 +299,6 @@ Route::get('/agences/avec-articles', [AgenceController::class, 'agencesAvecArtic
 Route::get('/agences/{agence}', [AgenceController::class, 'show']);
 Route::put('/agences/{agence}', [AgenceController::class, 'update']);
 Route::delete('/agences/{agence}', [AgenceController::class, 'destroy']);
-
 
 Route::prefix('taux')->group(function () {
     Route::get('/', [TauxTvaController::class, 'index']);
@@ -339,7 +364,6 @@ Route::prefix('taux-precomptes')->group(function () {
     Route::patch('/{tauxPrecompte}/toggle-statut', [TauxPrecompteController::class, 'toggleStatut']);
 });
 
-
 Route::get('/entreprise', [ParametreSocieteController::class, 'show']);
 Route::put('/entreprise', [ParametreSocieteController::class, 'update']);
 Route::post('/entreprise', [ParametreSocieteController::class, 'update']); // Pour FormData avec _method=PUT
@@ -359,12 +383,10 @@ Route::prefix('api/database-settings')->group(function () {
     Route::get('/last-migration-date', [DatabaseSettingsController::class, 'getLastMigrationDate'])->middleware('auth');
 });
 
-
 Route::get('/utilisateurs', action: [UtilisateurController::class, 'index']);
 Route::post('/utilisateurs', [UtilisateurController::class, 'store']);
 Route::put('/utilisateurs/{id}', [UtilisateurController::class, 'update']);
 Route::delete('/utilisateurs/{id}', [UtilisateurController::class, 'destroy']);
-
 
 Route::prefix('clients')->group(function () {
     Route::get('/', [ClientController::class, 'index']);
@@ -380,8 +402,8 @@ Route::prefix('clients')->group(function () {
 Route::get('/export/clients.{format}', [ClientController::class, 'export'])
     ->where('format', 'pdf|csv|txt');
 
-
 Route::get('/commerciaux', [CommerciauxController::class, 'index']);
+Route::get('/commerciaux/performances', [CommerciauxController::class, 'performances']);
 Route::post('/commerciaux', [CommerciauxController::class, 'store']);
 Route::put('/commerciaux/{commercial}', [CommerciauxController::class, 'update']);
 Route::delete('/commerciaux/{commercial}', [CommerciauxController::class, 'destroy']);
@@ -397,7 +419,6 @@ Route::patch('/commerciaux/{commercial}/toggle-statut', [CommerciauxController::
 Route::get('/commerciaux/{commercial}/historique-ventes', [CommerciauxController::class, 'historiqueVentes']);
 Route::get('/commerciaux-statistiques', [CommerciauxController::class, 'statistiques']);
 Route::get('/commerciaux/statistiques-agence', [CommerciauxController::class, 'statistiquesAgence']);
-
 
 Route::prefix('categories')->group(function () {
     Route::get('/', [CategorieArticleController::class, 'index']);
@@ -436,6 +457,7 @@ Route::patch('/mode-paiements/{modePaiement}/reactiver', [ModePaiementController
 
 // Routes pour les vendeurs
 Route::get('/vendeurs', [VendeurController::class, 'index']);
+Route::get('/vendeurs/performances', [VendeurController::class, 'performances']);
 Route::post('/vendeurs', [VendeurController::class, 'store']);
 Route::get('/vendeurs/{vendeur}', [VendeurController::class, 'show']);
 Route::put('/vendeurs/{vendeur}', [VendeurController::class, 'update']);
@@ -471,13 +493,25 @@ Route::prefix('commissions')->group(function () {
     Route::get('/statistiques', [CommissionController::class, 'statistiquesGlobales']);
 });
 
-
 Route::prefix('chiffre-affaire')->group(function () {
     Route::get('/analyser', [ChiffresAffairesController::class, 'analyser']);
     Route::get('/pdf', [ChiffresAffairesController::class, 'exportPDF']);
     Route::get('/export/{format}', [ChiffresAffairesController::class, 'export']);
 });
 
+// Rapport complet « Chiffre d'affaires » (analyses financières et exports)
+Route::prefix('rapports/chiffre-affaire')->middleware('auth')->group(function () {
+    Route::get('/analyse', [RapportChiffreAffaireController::class, 'analyse']);
+    Route::get('/exporter/{format}', [RapportChiffreAffaireController::class, 'exporter'])
+        ->whereIn('format', ['csv', 'xlsx', 'pdf']);
+});
+
+// Rapports & Analyses (Financier, Stock, Production)
+Route::prefix('api/rapports-analyses')->middleware('auth')->group(function () {
+    Route::get('/types', [RapportAnalysesController::class, 'types']);
+    Route::get('/{type}', [RapportAnalysesController::class, 'show'])
+        ->whereIn('type', RapportAnalysesService::TYPES);
+});
 
 Route::prefix('articles')->group(function () {
     Route::get('/', [ArticleController::class, 'index']);
@@ -491,8 +525,8 @@ Route::prefix('articles')->group(function () {
         ->where('format', 'pdf|csv|txt');
     Route::get('/{article}/pdf', [ArticleController::class, 'pdf']);
     Route::get('/{article}/sync-info', [ArticleController::class, 'getSyncInfo']);
+    Route::get('/{article}', [ArticleController::class, 'show']);
 });
-
 
 // Routes pour les entrées de stock
 Route::prefix('entrees-stock')->group(function () {
@@ -515,7 +549,6 @@ Route::prefix('entrees-stock')->group(function () {
     Route::get('/{entree_stock}/pdf', [EntreeStockController::class, 'pdf']);
 });
 
-
 Route::prefix('sorties-stock')->group(function () {
     Route::get('/', [SortieStockController::class, 'index']);
     Route::post('/', [SortieStockController::class, 'store']);
@@ -532,7 +565,6 @@ Route::prefix('sorties-stock')->group(function () {
     Route::get('/{sortie_stock}/pdf', [SortieStockController::class, 'pdf']);
 });
 
-
 // Route pour la liste des mouvements entrée/sortie
 Route::get('liste-mouvements-stock', function () {
     return Inertia::render('viewsExSafe/ListeMouvementsEntreeSortieStock');
@@ -542,7 +574,6 @@ Route::get('/mouvements-stock', [MouvementStockController::class, 'index']);
 Route::get('/mouvements-stock/export/{format}', [MouvementStockController::class, 'export'])
     ->where('format', 'pdf|csv|txt');
 Route::get('/mouvements-stock/fiche-pdf', [MouvementStockController::class, 'fichePdf']);
-
 
 Route::prefix('vente-articles')->group(function () {
     Route::get('/', [FactureVenteDirectController::class, 'index']);
@@ -610,6 +641,7 @@ Route::prefix('api/categories')->group(function () {
 Route::prefix('api/proformas')->group(function () {
     Route::get('/consultation', [ProformaController::class, 'consultation']);
     Route::get('/stats', [ProformaController::class, 'stats']);
+    Route::get('/{proforma}/details', [ProformaController::class, 'details']);
     Route::get('/agences', [ProformaController::class, 'getAgences']);
     Route::get('/taux-tva', [ProformaController::class, 'getTauxTVA']);
     Route::get('/taux-remise', [ProformaController::class, 'getTauxRemise']);
@@ -625,7 +657,6 @@ Route::prefix('api/proformas')->group(function () {
 
 // Route pour le PDF de liste des proformas
 Route::get('proformas/liste/pdf', [ProformaController::class, 'pdfListe']);
-
 
 Route::prefix('factures')->group(function () {
     Route::get('/', [FactureVenteDirectController::class, 'listFactures']);
@@ -705,11 +736,11 @@ Route::get('liste-inventaires', function () {
 Route::prefix('inventaire')->group(function () {
     Route::get('/', [InventaireController::class, 'index']);
     Route::get('/liste', [InventaireController::class, 'liste']);
-    Route::get('/{id}', [InventaireController::class, 'show']);
-    Route::post('/valider', [InventaireController::class, 'valider']);
     Route::get('/statistiques', [InventaireController::class, 'statistiques']);
-    Route::get('/{id}/export/pdf', [InventaireController::class, 'exporterPDF']);
+    Route::post('/valider', [InventaireController::class, 'valider']);
     Route::post('/exporter', [InventaireController::class, 'exporter']);
+    Route::get('/{id}/export/pdf', [InventaireController::class, 'exporterPDF']);
+    Route::get('/{id}', [InventaireController::class, 'show']);
 });
 
 // Routes pour les stocks par entrepôt
@@ -789,21 +820,19 @@ Route::prefix('series')->group(function () {
 Route::prefix('ordres-production')->group(function () {
     Route::get('/', [OrdreProductionController::class, 'index']);
     Route::post('/', [OrdreProductionController::class, 'store']);
+    Route::get('/produits', [OrdreProductionController::class, 'getProduits']);
+    Route::get('/matieres-premieres', [OrdreProductionController::class, 'getMatieresPremieres']);
+    Route::get('/export/{format}', [OrdreProductionController::class, 'export'])
+        ->where('format', 'pdf|csv|txt');
     Route::get('/{ordreProduction}', [OrdreProductionController::class, 'show']);
     Route::put('/{ordreProduction}', [OrdreProductionController::class, 'update']);
     Route::delete('/{ordreProduction}', [OrdreProductionController::class, 'destroy']);
     Route::post('/{ordreProduction}/demarrer', [OrdreProductionController::class, 'demarrer']);
     Route::post('/{ordreProduction}/terminer', [OrdreProductionController::class, 'terminer']);
-    Route::get('/produits', [OrdreProductionController::class, 'getProduits']);
-    Route::get('/matieres-premieres', [OrdreProductionController::class, 'getMatieresPremieres']);
-    Route::get('/export/{format}', [OrdreProductionController::class, 'export'])
-        ->where('format', 'pdf|csv|txt');
 });
 
 // Route pour obtenir les produits (alias pour les ordres de production)
 Route::get('/produits', [OrdreProductionController::class, 'getProduits']);
-
-
 
 // Routes pour les catégories de matières premières
 Route::prefix('categories-mp')->group(function () {
@@ -901,8 +930,6 @@ Route::get('/stock-par-agence/{agenceId}/articles', [StockParEntrepotController:
 Route::get('/stocks-par-agence/{articleId}/{agenceId}', [StockParEntrepotController::class, 'getStockParArticleEtAgence']);
 Route::get('/stocks-par-entrepot/par-agence', [StockParEntrepotController::class, 'getStocksMultiplesParAgence']);
 
-
-
 // API pour les utilisateurs
 Route::get('/api/utilisateurs', function () {
     return response()->json(\App\Models\User::select('id', 'name')->get());
@@ -918,7 +945,7 @@ Route::prefix('api/categories-mp')->group(function () {
     Route::get('/debug', function () {
         return response()->json([
             'categories' => \App\Models\CategorieMP::all(),
-            'count' => \App\Models\CategorieMP::count()
+            'count' => \App\Models\CategorieMP::count(),
         ]);
     });
 });
@@ -926,22 +953,25 @@ Route::prefix('api/categories-mp')->group(function () {
 // API pour les statistiques de synchronisation
 Route::prefix('api/sync')->group(function () {
     Route::get('/stats', function () {
-        $syncService = new \App\Services\CategorieSyncService();
+        $syncService = new \App\Services\CategorieSyncService;
+
         return response()->json($syncService->getSyncStats());
     });
 
     Route::post('/sync-all', function () {
-        $syncService = new \App\Services\CategorieSyncService();
+        $syncService = new \App\Services\CategorieSyncService;
         $results = [
             'mp' => $syncService->syncAllCategoriesMP(),
-            'marchandises' => $syncService->syncAllCategoriesMarchandises()
+            'marchandises' => $syncService->syncAllCategoriesMarchandises(),
         ];
+
         return response()->json($results);
     });
 
     Route::post('/cleanup', function () {
-        $syncService = new \App\Services\CategorieSyncService();
+        $syncService = new \App\Services\CategorieSyncService;
         $results = $syncService->cleanupOrphanedCategories();
+
         return response()->json($results);
     });
 });
@@ -976,6 +1006,7 @@ Route::prefix('api/ordres-production-mp')->group(function () {
     Route::get('/matieres-premieres', [OrdreProductionMPController::class, 'getMatieresPremieres']);
     Route::get('/composants', [OrdreProductionMPController::class, 'getComposants']);
     Route::get('/utilisateurs', [OrdreProductionMPController::class, 'getUtilisateurs']);
+    Route::get('/statistiques', [OrdreProductionMPController::class, 'statistiques']);
     Route::get('/{id}', [OrdreProductionMPController::class, 'show']);
     Route::put('/{id}', [OrdreProductionMPController::class, 'update']);
     Route::delete('/{id}', [OrdreProductionMPController::class, 'destroy']);
@@ -1012,80 +1043,103 @@ Route::prefix('api/productions-mp')->group(function () {
 // API pour les matières premières
 Route::prefix('api/matieres-premieres')->group(function () {
     Route::get('/', [MatierePremiereController::class, 'index']);
-    Route::get('/{id}', [MatierePremiereController::class, 'show']);
-    Route::post('/', [MatierePremiereController::class, 'store']);
-    Route::put('/{id}', [MatierePremiereController::class, 'update']);
-    Route::delete('/{id}', [MatierePremiereController::class, 'destroy']);
     Route::get('/generer-code', [MatierePremiereController::class, 'genererCode']);
     Route::get('/categories', [MatierePremiereController::class, 'getCategories']);
     Route::get('/responsables', [MatierePremiereController::class, 'getResponsables']);
     Route::get('/statistiques', [MatierePremiereController::class, 'statistiques']);
     Route::get('/export', [MatierePremiereController::class, 'export']);
+    Route::get('/{id}', [MatierePremiereController::class, 'show']);
+    Route::post('/', [MatierePremiereController::class, 'store']);
+    Route::put('/{id}', [MatierePremiereController::class, 'update']);
+    Route::delete('/{id}', [MatierePremiereController::class, 'destroy']);
 });
 
 // API pour les marchandises
 Route::prefix('api/marchandises')->group(function () {
     Route::get('/', [MarchandiseController::class, 'index']);
+    Route::get('/generer-code', [MarchandiseController::class, 'genererCode']);
+    Route::get('/categories', [MarchandiseController::class, 'getCategories']);
+    Route::get('/utilisateurs', [MarchandiseController::class, 'getUtilisateurs']);
+    Route::get('/responsables', [MarchandiseController::class, 'getResponsables']);
+    Route::get('/statistiques', [MarchandiseController::class, 'statistiques']);
+    Route::get('/rechercher', [MarchandiseController::class, 'rechercher']);
+    Route::get('/export', [MarchandiseController::class, 'export']);
     Route::get('/{id}', [MarchandiseController::class, 'show']);
     Route::post('/', [MarchandiseController::class, 'store']);
     Route::put('/{id}', [MarchandiseController::class, 'update']);
     Route::delete('/{id}', [MarchandiseController::class, 'destroy']);
-    Route::get('/generer-code', [MarchandiseController::class, 'genererCode']);
-    Route::get('/categories', [MarchandiseController::class, 'getCategories']);
-    Route::get('/responsables', [MarchandiseController::class, 'getResponsables']);
-    Route::get('/statistiques', [MarchandiseController::class, 'statistiques']);
-    Route::get('/export', [MarchandiseController::class, 'export']);
 });
 
 // API pour les productions de marchandises
 Route::prefix('api/productions-marchandise')->group(function () {
     Route::get('/', [MarchandiseProduiteController::class, 'index']);
+    Route::get('/statistiques', [MarchandiseProduiteController::class, 'statistiques']);
+    Route::get('/export', [MarchandiseProduiteController::class, 'export']);
     Route::get('/{id}', [MarchandiseProduiteController::class, 'show']);
     Route::post('/', [MarchandiseProduiteController::class, 'store']);
     Route::put('/{id}', [MarchandiseProduiteController::class, 'update']);
     Route::delete('/{id}', [MarchandiseProduiteController::class, 'destroy']);
-    Route::get('/statistiques', [MarchandiseProduiteController::class, 'statistiques']);
-    Route::get('/export', [MarchandiseProduiteController::class, 'export']);
 });
 
 // API pour les écritures comptables de production MP
 Route::prefix('api/ecritures-comptables-production-mp')->group(function () {
     Route::get('/', [EcritureComptableProductionController::class, 'indexMP']);
-    Route::get('/{id}', [EcritureComptableProductionController::class, 'showMP']);
     Route::post('/', [EcritureComptableProductionController::class, 'storeMP']);
+    Route::get('/statistiques', [EcritureComptableProductionController::class, 'statistiquesMP']);
+    Route::get('/export', [EcritureComptableProductionController::class, 'exportMP']);
+    Route::get('/{id}', [EcritureComptableProductionController::class, 'showMP']);
     Route::put('/{id}', [EcritureComptableProductionController::class, 'updateMP']);
     Route::delete('/{id}', [EcritureComptableProductionController::class, 'destroyMP']);
     Route::post('/{id}/valider', [EcritureComptableProductionController::class, 'validerMP']);
     Route::post('/{id}/annuler', [EcritureComptableProductionController::class, 'annulerMP']);
-    Route::get('/statistiques', [EcritureComptableProductionController::class, 'statistiquesMP']);
-    Route::get('/export', [EcritureComptableProductionController::class, 'exportMP']);
 });
 
 // API pour les écritures comptables de production Marchandise
 Route::prefix('api/ecritures-comptables-production-marchandise')->group(function () {
     Route::get('/', [EcritureComptableProductionController::class, 'indexMarchandise']);
-    Route::get('/{id}', [EcritureComptableProductionController::class, 'showMarchandise']);
     Route::post('/', [EcritureComptableProductionController::class, 'storeMarchandise']);
+    Route::get('/statistiques', [EcritureComptableProductionController::class, 'statistiquesMarchandise']);
+    Route::get('/export', [EcritureComptableProductionController::class, 'exportMarchandise']);
+    Route::get('/{id}', [EcritureComptableProductionController::class, 'showMarchandise']);
     Route::put('/{id}', [EcritureComptableProductionController::class, 'updateMarchandise']);
     Route::delete('/{id}', [EcritureComptableProductionController::class, 'destroyMarchandise']);
     Route::post('/{id}/valider', [EcritureComptableProductionController::class, 'validerMarchandise']);
     Route::post('/{id}/annuler', [EcritureComptableProductionController::class, 'annulerMarchandise']);
-    Route::get('/statistiques', [EcritureComptableProductionController::class, 'statistiquesMarchandise']);
-    Route::get('/export', [EcritureComptableProductionController::class, 'exportMarchandise']);
 });
 
 // API pour les écritures comptables de production (général)
 Route::prefix('api/ecritures-comptables-production')->group(function () {
     Route::get('/', [EcritureComptableProductionController::class, 'index']);
-    Route::get('/{id}', [EcritureComptableProductionController::class, 'show']);
     Route::post('/', [EcritureComptableProductionController::class, 'store']);
+    Route::post('/generer', [EcritureComptableProductionController::class, 'genererEcritures']);
+    Route::post('/generer/{matierePremiereProduiteId}', [EcritureComptableProductionController::class, 'genererEcrituresProduction']);
+    Route::get('/generer-numero', [EcritureComptableProductionController::class, 'genererNumero']);
+    Route::get('/statistiques', [EcritureComptableProductionController::class, 'statistiques']);
+    Route::get('/export', [EcritureComptableProductionController::class, 'export']);
+    Route::get('/export/csv', [EcritureComptableProductionController::class, 'exportCSV']);
+    Route::post('/valider-multiple', [EcritureComptableProductionController::class, 'validerMultiple'])
+        ->name('api.ecritures-comptables-production.valider-multiple');
+    Route::post('/comptabiliser-multiple', [EcritureComptableProductionController::class, 'comptabiliserMultiple'])
+        ->name('api.ecritures-comptables-production.comptabiliser-multiple');
+    Route::get('/{id}', [EcritureComptableProductionController::class, 'show']);
+    Route::put('/{id}', [EcritureComptableProductionController::class, 'update']);
+    Route::delete('/{id}', [EcritureComptableProductionController::class, 'destroy']);
+    Route::match(['post', 'patch'], '/{id}/valider', [EcritureComptableProductionController::class, 'valider']);
+    Route::match(['post', 'patch'], '/{id}/comptabiliser', [EcritureComptableProductionController::class, 'comptabiliser']);
+    Route::post('/{id}/annuler', [EcritureComptableProductionController::class, 'annuler']);
+});
+
+// Alias de compatibilité pour les écritures comptables GesPro
+Route::prefix('api/ecritures-comptables-gespro')->group(function () {
+    Route::get('/', [EcritureComptableProductionController::class, 'index']);
+    Route::post('/', [EcritureComptableProductionController::class, 'store']);
+    Route::get('/statistiques', [EcritureComptableProductionController::class, 'statistiques']);
+    Route::get('/export', [EcritureComptableProductionController::class, 'export']);
+    Route::get('/{id}', [EcritureComptableProductionController::class, 'show']);
     Route::put('/{id}', [EcritureComptableProductionController::class, 'update']);
     Route::delete('/{id}', [EcritureComptableProductionController::class, 'destroy']);
     Route::post('/{id}/valider', [EcritureComptableProductionController::class, 'valider']);
     Route::post('/{id}/annuler', [EcritureComptableProductionController::class, 'annuler']);
-    Route::post('/generer/{matierePremiereProduiteId}', [EcritureComptableProductionController::class, 'genererEcrituresProduction']);
-    Route::get('/statistiques', [EcritureComptableProductionController::class, 'statistiques']);
-    Route::get('/export', [EcritureComptableProductionController::class, 'export']);
 });
 
 // Routes pour les paramètres comptables MP
@@ -1105,8 +1159,6 @@ Route::prefix('parametres-comptables-mp')->group(function () {
 
 // Route pour vérifier un compte
 Route::get('/verifier-compte/{compte}', [ParametreComptableMPController::class, 'verifierCompte']);
-
-
 
 // Routes pour les avoirs
 Route::middleware('auth')->prefix('avoirs')->group(function () {
@@ -1185,7 +1237,7 @@ Route::prefix('bordereaux-livraison')->group(function () {
     Route::get('/bordereaux-valides', [BordereauLivraisonController::class, 'bordereauxValides']);
     Route::get('/liste/pdf', [BordereauLivraisonController::class, 'pdfListe']);
     Route::get('/{bordereau}/pdf', [BordereauLivraisonController::class, 'pdf']);
-    Route::get('/{id}', [BordereauLivraisonController::class, 'show'])->where('id', '[0-9]+');
+    Route::get('/{id}', [BordereauLivraisonController::class, 'show']);
     Route::put('/{bordereau}/valider', [BordereauLivraisonController::class, 'valider']);
     Route::put('/{bordereau}/annuler', [BordereauLivraisonController::class, 'annuler']);
     Route::put('/{id}/marquer-livre', [BordereauLivraisonController::class, 'marquerLivre']);
@@ -1224,6 +1276,7 @@ Route::prefix('livraisons')->group(function () {
     Route::get('/{livraison}/pdf', [LivraisonController::class, 'pdf']);
     Route::get('/{livraison}', [LivraisonController::class, 'show']);
     Route::put('/{livraison}/commencer', [LivraisonController::class, 'commencer']);
+    Route::put('/{livraison}/configurer', [LivraisonController::class, 'configurer']);
     Route::put('/{livraison}/terminer', [LivraisonController::class, 'terminer']);
     Route::put('/{livraison}/annuler', [LivraisonController::class, 'annuler']);
 });
@@ -1232,6 +1285,32 @@ Route::prefix('livraisons')->group(function () {
 Route::prefix('api/livraisons')->group(function () {
     Route::get('/{livraison}/commentaire-impression', [LivraisonController::class, 'getCommentaireImpression']);
     Route::put('/{livraison}/commentaire-impression', [LivraisonController::class, 'updateCommentaireImpression']);
+});
+
+// Routes pour les tournées (une tournée = plusieurs livraisons, une par bordereau)
+Route::prefix('tournees')->group(function () {
+    Route::get('/statistiques', [TourneeController::class, 'statistiques']);
+    Route::get('/', [TourneeController::class, 'index']);
+    Route::post('/', [TourneeController::class, 'store']);
+    Route::post('/depuis-livraisons', [TourneeController::class, 'storeDepuisLivraisons']);
+    Route::get('/{tournee}/pdf', [TourneeController::class, 'pdf']);
+    Route::get('/{tournee}', [TourneeController::class, 'show']);
+    Route::put('/{tournee}/commencer', [TourneeController::class, 'commencer']);
+    Route::put('/{tournee}/arrets/{livraison}/terminer', [TourneeController::class, 'terminerArret']);
+    Route::put('/{tournee}/terminer', [TourneeController::class, 'terminer']);
+    Route::put('/{tournee}/annuler', [TourneeController::class, 'annuler']);
+});
+
+// Module de suivi de livraison (livreur)
+Route::prefix('suivi-livraisons')->group(function () {
+    Route::get('/statistiques', [SuiviLivraisonController::class, 'statistiques']);
+    Route::get('/groupes', [SuiviLivraisonController::class, 'groupes']);
+    Route::get('/', [SuiviLivraisonController::class, 'index']);
+    Route::get('/{livraison}', [SuiviLivraisonController::class, 'show']);
+    Route::put('/{livraison}/demarrer', [SuiviLivraisonController::class, 'demarrer']);
+    Route::put('/{livraison}/points/{point}/valider', [SuiviLivraisonController::class, 'validerPoint']);
+    Route::put('/{livraison}/valider', [SuiviLivraisonController::class, 'validerLivraison']);
+    Route::put('/{livraison}/terminer', [SuiviLivraisonController::class, 'terminer']);
 });
 
 // Routes pour les types d'avoir
@@ -1345,6 +1424,34 @@ Route::get('gestion-mouvements-caisse', function () {
     return Inertia::render('viewsExSafe/GestionMouvementsCaisse');
 })->name('gestion-mouvements-caisse');
 
+// Espace caisse unifié (saisie, validation, pilotage et clôture)
+Route::middleware('auth')->prefix('api/caisse')->group(function () {
+    Route::get('/contexte', [\App\Http\Controllers\CaisseWorkspaceController::class, 'contexte'])
+        ->name('api.caisse.contexte');
+    Route::get('/mouvements', [\App\Http\Controllers\MouvementCaisseController::class, 'listeCaisse'])
+        ->name('api.caisse.mouvements');
+    Route::get('/cloture', [\App\Http\Controllers\CaisseClotureController::class, 'resume'])
+        ->name('api.caisse.cloture');
+    Route::get('/cloture/sections/{section}', [\App\Http\Controllers\CaisseClotureController::class, 'section'])
+        ->where('section', 'synthese|factures|encaissements|decaissements|mouvements|arrete|rapprochements|validation|ecarts|historique')
+        ->name('api.caisse.cloture.section');
+});
+
+Route::middleware('auth')->group(function () {
+    Route::get('/caisse', function () {
+        return Inertia::render('Caisse/Workspace', ['ongletInitial' => 'synthese']);
+    })->name('caisse.workspace');
+
+    Route::get('/caisse/{onglet}', function (string $onglet) {
+        $ongletsAutorises = ['synthese', 'encaissement', 'decaissement', 'mouvements', 'validation', 'cloture'];
+
+        return Inertia::render('Caisse/Workspace', [
+            'ongletInitial' => in_array($onglet, $ongletsAutorises, true) ? $onglet : 'synthese',
+        ]);
+    })->whereIn('onglet', ['synthese', 'encaissement', 'decaissement', 'mouvements', 'validation', 'cloture'])
+        ->name('caisse.workspace.onglet');
+});
+
 // Routes pour la gestion des super utilisateurs (ROOT)
 Route::prefix('super-utilisateurs')->group(function () {
     Route::get('/', [SuperUtilisateurController::class, 'index']); // Liste des super utilisateurs
@@ -1412,7 +1519,29 @@ Route::prefix('api/bons-commande')->group(function () {
 // Route pour le PDF de liste des bons de commande
 Route::get('bons-commande/liste/pdf', [\App\Http\Controllers\BonCommandeController::class, 'pdfListe']);
 
+// Routes pour le module Location
+Route::prefix('api/locations')->middleware('auth')->group(function () {
+    Route::get('/', [\App\Http\Controllers\LocationController::class, 'index'])->middleware('permission:location.view|location.action|location.create');
+    Route::get('/form-data', [\App\Http\Controllers\LocationController::class, 'formData'])->middleware('permission:location.view|location.create|location.action');
+    Route::get('/stats', [\App\Http\Controllers\LocationController::class, 'stats'])->middleware('permission:location.view|location.action|location.create');
+    Route::post('/', [\App\Http\Controllers\LocationController::class, 'store'])->middleware('permission:location.create|location.action');
+    Route::get('/{location}', [\App\Http\Controllers\LocationController::class, 'show'])->middleware('permission:location.view|location.action|location.create');
+    Route::put('/{location}', [\App\Http\Controllers\LocationController::class, 'update'])->middleware('permission:location.create|location.action');
+    Route::put('/{location}/valider', [\App\Http\Controllers\LocationController::class, 'valider'])->middleware('permission:location.validate|location.action');
+    Route::post('/{location}/annuler', [\App\Http\Controllers\LocationController::class, 'annuler'])->middleware('permission:location.cancel|location.action');
+    Route::post('/{location}/terminer', [\App\Http\Controllers\LocationController::class, 'terminer'])->middleware('permission:location.return.create|location.return.action|location.action');
+    Route::post('/{location}/retours', [\App\Http\Controllers\LocationController::class, 'storeRetour'])->middleware('permission:location.return.create|location.return.action|location.action');
+    Route::post('/{location}/prolongations', [\App\Http\Controllers\LocationController::class, 'storeProlongation'])->middleware('permission:location.extension.create|location.action');
+    Route::post('/{location}/generer-proforma', [\App\Http\Controllers\LocationController::class, 'genererProforma'])->middleware('permission:location.create|location.action');
+    Route::post('/{location}/generer-bon-commande', [\App\Http\Controllers\LocationController::class, 'genererBonCommande'])->middleware('permission:location.create|location.action');
+    Route::post('/{location}/generer-bordereau-livraison', [\App\Http\Controllers\LocationController::class, 'genererBordereauLivraison'])->middleware('permission:location.create|location.action');
+    Route::post('/{location}/caution/encaisser', [\App\Http\Controllers\LocationController::class, 'encaisserCaution'])->middleware('permission:location.caution.manage|location.action');
+    Route::post('/{location}/caution/restituer', [\App\Http\Controllers\LocationController::class, 'restituerCaution'])->middleware('permission:location.caution.manage|location.action');
+    Route::post('/prolongations/{prolongation}/facturer', [\App\Http\Controllers\LocationController::class, 'genererFactureProlongation'])->middleware('permission:location.extension.create|location.anomaly.invoice|location.action');
+    Route::get('/retours/{retour}/pdf', [\App\Http\Controllers\LocationController::class, 'pdfRetour'])->middleware('permission:location.view|location.return.action|location.action');
+    Route::post('/retours/{retour}/facturer-anomalie', [\App\Http\Controllers\LocationController::class, 'genererFactureAnomalie'])->middleware('permission:location.anomaly.invoice|location.action');
+});
+
 // Duplication des documents commerciaux en conservant leur contenu et en recréant un brouillon numéroté.
 Route::post('api/documents/{type}/{id}/dupliquer', \App\Http\Controllers\DocumentDuplicationController::class)
-    ->where('type', 'facture|proforma|avoir|bon-commande')
-    ->whereNumber('id');
+    ->where('type', 'facture|proforma|avoir|bon-commande');

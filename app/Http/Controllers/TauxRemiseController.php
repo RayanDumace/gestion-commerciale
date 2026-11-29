@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\TauxRemise;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 
@@ -22,17 +22,17 @@ class TauxRemiseController extends Controller
 
             return response()->json([
                 'data' => $tauxRemises,
-                'success' => true
+                'success' => true,
             ]);
         } catch (\Throwable $e) {
             Log::error('Erreur lors de la récupération des taux de remise', [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
 
             return response()->json([
                 'data' => [],
-                'success' => true
+                'success' => true,
             ], 200);
         }
     }
@@ -43,6 +43,7 @@ class TauxRemiseController extends Controller
     public function show(TauxRemise $tauxRemise): JsonResponse
     {
         $tauxRemise->load(['createur', 'modificateur']);
+
         return response()->json($tauxRemise);
     }
 
@@ -64,7 +65,7 @@ class TauxRemiseController extends Controller
             'date_fin' => 'nullable|date|after:date_debut',
             'actif' => 'boolean',
             'compte_comptable' => 'nullable|string|max:20',
-            'notes' => 'nullable|string'
+            'notes' => 'nullable|string',
         ]);
 
         $data = $request->all();
@@ -75,7 +76,7 @@ class TauxRemiseController extends Controller
 
         return response()->json([
             'data' => $tauxRemise,
-            'message' => 'Taux de remise créé avec succès'
+            'message' => 'Taux de remise créé avec succès',
         ], 201);
     }
 
@@ -85,7 +86,7 @@ class TauxRemiseController extends Controller
     public function update(Request $request, TauxRemise $tauxRemise): JsonResponse
     {
         $request->validate([
-            'code' => 'required|string|max:50|unique:remises,code,' . $tauxRemise->id . ',id',
+            'code' => 'required|string|max:50|unique:remises,code,'.$tauxRemise->id.',id',
             'libelle' => 'required|string|max:255',
             'description' => 'nullable|string',
             'type_remise' => 'required|in:pourcentage,montant_fixe,quantite',
@@ -97,7 +98,7 @@ class TauxRemiseController extends Controller
             'date_fin' => 'nullable|date|after:date_debut',
             'actif' => 'boolean',
             'compte_comptable' => 'nullable|string|max:20',
-            'notes' => 'nullable|string'
+            'notes' => 'nullable|string',
         ]);
 
         $data = $request->all();
@@ -107,7 +108,7 @@ class TauxRemiseController extends Controller
 
         return response()->json([
             'data' => $tauxRemise,
-            'message' => 'Taux de remise mis à jour avec succès'
+            'message' => 'Taux de remise mis à jour avec succès',
         ]);
     }
 
@@ -119,7 +120,7 @@ class TauxRemiseController extends Controller
         $tauxRemise->delete();
 
         return response()->json([
-            'message' => 'Taux de remise supprimé avec succès'
+            'message' => 'Taux de remise supprimé avec succès',
         ]);
     }
 
@@ -129,15 +130,16 @@ class TauxRemiseController extends Controller
     public function toggleStatut(TauxRemise $tauxRemise): JsonResponse
     {
         $tauxRemise->update([
-            'actif' => !$tauxRemise->actif,
-            'updated_by' => Auth::id()
+            'actif' => ! $tauxRemise->actif,
+            'updated_by' => Auth::id(),
+            'updated_by_uuid' => auth()->user()?->uuid,
         ]);
 
         $message = $tauxRemise->actif ? 'Taux de remise activé' : 'Taux de remise désactivé';
 
         return response()->json([
             'data' => $tauxRemise,
-            'message' => $message . ' avec succès'
+            'message' => $message.' avec succès',
         ]);
     }
 
@@ -154,17 +156,17 @@ class TauxRemiseController extends Controller
 
             return response()->json([
                 'data' => $tauxRemises,
-                'success' => true
+                'success' => true,
             ]);
         } catch (\Throwable $e) {
             Log::error('Erreur lors de la récupération des taux de remise actifs', [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
 
             return response()->json([
                 'data' => [],
-                'success' => true
+                'success' => true,
             ], 200);
         }
     }
@@ -185,17 +187,17 @@ class TauxRemiseController extends Controller
 
             return response()->json([
                 'data' => $tauxRemises,
-                'success' => true
+                'success' => true,
             ]);
         } catch (\Throwable $e) {
             Log::error('Erreur lors de la récupération des taux de remise par type', [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
 
             return response()->json([
                 'data' => [],
-                'success' => true
+                'success' => true,
             ], 200);
         }
     }
@@ -216,17 +218,17 @@ class TauxRemiseController extends Controller
 
             return response()->json([
                 'data' => $tauxRemises,
-                'success' => true
+                'success' => true,
             ]);
         } catch (\Throwable $e) {
             Log::error('Erreur lors de la récupération des taux de remise par catégorie', [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
 
             return response()->json([
                 'data' => [],
-                'success' => true
+                'success' => true,
             ], 200);
         }
     }
@@ -239,7 +241,7 @@ class TauxRemiseController extends Controller
         $request->validate([
             'montant' => 'required|numeric|min:0',
             'categorie_client' => 'required|string',
-            'quantite' => 'nullable|integer|min:1'
+            'quantite' => 'nullable|integer|min:1',
         ]);
 
         $montant = $request->montant;
@@ -278,14 +280,14 @@ class TauxRemiseController extends Controller
                 'type_remise' => $tauxRemise->type_remise,
                 'taux_remise' => $tauxRemise->taux_remise,
                 'montant_remise' => $montantRemise,
-                'montant_remise_formate' => $tauxRemise->montant_remise_formate
+                'montant_remise_formate' => $tauxRemise->montant_remise_formate,
             ];
         }
 
         return response()->json([
             'remises_applicables' => $remisesApplicables,
             'remise_totale' => $remiseTotale,
-            'montant_apres_remise' => $montant - $remiseTotale
+            'montant_apres_remise' => $montant - $remiseTotale,
         ]);
     }
 
@@ -304,14 +306,14 @@ class TauxRemiseController extends Controller
                     ->get(),
                 'par_categorie' => TauxRemise::selectRaw('categorie_client, COUNT(*) as count')
                     ->groupBy('categorie_client')
-                    ->get()
+                    ->get(),
             ];
 
             return response()->json($stats);
         } catch (\Throwable $e) {
             Log::error('Erreur lors de la récupération des statistiques des taux de remise', [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
 
             return response()->json([
@@ -319,7 +321,7 @@ class TauxRemiseController extends Controller
                 'actifs' => 0,
                 'valides' => 0,
                 'par_type' => [],
-                'par_categorie' => []
+                'par_categorie' => [],
             ], 200);
         }
     }
@@ -331,14 +333,14 @@ class TauxRemiseController extends Controller
     {
         try {
             $request->validate([
-                'libelle' => 'required|string|max:255'
+                'libelle' => 'required|string|max:255',
             ]);
 
             $libelle = $request->libelle;
             $prefix = strtoupper(substr($libelle, 0, 3));
 
             // Trouver le prochain numéro
-            $dernierTaux = TauxRemise::where('code', 'like', $prefix . '%')
+            $dernierTaux = TauxRemise::where('code', 'like', $prefix.'%')
                 ->orderBy('code', 'desc')
                 ->first();
 
@@ -348,19 +350,19 @@ class TauxRemiseController extends Controller
                 $numero = 1;
             }
 
-            $code = $prefix . str_pad($numero, 3, '0', STR_PAD_LEFT);
+            $code = $prefix.str_pad($numero, 3, '0', STR_PAD_LEFT);
 
             return response()->json([
-                'code' => $code
+                'code' => $code,
             ]);
         } catch (\Throwable $e) {
             Log::error('Erreur lors de la génération du code', [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
 
             return response()->json([
-                'code' => 'ERR-' . strtoupper(substr($request->libelle ?? 'UNK', 0, 3)) . '001'
+                'code' => 'ERR-'.strtoupper(substr($request->libelle ?? 'UNK', 0, 3)).'001',
             ], 200);
         }
     }

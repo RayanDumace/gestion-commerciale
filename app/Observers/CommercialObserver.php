@@ -15,18 +15,16 @@ class CommercialObserver
     public function created(Commercial $commercial): void
     {
         // Ne créer un User que si le commercial a un email et n'a pas déjà de compte
-        if ($commercial->email && !$commercial->user) {
+        if ($commercial->email && ! $commercial->user) {
             // Générer un mot de passe initial (matricule ou aléatoire)
             $passwordInitial = $commercial->matricule ?: Str::random(10);
-            
-            User::create([
+
+            User::create(array_merge([
                 'name' => $commercial->nom_complet,
                 'email' => $commercial->email,
                 'password' => Hash::make($passwordInitial),
-                'authenticatable_type' => Commercial::class,
-                'authenticatable_id' => $commercial->id,
-            ]);
-            
+            ], User::authenticatableAttributes(Commercial::class, $commercial->id)));
+
             // TODO: Envoyer un email avec les identifiants
             // Mail::to($commercial->email)->send(new CompteCreeMail($commercial, $passwordInitial));
         }
@@ -43,7 +41,7 @@ class CommercialObserver
                 'email' => $commercial->email,
             ]);
         }
-        
+
         // Si le nom a changé, mettre à jour le User
         if (($commercial->isDirty('nom') || $commercial->isDirty('prenom')) && $commercial->user) {
             $commercial->user->update([

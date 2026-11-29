@@ -2,11 +2,17 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\NormalizesSyncColumns;
+use App\Models\Concerns\ResolvesSyncRelationKeys;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class LigneInventaire extends Model
 {
+    use HasSyncUuid, NormalizesSyncColumns, ResolvesSyncRelationKeys, SyncsUuidForeignKeys;
+
     protected $fillable = [
         'inventaire_id',
         'article_id',
@@ -18,7 +24,10 @@ class LigneInventaire extends Model
         'valeur_ecart',
         'unite',
         'conforme',
-    ];
+
+        'entrepot_uuid',
+        'article_uuid',
+        'inventaire_uuid', ];
 
     protected $casts = [
         'stock_theorique' => 'decimal:2',
@@ -31,16 +40,25 @@ class LigneInventaire extends Model
 
     public function inventaire(): BelongsTo
     {
-        return $this->belongsTo(Inventaire::class);
+        return $this->syncBelongsTo(Inventaire::class, 'inventaire_uuid', 'inventaire_id');
     }
 
     public function article(): BelongsTo
     {
-        return $this->belongsTo(Article::class);
+        return $this->syncBelongsTo(Article::class, 'article_uuid', 'article_id');
     }
 
     public function entrepot(): BelongsTo
     {
-        return $this->belongsTo(Agence::class, 'entrepot_id');
+        return $this->syncBelongsTo(Agence::class, 'entrepot_uuid', 'entrepot_id');
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'entrepot_id' => ['uuid' => 'entrepot_uuid', 'table' => 'agences'],
+            'article_id' => ['uuid' => 'article_uuid', 'table' => 'articles'],
+            'inventaire_id' => ['uuid' => 'inventaire_uuid', 'table' => 'inventaires'],
+        ];
     }
 }

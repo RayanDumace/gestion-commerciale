@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -10,7 +12,7 @@ use Illuminate\Support\Facades\Log;
 
 class OrdreProductionMP extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory, HasSyncUuid, SoftDeletes, SyncsUuidForeignKeys;
 
     protected $table = 'ordre_production_m_p_s';
 
@@ -33,8 +35,10 @@ class OrdreProductionMP extends Model
         'temps_reel_heures',
         'rendement',
         'qualite',
-        'actif'
-    ];
+        'actif',
+
+        'responsable_uuid',
+        'matiere_premiere_uuid', ];
 
     protected $casts = [
         'date_debut' => 'datetime',
@@ -48,28 +52,28 @@ class OrdreProductionMP extends Model
         'temps_reel_heures' => 'decimal:2',
         'rendement' => 'decimal:2',
         'qualite' => 'decimal:2',
-        'actif' => 'boolean'
+        'actif' => 'boolean',
     ];
 
     // Relations
     public function matierePremiere()
     {
-        return $this->belongsTo(MatierePremiere::class, 'matiere_premiere_id');
+        return $this->belongsTo(MatierePremiere::class, 'matiere_premiere_uuid', 'uuid');
     }
 
     public function responsable()
     {
-        return $this->belongsTo(User::class, 'responsable_id');
+        return $this->belongsTo(User::class, 'responsable_uuid', 'uuid');
     }
 
     public function lignes()
     {
-        return $this->hasMany(LigneOrdreProductionMP::class, 'ordre_production_m_p_id');
+        return $this->hasMany(LigneOrdreProductionMP::class, 'ordre_production_m_p_uuid', 'uuid');
     }
 
     public function productions()
     {
-        return $this->hasMany(MatierePremiereProduite::class, 'ordre_production_m_p_id');
+        return $this->hasMany(MatierePremiereProduite::class, 'ordre_production_m_p_uuid', 'uuid');
     }
 
     // Scopes
@@ -101,7 +105,10 @@ class OrdreProductionMP extends Model
     // Accesseurs
     public function getProgressionAttribute()
     {
-        if ($this->quantite_a_produire <= 0) return 0;
+        if ($this->quantite_a_produire <= 0) {
+            return 0;
+        }
+
         return min(100, ($this->quantite_produite / $this->quantite_a_produire) * 100);
     }
 
@@ -116,8 +123,9 @@ class OrdreProductionMP extends Model
             'en_attente' => 'En attente',
             'en_cours' => 'En cours',
             'termine' => 'Terminé',
-            'annule' => 'Annulé'
+            'annule' => 'Annulé',
         ];
+
         return $labels[$this->statut] ?? $this->statut;
     }
 
@@ -127,8 +135,9 @@ class OrdreProductionMP extends Model
             'basse' => 'Basse',
             'normale' => 'Normale',
             'haute' => 'Haute',
-            'urgente' => 'Urgente'
+            'urgente' => 'Urgente',
         ];
+
         return $labels[$this->priorite] ?? $this->priorite;
     }
 
@@ -150,19 +159,19 @@ class OrdreProductionMP extends Model
 
     public function demarrer()
     {
-        if (!$this->peutEtreDemarre()) {
+        if (! $this->peutEtreDemarre()) {
             throw new \Exception('Cet ordre ne peut pas être démarré');
         }
 
         $this->update([
             'statut' => 'en_cours',
-            'date_debut' => now()
+            'date_debut' => now(),
         ]);
     }
 
     public function terminer($donneesProduction = null)
     {
-        if (!$this->peutEtreTermine()) {
+        if (! $this->peutEtreTermine()) {
             throw new \Exception('Cet ordre ne peut pas être terminé');
         }
 
@@ -193,7 +202,7 @@ class OrdreProductionMP extends Model
 
             // Créer l'enregistrement de production
             if ($donneesProduction) {
-                $production = new \App\Models\MatierePremiereProduite();
+                $production = new \App\Models\MatierePremiereProduite;
                 $production->numero_production = $production->genererNumero();
                 $production->ordre_production_m_p_id = $this->id;
                 $production->matiere_premiere_id = $this->matiere_premiere_id;
@@ -237,7 +246,7 @@ class OrdreProductionMP extends Model
                     'ancien_stock' => $ancienStock,
                     'quantite_produite' => $quantiteProduite,
                     'nouveau_stock' => $nouveauStock,
-                    'ordre_production_id' => $this->id
+                    'ordre_production_id' => $this->id,
                 ]);
 
                 // Mettre à jour les stocks des composants consommés
@@ -266,7 +275,7 @@ class OrdreProductionMP extends Model
                 }
 
                 // Générer automatiquement les écritures comptables OHADA
-                $controller = new \App\Http\Controllers\EcritureComptableProductionController();
+                $controller = new \App\Http\Controllers\EcritureComptableProductionController;
                 $controller->genererEcrituresProduction($production->id);
             }
 
@@ -275,5 +284,13 @@ class OrdreProductionMP extends Model
             DB::rollBack();
             throw $e;
         }
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'responsable_id' => ['uuid' => 'responsable_uuid', 'table' => 'users'],
+            'matiere_premiere_id' => ['uuid' => 'matiere_premiere_uuid', 'table' => 'matieres_premieres'],
+        ];
     }
 }

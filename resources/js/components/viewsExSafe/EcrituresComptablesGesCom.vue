@@ -1,19 +1,23 @@
 <template>
     <div class="space-y-6">
         <!-- En-tête -->
-        <div class="bg-white rounded-lg shadow-lg p-6 border border-gray-200 mb-6">
-            <div class="flex justify-between items-center">
+        <div class="mb-6 rounded-lg border border-gray-200 bg-white p-6 shadow-lg">
+            <div class="flex items-center justify-between">
                 <div>
                     <h2 class="text-3xl font-bold text-blue-700">📊 Écritures Comptables GesCom</h2>
-                    <p class="text-gray-600 mt-1">Gestion et suivi des écritures comptables du module GesCom</p>
+                    <p class="mt-1 text-gray-600">Gestion et suivi des écritures comptables du module GesCom</p>
                 </div>
                 <div class="flex items-center gap-3">
-                    <button @click="exportData"
-                        class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg shadow-lg transition-all duration-200 font-medium flex items-center gap-2">
+                    <button
+                        @click="exportData"
+                        class="flex items-center gap-2 rounded-lg bg-blue-500 px-4 py-2 font-medium text-white shadow-lg transition-all duration-200 hover:bg-blue-600"
+                    >
                         📊 Exporter
                     </button>
-                    <button @click="showAdd = true"
-                        class="bg-green-500 hover:bg-green-600 text-white px-6 py-3 rounded-lg shadow-lg transition-all duration-200 font-medium flex items-center gap-2">
+                    <button
+                        @click="showAdd = true"
+                        class="flex items-center gap-2 rounded-lg bg-green-500 px-6 py-3 font-medium text-white shadow-lg transition-all duration-200 hover:bg-green-600"
+                    >
                         ➕ Nouvelle Écriture
                     </button>
                 </div>
@@ -21,11 +25,11 @@
         </div>
 
         <!-- Statistiques -->
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-            <div class="bg-blue-50 p-4 rounded-lg border-l-4 border-blue-400">
+        <div class="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
+            <div class="rounded-lg border-l-4 border-blue-400 bg-blue-50 p-4">
                 <div class="flex items-center">
-                    <div class="p-2 bg-blue-100 rounded-lg">
-                        <span class="text-blue-600 text-xl">📊</span>
+                    <div class="rounded-lg bg-blue-100 p-2">
+                        <span class="text-xl text-blue-600">📊</span>
                     </div>
                     <div class="ml-3">
                         <p class="text-sm font-medium text-blue-600">Total Écritures</p>
@@ -33,10 +37,10 @@
                     </div>
                 </div>
             </div>
-            <div class="bg-green-50 p-4 rounded-lg border-l-4 border-green-400">
+            <div class="rounded-lg border-l-4 border-green-400 bg-green-50 p-4">
                 <div class="flex items-center">
-                    <div class="p-2 bg-green-100 rounded-lg">
-                        <span class="text-green-600 text-xl">✅</span>
+                    <div class="rounded-lg bg-green-100 p-2">
+                        <span class="text-xl text-green-600">✅</span>
                     </div>
                     <div class="ml-3">
                         <p class="text-sm font-medium text-green-600">Validées</p>
@@ -44,10 +48,10 @@
                     </div>
                 </div>
             </div>
-            <div class="bg-yellow-50 p-4 rounded-lg border-l-4 border-yellow-400">
+            <div class="rounded-lg border-l-4 border-yellow-400 bg-yellow-50 p-4">
                 <div class="flex items-center">
-                    <div class="p-2 bg-yellow-100 rounded-lg">
-                        <span class="text-yellow-600 text-xl">⏳</span>
+                    <div class="rounded-lg bg-yellow-100 p-2">
+                        <span class="text-xl text-yellow-600">⏳</span>
                     </div>
                     <div class="ml-3">
                         <p class="text-sm font-medium text-yellow-600">En attente</p>
@@ -55,10 +59,10 @@
                     </div>
                 </div>
             </div>
-            <div class="bg-purple-50 p-4 rounded-lg border-l-4 border-purple-400">
+            <div class="rounded-lg border-l-4 border-purple-400 bg-purple-50 p-4">
                 <div class="flex items-center">
-                    <div class="p-2 bg-purple-100 rounded-lg">
-                        <span class="text-purple-600 text-xl">💰</span>
+                    <div class="rounded-lg bg-purple-100 p-2">
+                        <span class="text-xl text-purple-600">💰</span>
                     </div>
                     <div class="ml-3">
                         <p class="text-sm font-medium text-purple-600">Montant Total</p>
@@ -69,18 +73,23 @@
         </div>
 
         <!-- Filtres -->
-        <div class="bg-white p-6 rounded-lg shadow border mb-6">
-            <h3 class="text-lg font-semibold mb-4 text-gray-800">🔍 Filtres de Recherche</h3>
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div class="mb-6 rounded-lg border bg-white p-6 shadow">
+            <h3 class="mb-4 text-lg font-semibold text-gray-800">🔍 Filtres de Recherche</h3>
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2">Recherche</label>
-                    <input v-model="filtres.recherche" placeholder="Numéro, libellé, compte..."
-                        class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all" />
+                    <label class="mb-2 block text-sm font-medium text-gray-700">Recherche</label>
+                    <input
+                        v-model="filtres.recherche"
+                        placeholder="Numéro, libellé, compte..."
+                        class="w-full rounded-lg border border-gray-300 px-3 py-2 transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+                    />
                 </div>
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2">Type</label>
-                    <select v-model="filtres.type_ecriture"
-                        class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all">
+                    <label class="mb-2 block text-sm font-medium text-gray-700">Type</label>
+                    <select
+                        v-model="filtres.type_ecriture"
+                        class="w-full rounded-lg border border-gray-300 px-3 py-2 transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+                    >
                         <option value="">Tous les types</option>
                         <option value="vente">📈 Vente</option>
                         <option value="achat">📉 Achat</option>
@@ -90,9 +99,11 @@
                     </select>
                 </div>
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2">Statut</label>
-                    <select v-model="filtres.statut"
-                        class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all">
+                    <label class="mb-2 block text-sm font-medium text-gray-700">Statut</label>
+                    <select
+                        v-model="filtres.statut"
+                        class="w-full rounded-lg border border-gray-300 px-3 py-2 transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+                    >
                         <option value="">Tous les statuts</option>
                         <option value="validee">✅ Validée</option>
                         <option value="en_attente">⏳ En attente</option>
@@ -100,21 +111,26 @@
                     </select>
                 </div>
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2">Période</label>
-                    <input v-model="filtres.periode" type="month"
-                        class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all" />
+                    <label class="mb-2 block text-sm font-medium text-gray-700">Période</label>
+                    <input
+                        v-model="filtres.periode"
+                        type="month"
+                        class="w-full rounded-lg border border-gray-300 px-3 py-2 transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+                    />
                 </div>
             </div>
-            <div class="flex justify-end mt-4">
-                <button @click="reinitialiserFiltres"
-                    class="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg transition-all duration-200">
+            <div class="mt-4 flex justify-end">
+                <button
+                    @click="reinitialiserFiltres"
+                    class="rounded-lg bg-gray-500 px-4 py-2 text-white transition-all duration-200 hover:bg-gray-600"
+                >
                     🔄 Réinitialiser
                 </button>
             </div>
         </div>
 
         <!-- Tableau -->
-        <div class="bg-white rounded-lg shadow border overflow-hidden">
+        <div class="overflow-hidden rounded-lg border bg-white shadow">
             <table class="w-full">
                 <thead class="bg-gray-50">
                     <tr>
@@ -137,27 +153,21 @@
                             <div v-if="ecriture.reference" class="text-xs text-gray-500">{{ ecriture.reference }}</div>
                         </td>
                         <td class="px-4 py-3">
-                            <span
-                                :class="['inline-flex px-2 py-1 text-xs font-semibold rounded-full', ecriture.type_class]">
+                            <span :class="['inline-flex rounded-full px-2 py-1 text-xs font-semibold', ecriture.type_class]">
                                 {{ ecriture.type_label }}
                             </span>
                         </td>
                         <td class="px-4 py-3 text-sm font-medium text-red-600">{{ formatMontant(ecriture.debit) }}</td>
-                        <td class="px-4 py-3 text-sm font-medium text-green-600">{{ formatMontant(ecriture.credit) }}
-                        </td>
+                        <td class="px-4 py-3 text-sm font-medium text-green-600">{{ formatMontant(ecriture.credit) }}</td>
                         <td class="px-4 py-3">
-                            <span
-                                :class="['inline-flex px-2 py-1 text-xs font-semibold rounded-full', ecriture.statut_class]">
+                            <span :class="['inline-flex rounded-full px-2 py-1 text-xs font-semibold', ecriture.statut_class]">
                                 {{ ecriture.statut_label }}
                             </span>
                         </td>
-                        <td class="px-4 py-3 text-sm font-medium space-x-2">
-                            <button @click="voirDetails(ecriture)" class="text-blue-600 hover:text-blue-900">👁️
-                                Voir</button>
-                            <button @click="editerEcriture(ecriture)" class="text-green-600 hover:text-green-900">✏️
-                                Modifier</button>
-                            <button @click="annulerEcriture(ecriture.id)" class="text-red-600 hover:text-red-900">❌
-                                Annuler</button>
+                        <td class="space-x-2 px-4 py-3 text-sm font-medium">
+                            <button @click="voirDetails(ecriture)" class="text-blue-600 hover:text-blue-900">👁️ Voir</button>
+                            <button @click="editerEcriture(ecriture)" class="text-green-600 hover:text-green-900">✏️ Modifier</button>
+                            <button @click="annulerEcriture(ecriture.id)" class="text-red-600 hover:text-red-900">❌ Annuler</button>
                         </td>
                     </tr>
                 </tbody>
@@ -165,9 +175,9 @@
         </div>
 
         <!-- Modal de détails -->
-        <div v-if="showDetails" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-            <div class="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] overflow-y-auto">
-                <div class="p-6 border-b">
+        <div v-if="showDetails" class="bg-opacity-50 fixed inset-0 z-50 flex items-center justify-center bg-black">
+            <div class="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-lg bg-white shadow-xl">
+                <div class="border-b p-6">
                     <h3 class="text-xl font-bold text-gray-900">Détails de l'Écriture Comptable</h3>
                 </div>
                 <div class="p-6">
@@ -193,36 +203,29 @@
                         <div class="grid grid-cols-3 gap-4">
                             <div>
                                 <label class="block text-sm font-medium text-gray-700">Type</label>
-                                <span
-                                    :class="['inline-flex px-2 py-1 text-xs font-semibold rounded-full', ecritureSelectionnee.type_class]">
+                                <span :class="['inline-flex rounded-full px-2 py-1 text-xs font-semibold', ecritureSelectionnee.type_class]">
                                     {{ ecritureSelectionnee.type_label }}
                                 </span>
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-gray-700">Débit</label>
-                                <p class="text-lg font-semibold text-red-600">{{
-                                    formatMontant(ecritureSelectionnee.debit) }}</p>
+                                <p class="text-lg font-semibold text-red-600">{{ formatMontant(ecritureSelectionnee.debit) }}</p>
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-gray-700">Crédit</label>
-                                <p class="text-lg font-semibold text-green-600">{{
-                                    formatMontant(ecritureSelectionnee.credit) }}</p>
+                                <p class="text-lg font-semibold text-green-600">{{ formatMontant(ecritureSelectionnee.credit) }}</p>
                             </div>
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700">Statut</label>
-                            <span
-                                :class="['inline-flex px-2 py-1 text-xs font-semibold rounded-full', ecritureSelectionnee.statut_class]">
+                            <span :class="['inline-flex rounded-full px-2 py-1 text-xs font-semibold', ecritureSelectionnee.statut_class]">
                                 {{ ecritureSelectionnee.statut_label }}
                             </span>
                         </div>
                     </div>
                 </div>
-                <div class="p-6 border-t">
-                    <button @click="showDetails = false"
-                        class="bg-gray-300 hover:bg-gray-400 text-gray-700 px-4 py-2 rounded-md">
-                        Fermer
-                    </button>
+                <div class="border-t p-6">
+                    <button @click="showDetails = false" class="rounded-md bg-gray-300 px-4 py-2 text-gray-700 hover:bg-gray-400">Fermer</button>
                 </div>
             </div>
         </div>
@@ -230,42 +233,42 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
-import axiosInstance from '@/lib/axios'
+import { computed, onMounted, ref } from 'vue';
 
 // Références réactives
-const ecritures = ref([])
-const stats = ref({})
-const showDetails = ref(false)
-const ecritureSelectionnee = ref(null)
+const ecritures = ref([]);
+const stats = ref({});
+const showDetails = ref(false);
+const ecritureSelectionnee = ref(null);
 const filtres = ref({
     recherche: '',
     type_ecriture: '',
     statut: '',
-    periode: ''
-})
+    periode: '',
+});
 
 // Computed properties
 const ecrituresFiltrees = computed(() => {
-    return ecritures.value.filter(ecriture => {
-        const matchRecherche = !filtres.value.recherche ||
+    return ecritures.value.filter((ecriture) => {
+        const matchRecherche =
+            !filtres.value.recherche ||
             ecriture.numero?.toLowerCase().includes(filtres.value.recherche.toLowerCase()) ||
             ecriture.libelle?.toLowerCase().includes(filtres.value.recherche.toLowerCase()) ||
-            ecriture.reference?.toLowerCase().includes(filtres.value.recherche.toLowerCase())
+            ecriture.reference?.toLowerCase().includes(filtres.value.recherche.toLowerCase());
 
-        const matchType = !filtres.value.type_ecriture || ecriture.type === filtres.value.type_ecriture
-        const matchStatut = !filtres.value.statut || ecriture.statut === filtres.value.statut
-        const matchPeriode = !filtres.value.periode || ecriture.date?.startsWith(filtres.value.periode)
+        const matchType = !filtres.value.type_ecriture || ecriture.type === filtres.value.type_ecriture;
+        const matchStatut = !filtres.value.statut || ecriture.statut === filtres.value.statut;
+        const matchPeriode = !filtres.value.periode || ecriture.date?.startsWith(filtres.value.periode);
 
-        return matchRecherche && matchType && matchStatut && matchPeriode
-    })
-})
+        return matchRecherche && matchType && matchStatut && matchPeriode;
+    });
+});
 
 // Méthodes
 onMounted(() => {
-    chargerEcritures()
-    chargerStatistiques()
-})
+    chargerEcritures();
+    chargerStatistiques();
+});
 
 async function chargerEcritures() {
     try {
@@ -284,7 +287,7 @@ async function chargerEcritures() {
                 credit: 0,
                 statut: 'validee',
                 statut_label: '✅ Validée',
-                statut_class: 'bg-green-100 text-green-800'
+                statut_class: 'bg-green-100 text-green-800',
             },
             {
                 id: 2,
@@ -299,11 +302,11 @@ async function chargerEcritures() {
                 credit: 25000,
                 statut: 'validee',
                 statut_label: '✅ Validée',
-                statut_class: 'bg-green-100 text-green-800'
-            }
-        ]
+                statut_class: 'bg-green-100 text-green-800',
+            },
+        ];
     } catch (error) {
-        console.error('Erreur lors du chargement des écritures:', error)
+        console.error('Erreur lors du chargement des écritures:', error);
     }
 }
 
@@ -314,30 +317,28 @@ async function chargerStatistiques() {
             total: 2,
             validees: 2,
             en_attente: 0,
-            montant_total: 175000
-        }
+            montant_total: 175000,
+        };
     } catch (error) {
-        console.error('Erreur lors du chargement des statistiques:', error)
+        console.error('Erreur lors du chargement des statistiques:', error);
     }
 }
 
 function voirDetails(ecriture) {
-    ecritureSelectionnee.value = ecriture
-    showDetails.value = true
+    ecritureSelectionnee.value = ecriture;
+    showDetails.value = true;
 }
 
 function editerEcriture(ecriture) {
     // Logique pour éditer une écriture
-    console.log('Éditer écriture:', ecriture)
 }
 
 async function annulerEcriture(id) {
     if (confirm('Êtes-vous sûr de vouloir annuler cette écriture ?')) {
         try {
             // Logique pour annuler une écriture
-            console.log('Annuler écriture:', id)
         } catch (error) {
-            console.error('Erreur lors de l\'annulation:', error)
+            console.error("Erreur lors de l'annulation:", error);
         }
     }
 }
@@ -347,24 +348,22 @@ function reinitialiserFiltres() {
         recherche: '',
         type_ecriture: '',
         statut: '',
-        periode: ''
-    })
+        periode: '',
+    });
 }
 
-function exportData() {
-    console.log('Export des écritures comptables GesCom')
-}
+function exportData() {}
 
 function formatDate(date) {
-    if (!date) return '-'
-    return new Date(date).toLocaleDateString('fr-FR')
+    if (!date) return '-';
+    return new Date(date).toLocaleDateString('fr-FR');
 }
 
 function formatMontant(montant) {
-    if (!montant) return '0 FCFA'
+    if (!montant) return '0 FCFA';
     return new Intl.NumberFormat('fr-FR', {
         style: 'currency',
-        currency: 'XAF'
-    }).format(montant)
+        currency: 'XAF',
+    }).format(montant);
 }
 </script>

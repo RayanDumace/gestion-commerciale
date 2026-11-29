@@ -3,11 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\CategorieMarchandise;
-use App\Models\CategorieArticle;
 use App\Services\CategorieSyncService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 
 class CategorieMarchandiseController extends Controller
 {
@@ -44,6 +43,8 @@ class CategorieMarchandiseController extends Controller
             'libelle' => 'required|string|max:255',
             'description' => 'nullable|string',
             'categorie_parente_id' => 'nullable|exists:categorie_marchandises,id',
+
+            'categorie_parente_uuid' => 'nullable|exists:categorie_marchandises,uuid',
             'unite_mesure' => 'required|string|max:20',
             'taux_tva' => 'required|numeric|min:0|max:100',
             'compte_comptable' => 'nullable|string|max:20',
@@ -52,7 +53,7 @@ class CategorieMarchandiseController extends Controller
             'delai_production_jours' => 'required|integer|min:1',
             'cout_production_standard' => 'nullable|numeric|min:0',
             'marge_beneficiaire' => 'required|numeric|min:0|max:100',
-            'actif' => 'boolean'
+            'actif' => 'boolean',
         ]);
 
         if ($validator->fails()) {
@@ -65,16 +66,18 @@ class CategorieMarchandiseController extends Controller
             $categorie = CategorieMarchandise::create($request->all());
 
             // Synchroniser avec la table categorie_articles
-            $syncService = new CategorieSyncService();
+            $syncService = new CategorieSyncService;
             $syncService->syncCategorieMarchandise($categorie);
 
             DB::commit();
+
             return response()->json($categorie, 201);
         } catch (\Exception $e) {
             DB::rollBack();
+
             return response()->json([
                 'message' => 'Erreur lors de la création de la catégorie',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -87,7 +90,7 @@ class CategorieMarchandiseController extends Controller
         $categorie = CategorieMarchandise::findOrFail($id);
 
         $validator = Validator::make($request->all(), [
-            'code' => 'required|string|max:10|unique:categorie_marchandises,code,' . $id,
+            'code' => 'required|string|max:10|unique:categorie_marchandises,code,'.$id,
             'libelle' => 'required|string|max:255',
             'description' => 'nullable|string',
             'categorie_parente_id' => [
@@ -97,7 +100,11 @@ class CategorieMarchandiseController extends Controller
                     if ($value == $id) {
                         $fail('Une catégorie ne peut pas être sa propre parente.');
                     }
-                }
+                },
+            ],
+            'categorie_parente_uuid' => [
+                'nullable',
+                'exists:categorie_marchandises,uuid',
             ],
             'unite_mesure' => 'required|string|max:20',
             'taux_tva' => 'required|numeric|min:0|max:100',
@@ -107,7 +114,7 @@ class CategorieMarchandiseController extends Controller
             'delai_production_jours' => 'required|integer|min:1',
             'cout_production_standard' => 'nullable|numeric|min:0',
             'marge_beneficiaire' => 'required|numeric|min:0|max:100',
-            'actif' => 'boolean'
+            'actif' => 'boolean',
         ]);
 
         if ($validator->fails()) {
@@ -120,16 +127,18 @@ class CategorieMarchandiseController extends Controller
             $categorie->update($request->all());
 
             // Synchroniser avec la table categorie_articles
-            $syncService = new CategorieSyncService();
+            $syncService = new CategorieSyncService;
             $syncService->syncCategorieMarchandise($categorie);
 
             DB::commit();
+
             return response()->json($categorie);
         } catch (\Exception $e) {
             DB::rollBack();
+
             return response()->json([
                 'message' => 'Erreur lors de la mise à jour de la catégorie',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -144,14 +153,14 @@ class CategorieMarchandiseController extends Controller
         // Vérifier si la catégorie a des enfants
         if ($categorie->aDesEnfants()) {
             return response()->json([
-                'message' => 'Impossible de supprimer cette catégorie car elle contient des sous-catégories.'
+                'message' => 'Impossible de supprimer cette catégorie car elle contient des sous-catégories.',
             ], 422);
         }
 
         // Vérifier si la catégorie a des marchandises
         if ($categorie->aDesMarchandises()) {
             return response()->json([
-                'message' => 'Impossible de supprimer cette catégorie car elle contient des marchandises.'
+                'message' => 'Impossible de supprimer cette catégorie car elle contient des marchandises.',
             ], 422);
         }
 
@@ -166,10 +175,10 @@ class CategorieMarchandiseController extends Controller
     public function genererCode()
     {
         $annee = date('Y');
-        $prefixe = 'MC' . $annee; // MC pour Marchandise Catégorie
+        $prefixe = 'MC'.$annee; // MC pour Marchandise Catégorie
 
         // Trouver le dernier numéro séquentiel pour cette année
-        $derniereCategorie = CategorieMarchandise::where('code', 'like', $prefixe . '%')
+        $derniereCategorie = CategorieMarchandise::where('code', 'like', $prefixe.'%')
             ->orderBy('code', 'desc')
             ->first();
 
@@ -181,12 +190,12 @@ class CategorieMarchandiseController extends Controller
         }
 
         // Formater le numéro sur 4 chiffres
-        $code = $prefixe . str_pad($nouveauNumero, 4, '0', STR_PAD_LEFT);
+        $code = $prefixe.str_pad($nouveauNumero, 4, '0', STR_PAD_LEFT);
 
         // Si le code dépasse 10 caractères, ajouter un suffixe alphabétique
         if (strlen($code) > 10) {
             $suffixe = 'A';
-            $code = substr($code, 0, 9) . $suffixe;
+            $code = substr($code, 0, 9).$suffixe;
         }
 
         return response()->json(['code' => $code]);
@@ -210,7 +219,7 @@ class CategorieMarchandiseController extends Controller
             $nouveauNumero = 1;
         }
 
-        $compte = '701' . str_pad($nouveauNumero, 3, '0', STR_PAD_LEFT);
+        $compte = '701'.str_pad($nouveauNumero, 3, '0', STR_PAD_LEFT);
 
         return response()->json(['compte_comptable' => $compte]);
     }
@@ -233,12 +242,12 @@ class CategorieMarchandiseController extends Controller
     public function toggleActif($id)
     {
         $categorie = CategorieMarchandise::findOrFail($id);
-        $categorie->actif = !$categorie->actif;
+        $categorie->actif = ! $categorie->actif;
         $categorie->save();
 
         return response()->json([
             'message' => $categorie->actif ? 'Catégorie activée' : 'Catégorie désactivée',
-            'actif' => $categorie->actif
+            'actif' => $categorie->actif,
         ]);
     }
 
@@ -256,7 +265,7 @@ class CategorieMarchandiseController extends Controller
                 ->get(),
             'par_criticite' => CategorieMarchandise::selectRaw('niveau_criticite, count(*) as count')
                 ->groupBy('niveau_criticite')
-                ->get()
+                ->get(),
         ];
 
         return response()->json($stats);
@@ -284,6 +293,7 @@ class CategorieMarchandiseController extends Controller
     public function getUtilisateurs()
     {
         $utilisateurs = \App\Models\User::select('id', 'name')->orderBy('name')->get();
+
         return response()->json($utilisateurs);
     }
 
@@ -306,10 +316,10 @@ class CategorieMarchandiseController extends Controller
 
     private function exportCsv($categories)
     {
-        $filename = 'categories_marchandises_' . date('Y-m-d_H-i-s') . '.csv';
+        $filename = 'categories_marchandises_'.date('Y-m-d_H-i-s').'.csv';
         $headers = [
             'Content-Type' => 'text/csv',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
         ];
 
         $callback = function () use ($categories) {
@@ -326,7 +336,7 @@ class CategorieMarchandiseController extends Controller
                     $categorie->niveau_criticite,
                     $categorie->delai_production_jours,
                     $categorie->taux_tva,
-                    $categorie->actif ? 'Actif' : 'Inactif'
+                    $categorie->actif ? 'Actif' : 'Inactif',
                 ]);
             }
 

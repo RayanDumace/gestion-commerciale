@@ -2,11 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class CompteStandard extends Model
 {
+    use HasSyncUuid, SyncsUuidForeignKeys;
+
     protected $table = 'comptes_standards';
 
     protected $fillable = [
@@ -17,8 +21,9 @@ class CompteStandard extends Model
         'niveau',
         'parent_numero',
         'collectif',
-        'obligatoire'
-    ];
+        'obligatoire',
+
+        'plan_standard_uuid', ];
 
     protected $casts = [
         'collectif' => 'boolean',
@@ -27,19 +32,19 @@ class CompteStandard extends Model
 
     public function planComptable(): BelongsTo
     {
-        return $this->belongsTo(PlanComptable::class, 'plan_standard_id');
+        return $this->belongsTo(PlanComptable::class, 'plan_standard_uuid', 'uuid');
     }
 
     public function parent()
     {
         return $this->belongsTo(CompteStandard::class, 'parent_numero', 'numero')
-            ->where('plan_standard_id', $this->plan_standard_id);
+            ->where('plan_standard_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('plans_comptables_standards', $this->plan_standard_id));
     }
 
     public function enfants()
     {
         return $this->hasMany(CompteStandard::class, 'parent_numero', 'numero')
-            ->where('plan_standard_id', $this->plan_standard_id);
+            ->where('plan_standard_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('plans_comptables_standards', $this->plan_standard_id));
     }
 
     public function scopeParType($query, $type)
@@ -59,6 +64,13 @@ class CompteStandard extends Model
 
     public function getCompteCompletAttribute()
     {
-        return $this->numero . ' - ' . $this->libelle;
+        return $this->numero.' - '.$this->libelle;
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'plan_standard_id' => ['uuid' => 'plan_standard_uuid', 'table' => 'plans_comptables_standards'],
+        ];
     }
 }

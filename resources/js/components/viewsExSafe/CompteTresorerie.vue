@@ -455,8 +455,8 @@
 
 <script setup lang="ts">
 import axiosInstance from '@/lib/axios';
+import { getDownloadUrl, redirectTo } from '@/utils/url';
 import { onMounted, ref } from 'vue';
-import { redirectTo, getDownloadUrl } from '@/utils/url';
 
 // État réactif
 const comptes = ref<any[]>([]);
@@ -498,7 +498,6 @@ const loadReferenceData = async () => {
     try {
         // Charger les types de trésorerie
         const typesResponse = await axiosInstance.get('/comptes-comptables-tresorerie/types');
-        console.log('Types response:', typesResponse.data);
 
         // Vérifier la structure de la réponse et l'adapter si nécessaire
         let typesData = typesResponse.data;
@@ -541,7 +540,6 @@ const loadReferenceData = async () => {
 
         // Charger les classes comptables
         const classesResponse = await axiosInstance.get('/comptes-comptables-tresorerie/classes');
-        console.log('Classes response:', classesResponse.data);
 
         // Vérifier la structure de la réponse et l'adapter si nécessaire
         let classesData = classesResponse.data;
@@ -790,7 +788,6 @@ const submitForm = async () => {
             // Appel à l'API Laravel pour modifier
             // IMPORTANT: Exclure l'ID du corps de la requête pour la validation
             const { id, ...formData } = form.value;
-            console.log('Modification - ID:', id, 'FormData:', formData);
             await axiosInstance.put(`/comptes-comptables-tresorerie/${id}`, formData);
 
             showForm.value = false;
@@ -941,7 +938,7 @@ const getTypeBadgeClass = (type: string) => {
 
 const formatMontant = (montant: number) => {
     return new Intl.NumberFormat('fr-FR', {
-        minimumFractionDigits: 2,
+        minimumFractionDigits: 0,
         maximumFractionDigits: 2,
     }).format(montant);
 };

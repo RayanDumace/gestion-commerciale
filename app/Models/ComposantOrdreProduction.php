@@ -2,13 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ComposantOrdreProduction extends Model
 {
-    use HasFactory;
+    use HasFactory, HasSyncUuid, SyncsUuidForeignKeys;
 
     protected $table = 'composants_ordre_production';
 
@@ -19,8 +21,10 @@ class ComposantOrdreProduction extends Model
         'quantite_consommee',
         'cout_unitaire',
         'cout_total',
-        'notes'
-    ];
+        'notes',
+
+        'article_uuid',
+        'ordre_production_uuid', ];
 
     protected $casts = [
         'quantite_requise' => 'decimal:3',
@@ -31,12 +35,12 @@ class ComposantOrdreProduction extends Model
 
     public function ordreProduction(): BelongsTo
     {
-        return $this->belongsTo(OrdreProduction::class, 'ordre_production_id');
+        return $this->belongsTo(OrdreProduction::class, 'ordre_production_uuid', 'uuid');
     }
 
     public function article(): BelongsTo
     {
-        return $this->belongsTo(Article::class, 'article_id');
+        return $this->belongsTo(Article::class, 'article_uuid', 'uuid');
     }
 
     // Accesseurs
@@ -55,6 +59,7 @@ class ComposantOrdreProduction extends Model
         if ($this->quantite_requise <= 0) {
             return 0;
         }
+
         return round(($this->quantite_consommee / $this->quantite_requise) * 100, 2);
     }
 
@@ -63,6 +68,15 @@ class ComposantOrdreProduction extends Model
         if ($this->quantite_requise <= 0) {
             return 100;
         }
+
         return round(($this->stock_disponible / $this->quantite_requise) * 100, 2);
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'article_id' => ['uuid' => 'article_uuid', 'table' => 'articles'],
+            'ordre_production_id' => ['uuid' => 'ordre_production_uuid', 'table' => 'ordres_production'],
+        ];
     }
 }

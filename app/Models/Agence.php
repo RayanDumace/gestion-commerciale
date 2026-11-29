@@ -2,15 +2,20 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Carbon\Carbon;
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\NormalizesSyncColumns;
+use App\Models\Concerns\ResolvesSyncRelationKeys;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use App\Traits\Loggable;
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Agence extends Model
 {
-    use Loggable;
+    use HasSyncUuid, Loggable, NormalizesSyncColumns, ResolvesSyncRelationKeys, SyncsUuidForeignKeys;
+
     protected $fillable = [
         'identifiant',
         'libelle',
@@ -59,8 +64,9 @@ class Agence extends Model
         'commentaires',
         'created_by',
         'updated_by',
-        'last_activity'
-    ];
+        'last_activity',
+
+        'ville_uuid', ];
 
     protected $casts = [
         'date_ouverture' => 'date',
@@ -74,7 +80,7 @@ class Agence extends Model
         'capacite_stockage' => 'integer',
         'capacite_vente' => 'integer',
         'nombre_employes' => 'integer',
-        'blocage_prix' => 'integer'
+        'blocage_prix' => 'integer',
     ];
 
     protected $attributes = [
@@ -83,53 +89,53 @@ class Agence extends Model
         'systeme_securite' => false,
         'camera_surveillance' => false,
         'garde_securite' => false,
-        'zone_livraison' => true
+        'zone_livraison' => true,
     ];
 
     // Relations
     public function ville(): BelongsTo
     {
-        return $this->belongsTo(Ville::class, 'ville_id');
+        return $this->syncBelongsTo(Ville::class, 'ville_uuid', 'ville_id');
     }
 
     public function vendeurs(): HasMany
     {
-        return $this->hasMany(Vendeur::class);
+        return $this->syncHasMany(Vendeur::class, 'agence_uuid', 'agence_id');
     }
 
     public function factures(): HasMany
     {
-        return $this->hasMany(FactureVenteDirect::class);
+        return $this->syncHasMany(FactureVenteDirect::class, 'agence_uuid', 'agence_id');
     }
 
     public function bordereauxLivraison(): HasMany
     {
-        return $this->hasMany(BordereauLivraison::class);
+        return $this->syncHasMany(BordereauLivraison::class, 'agence_uuid', 'agence_id');
     }
 
     public function stocksParEntrepot(): HasMany
     {
-        return $this->hasMany(StockParEntrepot::class, 'entrepot_id');
+        return $this->syncHasMany(StockParEntrepot::class, 'entrepot_uuid', 'entrepot_id');
     }
 
     public function entreesStock(): HasMany
     {
-        return $this->hasMany(EntreeStock::class, 'entrepot_id');
+        return $this->syncHasMany(EntreeStock::class, 'entrepot_uuid', 'entrepot_id');
     }
 
     public function sortiesStock(): HasMany
     {
-        return $this->hasMany(SortieStock::class, 'entrepot_id');
+        return $this->syncHasMany(SortieStock::class, 'entrepot_uuid', 'entrepot_id');
     }
 
     public function mouvementsStock(): HasMany
     {
-        return $this->hasMany(MouvementStock::class, 'agence_id');
+        return $this->syncHasMany(MouvementStock::class, 'agence_uuid', 'agence_id');
     }
 
     public function articles(): HasMany
     {
-        return $this->hasMany(Article::class, 'localisation');
+        return $this->syncHasMany(Article::class, 'localisation_uuid', 'localisation');
     }
 
     // Scopes pour le filtrage
@@ -172,12 +178,12 @@ class Agence extends Model
     {
         $parametreSociete = \App\Models\ParametreSociete::first();
         $afficherAgencesConstruction = $parametreSociete && $parametreSociete->afficher_agences_construction;
-        
+
         // Si l'option n'est pas activée, exclure les agences en construction
-        if (!$afficherAgencesConstruction) {
+        if (! $afficherAgencesConstruction) {
             $query->where('statut', '!=', 'en_construction');
         }
-        
+
         return $query;
     }
 
@@ -194,11 +200,19 @@ class Agence extends Model
     public function getAdresseCompleteAttribute(): string
     {
         $adresse = $this->localisation;
-        if ($this->quartier) $adresse .= ', ' . $this->quartier;
-        if ($this->attributes['ville'] ?? null) $adresse .= ', ' . $this->attributes['ville'];
-        if ($this->region) $adresse .= ', ' . $this->region;
-        if ($this->code_postal) $adresse .= ' ' . $this->code_postal;
-        
+        if ($this->quartier) {
+            $adresse .= ', '.$this->quartier;
+        }
+        if ($this->attributes['ville'] ?? null) {
+            $adresse .= ', '.$this->attributes['ville'];
+        }
+        if ($this->region) {
+            $adresse .= ', '.$this->region;
+        }
+        if ($this->code_postal) {
+            $adresse .= ' '.$this->code_postal;
+        }
+
         // Utiliser uniquement le pays de la ville associée enregistré dans la table villes
         // Utiliser la relation ville() via ville_id si disponible
         $pays = null;
@@ -211,12 +225,12 @@ class Agence extends Model
                 $pays = $this->ville()->first()?->pays;
             }
         }
-        
+
         // Afficher le pays seulement s'il existe et n'est pas vide
         if ($pays && trim($pays) !== '') {
-            $adresse .= ', ' . $pays;
+            $adresse .= ', '.$pays;
         }
-        
+
         return $adresse;
     }
 
@@ -245,7 +259,10 @@ class Agence extends Model
 
     public function getAgeAttribute(): int
     {
-        if (!$this->date_ouverture) return 0;
+        if (! $this->date_ouverture) {
+            return 0;
+        }
+
         return Carbon::parse($this->date_ouverture)->age;
     }
 
@@ -307,7 +324,7 @@ class Agence extends Model
                 'message' => "Stock faible pour {$stock->article->nom}",
                 'article' => $stock->article->nom,
                 'stock_actuel' => $stock->stock_actuel,
-                'seuil_alerte' => $stock->seuil_alerte
+                'seuil_alerte' => $stock->seuil_alerte,
             ];
         }
 
@@ -322,7 +339,10 @@ class Agence extends Model
 
     public function getDerniereActiviteAttribute(): string
     {
-        if (!$this->last_activity) return 'Jamais';
+        if (! $this->last_activity) {
+            return 'Jamais';
+        }
+
         return $this->last_activity->diffForHumans();
     }
 
@@ -348,7 +368,14 @@ class Agence extends Model
             'Chiffre d\'affaires mensuel' => number_format($this->getChiffreAffairesMensuel(), 0, ',', ' '),
             'Nombre de vendeurs' => $this->nombre_vendeurs,
             'Stock total' => number_format($this->stock_total, 2, ',', ' '),
-            'Dernière activité' => $this->derniere_activite
+            'Dernière activité' => $this->derniere_activite,
+        ];
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'ville_id' => ['uuid' => 'ville_uuid', 'table' => 'villes'],
         ];
     }
 }

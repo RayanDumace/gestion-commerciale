@@ -1,6 +1,6 @@
 <template>
     <div class="mx-auto min-h-screen max-w-7xl bg-gray-50 p-6">
-        <h1 class="mb-6 text-3xl font-bold text-blue-700">📄 Conversion Bordereau → Facture</h1>
+        <h1 class="mb-6 text-3xl font-bold text-blue-700">📄 {{ title }}</h1>
 
         <!-- Statistiques -->
         <div class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-6">
@@ -17,16 +17,16 @@
                 <div class="text-sm text-yellow-700">En attente de conversion</div>
             </div>
             <div class="rounded-lg border border-purple-200 bg-purple-50 p-4">
-                <div class="text-2xl font-bold text-purple-600">{{ stats.taux_conversion }}%</div>
+                <div class="text-2xl font-bold text-purple-600">{{ displayNumber(stats.taux_conversion) }}%</div>
                 <div class="text-sm text-purple-700">Taux de conversion</div>
             </div>
             <div class="rounded-lg border border-slate-200 bg-white p-4">
                 <div class="text-xl font-bold text-slate-700">{{ formatMontant(montantTotalConversionsAffiche) }} FCFA</div>
-                <div class="text-sm text-slate-600">Montant total affiché</div>
+                <div class="text-sm text-slate-600">Montant total (page affichée)</div>
             </div>
             <div class="rounded-lg border border-emerald-200 bg-emerald-50 p-4">
                 <div class="text-xl font-bold text-emerald-700">{{ formatMontant(montantTotalPayeConversionsAffiche) }} FCFA</div>
-                <div class="text-sm text-emerald-700">Montant déjà payé</div>
+                <div class="text-sm text-emerald-700">Montant déjà payé (page affichée)</div>
             </div>
         </div>
 
@@ -98,7 +98,7 @@
                             </td>
                             <td class="px-6 py-4 text-sm whitespace-nowrap text-gray-900">{{ bordereau.client }}</td>
                             <td class="px-6 py-4 text-sm whitespace-nowrap text-gray-900">{{ bordereau.date_livraison }}</td>
-                            <td class="px-6 py-4 text-sm whitespace-nowrap text-gray-900">{{ bordereau.montant_ttc }} FCFA</td>
+                            <td class="px-6 py-4 text-sm whitespace-nowrap text-gray-900">{{ displayNumber(bordereau.montant_ttc) }} FCFA</td>
                             <td class="px-6 py-4 whitespace-nowrap">
                                 <span :class="getStatutBordereauClass(getStatutReel(bordereau))" class="rounded-full px-2 py-1 text-xs font-medium">
                                     {{ getStatutBordereauLabel(getStatutReel(bordereau)) }}
@@ -144,6 +144,33 @@
                         </tr>
                     </tbody>
                 </table>
+            </div>
+
+            <!-- Pagination -->
+            <div class="mt-4 flex flex-col gap-2 border-t border-gray-100 pt-3 text-sm text-gray-600 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    Affichage de {{ paginationBordereaux.from ?? 0 }} à {{ paginationBordereaux.to ?? 0 }} sur
+                    {{ paginationBordereaux.total }} bordereau(x)
+                </div>
+                <div class="flex items-center gap-2">
+                    <button
+                        @click="pagePrecedenteBordereaux"
+                        :disabled="paginationBordereaux.current_page === 1"
+                        class="rounded-lg border border-gray-200 px-3 py-1.5 font-medium transition hover:bg-gray-50 disabled:opacity-40"
+                    >
+                        ‹ Précédent
+                    </button>
+                    <span class="rounded-lg bg-gray-100 px-3 py-1.5 font-semibold text-gray-700">
+                        {{ paginationBordereaux.current_page }} / {{ paginationBordereaux.last_page }}
+                    </span>
+                    <button
+                        @click="pageSuivanteBordereaux"
+                        :disabled="paginationBordereaux.current_page === paginationBordereaux.last_page"
+                        class="rounded-lg border border-gray-200 px-3 py-1.5 font-medium transition hover:bg-gray-50 disabled:opacity-40"
+                    >
+                        Suivant ›
+                    </button>
+                </div>
             </div>
         </div>
 
@@ -207,7 +234,7 @@
             </div>
 
             <!-- Tableau des conversions -->
-            <div class="overflow-x-auto">
+            <div class="overflow-x-auto" :class="{ 'min-h-96': conversions.length > 0 && conversions.length <= 3 }">
                 <table class="min-w-full divide-y divide-gray-200">
                     <thead class="bg-gray-50">
                         <tr>
@@ -233,8 +260,10 @@
                             </td>
                             <td class="px-6 py-4 text-sm whitespace-nowrap text-gray-900">{{ conversion.client }}</td>
                             <td class="px-6 py-4 text-sm whitespace-nowrap text-gray-900">{{ conversion.date_conversion }}</td>
-                            <td class="px-6 py-4 text-sm whitespace-nowrap text-gray-900">{{ conversion.montant_ttc }} FCFA</td>
-                            <td class="px-6 py-4 text-sm font-semibold whitespace-nowrap text-emerald-700">{{ conversion.montant_paye || '0' }} FCFA</td>
+                            <td class="px-6 py-4 text-sm whitespace-nowrap text-gray-900">{{ displayNumber(conversion.montant_ttc) }} FCFA</td>
+                            <td class="px-6 py-4 text-sm font-semibold whitespace-nowrap text-emerald-700">
+                                {{ displayNumber(conversion.montant_paye || '0') }} FCFA
+                            </td>
                             <td class="px-6 py-4 whitespace-nowrap">
                                 <span :class="getStatutClass(conversion.statut)" class="rounded-full px-2 py-1 text-xs font-medium">
                                     {{ conversion.statut }}
@@ -248,13 +277,34 @@
                                     :show-duplicate="false"
                                 >
                                     <template #default="{ itemClass, close }">
-                                        <button type="button" :class="itemClass" @click="voirDetails(conversion); close()">
+                                        <button
+                                            type="button"
+                                            :class="itemClass"
+                                            @click="
+                                                voirDetails(conversion);
+                                                close();
+                                            "
+                                        >
                                             <span aria-hidden="true">👁️</span><span>Voir les détails</span>
                                         </button>
-                                        <button type="button" :class="itemClass" @click="imprimerFacture(conversion); close()">
+                                        <button
+                                            type="button"
+                                            :class="itemClass"
+                                            @click="
+                                                imprimerFacture(conversion);
+                                                close();
+                                            "
+                                        >
                                             <span aria-hidden="true">🖨️</span><span>Imprimer la facture</span>
                                         </button>
-                                        <button type="button" :class="itemClass" @click="voirBordereau(conversion); close()">
+                                        <button
+                                            type="button"
+                                            :class="itemClass"
+                                            @click="
+                                                voirBordereau(conversion);
+                                                close();
+                                            "
+                                        >
                                             <span aria-hidden="true">📋</span><span>Voir le bordereau</span>
                                         </button>
                                     </template>
@@ -263,6 +313,33 @@
                         </tr>
                     </tbody>
                 </table>
+            </div>
+
+            <!-- Pagination -->
+            <div class="mt-4 flex flex-col gap-2 border-t border-gray-100 pt-3 text-sm text-gray-600 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    Affichage de {{ paginationConversions.from ?? 0 }} à {{ paginationConversions.to ?? 0 }} sur
+                    {{ paginationConversions.total }} conversion(s)
+                </div>
+                <div class="flex items-center gap-2">
+                    <button
+                        @click="pagePrecedenteConversions"
+                        :disabled="paginationConversions.current_page === 1"
+                        class="rounded-lg border border-gray-200 px-3 py-1.5 font-medium transition hover:bg-gray-50 disabled:opacity-40"
+                    >
+                        ‹ Précédent
+                    </button>
+                    <span class="rounded-lg bg-gray-100 px-3 py-1.5 font-semibold text-gray-700">
+                        {{ paginationConversions.current_page }} / {{ paginationConversions.last_page }}
+                    </span>
+                    <button
+                        @click="pageSuivanteConversions"
+                        :disabled="paginationConversions.current_page === paginationConversions.last_page"
+                        class="rounded-lg border border-gray-200 px-3 py-1.5 font-medium transition hover:bg-gray-50 disabled:opacity-40"
+                    >
+                        Suivant ›
+                    </button>
+                </div>
             </div>
         </div>
 
@@ -302,7 +379,7 @@
                                 </div>
                                 <div>
                                     <label class="block text-sm font-medium text-gray-600">Montant TTC</label>
-                                    <div class="text-sm font-medium">{{ bordereauSelectionne.montant_ttc }} FCFA</div>
+                                    <div class="text-sm font-medium">{{ displayNumber(bordereauSelectionne.montant_ttc) }} FCFA</div>
                                 </div>
                             </div>
                         </div>
@@ -461,15 +538,15 @@
                         <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
                             <div>
                                 <label class="block text-sm font-medium text-gray-600">Total HT</label>
-                                <div class="text-lg font-bold text-green-600">{{ factureSelectionnee.montant_ht || '0,00' }} FCFA</div>
+                                <div class="text-lg font-bold text-green-600">{{ displayNumber(factureSelectionnee.montant_ht || '0') }} FCFA</div>
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-gray-600">TVA</label>
-                                <div class="text-sm font-medium">{{ factureSelectionnee.montant_tva || '0,00' }} FCFA</div>
+                                <div class="text-sm font-medium">{{ displayNumber(factureSelectionnee.montant_tva || '0') }} FCFA</div>
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-gray-600">Total TTC</label>
-                                <div class="text-lg font-bold text-green-600">{{ factureSelectionnee.montant_ttc || '0,00' }} FCFA</div>
+                                <div class="text-lg font-bold text-green-600">{{ displayNumber(factureSelectionnee.montant_ttc || '0') }} FCFA</div>
                             </div>
                         </div>
                     </div>
@@ -494,9 +571,9 @@
                                         <td class="px-4 py-2 text-sm text-gray-900">{{ article.code_article || 'N/A' }}</td>
                                         <td class="px-4 py-2 text-sm text-gray-900">{{ article.designation || 'Article' }}</td>
                                         <td class="px-4 py-2 text-sm text-gray-900">{{ formaterQuantiteArticle(article, false) }}</td>
-                                        <td class="px-4 py-2 text-sm text-gray-900">{{ article.prix_unitaire || '0,00' }} FCFA</td>
-                                        <td class="px-4 py-2 text-sm text-gray-900">{{ article.montant_ht || 0 }} FCFA</td>
-                                        <td class="px-4 py-2 text-sm text-gray-900">{{ article.montant_ttc || 0 }} FCFA</td>
+                                        <td class="px-4 py-2 text-sm text-gray-900">{{ displayNumber(article.prix_unitaire || '0') }} FCFA</td>
+                                        <td class="px-4 py-2 text-sm text-gray-900">{{ displayNumber(article.montant_ht || 0) }} FCFA</td>
+                                        <td class="px-4 py-2 text-sm text-gray-900">{{ displayNumber(article.montant_ttc || 0) }} FCFA</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -626,7 +703,9 @@
                             </div>
                             <div class="text-center">
                                 <label class="mb-2 block text-xs font-medium text-gray-600">Précompte</label>
-                                <div class="text-lg font-bold text-orange-600">{{ formatMontant(bordereauDetailsSelectionne.montant_precompte || 0) }} FCFA</div>
+                                <div class="text-lg font-bold text-orange-600">
+                                    {{ formatMontant(bordereauDetailsSelectionne.montant_precompte || 0) }} FCFA
+                                </div>
                             </div>
                             <div class="rounded-lg bg-green-100 p-3 text-center">
                                 <label class="mb-2 block text-xs font-medium text-gray-600">Montant TTC</label>
@@ -676,7 +755,8 @@
                                         <td class="px-4 py-3 text-sm text-gray-900">{{ formatMontant(article.prix_unitaire || 0) }} FCFA</td>
                                         <td class="px-4 py-3 text-sm text-gray-900">{{ formatMontant(article.montant_ht || 0) }} FCFA</td>
                                         <td class="px-4 py-3 text-sm font-semibold text-green-600">
-                                            {{ formatMontant(article.montant_ttc || calculerMontantTTCLigne(article, bordereauDetailsSelectionne)) }} FCFA
+                                            {{ formatMontant(article.montant_ttc || calculerMontantTTCLigne(article, bordereauDetailsSelectionne)) }}
+                                            FCFA
                                         </td>
                                     </tr>
                                 </tbody>
@@ -686,7 +766,13 @@
 
                     <!-- Informations de livraison -->
                     <div
-                        v-if="bordereauDetailsSelectionne.transporteur || bordereauDetailsSelectionne.adresse_livraison || bordereauDetailsSelectionne.contact_livraison || bordereauDetailsSelectionne.observations_livraison || bordereauDetailsSelectionne.date_livraison_prevue"
+                        v-if="
+                            bordereauDetailsSelectionne.transporteur ||
+                            bordereauDetailsSelectionne.adresse_livraison ||
+                            bordereauDetailsSelectionne.contact_livraison ||
+                            bordereauDetailsSelectionne.observations_livraison ||
+                            bordereauDetailsSelectionne.date_livraison_prevue
+                        "
                         class="rounded-lg border border-orange-200 bg-orange-50 p-4"
                     >
                         <h4 class="mb-3 flex items-center font-semibold text-orange-800">
@@ -896,17 +982,30 @@
                     <div class="rounded-lg border-l-4 border-green-600 bg-gradient-to-r from-green-50 to-emerald-50 p-6">
                         <h4 class="mb-4 flex items-center font-semibold text-green-800"><span class="mr-2 text-xl">💰</span> Détails des montants</h4>
                         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                            <div v-if="Number(conversionSelectionnee.remise || 0) > 0 || Number(conversionSelectionnee.escompte || 0) > 0" class="text-center">
+                            <div
+                                v-if="Number(conversionSelectionnee.remise || 0) > 0 || Number(conversionSelectionnee.escompte || 0) > 0"
+                                class="text-center"
+                            >
                                 <label class="mb-2 block text-xs font-medium text-gray-600">Total TTC brut</label>
-                                <div class="text-lg font-bold text-gray-700">{{ formatMontant(totalTtcBrutConversion(conversionSelectionnee)) }} FCFA</div>
+                                <div class="text-lg font-bold text-gray-700">
+                                    {{ formatMontant(totalTtcBrutConversion(conversionSelectionnee)) }} FCFA
+                                </div>
                             </div>
                             <div v-if="Number(conversionSelectionnee.remise || 0) > 0" class="rounded-lg bg-red-50 p-3 text-center">
-                                <label class="mb-2 block text-xs font-medium text-red-700">Remise (-{{ conversionSelectionnee.remise }}%)</label>
-                                <div class="text-lg font-bold text-red-700">-{{ formatMontant(montantRemiseConversion(conversionSelectionnee)) }} FCFA</div>
+                                <label class="mb-2 block text-xs font-medium text-red-700"
+                                    >Remise (-{{ displayNumber(conversionSelectionnee.remise) }}%)</label
+                                >
+                                <div class="text-lg font-bold text-red-700">
+                                    -{{ formatMontant(montantRemiseConversion(conversionSelectionnee)) }} FCFA
+                                </div>
                             </div>
                             <div v-if="Number(conversionSelectionnee.escompte || 0) > 0" class="rounded-lg bg-orange-50 p-3 text-center">
-                                <label class="mb-2 block text-xs font-medium text-orange-700">Escompte (+{{ conversionSelectionnee.escompte }}%)</label>
-                                <div class="text-lg font-bold text-orange-700">+{{ formatMontant(montantEscompteConversion(conversionSelectionnee)) }} FCFA</div>
+                                <label class="mb-2 block text-xs font-medium text-orange-700"
+                                    >Escompte (+{{ conversionSelectionnee.escompte }}%)</label
+                                >
+                                <div class="text-lg font-bold text-orange-700">
+                                    +{{ formatMontant(montantEscompteConversion(conversionSelectionnee)) }} FCFA
+                                </div>
                             </div>
                             <div class="text-center">
                                 <label class="mb-2 block text-xs font-medium text-gray-600">Montant HT net</label>
@@ -917,8 +1016,12 @@
                                 <div class="text-lg font-bold text-gray-700">{{ formatMontant(conversionSelectionnee.montant_tva || 0) }} FCFA</div>
                             </div>
                             <div class="text-center">
-                                <label class="mb-2 block text-xs font-medium text-gray-600">Précompte ({{ conversionSelectionnee.precompte || 0 }}%)</label>
-                                <div class="text-lg font-bold text-orange-600">{{ formatMontant(conversionSelectionnee.montant_precompte || 0) }} FCFA</div>
+                                <label class="mb-2 block text-xs font-medium text-gray-600"
+                                    >Précompte ({{ displayNumber(conversionSelectionnee.precompte || 0) }}%)</label
+                                >
+                                <div class="text-lg font-bold text-orange-600">
+                                    {{ formatMontant(conversionSelectionnee.montant_precompte || 0) }} FCFA
+                                </div>
                             </div>
                             <div class="rounded-lg bg-green-100 p-3 text-center">
                                 <label class="mb-2 block text-xs font-medium text-gray-600">Montant TTC</label>
@@ -1087,10 +1190,7 @@
 
             <div v-if="billingFormatsFacture.length > 0" class="mb-4">
                 <label class="mb-2 block text-sm font-medium text-gray-700">Format d'export</label>
-                <select
-                    v-model="selectedFormatIdFacture"
-                    class="w-full rounded border border-gray-300 px-3 py-2 text-sm"
-                >
+                <select v-model="selectedFormatIdFacture" class="w-full rounded border border-gray-300 px-3 py-2 text-sm">
                     <option v-for="f in billingFormatsFacture" :key="f.id" :value="f.id">
                         {{ f.name }} ({{ f.code }}){{ f.is_default ? ' — défaut' : '' }}
                     </option>
@@ -1139,9 +1239,16 @@
 <script setup lang="ts">
 import DocumentActionsMenu from '@/components/ui/DocumentActionsMenu.vue';
 import SalesDocumentFilledFields from '@/components/ui/SalesDocumentFilledFields.vue';
+import { useDataRefresh } from '@/composables/useDataRefresh';
 import axiosInstance from '@/lib/axios';
-import { computed, defineEmits, onMounted, reactive, ref, watch } from 'vue';
+import { conditionnementArticle, conversionConditionnement } from '@/lib/conditionnement';
+import { displayNumber } from '@/lib/numberDisplay';
 import { getDownloadUrl } from '@/utils/url';
+import { computed, defineEmits, onMounted, reactive, ref, watch } from 'vue';
+
+withDefaults(defineProps<{ title?: string }>(), {
+    title: 'Conversion Bordereau → Facture',
+});
 
 // Déclarer les événements émis par ce composant
 const emit = defineEmits(['fermer', 'updated']);
@@ -1241,6 +1348,15 @@ interface Stats {
     taux_conversion: number;
 }
 
+interface Pagination {
+    current_page: number;
+    last_page: number;
+    total: number;
+    from: number | null;
+    to: number | null;
+    per_page: number;
+}
+
 // État réactif
 const bordereaux = ref<Bordereau[]>([]);
 const detailsBordereau = ref<Bordereau | null>(null);
@@ -1248,6 +1364,24 @@ const vendeurs = ref<Vendeur[]>([]);
 const modesPaiement = ref<ModePaiement[]>([]);
 const agences = ref<Agence[]>([]);
 const conversions = ref<Conversion[]>([]);
+
+const paginationBordereaux = reactive<Pagination>({
+    current_page: 1,
+    last_page: 1,
+    total: 0,
+    from: null,
+    to: null,
+    per_page: 10,
+});
+
+const paginationConversions = reactive<Pagination>({
+    current_page: 1,
+    last_page: 1,
+    total: 0,
+    from: null,
+    to: null,
+    per_page: 10,
+});
 
 // Modal de paramètres avancés
 const showModalParametres = ref(false);
@@ -1294,6 +1428,7 @@ const filtresBordereaux = reactive<Filtres>({
     date_debut: '',
     date_fin: '',
     agence_id: '',
+    agence_uuid: null,
 });
 
 const filtresConversions = reactive<Filtres>({
@@ -1303,6 +1438,7 @@ const filtresConversions = reactive<Filtres>({
     date_debut: '',
     date_fin: '',
     agence_id: '',
+    agence_uuid: null,
 });
 
 // Statistiques
@@ -1321,8 +1457,11 @@ const formConversion = reactive<FormConversion>({
     date_facture: '',
     date_echeance: '',
     vendeur_id: '',
+    vendeur_uuid: null,
     mode_paiement_id: '',
+    mode_paiement_uuid: null,
     agence_id: '',
+    agence_uuid: null,
     montant_ht: 0,
     montant_tva: 0,
     montant_ttc: 0,
@@ -1444,12 +1583,10 @@ const totalTtcBrutConversion = (conversion: any) => {
     return coefficientNet > 0 ? Number(conversion?.montant_ttc || 0) / coefficientNet : Number(conversion?.montant_ttc || 0);
 };
 
-const montantRemiseConversion = (conversion: any) =>
-    totalTtcBrutConversion(conversion) * (Number(conversion?.remise || 0) / 100);
+const montantRemiseConversion = (conversion: any) => totalTtcBrutConversion(conversion) * (Number(conversion?.remise || 0) / 100);
 
 const montantEscompteConversion = (conversion: any) =>
-    (totalTtcBrutConversion(conversion) - montantRemiseConversion(conversion))
-    * (Number(conversion?.escompte || 0) / 100);
+    (totalTtcBrutConversion(conversion) - montantRemiseConversion(conversion)) * (Number(conversion?.escompte || 0) / 100);
 
 const montantTotalConversionsAffiche = computed(() =>
     conversions.value.reduce((total, conversion) => total + parseMontant(conversion.montant_ttc), 0),
@@ -1495,37 +1632,23 @@ const formaterQuantiteArticle = (article: any, avecConversion: boolean = true): 
     const quantite = parseFloat(article.quantite_livree || article.quantite_commande || article.quantite_commandee || article.quantite || 0);
     // Déterminer le type d'unité: utiliser type_unite si disponible, sinon prix_pour, sinon 'piece' par défaut
     const typeUnite = article.type_unite || article.prix_pour || 'piece';
-    
+
     if (typeUnite === 'piece') {
         return `${quantite.toFixed(0)} pièce${quantite > 1 ? 's' : ''}`;
     } else {
         // C'est un pack
-        let texte = `${quantite.toFixed(0)} pack${quantite > 1 ? 's' : ''}`;
-        
+        const conditionnement = conditionnementArticle(article.article || article);
+        let texte = `${quantite.toFixed(0)} ${conditionnement.conditionnement}`;
+
         if (avecConversion) {
             // Utiliser le multiplicateur si disponible, sinon calculer à partir du conditionnement
-            let piecesParPack = parseFloat(article.multiplicateur) || 0;
-            
-            if (!piecesParPack || piecesParPack <= 0) {
-                // Calculer le nombre de pièces à partir du conditionnement
-                const conditionnement = article.article?.conditionnement || article.conditionnement;
-                piecesParPack = 24; // Valeur par défaut
-                
-                if (conditionnement) {
-                    // Parser le conditionnement (ex: P24, P12, etc.)
-                    const match = String(conditionnement).match(/P(\d+)/i);
-                    if (match) {
-                        piecesParPack = parseInt(match[1]);
-                    }
-                }
-            }
-            
+            const piecesParPack = parseFloat(article.multiplicateur) || conditionnement.multiplicateur;
+
             if (piecesParPack > 1) {
-                const totalPieces = quantite * piecesParPack;
-                texte += ` (${totalPieces.toFixed(0)} pièces)`;
+                texte += ` ${conversionConditionnement(article.article || article, quantite, piecesParPack)}`;
             }
         }
-        
+
         return texte;
     }
 };
@@ -1572,8 +1695,11 @@ const ouvrirModalConversion = () => {
         date_facture: new Date().toISOString().split('T')[0],
         date_echeance: '',
         vendeur_id: '',
+        vendeur_uuid: null,
         mode_paiement_id: '',
+        mode_paiement_uuid: null,
         agence_id: '',
+        agence_uuid: null,
         montant_ht: 0,
         montant_tva: 0,
         montant_ttc: 0,
@@ -1636,6 +1762,12 @@ const convertirBordereau = async () => {
             montant_ttc: parseFloat(formConversion.montant_ttc.toString()) || 0,
             remise: parseFloat(formConversion.remise.toString()) || 0,
         };
+
+        window.$uuid?.resolveUuids(dataToSend, {
+            vendeur: vendeurs.value,
+            mode_paiement: modesPaiement.value,
+            agence: agences.value,
+        });
 
         const response = await axiosInstance.post('/conversions-bordereau-facture', dataToSend);
 
@@ -1716,7 +1848,6 @@ const convertirBordereauDirect = async (bordereau: Bordereau) => {
         );
 
         if (!confirmation) {
-            console.log("⚠️ Conversion annulée par l'utilisateur");
             return;
         }
 
@@ -1842,44 +1973,32 @@ const convertirAvecParametres = async () => {
 };
 
 const previsualiserFacture = () => {
-    console.log('Prévisualisation de la facture:', formConversion);
     alert('Prévisualisation en cours...');
 };
 
 const voirDetails = async (conversion: Conversion) => {
-    console.log('🔍 Voir détails conversion:', conversion);
-    console.log('🔍 showModalDetailsConversion avant:', showModalDetailsConversion.value);
-
     try {
         showModalDetailsConversion.value = true;
-        console.log('🔍 showModalDetailsConversion après:', showModalDetailsConversion.value);
         loadingConversion.value = true;
 
         // Essayer de charger les détails complets de la conversion
         try {
             const response = await axiosInstance.get(`/conversions-bordereau-facture/${conversion.id}`);
-            console.log('✅ Détails conversion complets:', response.data);
             conversionSelectionnee.value = response.data;
         } catch (apiError) {
             // Si l'API n'est pas disponible, utiliser les données déjà présentes
-            console.log('⚠️ API non disponible, utilisation des données locales');
             conversionSelectionnee.value = conversion;
         }
-
-        console.log('🔍 conversionSelectionnee:', conversionSelectionnee.value);
     } catch (error) {
         console.error('❌ Erreur lors du chargement des détails de conversion:', error);
         alert('Erreur lors du chargement des détails');
         showModalDetailsConversion.value = false;
     } finally {
         loadingConversion.value = false;
-        console.log('🔍 loadingConversion final:', loadingConversion.value);
     }
 };
 
 const voirDetailsBordereau = async (bordereau: Bordereau) => {
-    console.log('🔍 Voir détails bordereau:', bordereau);
-
     try {
         showModalDetailsBordereau.value = true;
         loadingBordereau.value = true;
@@ -1887,22 +2006,17 @@ const voirDetailsBordereau = async (bordereau: Bordereau) => {
         // Essayer de charger les détails complets du bordereau
         try {
             const response = await axiosInstance.get(`/bordereaux-livraison/${bordereau.id}`);
-            console.log('✅ Détails bordereau complets:', response.data);
             bordereauDetailsSelectionne.value = response.data;
         } catch (apiError) {
             // Si l'API n'est pas disponible, utiliser les données déjà présentes
-            console.log('⚠️ API non disponible, utilisation des données locales');
             bordereauDetailsSelectionne.value = bordereau;
         }
-
-        console.log('🔍 bordereauDetailsSelectionne:', bordereauDetailsSelectionne.value);
     } catch (error) {
         console.error('❌ Erreur lors du chargement des détails du bordereau:', error);
         alert('Erreur lors du chargement des détails');
         showModalDetailsBordereau.value = false;
     } finally {
         loadingBordereau.value = false;
-        console.log('🔍 loadingBordereau final:', loadingBordereau.value);
     }
 };
 
@@ -1938,7 +2052,6 @@ const voirFacture = async (factureId: number) => {
 
         // Charger les détails de la facture
         const response = await axiosInstance.get(`/factures/${factureId}`);
-        console.log('Données de facture reçues:', response.data);
         factureSelectionnee.value = response.data;
     } catch (error) {
         console.error('Erreur lors du chargement de la facture:', error);
@@ -1950,8 +2063,6 @@ const voirFacture = async (factureId: number) => {
 };
 
 const imprimerFacture = async (item: any) => {
-    console.log('Imprimer facture:', item);
-
     // Déterminer l'ID de la facture à imprimer
     const factureId = item.facture_normale_id || item.facture_id;
 
@@ -2065,13 +2176,13 @@ const fermerModalCommentaireFacture = () => {
     factureAImprimer.value = null;
 };
 
-const voirBordereau = (conversion: Conversion) => {
-    console.log('Voir bordereau:', conversion);
-};
+const voirBordereau = (conversion: Conversion) => {};
 
 // Recherche dynamique pour bordereaux
 let searchTimerBordereaux: number | null = null;
 const rechercheDynamiqueBordereaux = () => {
+    paginationBordereaux.current_page = 1;
+
     if (searchTimerBordereaux) {
         clearTimeout(searchTimerBordereaux);
     }
@@ -2083,6 +2194,8 @@ const rechercheDynamiqueBordereaux = () => {
 // Recherche dynamique pour conversions
 let searchTimerConversions: number | null = null;
 const rechercheDynamiqueConversions = () => {
+    paginationConversions.current_page = 1;
+
     if (searchTimerConversions) {
         clearTimeout(searchTimerConversions);
     }
@@ -2092,27 +2205,27 @@ const rechercheDynamiqueConversions = () => {
 };
 
 const chargerDonneesReference = async () => {
-    try {
-        // Charger les vendeurs
-        const vendeursRes = await axiosInstance.get('/vendeurs');
-        vendeurs.value = vendeursRes.data;
+    const [vendeursRes, modesRes, agencesRes] = await Promise.allSettled([
+        axiosInstance.get('/vendeurs'),
+        axiosInstance.get('/mode-paiements'),
+        axiosInstance.get('/agences'),
+    ]);
 
-        // Charger les modes de paiement
-        const modesRes = await axiosInstance.get('/mode-paiements');
-        modesPaiement.value = modesRes.data;
-
-        // Charger les agences
-        const agencesRes = await axiosInstance.get('/agences');
-        agences.value = agencesRes.data;
-
-        console.log('Données de référence chargées:', {
-            vendeurs: vendeurs.value.length,
-            modesPaiement: modesPaiement.value.length,
-            agences: agences.value.length,
-        });
-    } catch (error) {
-        console.error('Erreur lors du chargement des données de référence:', error);
+    if (vendeursRes.status === 'fulfilled') {
+        vendeurs.value = vendeursRes.value.data;
     }
+    if (modesRes.status === 'fulfilled') {
+        modesPaiement.value = modesRes.value.data;
+    }
+    if (agencesRes.status === 'fulfilled') {
+        agences.value = agencesRes.value.data;
+    }
+
+    [vendeursRes, modesRes, agencesRes].forEach((resultat) => {
+        if (resultat.status === 'rejected') {
+            console.error('Erreur lors du chargement des données de référence:', resultat.reason);
+        }
+    });
 };
 
 // Charger les bordereaux disponibles
@@ -2125,12 +2238,37 @@ const chargerBordereaux = async () => {
             date_debut: filtresBordereaux.date_debut,
             date_fin: filtresBordereaux.date_fin,
             agence_id: filtresBordereaux.agence_id,
+            agence_uuid: filtresBordereaux.agence_uuid ?? null,
+            paginate: 1,
+            page: paginationBordereaux.current_page,
+            per_page: paginationBordereaux.per_page,
         };
 
         const bordereauxRes = await axiosInstance.get('/bordereaux-livraison', { params });
-        bordereaux.value = bordereauxRes.data;
+        const payload = bordereauxRes.data;
+
+        if (Array.isArray(payload)) {
+            bordereaux.value = payload;
+            Object.assign(paginationBordereaux, {
+                current_page: 1,
+                last_page: 1,
+                total: payload.length,
+                from: payload.length > 0 ? 1 : null,
+                to: payload.length > 0 ? payload.length : null,
+            });
+        } else {
+            bordereaux.value = Array.isArray(payload?.data) ? payload.data : [];
+            Object.assign(paginationBordereaux, {
+                current_page: payload?.current_page ?? 1,
+                last_page: payload?.last_page ?? 1,
+                total: payload?.total ?? 0,
+                from: payload?.from ?? null,
+                to: payload?.to ?? null,
+            });
+        }
     } catch (error) {
         console.error('Erreur lors du chargement des bordereaux:', error);
+        bordereaux.value = [];
     }
 };
 
@@ -2143,24 +2281,68 @@ const chargerConversions = async () => {
             date_debut: filtresConversions.date_debut,
             date_fin: filtresConversions.date_fin,
             agence_id: filtresConversions.agence_id,
+            agence_uuid: filtresConversions.agence_uuid ?? null,
+            paginate: 1,
+            page: paginationConversions.current_page,
+            per_page: paginationConversions.per_page,
         };
 
         const conversionsRes = await axiosInstance.get('/conversions-bordereau-facture', { params });
-        
+        const payload = conversionsRes.data;
+
         // Gérer à la fois les réponses paginées et les tableaux simples
-        if (Array.isArray(conversionsRes.data)) {
-            conversions.value = conversionsRes.data;
-        } else if (conversionsRes.data && conversionsRes.data.data && Array.isArray(conversionsRes.data.data)) {
-            // Si c'est une réponse paginée
-            conversions.value = conversionsRes.data.data;
+        if (Array.isArray(payload)) {
+            conversions.value = payload;
+            Object.assign(paginationConversions, {
+                current_page: 1,
+                last_page: 1,
+                total: payload.length,
+                from: payload.length > 0 ? 1 : null,
+                to: payload.length > 0 ? payload.length : null,
+            });
+        } else if (Array.isArray(payload?.data)) {
+            conversions.value = payload.data;
+            Object.assign(paginationConversions, {
+                current_page: payload.current_page ?? 1,
+                last_page: payload.last_page ?? 1,
+                total: payload.total ?? 0,
+                from: payload.from ?? null,
+                to: payload.to ?? null,
+            });
         } else {
             conversions.value = [];
         }
-        
-        console.log(`✅ ${conversions.value.length} conversion(s) chargée(s)`);
     } catch (error) {
         console.error('Erreur lors du chargement des conversions:', error);
         conversions.value = [];
+    }
+};
+
+const pagePrecedenteBordereaux = () => {
+    if (paginationBordereaux.current_page > 1) {
+        paginationBordereaux.current_page--;
+        chargerBordereaux();
+    }
+};
+
+const pageSuivanteBordereaux = () => {
+    if (paginationBordereaux.current_page < paginationBordereaux.last_page) {
+        paginationBordereaux.current_page++;
+        chargerBordereaux();
+    }
+};
+
+const pagePrecedenteConversions = () => {
+    if (paginationConversions.current_page > 1) {
+        paginationConversions.current_page--;
+        chargerConversions();
+    }
+};
+
+const pageSuivanteConversions = () => {
+    if (paginationConversions.current_page < paginationConversions.last_page) {
+        paginationConversions.current_page++;
+        chargerConversions();
     }
 };
 
@@ -2169,6 +2351,7 @@ const chargerStatistiques = async () => {
     try {
         const params = {
             agence_id: filtresConversions.agence_id || filtresBordereaux.agence_id,
+            agence_uuid: (filtresConversions.agence_uuid || filtresBordereaux.agence_uuid) ?? null,
         };
 
         const statsRes = await axiosInstance.get('/conversions-bordereau-facture/statistiques', { params });
@@ -2180,17 +2363,11 @@ const chargerStatistiques = async () => {
 
 const chargerDonnees = async () => {
     try {
-        // Charger les bordereaux
-        await chargerBordereaux();
+        paginationBordereaux.current_page = 1;
+        paginationConversions.current_page = 1;
 
-        // Charger les données de référence
-        await chargerDonneesReference();
-
-        // Charger les conversions
-        await chargerConversions();
-
-        // Charger les statistiques
-        await chargerStatistiques();
+        // Les quatre appels sont indépendants : les lancer en parallèle
+        await Promise.all([chargerBordereaux(), chargerDonneesReference(), chargerConversions(), chargerStatistiques()]);
     } catch (error) {
         console.error('Erreur lors du chargement des données:', error);
     }
@@ -2275,6 +2452,25 @@ const genererPDFListeConversions = (note: string | null = null) => {
     window.open(url, '_blank');
 };
 
+useDataRefresh(
+    [
+        'bordereaux',
+        'livraisons',
+        'factures',
+        'clients',
+        'stock',
+        'articles',
+        'vendeurs',
+        'modes-paiement',
+        'agences',
+        'conditionnements',
+        'comptabilite',
+    ],
+    async () => {
+        await chargerDonnees();
+    },
+);
+
 onMounted(async () => {
     await chargerDonnees();
 });
@@ -2298,22 +2494,48 @@ watch(
 );
 
 // Watchers pour rendre les filtres automatiques
+// Seuls les champs réellement utilisés par chaque liste déclenchent un rechargement.
 watch(
-    filtresBordereaux,
+    () => [
+        filtresBordereaux.recherche,
+        filtresBordereaux.statut_bordereau,
+        filtresBordereaux.date_debut,
+        filtresBordereaux.date_fin,
+        filtresBordereaux.agence_id,
+    ],
     () => {
         rechercheDynamiqueBordereaux();
-        chargerStatistiques();
     },
-    { deep: true },
 );
 
 watch(
-    filtresConversions,
+    () => [
+        filtresConversions.recherche,
+        filtresConversions.statut,
+        filtresConversions.date_debut,
+        filtresConversions.date_fin,
+        filtresConversions.agence_id,
+    ],
     () => {
         rechercheDynamiqueConversions();
-        chargerStatistiques();
     },
-    { deep: true },
+);
+
+// Les statistiques ne dépendent que de l'agence : un seul appel, débouncé,
+// au lieu d'un appel à chaque frappe dans les filtres.
+let statsTimer: number | null = null;
+const rechercheDynamiqueStatistiques = () => {
+    if (statsTimer) {
+        clearTimeout(statsTimer);
+    }
+    statsTimer = setTimeout(() => {
+        chargerStatistiques();
+    }, 300);
+};
+
+watch(
+    () => [filtresBordereaux.agence_id, filtresConversions.agence_id],
+    () => rechercheDynamiqueStatistiques(),
 );
 </script>
 

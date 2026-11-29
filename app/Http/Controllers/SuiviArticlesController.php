@@ -39,9 +39,16 @@ class SuiviArticlesController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
+        if ($request->filled('article_uuid') && ! $request->filled('article_id')) {
+            $request->merge(['article_id' => \App\Services\UuidForeignKeyResolver::value($request, 'article', 'articles')]);
+        }
         $request->validate([
-            'article_id' => 'required|exists:articles,id',
+            'article_id' => 'required_without:article_uuid|nullable|exists:articles,id',
+
+            'article_uuid' => 'required_without:article_id|nullable|exists:articles,uuid',
             'agency_id' => 'nullable|exists:agences,id',
+
+            'agency_uuid' => 'nullable|exists:agences,uuid',
             'date_from' => 'nullable|date',
             'date_to' => 'nullable|date|after_or_equal:date_from',
             'type' => 'nullable|string|in:IN,OUT,TRANSFER',
@@ -205,9 +212,16 @@ class SuiviArticlesController extends Controller
      */
     public function exportPdf(Request $request)
     {
+        if ($request->filled('article_uuid') && ! $request->filled('article_id')) {
+            $request->merge(['article_id' => \App\Services\UuidForeignKeyResolver::value($request, 'article', 'articles')]);
+        }
         $request->validate([
-            'article_id' => 'required|exists:articles,id',
+            'article_id' => 'required_without:article_uuid|nullable|exists:articles,id',
+
+            'article_uuid' => 'required_without:article_id|nullable|exists:articles,uuid',
             'agency_id' => 'nullable|exists:agences,id',
+
+            'agency_uuid' => 'nullable|exists:agences,uuid',
             'date_from' => 'nullable|date',
             'date_to' => 'nullable|date|after_or_equal:date_from',
         ]);
@@ -317,8 +331,8 @@ class SuiviArticlesController extends Controller
         }
 
         $queryMouvements = MouvementStock::with(['article', 'agence'])
-            ->where('article_id', $articleId)
-            ->whereIn('agence_id', $agencyIdsFilter);
+            ->where('article_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('articles', $articleId))
+            ->whereIn('agence_uuid', \App\Services\UuidForeignKeyResolver::uuidsForIds('agences', $agencyIdsFilter));
         if ($dateFrom) {
             $queryMouvements->where('created_at', '>=', $dateFrom);
         }
@@ -350,9 +364,9 @@ class SuiviArticlesController extends Controller
         }
 
         $queryEntrees = LigneEntreeStock::with(['entree.entrepot', 'entree.valideur'])
-            ->where('article_id', $articleId)
+            ->where('article_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('articles', $articleId))
             ->whereHas('entree', function ($q) use ($agencyIdsFilter, $dateFrom, $dateTo) {
-                $q->where('statut', 'validee')->whereIn('entrepot_id', $agencyIdsFilter);
+                $q->where('statut', 'validee')->whereIn('entrepot_uuid', \App\Services\UuidForeignKeyResolver::uuidsForIds('agences', $agencyIdsFilter));
                 if ($dateFrom) {
                     $q->where('date_entree', '>=', substr($dateFrom, 0, 10));
                 }
@@ -390,9 +404,9 @@ class SuiviArticlesController extends Controller
         }
 
         $querySorties = LigneSortieStock::with(['sortie.entrepot', 'sortie.valideur', 'sortie.entrepotDestination'])
-            ->where('article_id', $articleId)
+            ->where('article_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('articles', $articleId))
             ->whereHas('sortie', function ($q) use ($agencyIdsFilter, $dateFrom, $dateTo) {
-                $q->where('statut', 'validee')->whereIn('entrepot_id', $agencyIdsFilter);
+                $q->where('statut', 'validee')->whereIn('entrepot_uuid', \App\Services\UuidForeignKeyResolver::uuidsForIds('agences', $agencyIdsFilter));
                 if ($dateFrom) {
                     $q->where('date_sortie', '>=', substr($dateFrom, 0, 10));
                 }
@@ -443,7 +457,7 @@ class SuiviArticlesController extends Controller
             ->groupBy(function ($m) use ($articleId) {
                 $type = $m['type'] ?? '';
                 if (! in_array($type, ['IN', 'OUT', 'TRANSFER', 'RETURN'], true)) {
-                    return 'single:' . ($m['id'] ?? spl_object_hash((object) $m));
+                    return 'single:'.($m['id'] ?? spl_object_hash((object) $m));
                 }
                 $d = $m['date'] instanceof \Carbon\Carbon
                     ? $m['date']->copy()
@@ -452,7 +466,7 @@ class SuiviArticlesController extends Controller
                 $dKey = $d->format('Y-m-d H:i');
                 $qty = round((float) ($m['quantity'] ?? 0), 3);
 
-                return $articleId . '|' . ($m['agency_id'] ?? '') . '|' . $type . '|' . $dKey . '|' . $qty;
+                return $articleId.'|'.($m['agency_id'] ?? '').'|'.$type.'|'.$dKey.'|'.$qty;
             })
             ->map(function (\Illuminate\Support\Collection $group) {
                 if ($group->count() <= 1) {
@@ -495,7 +509,7 @@ class SuiviArticlesController extends Controller
         }
         unset($m);
 
-        $childrenMap = collect($indexed)->groupBy('parent_id');
+        $childrenMap = collect($indexed)->groupBy('parent_uuid');
         $roots = ($childrenMap->get(null) ?? collect())->values()->all();
         usort($roots, function ($a, $b) {
             $da = $a['date'] instanceof \Carbon\Carbon ? $a['date']->timestamp : strtotime($a['date'] ?? '');

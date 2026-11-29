@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class CategorieMP extends Model
 {
-    use HasFactory;
+    use HasFactory, HasSyncUuid, SyncsUuidForeignKeys;
 
     protected $table = 'categories_mp';
 
@@ -26,44 +28,48 @@ class CategorieMP extends Model
         'notes_internes',
         'actif',
         'created_by',
-        'updated_by'
-    ];
+        'updated_by',
+
+        'updated_by_uuid',
+        'created_by_uuid',
+        'responsable_uuid',
+        'categorie_parente_uuid', ];
 
     protected $casts = [
         'actif' => 'boolean',
         'taux_tva' => 'decimal:2',
-        'seuil_alerte' => 'decimal:3'
+        'seuil_alerte' => 'decimal:3',
     ];
 
     // Relations
     public function matieresPremieres()
     {
-        return $this->hasMany(MatierePremiere::class, 'categorie_id');
+        return $this->hasMany(MatierePremiere::class, 'categorie_uuid', 'uuid');
     }
 
     public function categorieParente()
     {
-        return $this->belongsTo(CategorieMP::class, 'categorie_parente_id');
+        return $this->belongsTo(CategorieMP::class, 'categorie_parente_uuid', 'uuid');
     }
 
     public function sousCategories()
     {
-        return $this->hasMany(CategorieMP::class, 'categorie_parente_id');
+        return $this->hasMany(CategorieMP::class, 'categorie_parente_uuid', 'uuid');
     }
 
     public function responsable()
     {
-        return $this->belongsTo(User::class, 'responsable_id');
+        return $this->belongsTo(User::class, 'responsable_uuid', 'uuid');
     }
 
     public function createdBy()
     {
-        return $this->belongsTo(User::class, 'created_by');
+        return $this->belongsTo(User::class, 'created_by_uuid', 'uuid');
     }
 
     public function updatedBy()
     {
-        return $this->belongsTo(User::class, 'updated_by');
+        return $this->belongsTo(User::class, 'updated_by_uuid', 'uuid');
     }
 
     // Méthodes utilitaires
@@ -99,7 +105,7 @@ class CategorieMP extends Model
 
     public function scopeParResponsable($query, $responsableId)
     {
-        return $query->where('responsable_id', $responsableId);
+        return $query->where('responsable_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('users', $responsableId));
     }
 
     public function scopeParCompteComptable($query, $compte)
@@ -109,14 +115,14 @@ class CategorieMP extends Model
 
     public function scopeCategoriesRacines($query)
     {
-        return $query->whereNull('categorie_parente_id');
+        return $query->whereNull('categorie_parente_uuid');
     }
 
     // Méthodes de validation
     public static function getReglesValidation($ignoreId = null)
     {
         $regles = [
-            'code' => 'required|string|max:10|unique:categories_mp,code' . ($ignoreId ? ",$ignoreId" : ''),
+            'code' => 'required|string|max:10|unique:categories_mp,code'.($ignoreId ? ",$ignoreId" : ''),
             'libelle' => 'required|string|max:100',
             'description' => 'nullable|string',
             'categorie_parente_id' => 'nullable|exists:categories_mp,id',
@@ -128,7 +134,7 @@ class CategorieMP extends Model
             'conditions_stockage' => 'nullable|in:standard,refrigere,congele,sec,humide,ventile,obscurite',
             'tags' => 'nullable|string',
             'notes_internes' => 'nullable|string',
-            'actif' => 'required|boolean'
+            'actif' => 'required|boolean',
         ];
 
         return $regles;
@@ -151,5 +157,15 @@ class CategorieMP extends Model
         }
 
         return implode(' > ', $chemin);
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'updated_by' => ['uuid' => 'updated_by_uuid', 'table' => 'users'],
+            'created_by' => ['uuid' => 'created_by_uuid', 'table' => 'users'],
+            'responsable_id' => ['uuid' => 'responsable_uuid', 'table' => 'users'],
+            'categorie_parente_id' => ['uuid' => 'categorie_parente_uuid', 'table' => 'categories_mp'],
+        ];
     }
 }

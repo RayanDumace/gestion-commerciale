@@ -4,9 +4,9 @@ namespace App\Console\Commands;
 
 use App\Models\Facture;
 use App\Models\FactureVenteDirect;
+use App\Models\ModePaiement;
 use App\Models\MouvementCaisse;
 use App\Models\Paiement;
-use App\Models\ModePaiement;
 use App\Models\SuiviCreance;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
@@ -57,7 +57,7 @@ class SyncCreancesEncaissementsCaisse extends Command
             $casAmbigu = $sommePaiementsExistants < $tolerance
                 && $payeSelonSuivi >= $tolerance
                 && abs($sommeEncaissement - $payeSelonSuivi) < $tolerance;
-            if ($sommeEncaissement >= $reste - 1e-6 && $ecartNonEnregistre > $tolerance && !$casAmbigu) {
+            if ($sommeEncaissement >= $reste - 1e-6 && $ecartNonEnregistre > $tolerance && ! $casAmbigu) {
                 $item['source'] = 'suivi_creances';
                 $item['somme_encaissement'] = $sommeEncaissement;
                 $item['mouvements'] = $encaissementsParDocument[$code]['mouvements'] ?? [];
@@ -67,6 +67,7 @@ class SyncCreancesEncaissementsCaisse extends Command
 
         if (empty($aCorriger)) {
             $this->info('Aucune créance dans cette situation (encaissement caisse sans Paiement/Suivi à jour).');
+
             return 0;
         }
 
@@ -88,13 +89,15 @@ class SyncCreancesEncaissementsCaisse extends Command
             $rows
         );
 
-        if (!$fix) {
+        if (! $fix) {
             $this->warn('Exécutez avec --fix pour créer les Paiements et mettre à jour le suivi.');
+
             return 0;
         }
 
-        if (!$this->confirm('Créer les Paiements manquants et mettre à jour les SuiviCreance ?')) {
+        if (! $this->confirm('Créer les Paiements manquants et mettre à jour les SuiviCreance ?')) {
             $this->info('Opération annulée.');
+
             return 0;
         }
 
@@ -105,7 +108,7 @@ class SyncCreancesEncaissementsCaisse extends Command
                 $code = $creance['code_facture'];
                 $mouvements = $creance['mouvements'];
                 foreach ($mouvements as $mouvement) {
-                    $ref = 'MC-' . ($mouvement->reference ?? $mouvement->id);
+                    $ref = 'MC-'.($mouvement->reference ?? $mouvement->id);
                     if (Paiement::where('reference', $ref)->exists()) {
                         continue;
                     }
@@ -115,14 +118,16 @@ class SyncCreancesEncaissementsCaisse extends Command
             }
             DB::commit();
             $this->info("{$created} paiement(s) créé(s).");
+
             return 0;
         } catch (\Throwable $e) {
             DB::rollBack();
-            $this->error('Erreur : ' . $e->getMessage());
+            $this->error('Erreur : '.$e->getMessage());
             Log::error('creances:sync-encaissements --fix', [
                 'message' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
             ]);
+
             return 1;
         }
     }
@@ -139,12 +144,13 @@ class SyncCreancesEncaissementsCaisse extends Command
         $byDoc = [];
         foreach ($mouvements as $m) {
             $doc = trim($m->document);
-            if (!isset($byDoc[$doc])) {
+            if (! isset($byDoc[$doc])) {
                 $byDoc[$doc] = ['total' => 0, 'mouvements' => []];
             }
             $byDoc[$doc]['total'] += (float) $m->montant;
             $byDoc[$doc]['mouvements'][] = $m;
         }
+
         return $byDoc;
     }
 
@@ -168,6 +174,7 @@ class SyncCreancesEncaissementsCaisse extends Command
                 'facture' => $f,
             ];
         }
+
         return $out;
     }
 
@@ -181,7 +188,7 @@ class SyncCreancesEncaissementsCaisse extends Command
         $out = [];
         foreach ($suivis as $s) {
             $facture = $s->facture;
-            if (!$facture) {
+            if (! $facture) {
                 continue;
             }
             $montantInitial = (float) $s->montant_initial;
@@ -199,6 +206,7 @@ class SyncCreancesEncaissementsCaisse extends Command
                 'facture' => $facture,
             ];
         }
+
         return $out;
     }
 
@@ -212,12 +220,12 @@ class SyncCreancesEncaissementsCaisse extends Command
 
         $facture = Facture::where('code_facture', $document)->first();
         $factureVenteDirect = null;
-        if (!$facture) {
+        if (! $facture) {
             $factureVenteDirect = FactureVenteDirect::where('code_facture', $document)->first();
             $facture = $factureVenteDirect;
         }
 
-        if (!$facture) {
+        if (! $facture) {
             return;
         }
 
@@ -234,7 +242,7 @@ class SyncCreancesEncaissementsCaisse extends Command
             'reste_a_payer_avant' => $resteAvant,
             'reste_a_payer_apres' => $resteApres,
             'date_paiement' => $dateOperation->format('Y-m-d'),
-            'reference' => 'MC-' . ($mouvement->reference ?? $mouvement->id),
+            'reference' => 'MC-'.($mouvement->reference ?? $mouvement->id),
             'date_validation' => now(),
             'valide_par' => 1,
             'utilisateur_id' => 1,
@@ -243,7 +251,7 @@ class SyncCreancesEncaissementsCaisse extends Command
         if ($facture instanceof FactureVenteDirect) {
             $paiementData['facture_vente_direct_id'] = $facture->id;
             $paiementData['facture_id'] = null;
-            $suiviCreance = SuiviCreance::where('facture_id', $facture->id)->first();
+            $suiviCreance = SuiviCreance::where('facture_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('facture_vente_directs', $facture->id))->first();
             if ($suiviCreance) {
                 $paiementData['suivi_creance_id'] = $suiviCreance->id;
             }
@@ -255,7 +263,7 @@ class SyncCreancesEncaissementsCaisse extends Command
         Paiement::create($paiementData);
 
         if ($facture instanceof FactureVenteDirect) {
-            $suiviCreance = SuiviCreance::where('facture_id', $facture->id)->first();
+            $suiviCreance = SuiviCreance::where('facture_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('facture_vente_directs', $facture->id))->first();
             if ($suiviCreance) {
                 $toleranceArrondi = 2.0;
                 $montantInitial = (float) $suiviCreance->montant_initial;

@@ -2,6 +2,9 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\ResolvesSyncPivotKeys;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Role extends Model
 {
-    use HasFactory;
+    use HasFactory, HasSyncUuid, ResolvesSyncPivotKeys, SyncsUuidForeignKeys;
 
     protected $fillable = [
         'name',
@@ -21,7 +24,8 @@ class Role extends Model
         'is_system',
         'is_active',
         'metadata',
-    ];
+
+        'parent_uuid', ];
 
     protected $casts = [
         'metadata' => 'array',
@@ -34,7 +38,7 @@ class Role extends Model
      */
     public function parent(): BelongsTo
     {
-        return $this->belongsTo(Role::class, 'parent_id');
+        return $this->belongsTo(Role::class, 'parent_uuid', 'uuid');
     }
 
     /**
@@ -42,7 +46,7 @@ class Role extends Model
      */
     public function children(): HasMany
     {
-        return $this->hasMany(Role::class, 'parent_id');
+        return $this->hasMany(Role::class, 'parent_uuid', 'uuid');
     }
 
     /**
@@ -50,9 +54,13 @@ class Role extends Model
      */
     public function permissions(): BelongsToMany
     {
-        return $this->belongsToMany(Permission::class, 'role_permissions')
-            ->withPivot('granted')
-            ->withTimestamps();
+        return $this->syncBelongsToMany(
+            Permission::class,
+            'role_permissions',
+            'role_uuid',
+            'permission_uuid',
+            ['granted']
+        )->withTimestamps();
     }
 
     /**
@@ -60,9 +68,13 @@ class Role extends Model
      */
     public function users(): BelongsToMany
     {
-        return $this->belongsToMany(User::class, 'user_roles')
-            ->withPivot(['assigned_by', 'assigned_at', 'expires_at', 'is_active', 'metadata'])
-            ->withTimestamps();
+        return $this->syncBelongsToMany(
+            User::class,
+            'user_roles',
+            'role_uuid',
+            'user_uuid',
+            ['assigned_by_uuid', 'assigned_at', 'expires_at', 'is_active', 'metadata']
+        )->withTimestamps();
     }
 
     /**
@@ -70,9 +82,12 @@ class Role extends Model
      */
     public function grantedPermissions(): BelongsToMany
     {
-        return $this->belongsToMany(Permission::class, 'role_permissions')
-            ->wherePivot('granted', true)
-            ->withTimestamps();
+        return $this->syncBelongsToMany(
+            Permission::class,
+            'role_permissions',
+            'role_uuid',
+            'permission_uuid'
+        )->wherePivot('granted', true)->withTimestamps();
     }
 
     /**
@@ -80,9 +95,12 @@ class Role extends Model
      */
     public function deniedPermissions(): BelongsToMany
     {
-        return $this->belongsToMany(Permission::class, 'role_permissions')
-            ->wherePivot('granted', false)
-            ->withTimestamps();
+        return $this->syncBelongsToMany(
+            Permission::class,
+            'role_permissions',
+            'role_uuid',
+            'permission_uuid'
+        )->wherePivot('granted', false)->withTimestamps();
     }
 
     /**
@@ -146,7 +164,7 @@ class Role extends Model
      */
     public function scopeRoots($query)
     {
-        return $query->whereNull('parent_id');
+        return $query->whereNull('parent_uuid');
     }
 
     /**
@@ -159,5 +177,12 @@ class Role extends Model
         $names[] = $this->display_name;
 
         return implode(' > ', $names);
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'parent_id' => ['uuid' => 'parent_uuid', 'table' => 'roles'],
+        ];
     }
 }

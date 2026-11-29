@@ -147,6 +147,7 @@
 </template>
 
 <script setup lang="ts">
+import { trimDecimalZeros } from '@/lib/numberDisplay';
 import { ref, reactive, watch } from 'vue'
 import axiosInstance from '@/lib/axios'
 
@@ -181,7 +182,7 @@ watch(() => props.stock, (newStock) => {
 
 const formatNumber = (value: any) => {
     if (value === null || value === undefined) return '0'
-    return parseFloat(value).toFixed(2)
+    return trimDecimalZeros(parseFloat(value).toFixed(2))
 }
 
 const saveStock = async () => {

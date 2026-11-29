@@ -6,7 +6,6 @@ use App\Models\ActivityLog;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
 
 class ActivityLogController extends Controller
 {
@@ -15,12 +14,15 @@ class ActivityLogController extends Controller
      */
     public function index(Request $request)
     {
+        if ($request->filled('user_uuid') && ! $request->filled('user_id')) {
+            $request->merge(['user_id' => \App\Services\UuidForeignKeyResolver::value($request, 'user', 'users')]);
+        }
         $query = ActivityLog::with(['user', 'model'])
             ->orderBy('performed_at', 'desc');
 
         // Filtres
         if ($request->filled('user_id')) {
-            $query->where('user_id', $request->user_id);
+            ActivityLog::applyUserFilter($query, $request->user_id);
         }
 
         if ($request->filled('action')) {
@@ -47,19 +49,18 @@ class ActivityLogController extends Controller
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('description', 'like', "%{$search}%")
-                  ->orWhere('resource', 'like', "%{$search}%")
-                  ->orWhereHas('user', function ($userQuery) use ($search) {
-                      $userQuery->where('name', 'like', "%{$search}%")
-                               ->orWhere('email', 'like', "%{$search}%");
-                  });
+                    ->orWhere('resource', 'like', "%{$search}%")
+                    ->orWhereHas('user', function ($userQuery) use ($search) {
+                        $userQuery->where('name', 'like', "%{$search}%")
+                            ->orWhere('email', 'like', "%{$search}%");
+                    });
             });
         }
 
-        // Pour l'interface simple, récupérer directement les logs sans pagination
-        $logs = $query->limit(100)->get();
+        $perPage = (int) $request->get('per_page', 50);
+        $perPage = max(1, min($perPage, 100));
 
-        // Formater les données pour le frontend
-        $formattedLogs = $logs->map(function ($log) {
+        $logs = $query->paginate($perPage)->through(function ($log) {
             return [
                 'id' => $log->id,
                 'code' => $log->code, // ✨ Code unique ajouté
@@ -73,7 +74,7 @@ class ActivityLogController extends Controller
                 'resource' => $log->resource,
                 'resource_label' => $this->getResourceLabel($log->resource),
                 'model_type' => $log->model_type,
-                'model_id' => $log->model_id,
+                'model_uuid' => $log->model_uuid,
                 'description' => $log->description,
                 'formatted_description' => $log->formatted_description,
                 'entity_identifier' => $this->getEntityIdentifier($log),
@@ -91,13 +92,12 @@ class ActivityLogController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $formattedLogs,
-            'total' => $logs->count(),
+            'data' => $logs,
             'filters' => [
                 'available_actions' => $this->getAvailableActions(),
                 'available_resources' => $this->getAvailableResources(),
                 'available_users' => $this->getAvailableUsers(),
-            ]
+            ],
         ]);
     }
 
@@ -108,6 +108,8 @@ class ActivityLogController extends Controller
     {
         $dateFrom = $request->get('date_from', now()->subDays(30));
         $dateTo = $request->get('date_to', now());
+
+        $userColumn = ActivityLog::userFilterColumn();
 
         $stats = [
             'total_logs' => ActivityLog::whereBetween('performed_at', [$dateFrom, $dateTo])->count(),
@@ -123,14 +125,17 @@ class ActivityLogController extends Controller
                 ->get(),
             'logs_by_user' => ActivityLog::with('user')
                 ->whereBetween('performed_at', [$dateFrom, $dateTo])
-                ->select('user_id', DB::raw('count(*) as count'))
-                ->groupBy('user_id')
+                ->select($userColumn, DB::raw('count(*) as count'))
+                ->groupBy($userColumn)
                 ->orderBy('count', 'desc')
                 ->limit(10)
                 ->get()
-                ->map(function ($log) {
+                ->map(function ($log) use ($userColumn) {
+                    $identifier = $log->{$userColumn};
+
                     return [
-                        'user_id' => $log->user_id,
+                        'user_id' => $userColumn === 'user_id' ? $identifier : \App\Services\UuidForeignKeyResolver::idForUuid('users', $identifier),
+                        'user_uuid' => $userColumn === 'user_uuid' ? $identifier : \App\Services\UuidForeignKeyResolver::uuidForId('users', $identifier),
                         'user_name' => $log->user ? $log->user->name : 'Utilisateur supprimé',
                         'count' => $log->count,
                     ];
@@ -153,7 +158,7 @@ class ActivityLogController extends Controller
             'period' => [
                 'from' => $dateFrom,
                 'to' => $dateTo,
-            ]
+            ],
         ]);
     }
 
@@ -187,7 +192,7 @@ class ActivityLogController extends Controller
 
         return response()->json([
             'success' => true,
-            'logs' => $logs
+            'logs' => $logs,
         ]);
     }
 
@@ -197,8 +202,9 @@ class ActivityLogController extends Controller
     public function userLogs(Request $request, $userId)
     {
         $query = ActivityLog::with(['model'])
-            ->where('user_id', $userId)
             ->orderBy('performed_at', 'desc');
+
+        ActivityLog::applyUserFilter($query, $userId);
 
         // Filtres
         if ($request->filled('action')) {
@@ -222,7 +228,7 @@ class ActivityLogController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $logs
+            'data' => $logs,
         ]);
     }
 
@@ -231,15 +237,14 @@ class ActivityLogController extends Controller
      */
     public function resourceLogs(Request $request, $modelType, $modelId)
     {
-        $logs = ActivityLog::with(['user'])
-            ->where('model_type', $modelType)
-            ->where('model_id', $modelId)
-            ->orderBy('performed_at', 'desc')
-            ->get();
+        $query = ActivityLog::with(['user']);
+        ActivityLog::applyModelFilter($query, $modelType, $modelId);
+
+        $logs = $query->orderBy('performed_at', 'desc')->get();
 
         return response()->json([
             'success' => true,
-            'logs' => $logs
+            'logs' => $logs,
         ]);
     }
 
@@ -248,12 +253,15 @@ class ActivityLogController extends Controller
      */
     public function export(Request $request)
     {
+        if ($request->filled('user_uuid') && ! $request->filled('user_id')) {
+            $request->merge(['user_id' => \App\Services\UuidForeignKeyResolver::value($request, 'user', 'users')]);
+        }
         $format = $request->query('format', 'pdf');
         $query = ActivityLog::with(['user']);
 
         // Appliquer les mêmes filtres que dans index()
         if ($request->filled('user_id')) {
-            $query->where('user_id', $request->user_id);
+            ActivityLog::applyUserFilter($query, $request->user_id);
         }
 
         if ($request->filled('action')) {
@@ -277,28 +285,28 @@ class ActivityLogController extends Controller
 
         // Export CSV/TXT
         if (in_array($format, ['csv', 'txt'])) {
-            $delimiter = ";";
+            $delimiter = ';';
             $mime = $format === 'csv' ? 'text/csv' : 'text/plain';
 
             $headers = [
                 'Content-Type' => $mime,
-                'Content-Disposition' => 'attachment; filename="logs_activite_' . now()->format('Y-m-d_His') . '.' . $format . '"',
+                'Content-Disposition' => 'attachment; filename="logs_activite_'.now()->format('Y-m-d_His').'.'.$format.'"',
                 'Cache-Control' => 'no-store, no-cache',
                 'Pragma' => 'no-cache',
             ];
 
             $callback = function () use ($logs, $delimiter) {
-                $output = fopen("php://output", "w");
+                $output = fopen('php://output', 'w');
 
                 // Mentions légales
                 $mentionsLegales = [
-                    "=== EXCELTAX SAFE X I ===",
+                    '=== EXCELTAX SAFE X I ===',
                     "Système de Gestion d'Entreprise Intégré",
-                    "Version 1.0 - © " . date('Y') . " ",
-                    "Ce document est généré automatiquement par le logiciel Exceltax Safe X I",
-                    "Toute reproduction ou modification non autorisée est interdite",
-                    "================================",
-                    ""
+                    'Version 1.0 - © '.date('Y').' ',
+                    'Ce document est généré automatiquement par le logiciel Exceltax Safe X I',
+                    'Toute reproduction ou modification non autorisée est interdite',
+                    '================================',
+                    '',
                 ];
 
                 foreach ($mentionsLegales as $ligne) {
@@ -315,7 +323,7 @@ class ActivityLogController extends Controller
                     'Ressource',
                     'Description',
                     'IP',
-                    'Date/Heure'
+                    'Date/Heure',
                 ];
                 fputcsv($output, $headers, $delimiter);
 
@@ -330,7 +338,7 @@ class ActivityLogController extends Controller
                         $log->resource ?? '',
                         $log->description ?? '',
                         $log->ip_address ?? '',
-                        $log->performed_at->format('d/m/Y H:i:s')
+                        $log->performed_at->format('d/m/Y H:i:s'),
                     ];
                     fputcsv($output, $data, $delimiter);
                 }
@@ -346,7 +354,7 @@ class ActivityLogController extends Controller
                     'format' => $format,
                     'filters' => $filtres,
                     'total_logs' => $logs->count(),
-                    'exported_at' => now()->toISOString()
+                    'exported_at' => now()->toISOString(),
                 ]
             );
 
@@ -355,13 +363,13 @@ class ActivityLogController extends Controller
 
         // Export PDF
         $entreprise = \App\Models\ParametreSociete::first();
-        
+
         $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.activity_logs', [
             'logs' => $logs,
             'date_export' => now()->format('d/m/Y H:i'),
             'filtres' => $filtres,
             'entreprise' => $entreprise,
-            'code_document' => 'LOG-' . now()->format('YmdHis')
+            'code_document' => 'LOG-'.now()->format('YmdHis'),
         ]);
 
         // Log de l'exportation
@@ -373,11 +381,11 @@ class ActivityLogController extends Controller
                 'format' => 'pdf',
                 'filters' => $filtres,
                 'total_logs' => $logs->count(),
-                'exported_at' => now()->toISOString()
+                'exported_at' => now()->toISOString(),
             ]
         );
 
-        return $pdf->download('logs_activite_' . now()->format('Y-m-d_His') . '.pdf');
+        return $pdf->download('logs_activite_'.now()->format('Y-m-d_His').'.pdf');
     }
 
     /**
@@ -397,14 +405,14 @@ class ActivityLogController extends Controller
             properties: [
                 'days_kept' => $days,
                 'deleted_count' => $deletedCount,
-                'cleaned_at' => now()->toISOString()
+                'cleaned_at' => now()->toISOString(),
             ]
         );
 
         return response()->json([
             'success' => true,
             'message' => "{$deletedCount} logs supprimés (conservation de {$days} jours)",
-            'deleted_count' => $deletedCount
+            'deleted_count' => $deletedCount,
         ]);
     }
 
@@ -435,7 +443,7 @@ class ActivityLogController extends Controller
             'system_maintenance' => '🔧 Maintenance',
         ];
 
-        return $labels[$action] ?? '📋 ' . ucfirst($action);
+        return $labels[$action] ?? '📋 '.ucfirst($action);
     }
 
     /**
@@ -482,13 +490,16 @@ class ActivityLogController extends Controller
         $resource = $log->resource;
 
         // Quand le log vient du middleware, resource peut être null ; le déduire depuis l'URL si possible
-        if (empty($resource) && !empty($props['url'])) {
+        if (empty($resource) && ! empty($props['url'])) {
             $resource = $this->inferResourceFromUrl($props['url']);
         }
 
-        // 1) Si on a model_type + model_id, tenter de charger le modèle et récupérer le libellé
-        if ($log->model_type && $log->model_id) {
-            $label = $this->getIdentifierFromModel($log->model_type, $log->model_id);
+        // 1) Si on a model_type + model_uuid, tenter de charger le modèle et récupérer le libellé
+        $modelColumns = ActivityLog::modelColumns();
+        $modelIdentifier = $log->getAttribute($modelColumns['key']);
+
+        if ($log->model_type && $modelIdentifier) {
+            $label = $this->getIdentifierFromModel($log->model_type, $modelIdentifier);
             if ($label !== null) {
                 return $label;
             }
@@ -510,6 +521,7 @@ class ActivityLogController extends Controller
 
         // 3) Champs connus dans properties à la racine (export, etc.)
         $label = $this->getIdentifierFromProperties($resource, $props);
+
         return $label;
     }
 
@@ -519,10 +531,11 @@ class ActivityLogController extends Controller
     private function inferResourceFromUrl(string $url): ?string
     {
         $path = parse_url($url, PHP_URL_PATH);
-        if (!$path) {
+        if (! $path) {
             return null;
         }
-        $segments = array_values(array_filter(explode('/', $path), fn ($s) => $s !== '' && !in_array($s, ['api', 'admin'], true)));
+        $segments = array_values(array_filter(explode('/', $path), fn ($s) => $s !== '' && ! in_array($s, ['api', 'admin'], true)));
+
         return $segments[0] ?? null;
     }
 
@@ -532,13 +545,11 @@ class ActivityLogController extends Controller
     private function getIdentifierFromModel(string $modelType, $modelId): ?string
     {
         try {
-            if (!class_exists($modelType)) {
+            $model = \App\Services\UuidForeignKeyResolver::findModel($modelType, $modelId);
+            if (! $model) {
                 return null;
             }
-            $model = $modelType::withoutGlobalScopes()->find($modelId);
-            if (!$model) {
-                return null;
-            }
+
             return $this->getLabelFromModelInstance($model);
         } catch (\Throwable $e) {
             return null;
@@ -579,6 +590,7 @@ class ActivityLogController extends Controller
             'commercial' => ['name', 'email'],
             'commerciaux' => ['name', 'email'],
         ];
+
         return $map[$resource] ?? ['nom', 'name', 'code', 'numero', 'libelle', 'code_facture', 'code_livraison', 'code_bon_commande'];
     }
 
@@ -596,6 +608,7 @@ class ActivityLogController extends Controller
                 return (string) $arr[$field];
             }
         }
+
         return null;
     }
 
@@ -611,7 +624,8 @@ class ActivityLogController extends Controller
                 return (string) $model->$field;
             }
         }
-        return 'ID ' . $model->id;
+
+        return 'ID '.$model->id;
     }
 
     /**
@@ -626,7 +640,7 @@ class ActivityLogController extends Controller
             ->map(function ($action) {
                 return [
                     'value' => $action,
-                    'label' => $this->getActionLabel($action)
+                    'label' => $this->getActionLabel($action),
                 ];
             })
             ->toArray();
@@ -645,7 +659,7 @@ class ActivityLogController extends Controller
             ->map(function ($resource) {
                 return [
                     'value' => $resource,
-                    'label' => $this->getResourceLabel($resource)
+                    'label' => $this->getResourceLabel($resource),
                 ];
             })
             ->toArray();
@@ -656,12 +670,15 @@ class ActivityLogController extends Controller
      */
     private function getAvailableUsers(): array
     {
-        return User::select('id', 'name', 'email')
+        $columns = \App\Services\UuidForeignKeyResolver::selectColumns('users', ['id', 'uuid', 'name', 'email']);
+
+        return User::select($columns)
             ->orderBy('name')
             ->get()
             ->map(function ($user) {
                 return [
                     'id' => $user->id,
+                    'uuid' => $user->uuid ?? null,
                     'name' => $user->name,
                     'email' => $user->email,
                 ];

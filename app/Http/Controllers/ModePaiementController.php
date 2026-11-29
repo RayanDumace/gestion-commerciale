@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\ModePaiement;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class ModePaiementController extends Controller
@@ -15,6 +15,7 @@ class ModePaiementController extends Controller
     public function index()
     {
         $modesPaiement = ModePaiement::parOrdre()->get();
+
         return response()->json($modesPaiement);
     }
 
@@ -64,7 +65,7 @@ class ModePaiementController extends Controller
             'iban' => 'nullable|string|max:50',
             // Champs de métadonnées
             'parametres_specifiques' => 'nullable|array',
-            'notes_internes' => 'nullable|string'
+            'notes_internes' => 'nullable|string',
         ]);
 
         $data = $request->all();
@@ -87,7 +88,7 @@ class ModePaiementController extends Controller
     public function update(Request $request, ModePaiement $modePaiement): JsonResponse
     {
         $request->validate([
-            'libelle' => 'required|string|max:255|unique:mode_paiements,libelle,' . $modePaiement->id,
+            'libelle' => 'required|string|max:255|unique:mode_paiements,libelle,'.$modePaiement->id,
             'description' => 'nullable|string',
             'delai_echeance' => 'required|integer|min:0|max:365',
             'actif' => 'boolean',
@@ -119,7 +120,7 @@ class ModePaiementController extends Controller
             'iban' => 'nullable|string|max:50',
             // Champs de métadonnées
             'parametres_specifiques' => 'nullable|array',
-            'notes_internes' => 'nullable|string'
+            'notes_internes' => 'nullable|string',
         ]);
 
         $data = $request->all();
@@ -143,11 +144,12 @@ class ModePaiementController extends Controller
         // Vérifier si le mode de paiement est utilisé dans des paiements
         if ($modePaiement->paiements()->count() > 0) {
             return response()->json([
-                'message' => 'Impossible de supprimer ce mode de paiement car il est utilisé dans des paiements existants'
+                'message' => 'Impossible de supprimer ce mode de paiement car il est utilisé dans des paiements existants',
             ], 422);
         }
 
         $modePaiement->delete();
+
         return response()->json(['message' => 'Mode de paiement supprimé définitivement']);
     }
 
@@ -156,7 +158,9 @@ class ModePaiementController extends Controller
      */
     public function desactiver(ModePaiement $modePaiement): JsonResponse
     {
-        $modePaiement->update(['actif' => false, 'updated_by' => Auth::id()]);
+        $modePaiement->update(['actif' => false, 'updated_by' => Auth::id(),
+            'updated_by_uuid' => auth()->user()?->uuid, ]);
+
         return response()->json(['message' => 'Mode de paiement désactivé avec succès']);
     }
 
@@ -165,7 +169,9 @@ class ModePaiementController extends Controller
      */
     public function reactiver(ModePaiement $modePaiement): JsonResponse
     {
-        $modePaiement->update(['actif' => true, 'updated_by' => Auth::id()]);
+        $modePaiement->update(['actif' => true, 'updated_by' => Auth::id(),
+            'updated_by_uuid' => auth()->user()?->uuid, ]);
+
         return response()->json(['message' => 'Mode de paiement réactivé avec succès']);
     }
 
@@ -175,6 +181,7 @@ class ModePaiementController extends Controller
     public function getActifs(): JsonResponse
     {
         $modesPaiement = ModePaiement::actifs()->parOrdre()->get();
+
         return response()->json($modesPaiement);
     }
 
@@ -185,6 +192,7 @@ class ModePaiementController extends Controller
     {
         $groupe = $request->get('groupe');
         $modesPaiement = ModePaiement::parGroupe($groupe)->actifs()->parOrdre()->get();
+
         return response()->json($modesPaiement);
     }
 
@@ -200,7 +208,7 @@ class ModePaiementController extends Controller
             'par_groupe' => ModePaiement::selectRaw('groupe, COUNT(*) as count')
                 ->whereNotNull('groupe')
                 ->groupBy('groupe')
-                ->get()
+                ->get(),
         ];
 
         return response()->json($stats);

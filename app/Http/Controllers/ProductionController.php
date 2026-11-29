@@ -2,10 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Production;
-use App\Models\ComposantProduction;
 use App\Models\Article;
-use App\Models\OrdreProduction;
+use App\Models\ComposantProduction;
+use App\Models\Production;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -32,8 +31,10 @@ class ProductionController extends Controller
             $query->where('statut', $request->statut);
         }
 
-        if ($request->filled('article_id')) {
-            $query->where('article_id', $request->article_id);
+        if ($request->filled('article_uuid')) {
+            $query->where('article_uuid', $request->article_uuid);
+        } elseif ($request->filled('article_id')) {
+            $query->where('article_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('articles', $request->article_id));
         }
 
         if ($request->filled('periode')) {
@@ -63,12 +64,15 @@ class ProductionController extends Controller
      */
     public function show($id)
     {
-        $production = Production::with([
+        $production = \App\Services\UuidForeignKeyResolver::findModel(Production::class, $id, [
             'article',
             'ordreProduction',
             'responsable',
-            'composants.article'
-        ])->findOrFail($id);
+            'composants.article',
+        ]);
+        if (! $production) {
+            return response()->json(['message' => 'Production non trouvée'], 404);
+        }
 
         return response()->json($production);
     }
@@ -81,7 +85,11 @@ class ProductionController extends Controller
         $validator = Validator::make($request->all(), [
             'numero' => 'required|string|max:50|unique:productions',
             'ordre_production_id' => 'nullable|exists:ordres_production,id',
-            'article_id' => 'required|exists:articles,id',
+
+            'ordre_production_uuid' => 'nullable|exists:ordres_production,uuid',
+            'article_id' => 'required_without:article_uuid|nullable|exists:articles,id',
+
+            'article_uuid' => 'required_without:article_id|nullable|exists:articles,uuid',
             'quantite_produite' => 'required|numeric|min:0.01',
             'date_production' => 'required|date',
             'heure_debut' => 'nullable|date_format:H:i',
@@ -96,9 +104,12 @@ class ProductionController extends Controller
             'emplacement' => 'nullable|string|max:100',
             'statut' => 'required|in:en_cours,termine,annule',
             'responsable_id' => 'nullable|exists:users,id',
+
+            'responsable_uuid' => 'nullable|exists:users,uuid',
             'notes' => 'nullable|string',
             'composants' => 'nullable|array',
-            'composants.*.article_id' => 'required_with:composants|exists:articles,id',
+            'composants.*.article_id' => 'nullable|required_without:composants.*.article_uuid|exists:articles,id',
+            'composants.*.article_uuid' => 'nullable|required_without:composants.*.article_id|exists:articles,uuid',
             'composants.*.quantite_consommee' => 'required_with:composants|numeric|min:0',
         ]);
 
@@ -120,8 +131,8 @@ class ProductionController extends Controller
 
             $production = Production::create([
                 'numero' => $request->numero,
-                'ordre_production_id' => $request->ordre_production_id,
-                'article_id' => $request->article_id,
+                'ordre_production_uuid' => $request->ordre_production_uuid ?: \App\Services\UuidForeignKeyResolver::uuidForId('ordres_production', $request->ordre_production_id),
+                'article_uuid' => $request->article_uuid ?: \App\Services\UuidForeignKeyResolver::uuidForId('articles', $request->article_id),
                 'quantite_produite' => $request->quantite_produite,
                 'date_production' => $request->date_production,
                 'heure_debut' => $request->heure_debut,
@@ -137,26 +148,27 @@ class ProductionController extends Controller
                 'entrepot_id' => $request->entrepot_id,
                 'emplacement' => $request->emplacement,
                 'statut' => $request->statut,
-                'responsable_id' => $request->responsable_id,
+                'responsable_uuid' => $request->responsable_uuid ?: \App\Services\UuidForeignKeyResolver::uuidForId('users', $request->responsable_id),
                 'notes' => $request->notes,
             ]);
 
             // Créer les composants si fournis
             if ($request->has('composants') && is_array($request->composants)) {
                 foreach ($request->composants as $composantData) {
-                    if (!empty($composantData['article_id']) && !empty($composantData['quantite_consommee'])) {
-                        $article = Article::find($composantData['article_id']);
+                    if ((! empty($composantData['article_id']) || ! empty($composantData['article_uuid'])) && ! empty($composantData['quantite_consommee'])) {
+                        $articleUuid = $composantData['article_uuid'] ?? \App\Services\UuidForeignKeyResolver::uuidForId('articles', $composantData['article_id']);
+                        $article = $articleUuid ? Article::where('uuid', $articleUuid)->first() : null;
                         $coutUnitaire = $article->prix_achat ?? 0;
                         $coutTotal = $coutUnitaire * $composantData['quantite_consommee'];
 
-                        ComposantProduction::create([
-                            'production_id' => $production->id,
-                            'article_id' => $composantData['article_id'],
-                            'quantite_necessaire' => $composantData['quantite_necessaire'] ?? 0,
+                        ComposantProduction::create(\App\Services\UuidForeignKeyResolver::pivotAttributes('composants_production', [
+                            'production_uuid' => \App\Services\UuidForeignKeyResolver::routeIdentifier($production),
+                            'article_uuid' => $articleUuid,
                             'quantite_consommee' => $composantData['quantite_consommee'],
                             'cout_unitaire' => $coutUnitaire,
                             'cout_total' => $coutTotal,
-                        ]);
+                            'notes' => $composantData['notes'] ?? null,
+                        ]));
                     }
                 }
             }
@@ -164,10 +176,12 @@ class ProductionController extends Controller
             DB::commit();
 
             $production->load(['article', 'ordreProduction', 'responsable', 'composants.article']);
+
             return response()->json($production, 201);
         } catch (\Exception $e) {
             DB::rollback();
-            return response()->json(['message' => 'Erreur lors de la création: ' . $e->getMessage()], 500);
+
+            return response()->json(['message' => 'Erreur lors de la création: '.$e->getMessage()], 500);
         }
     }
 
@@ -176,12 +190,19 @@ class ProductionController extends Controller
      */
     public function update(Request $request, $id)
     {
-        $production = Production::findOrFail($id);
+        $production = \App\Services\UuidForeignKeyResolver::findModel(Production::class, $id);
+        if (! $production) {
+            return response()->json(['message' => 'Production non trouvée'], 404);
+        }
 
         $validator = Validator::make($request->all(), [
-            'numero' => 'required|string|max:50|unique:productions,numero,' . $id,
+            'numero' => 'required|string|max:50|unique:productions,numero,'.\App\Services\UuidForeignKeyResolver::idForUuid('productions', $id),
             'ordre_production_id' => 'nullable|exists:ordres_production,id',
-            'article_id' => 'required|exists:articles,id',
+
+            'ordre_production_uuid' => 'nullable|exists:ordres_production,uuid',
+            'article_id' => 'required_without:article_uuid|nullable|exists:articles,id',
+
+            'article_uuid' => 'required_without:article_id|nullable|exists:articles,uuid',
             'quantite_produite' => 'required|numeric|min:0.01',
             'date_production' => 'required|date',
             'cout_materiaux' => 'nullable|numeric|min:0',
@@ -190,10 +211,12 @@ class ProductionController extends Controller
             'quantite_conforme' => 'nullable|numeric|min:0',
             'quantite_defectueuse' => 'nullable|numeric|min:0',
             'observations_qualite' => 'nullable|string',
-            'entrepot_id' => 'nullable|exists:entrepots,id',
+            'entrepot_id' => 'nullable',
             'emplacement' => 'nullable|string|max:100',
             'statut' => 'required|in:en_cours,termine,annule',
             'responsable_id' => 'nullable|exists:users,id',
+
+            'responsable_uuid' => 'nullable|exists:users,uuid',
             'notes' => 'nullable|string',
         ]);
 
@@ -215,8 +238,8 @@ class ProductionController extends Controller
 
             $production->update([
                 'numero' => $request->numero,
-                'ordre_production_id' => $request->ordre_production_id,
-                'article_id' => $request->article_id,
+                'ordre_production_uuid' => $request->ordre_production_uuid ?: \App\Services\UuidForeignKeyResolver::uuidForId('ordres_production', $request->ordre_production_id),
+                'article_uuid' => $request->article_uuid ?: \App\Services\UuidForeignKeyResolver::uuidForId('articles', $request->article_id),
                 'quantite_produite' => $request->quantite_produite,
                 'date_production' => $request->date_production,
                 'cout_materiaux' => $coutMaterialux,
@@ -230,17 +253,19 @@ class ProductionController extends Controller
                 'entrepot_id' => $request->entrepot_id,
                 'emplacement' => $request->emplacement,
                 'statut' => $request->statut,
-                'responsable_id' => $request->responsable_id,
+                'responsable_uuid' => $request->responsable_uuid ?: \App\Services\UuidForeignKeyResolver::uuidForId('users', $request->responsable_id),
                 'notes' => $request->notes,
             ]);
 
             DB::commit();
 
             $production->load(['article', 'ordreProduction', 'responsable', 'composants.article']);
+
             return response()->json($production);
         } catch (\Exception $e) {
             DB::rollback();
-            return response()->json(['message' => 'Erreur lors de la mise à jour: ' . $e->getMessage()], 500);
+
+            return response()->json(['message' => 'Erreur lors de la mise à jour: '.$e->getMessage()], 500);
         }
     }
 
@@ -249,13 +274,17 @@ class ProductionController extends Controller
      */
     public function destroy($id)
     {
-        $production = Production::findOrFail($id);
+        $production = \App\Services\UuidForeignKeyResolver::findModel(Production::class, $id);
+        if (! $production) {
+            return response()->json(['message' => 'Production non trouvée'], 404);
+        }
 
         try {
             $production->delete();
+
             return response()->json(['message' => 'Production supprimée avec succès']);
         } catch (\Exception $e) {
-            return response()->json(['message' => 'Erreur lors de la suppression: ' . $e->getMessage()], 500);
+            return response()->json(['message' => 'Erreur lors de la suppression: '.$e->getMessage()], 500);
         }
     }
 
@@ -282,7 +311,7 @@ class ProductionController extends Controller
 
         // Générer le numéro et vérifier qu'il n'existe pas déjà
         do {
-            $numero = sprintf("PROD%s%s%04d", $annee, $mois, $nouvelleSequence);
+            $numero = sprintf('PROD%s%s%04d', $annee, $mois, $nouvelleSequence);
             $existe = Production::where('numero', $numero)->exists();
             if ($existe) {
                 $nouvelleSequence++;
@@ -326,11 +355,11 @@ class ProductionController extends Controller
             ->orderBy('date_production', 'desc')
             ->get();
 
-        $filename = 'productions_' . date('Y-m-d') . '.csv';
+        $filename = 'productions_'.date('Y-m-d').'.csv';
 
         $headers = [
             'Content-Type' => 'text/csv',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
         ];
 
         $callback = function () use ($productions) {
@@ -344,7 +373,7 @@ class ProductionController extends Controller
                 'Date',
                 'Coût Total',
                 'Statut',
-                'Notes'
+                'Notes',
             ]);
 
             // Données
@@ -356,7 +385,7 @@ class ProductionController extends Controller
                     $production->date_production->format('d/m/Y'),
                     $production->cout_total,
                     $production->statut,
-                    $production->notes
+                    $production->notes,
                 ]);
             }
 

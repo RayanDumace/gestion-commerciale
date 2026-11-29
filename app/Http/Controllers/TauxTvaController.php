@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\TauxTva;
+use App\Services\UuidForeignKeyResolver;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -58,7 +59,7 @@ class TauxTvaController extends Controller
     public function show(TauxTva $taux)
     {
         $taux->load(['createdBy', 'updatedBy']);
-        
+
         // Ajouter les accesseurs calculés
         $taux->type_tva_label = $taux->type_tva_label;
         $taux->type_tva_class = $taux->type_tva_class;
@@ -71,7 +72,7 @@ class TauxTvaController extends Controller
     public function update(Request $request, TauxTva $taux)
     {
         $validated = $request->validate([
-            'code' => 'required|string|max:10|unique:taux_tvas,code,' . $taux->id,
+            'code' => 'required|string|max:10|unique:taux_tvas,code,'.$taux->id,
             'libelle' => 'required|string|max:255',
             'description' => 'nullable|string',
             'taux_tva' => 'required|numeric|min:0|max:100',
@@ -100,16 +101,27 @@ class TauxTvaController extends Controller
 
     public function destroy(TauxTva $taux)
     {
-        // Vérifier si le taux est utilisé dans des articles
-        $articlesCount = \App\Models\Article::where('taux_tva', $taux->taux_tva)->count();
+        // Les clients sont la seule table à référencer un taux de TVA.
+        $usageQuery = \App\Models\Client::query();
 
-        if ($articlesCount > 0) {
+        if (UuidForeignKeyResolver::hasColumn('clients', 'taux_tva_uuid')) {
+            $usageQuery->where('taux_tva_uuid', UuidForeignKeyResolver::routeIdentifier($taux));
+        } elseif (UuidForeignKeyResolver::hasColumn('clients', 'taux_tva_id')) {
+            $usageQuery->where('taux_tva_id', $taux->id);
+        } else {
+            $usageQuery->whereRaw('1 = 0');
+        }
+
+        $clientsCount = $usageQuery->count();
+
+        if ($clientsCount > 0) {
             return response()->json([
-                'error' => 'Impossible de supprimer ce taux de TVA car il est utilisé par ' . $articlesCount . ' article(s)'
+                'error' => 'Impossible de supprimer ce taux de TVA car il est utilisé par '.$clientsCount.' client(s)',
             ], 400);
         }
 
         $taux->delete();
+
         return response()->noContent();
     }
 
@@ -126,28 +138,28 @@ class TauxTvaController extends Controller
             'reduit' => 'TVA-RED',
             'super_reduit' => 'TVA-SUP',
             'zero' => 'TVA-ZER',
-            'exonere' => 'TVA-EXO'
+            'exonere' => 'TVA-EXO',
         ];
 
         $prefixe = $prefixes[$typeTva] ?? 'TVA-STD';
 
         // Trouver le dernier numéro pour ce type
-        $dernierTaux = TauxTva::where('code', 'LIKE', $prefixe . '%')
+        $dernierTaux = TauxTva::where('code', 'LIKE', $prefixe.'%')
             ->orderBy('code', 'desc')
             ->first();
 
         $prochainNumero = 1;
         if ($dernierTaux) {
             // Extraire le numéro du code existant
-            if (preg_match('/' . preg_quote($prefixe, '/') . '(\d+)$/', $dernierTaux->code, $matches)) {
+            if (preg_match('/'.preg_quote($prefixe, '/').'(\d+)$/', $dernierTaux->code, $matches)) {
                 $prochainNumero = (int) $matches[1] + 1;
             }
         }
 
-        $nouveauCode = $prefixe . str_pad($prochainNumero, 2, '0', STR_PAD_LEFT);
+        $nouveauCode = $prefixe.str_pad($prochainNumero, 2, '0', STR_PAD_LEFT);
 
         return response()->json([
-            'code' => $nouveauCode
+            'code' => $nouveauCode,
         ]);
     }
 
@@ -182,7 +194,7 @@ class TauxTvaController extends Controller
             'expires' => TauxTva::where('date_fin', '<', now()->toDateString())->count(),
             'par_type' => TauxTva::selectRaw('type_tva, count(*) as total')
                 ->groupBy('type_tva')
-                ->get()
+                ->get(),
         ];
 
         return response()->json($stats);

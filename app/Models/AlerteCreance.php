@@ -2,13 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class AlerteCreance extends Model
 {
-    use HasFactory;
+    use HasFactory, HasSyncUuid, SyncsUuidForeignKeys;
 
     protected $table = 'alertes_creances';
 
@@ -23,7 +25,8 @@ class AlerteCreance extends Model
         'mode_envoi',
         'contenu_message',
         'reponse_client',
-    ];
+
+        'creance_uuid', ];
 
     protected $casts = [
         'date_alerte' => 'date',
@@ -35,7 +38,7 @@ class AlerteCreance extends Model
     // Relations
     public function creance(): BelongsTo
     {
-        return $this->belongsTo(FactureVenteDirect::class, 'creance_id');
+        return $this->belongsTo(FactureVenteDirect::class, 'creance_uuid', 'uuid');
     }
 
     // Méthodes utilitaires
@@ -129,11 +132,18 @@ class AlerteCreance extends Model
 
     public function scopeParCreance($query, $creanceId)
     {
-        return $query->where('creance_id', $creanceId);
+        return $query->where('creance_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('facture_vente_directs', $creanceId));
     }
 
     public function scopeRecentes($query, $jours = 30)
     {
         return $query->where('date_alerte', '>=', now()->subDays($jours));
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'creance_id' => ['uuid' => 'creance_uuid', 'table' => 'facture_vente_directs'],
+        ];
     }
 }

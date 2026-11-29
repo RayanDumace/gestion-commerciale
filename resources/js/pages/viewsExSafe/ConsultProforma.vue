@@ -584,7 +584,7 @@
                         <div class="grid grid-cols-3 gap-4 rounded-lg bg-gray-50 p-3">
                             <div>
                                 <label class="block text-xs font-medium text-gray-600">Remise globale</label>
-                                <p class="mt-1 text-sm font-semibold text-gray-900">{{ proformaSelectionne.remise || 0 }}%</p>
+                                <p class="mt-1 text-sm font-semibold text-gray-900">{{ displayNumber(proformaSelectionne.remise || 0) }}%</p>
                             </div>
                             <div>
                                 <label class="block text-xs font-medium text-gray-600">Escompte</label>
@@ -620,10 +620,10 @@
                                             >
                                                 {{ ligne.article?.nom || 'Article inconnu' }}
                                             </td>
-                                            <td class="px-2 py-2 text-center text-xs text-gray-900">{{ ligne.quantite }}</td>
+                                            <td class="px-2 py-2 text-center text-xs text-gray-900">{{ displayNumber(ligne.quantite) }}</td>
                                             <td class="px-2 py-2 text-right text-xs text-gray-900">{{ formatMontant(ligne.prix_vente_ht) }}</td>
-                                            <td class="px-2 py-2 text-center text-xs text-gray-900">{{ ligne.remise || 0 }}%</td>
-                                            <td class="px-2 py-2 text-center text-xs text-gray-900">{{ ligne.taux_tva || 0 }}%</td>
+                                            <td class="px-2 py-2 text-center text-xs text-gray-900">{{ displayNumber(ligne.remise || 0) }}%</td>
+                                            <td class="px-2 py-2 text-center text-xs text-gray-900">{{ displayNumber(ligne.taux_tva || 0) }}%</td>
                                             <td class="px-2 py-2 text-right text-xs font-medium text-gray-900">
                                                 {{ formatMontant(ligne.total_ligne_ht) }}
                                             </td>
@@ -705,38 +705,38 @@
                     <!-- Formulaire de modification -->
                     <div class="space-y-4">
                         <!-- Informations client (non modifiables) -->
-                        <div class="rounded-lg bg-gray-50 p-4 border border-gray-200">
-                            <h4 class="text-sm font-semibold text-gray-700 mb-3">ℹ️ Informations Client (non modifiables)</h4>
+                        <div class="rounded-lg border border-gray-200 bg-gray-50 p-4">
+                            <h4 class="mb-3 text-sm font-semibold text-gray-700">ℹ️ Informations Client (non modifiables)</h4>
                             <div class="grid grid-cols-2 gap-4">
                                 <div>
-                                    <label class="block text-sm font-medium text-gray-600 mb-1">Type de client</label>
+                                    <label class="mb-1 block text-sm font-medium text-gray-600">Type de client</label>
                                     <div class="w-full rounded border bg-gray-100 px-3 py-2 text-gray-700">
                                         {{ formModification.client_type === 'client' ? 'Client enregistré' : 'Client Comptoir' }}
                                     </div>
                                 </div>
                                 <div v-if="formModification.client_type === 'client'">
-                                    <label class="block text-sm font-medium text-gray-600 mb-1">Client</label>
-                                    <div class="w-full rounded border bg-gray-100 px-3 py-2 text-gray-700 font-medium">
+                                    <label class="mb-1 block text-sm font-medium text-gray-600">Client</label>
+                                    <div class="w-full rounded border bg-gray-100 px-3 py-2 font-medium text-gray-700">
                                         {{ getNomClient(formModification.client_id) }}
                                     </div>
                                 </div>
                                 <div v-else>
-                                    <label class="block text-sm font-medium text-gray-600 mb-1">Détails Client Comptoir</label>
+                                    <label class="mb-1 block text-sm font-medium text-gray-600">Détails Client Comptoir</label>
                                     <div class="w-full rounded border bg-gray-100 px-3 py-2 text-gray-700">
                                         {{ formModification.client_detail }}
                                     </div>
                                 </div>
                             </div>
 
-                            <div class="grid grid-cols-2 gap-4 mt-3">
+                            <div class="mt-3 grid grid-cols-2 gap-4">
                                 <div>
-                                    <label class="block text-sm font-medium text-gray-600 mb-1">Acheteur</label>
+                                    <label class="mb-1 block text-sm font-medium text-gray-600">Acheteur</label>
                                     <div class="w-full rounded border bg-gray-100 px-3 py-2 text-gray-700">
                                         {{ formModification.acheteur }}
                                     </div>
                                 </div>
                                 <div>
-                                    <label class="block text-sm font-medium text-gray-600 mb-1">TVA Client (%)</label>
+                                    <label class="mb-1 block text-sm font-medium text-gray-600">TVA Client (%)</label>
                                     <div class="w-full rounded border bg-gray-100 px-3 py-2 text-gray-700">
                                         {{ formModification.tva_global }}
                                     </div>
@@ -745,29 +745,39 @@
                         </div>
 
                         <!-- Taxes modifiables -->
-                        <div class="rounded-lg bg-blue-50 p-4 border border-blue-200">
-                            <h4 class="text-sm font-semibold text-blue-700 mb-3">💰 Taxes et Réductions (modifiables)</h4>
+                        <div class="rounded-lg border border-blue-200 bg-blue-50 p-4">
+                            <h4 class="mb-3 text-sm font-semibold text-blue-700">💰 Taxes et Réductions (modifiables)</h4>
                             <div class="grid grid-cols-2 gap-4">
                                 <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-1">Remise (%)</label>
-                                    <input v-model.number="formModification.remise_global" type="number" min="0" max="100" class="w-full rounded border px-3 py-2 bg-white" />
+                                    <label class="mb-1 block text-sm font-medium text-gray-700">Remise (%)</label>
+                                    <input
+                                        v-model.number="formModification.remise_global"
+                                        type="number"
+                                        min="0"
+                                        max="100"
+                                        class="w-full rounded border bg-white px-3 py-2"
+                                    />
                                 </div>
                                 <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-1">Escompte (%)</label>
-                                    <input v-model.number="formModification.escompte_global" type="number" min="0" max="100" class="w-full rounded border px-3 py-2 bg-white" />
+                                    <label class="mb-1 block text-sm font-medium text-gray-700">Escompte (%)</label>
+                                    <input
+                                        v-model.number="formModification.escompte_global"
+                                        type="number"
+                                        min="0"
+                                        max="100"
+                                        class="w-full rounded border bg-white px-3 py-2"
+                                    />
                                 </div>
                             </div>
-                            <div class="grid grid-cols-2 gap-4 mt-3">
+                            <div class="mt-3 grid grid-cols-2 gap-4">
                                 <div>
-                                    <label class="block text-sm font-medium text-gray-600 mb-1">TVA (%) - Du client</label>
-                                    <div class="w-full rounded border bg-gray-100 px-3 py-2 text-gray-700">
-                                        {{ formModification.tva_global }}%
-                                    </div>
+                                    <label class="mb-1 block text-sm font-medium text-gray-600">TVA (%) - Du client</label>
+                                    <div class="w-full rounded border bg-gray-100 px-3 py-2 text-gray-700">{{ formModification.tva_global }}%</div>
                                 </div>
                                 <div>
-                                    <label class="block text-sm font-medium text-gray-600 mb-1">Précompte (%) - Du client</label>
+                                    <label class="mb-1 block text-sm font-medium text-gray-600">Précompte (%) - Du client</label>
                                     <div class="w-full rounded border bg-gray-100 px-3 py-2 text-gray-700">
-                                        {{ formModification.precompte_global }}%
+                                        {{ displayNumber(formModification.precompte_global) }}%
                                     </div>
                                 </div>
                             </div>
@@ -775,15 +785,22 @@
 
                         <!-- Articles -->
                         <div>
-                            <div class="flex items-center justify-between mb-2">
+                            <div class="mb-2 flex items-center justify-between">
                                 <h4 class="text-lg font-semibold text-gray-800">📦 Articles</h4>
-                                <button @click="ajouterArticleModification" class="bg-blue-600 text-white px-3 py-1 rounded text-sm hover:bg-blue-700">
+                                <button
+                                    @click="ajouterArticleModification"
+                                    class="rounded bg-blue-600 px-3 py-1 text-sm text-white hover:bg-blue-700"
+                                >
                                     ➕ Ajouter un article
                                 </button>
                             </div>
-                            <div class="space-y-2 mb-4">
-                                <div v-for="(article, index) in formModification.articles" :key="index" class="grid grid-cols-7 gap-2 items-center border-b pb-2">
-                                    <div class="col-span-2 relative">
+                            <div class="mb-4 space-y-2">
+                                <div
+                                    v-for="(article, index) in formModification.articles"
+                                    :key="index"
+                                    class="grid grid-cols-7 items-center gap-2 border-b pb-2"
+                                >
+                                    <div class="relative col-span-2">
                                         <input
                                             v-model="article.nom"
                                             type="text"
@@ -806,19 +823,37 @@
                                             >
                                                 <div class="font-medium">{{ suggestion.nom }}</div>
                                                 <div class="text-xs text-gray-500">
-                                                    {{ formatMontant(suggestion.prix_vente_ht) }} - Stock: {{ suggestion.stock_actuel }} {{ suggestion.unite }}
+                                                    {{ formatMontant(suggestion.prix_vente_ht) }} - Stock:
+                                                    {{ displayNumber(suggestion.stock_actuel) }} {{ suggestion.unite }}
                                                 </div>
                                             </div>
                                         </div>
                                     </div>
                                     <div>
-                                        <input v-model.number="article.quantite" type="number" min="1" class="w-full rounded border px-2 py-1 text-sm" placeholder="Qté" />
+                                        <input
+                                            v-model.number="article.quantite"
+                                            type="number"
+                                            min="1"
+                                            class="w-full rounded border px-2 py-1 text-sm"
+                                            placeholder="Qté"
+                                        />
                                     </div>
                                     <div>
-                                        <input v-model="article.unite" type="text" class="w-full rounded border px-2 py-1 text-sm" placeholder="Unité" />
+                                        <input
+                                            v-model="article.unite"
+                                            type="text"
+                                            class="w-full rounded border px-2 py-1 text-sm"
+                                            placeholder="Unité"
+                                        />
                                     </div>
                                     <div>
-                                        <input v-model.number="article.prix_vente_ht" type="number" min="0" class="w-full rounded border px-2 py-1 text-sm" placeholder="Prix HT" />
+                                        <input
+                                            v-model.number="article.prix_vente_ht"
+                                            type="number"
+                                            min="0"
+                                            class="w-full rounded border px-2 py-1 text-sm"
+                                            placeholder="Prix HT"
+                                        />
                                     </div>
                                     <div class="text-right text-sm font-semibold">
                                         {{ formatMontant(article.quantite * article.prix_vente_ht) }}
@@ -840,7 +875,9 @@
                                         <span class="font-semibold text-blue-600">{{ formatMontant(totalHTBrutModification) }}</span>
                                     </div>
                                     <div v-if="formModification.remise_global > 0" class="flex justify-between">
-                                        <span class="font-medium text-gray-700">Remise (-{{ formModification.remise_global }}%) :</span>
+                                        <span class="font-medium text-gray-700"
+                                            >Remise (-{{ displayNumber(formModification.remise_global) }}%) :</span
+                                        >
                                         <span class="font-semibold text-red-600">-{{ formatMontant(montantRemiseModification) }}</span>
                                     </div>
                                     <div v-if="formModification.escompte_global > 0" class="flex justify-between">
@@ -856,7 +893,9 @@
                                         <span class="font-semibold text-yellow-600">+{{ formatMontant(montantTVAModification) }}</span>
                                     </div>
                                     <div v-if="formModification.precompte_global > 0" class="flex justify-between">
-                                        <span class="font-medium text-gray-700">Précompte (+{{ formModification.precompte_global }}%) :</span>
+                                        <span class="font-medium text-gray-700"
+                                            >Précompte (+{{ displayNumber(formModification.precompte_global) }}%) :</span
+                                        >
                                         <span class="font-semibold text-purple-600">+{{ formatMontant(montantPrecompteModification) }}</span>
                                     </div>
                                     <div class="flex justify-between border-t pt-2">
@@ -884,9 +923,10 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref, computed } from 'vue';
-import axiosInstance from '../../lib/axios';
+import { displayNumber } from '@/lib/numberDisplay';
 import { getDownloadUrl } from '@/utils/url';
+import { computed, onMounted, reactive, ref } from 'vue';
+import axiosInstance from '../../lib/axios';
 
 // Types
 interface Proforma {
@@ -927,6 +967,7 @@ const filtres = reactive({
     commercial: '',
     vendeur: '',
     agence_id: '',
+    agence_uuid: null,
     article: '',
     tva: '',
     remise: '',
@@ -983,11 +1024,15 @@ const proformaEnModification = ref<Proforma | null>(null);
 const formModification = reactive({
     client_type: 'client',
     client_id: '',
+    client_uuid: null,
     client_detail: '',
     agence_id: '',
+    agence_uuid: null,
     commercial_id: '',
+    commercial_uuid: null,
     acheteur: '',
     vendeur_id: '',
+    vendeur_uuid: null,
     remise_global: 0,
     escompte_global: 0,
     tva_global: 0,
@@ -1065,6 +1110,7 @@ const reinitialiserFiltres = () => {
         commercial: '',
         vendeur: '',
         agence_id: '',
+        agence_uuid: null,
         article: '',
         tva: '',
         remise: '',
@@ -1092,9 +1138,21 @@ const pageSuivante = () => {
     }
 };
 
-const voirDetails = (proforma: any) => {
+const voirDetails = async (proforma: any) => {
+    // Afficher immédiatement la ligne, puis compléter avec le détail complet (lignes incluses)
     proformaSelectionne.value = proforma;
     modalDetails.value = true;
+
+    if (!proforma?.id) {
+        return;
+    }
+
+    try {
+        const response = await axiosInstance.get(`/api/proformas/${proforma.id}/details`);
+        proformaSelectionne.value = response.data;
+    } catch (error) {
+        console.error('Erreur lors du chargement des détails du proforma:', error);
+    }
 };
 
 const imprimerProforma = (proforma: any) => {
@@ -1106,8 +1164,6 @@ const imprimerProforma = (proforma: any) => {
     // Ouvrir le PDF dans un nouvel onglet
     const url = getDownloadUrl(`/proforma/${proforma.id}/imprimer`);
     window.open(url, '_blank');
-    
-    console.log('Impression du proforma:', proforma.code_proforma);
 };
 
 const validerProforma = async (proforma: any) => {
@@ -1136,12 +1192,8 @@ const validerProforma = async (proforma: any) => {
 const modifierProforma = async (proforma: any) => {
     // Ouvrir le modal de modification
     try {
-        console.log('🔄 Chargement du proforma pour modification:', proforma.id);
-
         const response = await axiosInstance.get(`/proforma/${proforma.id}`);
         const data = response.data;
-
-        console.log('📦 Données du proforma:', data);
 
         // Remplir le formulaire de modification
         formModification.client_type = data.client_type;
@@ -1197,9 +1249,7 @@ const searchArticlesModification = (index: number) => {
         return;
     }
 
-    article.suggestions = allArticlesDetails.value.filter((art: any) =>
-        art.nom.toLowerCase().includes(searchTerm)
-    );
+    article.suggestions = allArticlesDetails.value.filter((art: any) => art.nom.toLowerCase().includes(searchTerm));
     article.showSuggestions = true;
 };
 
@@ -1242,21 +1292,23 @@ const sauvegarderModification = async () => {
         return;
     }
     if (!formModification.acheteur.trim()) {
-        alert('Veuillez saisir le nom de l\'acheteur');
+        alert("Veuillez saisir le nom de l'acheteur");
         return;
     }
 
     try {
-        console.log('💾 Sauvegarde des modifications du proforma:', proformaEnModification.value.id);
-
         const payload = {
             client_type: formModification.client_type,
             client_id: formModification.client_id,
+            client_uuid: formModification.client_uuid ?? null,
             client_detail: formModification.client_detail,
             agence_id: formModification.agence_id,
+            agence_uuid: formModification.agence_uuid ?? null,
             commercial_id: formModification.commercial_id,
+            commercial_uuid: formModification.commercial_uuid ?? null,
             acheteur: formModification.acheteur,
             vendeur_id: formModification.vendeur_id,
+            vendeur_uuid: formModification.vendeur_uuid ?? null,
             vendeur: '', // Sera calculé par le backend
             remise_global: formModification.remise_global,
             escompte_global: formModification.escompte_global,
@@ -1265,12 +1317,19 @@ const sauvegarderModification = async () => {
             mode_paiement: 'APRES_VALIDATION',
             acompte: 0,
             articles: formModification.articles.map((article: any) => ({
+                article_id: article.article_id ?? article.id ?? null,
+                article_uuid: article.article_uuid ?? article.uuid ?? null,
                 nom: article.nom,
                 quantite: article.quantite,
                 unite: article.unite,
                 prix_vente_ht: article.prix_vente_ht,
             })),
         };
+
+        window.$uuid?.resolveUuids(payload, {
+            client: clients.value,
+            agence: agences.value,
+        });
 
         const response = await axiosInstance.put(`/proforma/${proformaEnModification.value.id}`, payload);
 
@@ -1289,9 +1348,7 @@ const sauvegarderModification = async () => {
 const annulerProforma = async (proforma: any) => {
     // Vérifier que le proforma peut être annulé
     if (['validee', 'validée', 'annule', 'annulee', 'annulée'].includes(proforma.statut)) {
-        const statutLibelle = proforma.statut === 'validee' || proforma.statut === 'validée' 
-            ? 'validé' 
-            : 'déjà annulé';
+        const statutLibelle = proforma.statut === 'validee' || proforma.statut === 'validée' ? 'validé' : 'déjà annulé';
         alert(`❌ Ce proforma ne peut pas être annulé car il est ${statutLibelle}.`);
         return;
     }
@@ -1313,20 +1370,18 @@ const annulerProforma = async (proforma: any) => {
         // Recharger les données
         chargerProformas();
     } catch (error: any) {
-        console.error('Erreur lors de l\'annulation:', error);
+        console.error("Erreur lors de l'annulation:", error);
         const errorMessage = error.response?.data?.error || error.message || 'Une erreur est survenue';
-        alert('❌ Erreur lors de l\'annulation du proforma : ' + errorMessage);
+        alert("❌ Erreur lors de l'annulation du proforma : " + errorMessage);
     }
 };
 
 const exporterExcel = () => {
     // Logique d'export Excel
-    console.log('Export Excel des proformas');
 };
 
 const exporterPDF = () => {
     // Logique d'export PDF
-    console.log('Export PDF des proformas');
 };
 
 const formatMontant = (montant: number) => {
@@ -1532,4 +1587,3 @@ onMounted(() => {
 <style scoped>
 /* Styles personnalisés si nécessaire */
 </style>
-

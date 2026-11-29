@@ -2,22 +2,23 @@
 
 namespace App\Providers;
 
-use Illuminate\Support\ServiceProvider;
-use Illuminate\Support\Facades\Schema;
-use App\Models\CategorieArticle;
-use App\Observers\CategorieArticleObserver;
-use App\Models\Commercial;
-use App\Observers\CommercialObserver;
-use App\Models\Vendeur;
-use App\Observers\VendeurObserver;
 use App\Models\Caissier;
-use App\Observers\CaissierObserver;
-use App\Models\Magasinier;
-use App\Observers\MagasinierObserver;
+use App\Models\CategorieArticle;
+use App\Models\Commercial;
 use App\Models\EntreeStock;
-use App\Observers\EntreeStockObserver;
+use App\Models\Magasinier;
 use App\Models\SortieStock;
+use App\Models\Vendeur;
+use App\Observers\CaissierObserver;
+use App\Observers\CategorieArticleObserver;
+use App\Observers\CommercialObserver;
+use App\Observers\EntreeStockObserver;
+use App\Observers\MagasinierObserver;
 use App\Observers\SortieStockObserver;
+use App\Observers\VendeurObserver;
+use App\Support\DataChanges;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -26,7 +27,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->scoped(DataChanges::class);
     }
 
     /**

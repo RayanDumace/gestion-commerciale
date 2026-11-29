@@ -2,10 +2,24 @@
     <div class="mx-auto min-h-screen max-w-7xl bg-gray-50 p-6">
         <div class="mb-6 flex items-center justify-between">
             <h1 class="text-3xl font-bold" :class="isConsultationMode ? 'text-blue-700' : isActionMode ? 'text-orange-700' : 'text-blue-700'">
-                {{ isConsultationMode ? '📋 Afficher les Proformas' : isActionMode ? '⚙️ Actions sur les Proformas' : (filtres.converti === 'oui' ? 'Factures Converties' : 'Consultation des Proformas') }}
+                {{
+                    isConsultationMode
+                        ? '📋 Afficher les Proformas'
+                        : isActionMode
+                          ? '⚙️ Actions sur les Proformas'
+                          : filtres.converti === 'oui'
+                            ? 'Factures Converties'
+                            : 'Consultation des Proformas'
+                }}
             </h1>
             <!-- Debug badge (à retirer en production) -->
-            <div v-if="props.title" class="text-xs px-2 py-1 rounded" :class="isActionMode ? 'bg-orange-100 text-orange-700' : isConsultationMode ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-700'">
+            <div
+                v-if="props.title"
+                class="rounded px-2 py-1 text-xs"
+                :class="
+                    isActionMode ? 'bg-orange-100 text-orange-700' : isConsultationMode ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-700'
+                "
+            >
                 Mode: {{ isActionMode ? 'Action' : isConsultationMode ? 'Afficher' : 'Standard' }} | Titre: {{ props.title }}
             </div>
         </div>
@@ -374,7 +388,7 @@
                     >
                         🔍 Rechercher
                     </button>
-                    
+
                     <button
                         @click="ouvrirModalNoteListe"
                         class="flex items-center gap-2 rounded-lg bg-purple-600 px-6 py-2 text-white shadow hover:bg-purple-700"
@@ -403,7 +417,7 @@
                 </div>
             </div>
 
-            <div class="overflow-x-auto">
+            <div class="overflow-x-auto" :class="{ 'min-h-96': proformas.length > 0 && proformas.length <= 3 }">
                 <table class="min-w-full divide-y divide-gray-200">
                     <thead class="bg-gray-50">
                         <tr>
@@ -417,49 +431,91 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-200 bg-white">
-                        <tr v-for="proforma in proformas" :key="proforma.id" :class="[
-                            'border-b',
-                            (proforma.statut === 'annule' || proforma.statut === 'annulé' || proforma.statut === 'annulee' || proforma.statut === 'annulée')
-                                ? 'bg-red-50 border-red-200 hover:bg-red-100'
-                                : 'border-gray-200 hover:bg-gray-50'
-                        ]">
+                        <tr
+                            v-for="proforma in proformas"
+                            :key="proforma.id"
+                            :class="[
+                                'border-b',
+                                proforma.statut === 'annule' ||
+                                proforma.statut === 'annulé' ||
+                                proforma.statut === 'annulee' ||
+                                proforma.statut === 'annulée'
+                                    ? 'border-red-200 bg-red-50 hover:bg-red-100'
+                                    : 'border-gray-200 hover:bg-gray-50',
+                            ]"
+                        >
                             <td class="px-6 py-4 whitespace-nowrap">
-                                <div :class="[
-                                    'text-sm',
-                                    (proforma.statut === 'annule' || proforma.statut === 'annulé' || proforma.statut === 'annulee' || proforma.statut === 'annulée')
-                                        ? 'text-red-600'
-                                        : 'text-gray-900'
-                                ]">{{ formatDate(proforma.created_at) }}</div>
+                                <div
+                                    :class="[
+                                        'text-sm',
+                                        proforma.statut === 'annule' ||
+                                        proforma.statut === 'annulé' ||
+                                        proforma.statut === 'annulee' ||
+                                        proforma.statut === 'annulée'
+                                            ? 'text-red-600'
+                                            : 'text-gray-900',
+                                    ]"
+                                >
+                                    {{ formatDate(proforma.created_at) }}
+                                </div>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
-                                <div :class="[
-                                    'text-sm font-medium',
-                                    (proforma.statut === 'annule' || proforma.statut === 'annulé' || proforma.statut === 'annulee' || proforma.statut === 'annulée')
-                                        ? 'text-red-600'
-                                        : 'text-blue-600'
-                                ]">{{ proforma.code_facture || proforma.code_proforma || 'N/A' }}</div>
+                                <div
+                                    :class="[
+                                        'text-sm font-medium',
+                                        proforma.statut === 'annule' ||
+                                        proforma.statut === 'annulé' ||
+                                        proforma.statut === 'annulee' ||
+                                        proforma.statut === 'annulée'
+                                            ? 'text-red-600'
+                                            : 'text-blue-600',
+                                    ]"
+                                >
+                                    {{ proforma.code_facture || proforma.code_proforma || 'N/A' }}
+                                </div>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
-                                <div :class="[
-                                    'text-sm',
-                                    (proforma.statut === 'annule' || proforma.statut === 'annulé' || proforma.statut === 'annulee' || proforma.statut === 'annulée')
-                                        ? 'text-red-600'
-                                        : 'text-gray-900'
-                                ]">{{ proforma.acheteur }}</div>
-                                <div :class="[
-                                    'text-xs',
-                                    (proforma.statut === 'annule' || proforma.statut === 'annulé' || proforma.statut === 'annulee' || proforma.statut === 'annulée')
-                                        ? 'text-red-400'
-                                        : 'text-gray-500'
-                                ]">{{ proforma.client?.nom || 'Client comptoir' }}</div>
+                                <div
+                                    :class="[
+                                        'text-sm',
+                                        proforma.statut === 'annule' ||
+                                        proforma.statut === 'annulé' ||
+                                        proforma.statut === 'annulee' ||
+                                        proforma.statut === 'annulée'
+                                            ? 'text-red-600'
+                                            : 'text-gray-900',
+                                    ]"
+                                >
+                                    {{ proforma.acheteur }}
+                                </div>
+                                <div
+                                    :class="[
+                                        'text-xs',
+                                        proforma.statut === 'annule' ||
+                                        proforma.statut === 'annulé' ||
+                                        proforma.statut === 'annulee' ||
+                                        proforma.statut === 'annulée'
+                                            ? 'text-red-400'
+                                            : 'text-gray-500',
+                                    ]"
+                                >
+                                    {{ proforma.client?.nom || 'Client comptoir' }}
+                                </div>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
-                                <div :class="[
-                                    'text-sm font-semibold',
-                                    (proforma.statut === 'annule' || proforma.statut === 'annulé' || proforma.statut === 'annulee' || proforma.statut === 'annulée')
-                                        ? 'text-red-600'
-                                        : 'text-gray-900'
-                                ]">{{ formatMontant(proforma.total_ttc || 0) }}</div>
+                                <div
+                                    :class="[
+                                        'text-sm font-semibold',
+                                        proforma.statut === 'annule' ||
+                                        proforma.statut === 'annulé' ||
+                                        proforma.statut === 'annulee' ||
+                                        proforma.statut === 'annulée'
+                                            ? 'text-red-600'
+                                            : 'text-gray-900',
+                                    ]"
+                                >
+                                    {{ formatMontant(proforma.total_ttc || 0) }}
+                                </div>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
                                 <div class="flex flex-col items-start gap-1">
@@ -476,13 +532,23 @@
                                         Confirmé
                                     </span>
                                     <span
-                                        v-else-if="proforma.statut === 'validee' || proforma.statut === 'validée' || proforma.statut === 'valide' || proforma.statut === 'validé'"
+                                        v-else-if="
+                                            proforma.statut === 'validee' ||
+                                            proforma.statut === 'validée' ||
+                                            proforma.statut === 'valide' ||
+                                            proforma.statut === 'validé'
+                                        "
                                         class="inline-flex rounded-full bg-green-100 px-2 py-1 text-xs font-semibold text-green-800"
                                     >
                                         Validé
                                     </span>
                                     <span
-                                        v-else-if="proforma.statut === 'annulee' || proforma.statut === 'annulée' || proforma.statut === 'annule' || proforma.statut === 'annulé'"
+                                        v-else-if="
+                                            proforma.statut === 'annulee' ||
+                                            proforma.statut === 'annulée' ||
+                                            proforma.statut === 'annule' ||
+                                            proforma.statut === 'annulé'
+                                        "
                                         class="inline-flex rounded-full bg-red-100 px-2 py-1 text-xs font-semibold text-red-800"
                                     >
                                         Annulé
@@ -493,29 +559,44 @@
                                     >
                                         Converti
                                     </span>
-                                    <span
-                                        v-else
-                                        class="inline-flex rounded-full bg-gray-100 px-2 py-1 text-xs font-semibold text-gray-800"
-                                    >
+                                    <span v-else class="inline-flex rounded-full bg-gray-100 px-2 py-1 text-xs font-semibold text-gray-800">
                                         {{ proforma.statut || 'Inconnu' }}
                                     </span>
-                                    <span 
-                                        v-if="(proforma.statut === 'confirme' || proforma.statut === 'confirmé') && proforma.confirme_par_nom && proforma.confirme_par_nom !== '-'"
-                                        class="text-xs text-gray-600 mt-1"
+                                    <span
+                                        v-if="
+                                            (proforma.statut === 'confirme' || proforma.statut === 'confirmé') &&
+                                            proforma.confirme_par_nom &&
+                                            proforma.confirme_par_nom !== '-'
+                                        "
+                                        class="mt-1 text-xs text-gray-600"
                                         title="Confirmé par"
                                     >
                                         {{ proforma.confirme_par_nom }}
                                     </span>
-                                    <span 
-                                        v-if="(proforma.statut === 'validee' || proforma.statut === 'validée' || proforma.statut === 'valide' || proforma.statut === 'validé') && proforma.valide_par_nom && proforma.valide_par_nom !== '-'"
-                                        class="text-xs text-gray-600 mt-1"
+                                    <span
+                                        v-if="
+                                            (proforma.statut === 'validee' ||
+                                                proforma.statut === 'validée' ||
+                                                proforma.statut === 'valide' ||
+                                                proforma.statut === 'validé') &&
+                                            proforma.valide_par_nom &&
+                                            proforma.valide_par_nom !== '-'
+                                        "
+                                        class="mt-1 text-xs text-gray-600"
                                         title="Validé par"
                                     >
                                         {{ proforma.valide_par_nom }}
                                     </span>
-                                    <span 
-                                        v-if="(proforma.statut === 'annulee' || proforma.statut === 'annulée' || proforma.statut === 'annule' || proforma.statut === 'annulé') && proforma.annule_par_nom && proforma.annule_par_nom !== '-'"
-                                        class="text-xs text-red-600 font-semibold mt-1"
+                                    <span
+                                        v-if="
+                                            (proforma.statut === 'annulee' ||
+                                                proforma.statut === 'annulée' ||
+                                                proforma.statut === 'annule' ||
+                                                proforma.statut === 'annulé') &&
+                                            proforma.annule_par_nom &&
+                                            proforma.annule_par_nom !== '-'
+                                        "
+                                        class="mt-1 text-xs font-semibold text-red-600"
                                         title="Annulé par"
                                     >
                                         {{ proforma.annule_par_nom }}
@@ -523,23 +604,40 @@
                                 </div>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
-                                <div :class="[
-                                    'text-sm',
-                                    (proforma.statut === 'annule' || proforma.statut === 'annulé' || proforma.statut === 'annulee' || proforma.statut === 'annulée')
-                                        ? 'text-red-600'
-                                        : 'text-gray-900'
-                                ]">
+                                <div
+                                    :class="[
+                                        'text-sm',
+                                        proforma.statut === 'annule' ||
+                                        proforma.statut === 'annulé' ||
+                                        proforma.statut === 'annulee' ||
+                                        proforma.statut === 'annulée'
+                                            ? 'text-red-600'
+                                            : 'text-gray-900',
+                                    ]"
+                                >
                                     {{ proforma.reference_externe || proforma.cree_par_nom || '-' }}
                                 </div>
                             </td>
                             <td class="px-6 py-4 text-sm font-medium whitespace-nowrap">
-                                <DocumentActionsMenu document-type="proforma" :document-id="proforma.id" :label="proforma.code_facture || 'proforma'" @duplicated="chargerProformas">
+                                <DocumentActionsMenu
+                                    document-type="proforma"
+                                    :document-id="proforma.id"
+                                    :label="proforma.code_facture || 'proforma'"
+                                    @duplicated="chargerProformas"
+                                >
                                     <template #default="{ itemClass, close }">
-                                    <!-- Bouton Voir détail - toujours visible -->
-                                    <button @click="voirDetails(proforma); close()" :class="itemClass" title="Voir les détails">
-                                        <span aria-hidden="true">👁️</span><span>Voir le détail</span>
-                                    </button>
-                                    <!-- Autres actions -->
+                                        <!-- Bouton Voir détail - toujours visible -->
+                                        <button
+                                            @click="
+                                                voirDetails(proforma);
+                                                close();
+                                            "
+                                            :class="itemClass"
+                                            title="Voir les détails"
+                                        >
+                                            <span aria-hidden="true">👁️</span><span>Voir le détail</span>
+                                        </button>
+                                        <!-- Autres actions -->
                                         <!-- Bouton Confirmer pour les proformas en attente ou brouillon -->
                                         <button
                                             :disabled="!['en_attente', 'brouillon'].includes(proforma.statut)"
@@ -560,7 +658,11 @@
                                         <!-- Ne pas afficher le bouton valider si le proforma a déjà un bon de commande -->
                                         <!-- La validation du stock se fera lors de la validation du bon de commande et de la livraison -->
                                         <button
-                                            :disabled="proforma.statut !== 'confirme' || !!proforma.bon_commande_id || !(hasRole('caissier') || hasRole('super_root') || isSuperAdmin)"
+                                            :disabled="
+                                                proforma.statut !== 'confirme' ||
+                                                !!proforma.bon_commande_id ||
+                                                !(hasRole('caissier') || hasRole('super_root') || isSuperAdmin)
+                                            "
                                             @click="validerProforma(proforma)"
                                             :class="itemClass"
                                             title="Valider le proforma"
@@ -690,7 +792,7 @@
                         <div class="grid grid-cols-4 gap-4 rounded-lg bg-gray-50 p-3">
                             <div>
                                 <label class="block text-xs font-medium text-gray-600">Remise globale</label>
-                                <p class="mt-1 text-sm font-semibold text-gray-900">{{ proformaSelectionne.remise || 0 }}%</p>
+                                <p class="mt-1 text-sm font-semibold text-gray-900">{{ displayNumber(proformaSelectionne.remise || 0) }}%</p>
                             </div>
                             <div>
                                 <label class="block text-xs font-medium text-gray-600">Escompte</label>
@@ -702,13 +804,24 @@
                             </div>
                             <div>
                                 <label class="block text-xs font-medium text-gray-600">Précompte</label>
-                                <p class="mt-1 text-sm font-semibold text-gray-900">{{ proformaSelectionne.precompte || 0 }}%</p>
+                                <p class="mt-1 text-sm font-semibold text-gray-900">{{ displayNumber(proformaSelectionne.precompte || 0) }}%</p>
                             </div>
                         </div>
-                        <div v-if="Number(proformaSelectionne.remise || 0) > 0" class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900">
-                            <p><span class="font-semibold">Type de remise :</span> {{ proformaSelectionne.remise_selectionnee?.libelle || 'Remise appliquée' }}</p>
-                            <p v-if="proformaSelectionne.motif_remise"><span class="font-semibold">Motif :</span> {{ proformaSelectionne.motif_remise.icone || '' }} {{ proformaSelectionne.motif_remise.libelle }}</p>
-                            <p v-if="proformaSelectionne.justification_remise"><span class="font-semibold">Justification :</span> {{ proformaSelectionne.justification_remise }}</p>
+                        <div
+                            v-if="Number(proformaSelectionne.remise || 0) > 0"
+                            class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900"
+                        >
+                            <p>
+                                <span class="font-semibold">Type de remise :</span>
+                                {{ proformaSelectionne.remise_selectionnee?.libelle || 'Remise appliquée' }}
+                            </p>
+                            <p v-if="proformaSelectionne.motif_remise">
+                                <span class="font-semibold">Motif :</span> {{ proformaSelectionne.motif_remise.icone || '' }}
+                                {{ proformaSelectionne.motif_remise.libelle }}
+                            </p>
+                            <p v-if="proformaSelectionne.justification_remise">
+                                <span class="font-semibold">Justification :</span> {{ proformaSelectionne.justification_remise }}
+                            </p>
                         </div>
 
                         <!-- Articles -->
@@ -737,10 +850,21 @@
                                             </td>
                                             <td class="px-2 py-2 text-center text-xs text-gray-900">
                                                 <div>
-                                                    {{ ligne.quantite }} {{ ligne.type_unite === 'pack' ? 'pack' : 'pièce' }}{{ ligne.quantite > 1 ? 's' : '' }}
+                                                    {{ displayNumber(ligne.quantite) }}
+                                                    {{
+                                                        ligne.type_unite === 'pack'
+                                                            ? conditionnementArticle(ligne.article || ligne).conditionnement
+                                                            : `pièce${ligne.quantite > 1 ? 's' : ''}`
+                                                    }}
                                                 </div>
                                                 <span v-if="ligne.type_unite === 'pack'" class="block text-[10px] text-gray-500">
-                                                    ({{ ligne.quantite * multiplicateurLigneDetail(ligne) }} pièces)
+                                                    {{
+                                                        conversionConditionnement(
+                                                            ligne.article || ligne,
+                                                            ligne.quantite,
+                                                            multiplicateurLigneDetail(ligne),
+                                                        )
+                                                    }}
                                                 </span>
                                             </td>
                                             <td class="px-2 py-2 text-right text-xs text-gray-900">{{ formatMontant(ligne.prix_vente_ht) }}</td>
@@ -753,9 +877,7 @@
                                                     globale
                                                 </span>
                                             </td>
-                                            <td class="px-2 py-2 text-center text-xs text-gray-900">
-                                                {{ formatTaux(tauxTvaLigneDetail(ligne)) }}%
-                                            </td>
+                                            <td class="px-2 py-2 text-center text-xs text-gray-900">{{ formatTaux(tauxTvaLigneDetail(ligne)) }}%</td>
                                             <td class="px-2 py-2 text-right text-xs font-medium text-gray-900">
                                                 {{ formatMontant(totalHtNetLigneDetail(ligne)) }}
                                             </td>
@@ -775,7 +897,9 @@
                                 <p class="text-lg font-semibold text-gray-900">{{ formatMontant(totalHTBrutDetail) }}</p>
                             </div>
                             <div v-if="montantRemiseDetail > 0" class="flex justify-between rounded-lg bg-red-50 px-3 py-2">
-                                <label class="block text-sm font-medium text-red-800">Remise (-{{ proformaSelectionne.remise || 0 }}%)</label>
+                                <label class="block text-sm font-medium text-red-800"
+                                    >Remise (-{{ displayNumber(proformaSelectionne.remise || 0) }}%)</label
+                                >
                                 <p class="text-lg font-semibold text-red-700">-{{ formatMontant(montantRemiseDetail) }}</p>
                             </div>
                             <div v-if="montantEscompteDetail > 0" class="flex justify-between rounded-lg bg-orange-50 px-3 py-2">
@@ -788,15 +912,11 @@
                             </div>
                             <div v-if="(proformaSelectionne.montant_tva || proformaSelectionne.tva) > 0" class="flex justify-between">
                                 <label class="block text-sm font-medium text-gray-700">TVA</label>
-                                <p class="text-lg font-semibold text-yellow-600">
-                                    +{{ formatMontant(proformaSelectionne.montant_tva || 0) }}
-                                </p>
+                                <p class="text-lg font-semibold text-yellow-600">+{{ formatMontant(proformaSelectionne.montant_tva || 0) }}</p>
                             </div>
                             <div v-if="(proformaSelectionne.montant_precompte || proformaSelectionne.precompte) > 0" class="flex justify-between">
                                 <label class="block text-sm font-medium text-gray-700">Précompte</label>
-                                <p class="text-lg font-semibold text-purple-600">
-                                    +{{ formatMontant(proformaSelectionne.montant_precompte || 0) }}
-                                </p>
+                                <p class="text-lg font-semibold text-purple-600">+{{ formatMontant(proformaSelectionne.montant_precompte || 0) }}</p>
                             </div>
                             <div class="flex justify-between border-t pt-2">
                                 <label class="block text-sm font-medium text-gray-700">Total TTC</label>
@@ -847,12 +967,18 @@
 
         <!-- Modification complète : réutilise exactement la vue de création -->
         <div v-if="modalModification && proformaEnModification" class="fixed inset-0 z-[60] overflow-y-auto bg-slate-100">
-            <div class="sticky top-0 z-[70] flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur sm:px-6">
+            <div
+                class="sticky top-0 z-[70] flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur sm:px-6"
+            >
                 <div>
                     <p class="font-semibold text-slate-900">Modification complète du Proforma</p>
                     <p class="text-xs text-slate-500">{{ proformaEnModification.code_proforma || proformaEnModification.code_facture }}</p>
                 </div>
-                <button type="button" class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50" @click="modalModification = false">
+                <button
+                    type="button"
+                    class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    @click="modalModification = false"
+                >
                     Fermer
                 </button>
             </div>
@@ -875,111 +1001,191 @@
                     <!-- Formulaire de modification -->
                     <div class="space-y-4">
                         <!-- Informations client modifiables -->
-                        <div class="rounded-lg bg-gray-50 p-4 border border-gray-200">
-                            <h4 class="text-sm font-semibold text-gray-700 mb-3">ℹ️ Informations client et agence</h4>
+                        <div class="rounded-lg border border-gray-200 bg-gray-50 p-4">
+                            <h4 class="mb-3 text-sm font-semibold text-gray-700">ℹ️ Informations client et agence</h4>
                             <div class="grid grid-cols-2 gap-4">
                                 <div>
-                                    <label class="block text-sm font-medium text-gray-600 mb-1">Type de client</label>
+                                    <label class="mb-1 block text-sm font-medium text-gray-600">Type de client</label>
                                     <select v-model="formModification.client_type" class="w-full rounded border bg-white px-3 py-2 text-gray-700">
                                         <option value="client">Client enregistré</option>
                                         <option value="comptoir">Client comptoir</option>
                                     </select>
                                 </div>
                                 <div v-if="formModification.client_type === 'client'">
-                                    <label class="block text-sm font-medium text-gray-600 mb-1">Client</label>
-                                    <select v-model="formModification.client_id" class="w-full rounded border bg-white px-3 py-2 text-gray-700 font-medium">
+                                    <label class="mb-1 block text-sm font-medium text-gray-600">Client</label>
+                                    <select
+                                        v-model="formModification.client_id"
+                                        class="w-full rounded border bg-white px-3 py-2 font-medium text-gray-700"
+                                    >
                                         <option value="">Sélectionner un client</option>
                                         <option v-for="client in clients" :key="client.id" :value="client.id">{{ client.nom }}</option>
                                     </select>
                                 </div>
                                 <div v-else>
-                                    <label class="block text-sm font-medium text-gray-600 mb-1">Détails Client Comptoir</label>
-                                    <input v-model="formModification.client_detail" class="w-full rounded border bg-white px-3 py-2 text-gray-700" placeholder="Nom et informations du client" />
+                                    <label class="mb-1 block text-sm font-medium text-gray-600">Détails Client Comptoir</label>
+                                    <input
+                                        v-model="formModification.client_detail"
+                                        class="w-full rounded border bg-white px-3 py-2 text-gray-700"
+                                        placeholder="Nom et informations du client"
+                                    />
                                 </div>
                             </div>
 
-                            <div class="grid grid-cols-3 gap-4 mt-3">
+                            <div class="mt-3 grid grid-cols-3 gap-4">
                                 <div>
-                                    <label class="block text-sm font-medium text-gray-600 mb-1">Agence</label>
-                                    <select v-model="formModification.agence_id" class="w-full rounded border bg-white px-3 py-2 text-gray-700 font-medium">
+                                    <label class="mb-1 block text-sm font-medium text-gray-600">Agence</label>
+                                    <select
+                                        v-model="formModification.agence_id"
+                                        class="w-full rounded border bg-white px-3 py-2 font-medium text-gray-700"
+                                    >
                                         <option value="">Sélectionner une agence</option>
-                                        <option v-for="agence in agences" :key="agence.id" :value="agence.id">{{ agence.libelle || agence.nom }}</option>
+                                        <option v-for="agence in agences" :key="agence.id" :value="agence.id">
+                                            {{ agence.libelle || agence.nom }}
+                                        </option>
                                     </select>
                                 </div>
                                 <div>
-                                    <label class="block text-sm font-medium text-gray-600 mb-1">Acheteur</label>
+                                    <label class="mb-1 block text-sm font-medium text-gray-600">Acheteur</label>
                                     <input v-model="formModification.acheteur" class="w-full rounded border bg-white px-3 py-2 text-gray-700" />
                                 </div>
                                 <div>
-                                    <label class="block text-sm font-medium text-gray-600 mb-1">TVA Client (%)</label>
-                                    <input v-model.number="formModification.tva_global" type="number" min="0" max="100" step="0.01" class="w-full rounded border bg-white px-3 py-2 text-gray-700" />
+                                    <label class="mb-1 block text-sm font-medium text-gray-600">TVA Client (%)</label>
+                                    <input
+                                        v-model.number="formModification.tva_global"
+                                        type="number"
+                                        min="0"
+                                        max="100"
+                                        step="0.01"
+                                        class="w-full rounded border bg-white px-3 py-2 text-gray-700"
+                                    />
                                 </div>
                             </div>
                         </div>
 
                         <!-- Taxes modifiables -->
-                        <div class="rounded-lg bg-blue-50 p-4 border border-blue-200">
-                            <h4 class="text-sm font-semibold text-blue-700 mb-3">💰 Taxes et Réductions (modifiables)</h4>
+                        <div class="rounded-lg border border-blue-200 bg-blue-50 p-4">
+                            <h4 class="mb-3 text-sm font-semibold text-blue-700">💰 Taxes et Réductions (modifiables)</h4>
                             <div class="grid grid-cols-2 gap-4">
                                 <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-1">Remise (%)</label>
-                                    <input v-model.number="formModification.remise_global" type="number" min="0" max="100" class="w-full rounded border px-3 py-2 bg-white" />
+                                    <label class="mb-1 block text-sm font-medium text-gray-700">Remise (%)</label>
+                                    <input
+                                        v-model.number="formModification.remise_global"
+                                        type="number"
+                                        min="0"
+                                        max="100"
+                                        class="w-full rounded border bg-white px-3 py-2"
+                                    />
                                 </div>
                                 <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-1">Escompte (%)</label>
-                                    <input v-model.number="formModification.escompte_global" type="number" min="0" max="100" class="w-full rounded border px-3 py-2 bg-white" />
+                                    <label class="mb-1 block text-sm font-medium text-gray-700">Escompte (%)</label>
+                                    <input
+                                        v-model.number="formModification.escompte_global"
+                                        type="number"
+                                        min="0"
+                                        max="100"
+                                        class="w-full rounded border bg-white px-3 py-2"
+                                    />
                                 </div>
                             </div>
-                            <div class="grid grid-cols-2 gap-4 mt-3">
+                            <div class="mt-3 grid grid-cols-2 gap-4">
                                 <div>
-                                    <label class="block text-sm font-medium text-gray-600 mb-1">TVA (%) - Du client</label>
-                                    <input v-model.number="formModification.tva_global" type="number" min="0" max="100" step="0.01" class="w-full rounded border bg-white px-3 py-2 text-gray-700" />
+                                    <label class="mb-1 block text-sm font-medium text-gray-600">TVA (%) - Du client</label>
+                                    <input
+                                        v-model.number="formModification.tva_global"
+                                        type="number"
+                                        min="0"
+                                        max="100"
+                                        step="0.01"
+                                        class="w-full rounded border bg-white px-3 py-2 text-gray-700"
+                                    />
                                 </div>
                                 <div>
-                                    <label class="block text-sm font-medium text-gray-600 mb-1">Précompte (%) - Du client</label>
-                                    <input v-model.number="formModification.precompte_global" type="number" min="0" max="100" step="0.01" class="w-full rounded border bg-white px-3 py-2 text-gray-700" />
+                                    <label class="mb-1 block text-sm font-medium text-gray-600">Précompte (%) - Du client</label>
+                                    <input
+                                        v-model.number="formModification.precompte_global"
+                                        type="number"
+                                        min="0"
+                                        max="100"
+                                        step="0.01"
+                                        class="w-full rounded border bg-white px-3 py-2 text-gray-700"
+                                    />
                                 </div>
                             </div>
                         </div>
 
                         <!-- Articles -->
                         <div>
-                            <div class="flex items-center justify-between mb-2">
+                            <div class="mb-2 flex items-center justify-between">
                                 <h4 class="text-lg font-semibold text-gray-800">📦 Articles</h4>
-                                <button @click="ajouterArticleModification" class="bg-blue-600 text-white px-3 py-1 rounded text-sm hover:bg-blue-700">
+                                <button
+                                    @click="ajouterArticleModification"
+                                    class="rounded bg-blue-600 px-3 py-1 text-sm text-white hover:bg-blue-700"
+                                >
                                     ➕ Ajouter un article
                                 </button>
                             </div>
-                            <div class="space-y-2 mb-4">
-                                <div v-for="(article, index) in formModification.articles" :key="index" class="grid grid-cols-7 gap-2 items-center border-b pb-2">
-                                    <div class="col-span-2 relative">
-                                        <input v-model="article.nom" type="text"
+                            <div class="mb-4 space-y-2">
+                                <div
+                                    v-for="(article, index) in formModification.articles"
+                                    :key="index"
+                                    class="grid grid-cols-7 items-center gap-2 border-b pb-2"
+                                >
+                                    <div class="relative col-span-2">
+                                        <input
+                                            v-model="article.nom"
+                                            type="text"
                                             @input="rechercherArticleModification(article)"
                                             @focus="rechercherArticleModification(article)"
                                             @blur="masquerSuggestionsArticle(article)"
                                             class="w-full rounded border px-2 py-1 text-sm"
-                                            placeholder="Nom article" />
+                                            placeholder="Nom article"
+                                        />
 
                                         <!-- Suggestions d'articles -->
-                                        <div v-if="article.suggestions && article.suggestions.length > 0"
-                                            class="absolute z-[100] w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-2xl max-h-48 overflow-y-auto"
-                                            style="top: 100%; left: 0">
-                                            <div v-for="suggestion in article.suggestions" :key="suggestion.id"
+                                        <div
+                                            v-if="article.suggestions && article.suggestions.length > 0"
+                                            class="absolute z-[100] mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-2xl"
+                                            style="top: 100%; left: 0"
+                                        >
+                                            <div
+                                                v-for="suggestion in article.suggestions"
+                                                :key="suggestion.id"
                                                 @mousedown="selectionnerArticleModification(article, suggestion)"
-                                                class="px-3 py-2 hover:bg-blue-50 cursor-pointer border-b border-gray-100 last:border-b-0">
+                                                class="cursor-pointer border-b border-gray-100 px-3 py-2 last:border-b-0 hover:bg-blue-50"
+                                            >
                                                 <div class="font-medium text-gray-900">{{ suggestion.designation || suggestion.nom }}</div>
-                                                <div class="text-xs text-gray-600">{{ suggestion.code_article || suggestion.code }} - Stock: {{ suggestion.stock || suggestion.stock_actuel || 0 }}</div>
+                                                <div class="text-xs text-gray-600">
+                                                    {{ suggestion.code_article || suggestion.code }} - Stock:
+                                                    {{ suggestion.stock || suggestion.stock_actuel || 0 }}
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
                                     <div>
-                                        <input v-model.number="article.quantite" type="number" min="1" class="w-full rounded border px-2 py-1 text-sm" placeholder="Qté" />
+                                        <input
+                                            v-model.number="article.quantite"
+                                            type="number"
+                                            min="1"
+                                            class="w-full rounded border px-2 py-1 text-sm"
+                                            placeholder="Qté"
+                                        />
                                     </div>
                                     <div>
-                                        <input v-model="article.unite" type="text" class="w-full rounded border px-2 py-1 text-sm" placeholder="Unité" />
+                                        <input
+                                            v-model="article.unite"
+                                            type="text"
+                                            class="w-full rounded border px-2 py-1 text-sm"
+                                            placeholder="Unité"
+                                        />
                                     </div>
                                     <div>
-                                        <input v-model.number="article.prix_vente_ht" type="number" min="0" class="w-full rounded border px-2 py-1 text-sm" placeholder="Prix HT" />
+                                        <input
+                                            v-model.number="article.prix_vente_ht"
+                                            type="number"
+                                            min="0"
+                                            class="w-full rounded border px-2 py-1 text-sm"
+                                            placeholder="Prix HT"
+                                        />
                                     </div>
                                     <div class="text-right text-sm font-semibold">
                                         {{ formatMontant(article.quantite * article.prix_vente_ht) }}
@@ -1001,7 +1207,9 @@
                                         <span class="font-semibold text-blue-600">{{ formatMontant(totalHTBrutModification) }}</span>
                                     </div>
                                     <div v-if="formModification.remise_global > 0" class="flex justify-between">
-                                        <span class="font-medium text-gray-700">Remise (-{{ formModification.remise_global }}%) :</span>
+                                        <span class="font-medium text-gray-700"
+                                            >Remise (-{{ displayNumber(formModification.remise_global) }}%) :</span
+                                        >
                                         <span class="font-semibold text-red-600">-{{ formatMontant(montantRemiseModification) }}</span>
                                     </div>
                                     <div v-if="formModification.escompte_global > 0" class="flex justify-between">
@@ -1017,7 +1225,9 @@
                                         <span class="font-semibold text-yellow-600">+{{ formatMontant(montantTVAModification) }}</span>
                                     </div>
                                     <div v-if="formModification.precompte_global > 0" class="flex justify-between">
-                                        <span class="font-medium text-gray-700">Précompte (+{{ formModification.precompte_global }}%) :</span>
+                                        <span class="font-medium text-gray-700"
+                                            >Précompte (+{{ displayNumber(formModification.precompte_global) }}%) :</span
+                                        >
                                         <span class="font-semibold text-purple-600">+{{ formatMontant(montantPrecompteModification) }}</span>
                                     </div>
                                     <div class="flex justify-between border-t pt-2">
@@ -1055,20 +1265,13 @@
         <div v-if="false" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
             <div class="w-full max-w-3xl rounded-2xl bg-white shadow-2xl">
                 <!-- En-tête du modal -->
-                <div class="border-b border-gray-200 bg-gradient-to-r from-blue-500 to-indigo-500 p-6 text-white rounded-t-2xl">
+                <div class="rounded-t-2xl border-b border-gray-200 bg-gradient-to-r from-blue-500 to-indigo-500 p-6 text-white">
                     <div class="flex items-center justify-between">
                         <div>
-                            <h3 class="text-xl font-bold flex items-center gap-2">
-                                📝 Commentaire d'impression
-                            </h3>
-                            <p class="mt-1 text-sm text-blue-100">
-                                Ajoutez un commentaire formaté qui sera affiché sur le PDF du proforma
-                            </p>
+                            <h3 class="flex items-center gap-2 text-xl font-bold">📝 Commentaire d'impression</h3>
+                            <p class="mt-1 text-sm text-blue-100">Ajoutez un commentaire formaté qui sera affiché sur le PDF du proforma</p>
                         </div>
-                        <button 
-                            @click="fermerModalCommentaire" 
-                            class="text-white hover:text-blue-200 transition-colors"
-                        >
+                        <button @click="fermerModalCommentaire" class="text-white transition-colors hover:text-blue-200">
                             <span class="text-3xl">&times;</span>
                         </button>
                     </div>
@@ -1078,18 +1281,10 @@
                 <div class="p-6">
                     <!-- Barre d'outils de formatage -->
                     <div class="mb-3 flex gap-2 rounded-lg border border-gray-300 bg-gray-50 p-2">
-                        <button
-                            @click="appliquerFormatage('bold')"
-                            class="rounded px-3 py-1 text-sm font-bold hover:bg-gray-200"
-                            title="Gras"
-                        >
+                        <button @click="appliquerFormatage('bold')" class="rounded px-3 py-1 text-sm font-bold hover:bg-gray-200" title="Gras">
                             <strong>G</strong>
                         </button>
-                        <button
-                            @click="appliquerFormatage('italic')"
-                            class="rounded px-3 py-1 text-sm italic hover:bg-gray-200"
-                            title="Italique"
-                        >
+                        <button @click="appliquerFormatage('italic')" class="rounded px-3 py-1 text-sm italic hover:bg-gray-200" title="Italique">
                             <em>I</em>
                         </button>
                         <button
@@ -1099,20 +1294,12 @@
                         >
                             <u>S</u>
                         </button>
-                        <button
-                            @click="insererSautDeLigne"
-                            class="rounded px-3 py-1 text-sm hover:bg-gray-200"
-                            title="Saut de ligne"
-                        >
-                            ↵
-                        </button>
+                        <button @click="insererSautDeLigne" class="rounded px-3 py-1 text-sm hover:bg-gray-200" title="Saut de ligne">↵</button>
                     </div>
 
                     <!-- Zone de texte -->
                     <div class="mb-4">
-                        <label class="mb-2 block text-sm font-medium text-gray-700">
-                            Commentaire (HTML supporté)
-                        </label>
+                        <label class="mb-2 block text-sm font-medium text-gray-700"> Commentaire (HTML supporté) </label>
                         <textarea
                             id="commentaireTextarea"
                             v-model="commentaireImpression"
@@ -1133,28 +1320,28 @@
 
                     <!-- Message d'information -->
                     <div class="mt-4 rounded-lg bg-yellow-50 p-3 text-xs text-yellow-800">
-                        <strong>💡 Conseil :</strong> Sélectionnez du texte et cliquez sur les boutons de formatage (G, I, S) pour le formater rapidement.
-                        Ce commentaire sera enregistré et affiché sur le PDF au-dessus des informations du client.
+                        <strong>💡 Conseil :</strong> Sélectionnez du texte et cliquez sur les boutons de formatage (G, I, S) pour le formater
+                        rapidement. Ce commentaire sera enregistré et affiché sur le PDF au-dessus des informations du client.
                     </div>
                 </div>
 
                 <!-- Pied du modal -->
-                <div class="border-t border-gray-200 bg-gray-50 p-4 rounded-b-2xl flex gap-3">
+                <div class="flex gap-3 rounded-b-2xl border-t border-gray-200 bg-gray-50 p-4">
                     <button
                         @click="fermerModalCommentaire"
-                        class="px-4 py-2 bg-gray-200 text-gray-800 hover:bg-gray-300 rounded-lg transition-colors"
+                        class="rounded-lg bg-gray-200 px-4 py-2 text-gray-800 transition-colors hover:bg-gray-300"
                     >
                         Annuler
                     </button>
                     <button
                         @click="imprimerSansCommentaire"
-                        class="px-4 py-2 bg-yellow-500 text-white hover:bg-yellow-600 rounded-lg transition-colors"
+                        class="rounded-lg bg-yellow-500 px-4 py-2 text-white transition-colors hover:bg-yellow-600"
                     >
                         Imprimer sans commentaire
                     </button>
                     <button
                         @click="confirmerEtImprimer"
-                        class="flex-1 px-4 py-2 bg-blue-600 text-white hover:bg-blue-700 rounded-lg transition-colors"
+                        class="flex-1 rounded-lg bg-blue-600 px-4 py-2 text-white transition-colors hover:bg-blue-700"
                     >
                         💾 Enregistrer et imprimer
                     </button>
@@ -1166,20 +1353,15 @@
         <div v-if="showNoteListeModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
             <div class="w-full max-w-2xl rounded-2xl bg-white shadow-2xl">
                 <!-- En-tête du modal -->
-                <div class="border-b border-gray-200 bg-gradient-to-r from-purple-500 to-pink-500 p-6 text-white rounded-t-2xl">
+                <div class="rounded-t-2xl border-b border-gray-200 bg-gradient-to-r from-purple-500 to-pink-500 p-6 text-white">
                     <div class="flex items-center justify-between">
                         <div>
-                            <h3 class="text-xl font-bold flex items-center gap-2">
-                                📋 Note pour la liste des proformas
-                            </h3>
+                            <h3 class="flex items-center gap-2 text-xl font-bold">📋 Note pour la liste des proformas</h3>
                             <p class="mt-1 text-sm text-purple-100">
                                 Ajoutez une note qui sera affichée sur le document imprimé ({{ proformas.length }} proforma(s))
                             </p>
                         </div>
-                        <button 
-                            @click="fermerModalNoteListe" 
-                            class="text-white hover:text-purple-200 transition-colors"
-                        >
+                        <button @click="fermerModalNoteListe" class="text-white transition-colors hover:text-purple-200">
                             <span class="text-3xl">&times;</span>
                         </button>
                     </div>
@@ -1189,9 +1371,7 @@
                 <div class="p-6">
                     <!-- Zone de texte -->
                     <div class="mb-4">
-                        <label class="mb-2 block text-sm font-medium text-gray-700">
-                            Note / Titre du document (optionnel)
-                        </label>
+                        <label class="mb-2 block text-sm font-medium text-gray-700"> Note / Titre du document (optionnel) </label>
                         <textarea
                             v-model="noteListeImpression"
                             rows="4"
@@ -1201,34 +1381,37 @@
                     </div>
 
                     <!-- Résumé du filtre appliqué -->
-                    <div class="rounded-lg bg-gray-50 border border-gray-200 p-4 mb-4">
-                        <h4 class="text-sm font-semibold text-gray-700 mb-2">📊 Filtres appliqués :</h4>
-                        <div class="text-xs text-gray-600 space-y-1">
-                            <div v-if="filtres.code_facture">
-                                <strong>Code :</strong> {{ filtres.code_facture }}
-                            </div>
-                            <div v-if="filtres.client">
-                                <strong>Client :</strong> {{ filtres.client }}
-                            </div>
-                            <div v-if="filtres.mode_paiement">
-                                <strong>Mode de paiement :</strong> {{ filtres.mode_paiement }}
-                            </div>
+                    <div class="mb-4 rounded-lg border border-gray-200 bg-gray-50 p-4">
+                        <h4 class="mb-2 text-sm font-semibold text-gray-700">📊 Filtres appliqués :</h4>
+                        <div class="space-y-1 text-xs text-gray-600">
+                            <div v-if="filtres.code_facture"><strong>Code :</strong> {{ filtres.code_facture }}</div>
+                            <div v-if="filtres.client"><strong>Client :</strong> {{ filtres.client }}</div>
+                            <div v-if="filtres.mode_paiement"><strong>Mode de paiement :</strong> {{ filtres.mode_paiement }}</div>
                             <div v-if="filtres.converti">
                                 <strong>Conversion :</strong> {{ filtres.converti === 'oui' ? 'Convertis' : 'Non convertis' }}
                             </div>
                             <div v-if="filtres.dateDebut || filtres.dateFin">
-                                <strong>Période :</strong> 
+                                <strong>Période :</strong>
                                 {{ filtres.dateDebut || '...' }} → {{ filtres.dateFin || '...' }}
                             </div>
-                            <div v-if="!filtres.code_facture && !filtres.client && !filtres.mode_paiement && !filtres.converti && !filtres.dateDebut && !filtres.dateFin">
+                            <div
+                                v-if="
+                                    !filtres.code_facture &&
+                                    !filtres.client &&
+                                    !filtres.mode_paiement &&
+                                    !filtres.converti &&
+                                    !filtres.dateDebut &&
+                                    !filtres.dateFin
+                                "
+                            >
                                 <em>Aucun filtre appliqué - Tous les proformas</em>
                             </div>
                         </div>
                     </div>
 
                     <!-- Statistiques à imprimer -->
-                    <div class="rounded-lg bg-purple-50 border border-purple-200 p-4">
-                        <h4 class="text-sm font-semibold text-purple-700 mb-2">📈 Statistiques :</h4>
+                    <div class="rounded-lg border border-purple-200 bg-purple-50 p-4">
+                        <h4 class="mb-2 text-sm font-semibold text-purple-700">📈 Statistiques :</h4>
                         <div class="grid grid-cols-2 gap-2 text-xs">
                             <div><strong>Total proformas :</strong> {{ stats.totalProformas }}</div>
                             <div><strong>Convertis :</strong> {{ stats.convertis }}</div>
@@ -1239,27 +1422,25 @@
 
                     <!-- Message d'information -->
                     <div class="mt-4 rounded-lg bg-blue-50 p-3 text-xs text-blue-800">
-                        <strong>💡 Information :</strong> Cette note sera affichée en haut du document PDF mais ne sera pas enregistrée en base de données.
+                        <strong>💡 Information :</strong> Cette note sera affichée en haut du document PDF mais ne sera pas enregistrée en base de
+                        données.
                     </div>
                 </div>
 
                 <!-- Pied du modal -->
-                <div class="border-t border-gray-200 bg-gray-50 p-4 rounded-b-2xl flex gap-3">
-                    <button
-                        @click="fermerModalNoteListe"
-                        class="px-4 py-2 bg-gray-200 text-gray-800 hover:bg-gray-300 rounded-lg transition-colors"
-                    >
+                <div class="flex gap-3 rounded-b-2xl border-t border-gray-200 bg-gray-50 p-4">
+                    <button @click="fermerModalNoteListe" class="rounded-lg bg-gray-200 px-4 py-2 text-gray-800 transition-colors hover:bg-gray-300">
                         Annuler
                     </button>
                     <button
                         @click="imprimerListeSansNote"
-                        class="px-4 py-2 bg-yellow-500 text-white hover:bg-yellow-600 rounded-lg transition-colors"
+                        class="rounded-lg bg-yellow-500 px-4 py-2 text-white transition-colors hover:bg-yellow-600"
                     >
                         Imprimer sans note
                     </button>
                     <button
                         @click="imprimerListeAvecNote"
-                        class="flex-1 px-4 py-2 bg-purple-600 text-white hover:bg-purple-700 rounded-lg transition-colors"
+                        class="flex-1 rounded-lg bg-purple-600 px-4 py-2 text-white transition-colors hover:bg-purple-700"
                     >
                         🖨️ Générer le PDF
                     </button>
@@ -1270,53 +1451,52 @@
 </template>
 
 <script setup lang="ts">
-import SalesDocumentFilledFields from '@/components/ui/SalesDocumentFilledFields.vue';
-import { onMounted, reactive, ref, computed, watch } from 'vue';
-import axiosInstance from '../../lib/axios';
-import { usePermissions } from '../../composables/usePermissions';
-import { useModeDetection } from '@/composables/useModeDetection';
-import { getDownloadUrl } from '@/utils/url';
 import DocumentActionsMenu from '@/components/ui/DocumentActionsMenu.vue';
 import PrintCommentEditor from '@/components/ui/PrintCommentEditor.vue';
+import SalesDocumentFilledFields from '@/components/ui/SalesDocumentFilledFields.vue';
+import { useDataRefresh } from '@/composables/useDataRefresh';
+import { useModeDetection } from '@/composables/useModeDetection';
+import { displayNumber } from '@/lib/numberDisplay';
+import { getDownloadUrl } from '@/utils/url';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { usePermissions } from '../../composables/usePermissions';
+import axiosInstance from '../../lib/axios';
+import { conditionnementArticle, conversionConditionnement } from '../../lib/conditionnement';
 import Proforma from './Proforma.vue';
 
 // Props
 const props = defineProps<{
-    title?: string
-}>()
+    title?: string;
+}>();
 
 // Déclarer les événements émis
 const emit = defineEmits(['fermer', 'updated']);
 
 // Détection du mode avec vérification directe en fallback
-const titleRef = computed(() => props.title || '')
-const { isActionMode: isActionModeDetected, isConsultationMode: isConsultationModeDetected } = useModeDetection(titleRef)
+const titleRef = computed(() => props.title || '');
+const { isActionMode: isActionModeDetected, isConsultationMode: isConsultationModeDetected } = useModeDetection(titleRef);
 
 // Computed supplémentaires pour une détection plus robuste
 const isActionMode = computed(() => {
-    const title = titleRef.value
-    const detected = isActionModeDetected.value || (typeof title === 'string' && title.includes('Action'))
+    const title = titleRef.value;
+    const detected = isActionModeDetected.value || (typeof title === 'string' && title.includes('Action'));
     // Debug log
     if (title) {
-        console.log('[ConsultProforma] Mode détection:', {
-            title,
-            isActionModeDetected: isActionModeDetected.value,
-            includesAction: typeof title === 'string' && title.includes('Action'),
-            final: detected
-        })
     }
-    return detected
-})
+    return detected;
+});
 
 const isConsultationMode = computed(() => {
-    const title = titleRef.value
-    return isConsultationModeDetected.value || (typeof title === 'string' && title.includes('Afficher'))
-})
+    const title = titleRef.value;
+    return isConsultationModeDetected.value || (typeof title === 'string' && title.includes('Afficher'));
+});
 
 // Watch pour déboguer
-watch(() => props.title, (newTitle) => {
-    console.log('[ConsultProforma] Title changed:', newTitle)
-}, { immediate: true })
+watch(
+    () => props.title,
+    (newTitle) => {},
+    { immediate: true },
+);
 
 // Permissions
 const { hasPermission, hasRole, isSuperAdmin } = usePermissions();
@@ -1361,6 +1541,7 @@ const filtres = reactive({
     commercial: '',
     vendeur: '',
     agence_id: '',
+    agence_uuid: null,
     article: '',
     tva: '',
     remise: '',
@@ -1415,12 +1596,9 @@ const totalHTBrutDetail = computed(() =>
         0,
     ),
 );
-const montantRemiseDetail = computed(() =>
-    totalHTBrutDetail.value * (Number(proformaSelectionne.value?.remise || 0) / 100),
-);
-const montantEscompteDetail = computed(() =>
-    Math.max(0, totalHTBrutDetail.value - montantRemiseDetail.value)
-        * (Number(proformaSelectionne.value?.escompte || 0) / 100),
+const montantRemiseDetail = computed(() => totalHTBrutDetail.value * (Number(proformaSelectionne.value?.remise || 0) / 100));
+const montantEscompteDetail = computed(
+    () => Math.max(0, totalHTBrutDetail.value - montantRemiseDetail.value) * (Number(proformaSelectionne.value?.escompte || 0) / 100),
 );
 
 const tauxRemiseLigneDetail = (ligne: any) => {
@@ -1470,11 +1648,15 @@ const proformaAImprimer = ref<Proforma | null>(null);
 const formModification = reactive({
     client_type: 'client',
     client_id: '',
+    client_uuid: null,
     client_detail: '',
     agence_id: '',
+    agence_uuid: null,
     commercial_id: '',
+    commercial_uuid: null,
     acheteur: '',
     vendeur_id: '',
+    vendeur_uuid: null,
     remise_global: 0,
     escompte_global: 0,
     tva_global: 0,
@@ -1552,6 +1734,7 @@ const reinitialiserFiltres = () => {
         commercial: '',
         vendeur: '',
         agence_id: '',
+        agence_uuid: null,
         article: '',
         tva: '',
         remise: '',
@@ -1579,9 +1762,21 @@ const pageSuivante = () => {
     }
 };
 
-const voirDetails = (proforma: any) => {
+const voirDetails = async (proforma: any) => {
+    // Afficher immédiatement les informations de la ligne, puis compléter avec le détail complet
     proformaSelectionne.value = proforma;
     modalDetails.value = true;
+
+    if (!proforma?.id) {
+        return;
+    }
+
+    try {
+        const response = await axiosInstance.get(`/api/proformas/${proforma.id}/details`);
+        proformaSelectionne.value = response.data;
+    } catch (error) {
+        console.error('Erreur lors du chargement des détails du proforma:', error);
+    }
 };
 
 const imprimerProforma = async (proforma: any) => {
@@ -1628,10 +1823,7 @@ const appliquerFormatage = (type: string) => {
             break;
     }
 
-    commentaireImpression.value =
-        commentaireImpression.value.substring(0, start) +
-        formattedText +
-        commentaireImpression.value.substring(end);
+    commentaireImpression.value = commentaireImpression.value.substring(0, start) + formattedText + commentaireImpression.value.substring(end);
 };
 
 const insererSautDeLigne = () => {
@@ -1639,10 +1831,7 @@ const insererSautDeLigne = () => {
     if (!textarea) return;
 
     const start = textarea.selectionStart;
-    commentaireImpression.value =
-        commentaireImpression.value.substring(0, start) +
-        '<br>' +
-        commentaireImpression.value.substring(start);
+    commentaireImpression.value = commentaireImpression.value.substring(0, start) + '<br>' + commentaireImpression.value.substring(start);
 };
 
 const confirmerEtImprimer = async () => {
@@ -1651,13 +1840,13 @@ const confirmerEtImprimer = async () => {
     try {
         // Sauvegarder le commentaire
         await axiosInstance.put(`/api/proformas/${proformaAImprimer.value.id}/commentaire-impression`, {
-            commentaire_impression: commentaireImpression.value
+            commentaire_impression: commentaireImpression.value,
         });
 
         // Ouvrir le PDF
         showCommentaireModal.value = false;
         const url = getDownloadUrl(`/proforma/${proformaAImprimer.value.id}/imprimer`);
-    window.open(url, '_blank');
+        window.open(url, '_blank');
     } catch (error) {
         console.error('Erreur lors de la sauvegarde du commentaire:', error);
         alert('Erreur lors de la sauvegarde du commentaire');
@@ -1666,7 +1855,7 @@ const confirmerEtImprimer = async () => {
 
 const imprimerSansCommentaire = () => {
     if (!proformaAImprimer.value) return;
-    
+
     showCommentaireModal.value = false;
     const url = getDownloadUrl(`/proforma/${proformaAImprimer.value.id}/imprimer`);
     window.open(url, '_blank');
@@ -1690,21 +1879,11 @@ const validerProforma = async (proforma: any) => {
     try {
         const response = await axiosInstance.put(`/proforma/${proforma.id}/valider`);
 
-        console.log('Réponse serveur après validation:', response.data);
-
         // Mettre à jour le proforma dans la liste avec les données complètes retournées par le serveur
-        const index = proformas.value.findIndex(p => p.id === proforma.id);
+        const index = proformas.value.findIndex((p) => p.id === proforma.id);
         if (index !== -1 && response.data?.proforma) {
             // Utiliser Object.assign pour garantir la réactivité de Vue
             Object.assign(proformas.value[index], response.data.proforma);
-            console.log('Proforma mis à jour après validation:', {
-                id: proformas.value[index].id,
-                code_proforma: proformas.value[index].code_proforma,
-                statut: proformas.value[index].statut,
-                valide_par: proformas.value[index].valide_par,
-                valide_par_nom: proformas.value[index].valide_par_nom,
-                validePar_loaded: proformas.value[index].validePar ? true : false
-            });
         } else if (index !== -1) {
             // Fallback : si le proforma n'est pas dans la réponse, mettre à jour au moins le statut
             proformas.value[index].statut = 'validee';
@@ -1730,22 +1909,12 @@ const confirmerProforma = async (proforma: any) => {
 
     try {
         const response = await axiosInstance.post(`/proforma/${proforma.id}/confirmer`);
-        
-        console.log('Réponse serveur après confirmation:', response.data);
 
         // Mettre à jour le proforma dans la liste avec les données complètes retournées par le serveur
-        const index = proformas.value.findIndex(p => p.id === proforma.id);
+        const index = proformas.value.findIndex((p) => p.id === proforma.id);
         if (index !== -1 && response.data?.proforma) {
             // Utiliser Object.assign pour garantir la réactivité de Vue
             Object.assign(proformas.value[index], response.data.proforma);
-            console.log('Proforma mis à jour après confirmation:', {
-                id: proformas.value[index].id,
-                code_proforma: proformas.value[index].code_proforma,
-                statut: proformas.value[index].statut,
-                confirme_par: proformas.value[index].confirme_par,
-                confirme_par_nom: proformas.value[index].confirme_par_nom,
-                confirmePar_loaded: proformas.value[index].confirmePar ? true : false
-            });
         } else if (index !== -1) {
             // Fallback : si le proforma n'est pas dans la réponse, mettre à jour au moins le statut
             proformas.value[index].statut = 'confirme';
@@ -1755,7 +1924,7 @@ const confirmerProforma = async (proforma: any) => {
             // Si le proforma n'est pas trouvé dans la liste, recharger
             chargerProformas();
         }
-        
+
         if (window.$toast) {
             window.$toast.success(`Proforma confirmé avec succès !\nBon de commande créé : ${response.data.code_bon_commande}`);
         } else {
@@ -1765,13 +1934,13 @@ const confirmerProforma = async (proforma: any) => {
         console.error('Erreur lors de la confirmation du proforma:', error);
         const errorMessage = error.response?.data?.message || error.response?.data?.error || 'Erreur lors de la confirmation du proforma';
         const fullError = error.response?.data?.error ? `${error.response.data.error}: ${errorMessage}` : errorMessage;
-        
-        console.error('Détails de l\'erreur:', {
+
+        console.error("Détails de l'erreur:", {
             status: error.response?.status,
             data: error.response?.data,
-            message: errorMessage
+            message: errorMessage,
         });
-        
+
         if (window.$toast) {
             window.$toast.error(fullError);
         } else {
@@ -1797,14 +1966,12 @@ const ajouterArticleModification = () => {
         quantite: 1,
         unite: '',
         prix_vente_ht: 0,
-        suggestions: []
+        suggestions: [],
     });
 };
 
 // Fonction pour rechercher des articles dans le modal de modification
 const rechercherArticleModification = async (ligne: any) => {
-    console.log('Recherche d\'article:', ligne.nom);
-
     if (!ligne.nom || ligne.nom.length < 2) {
         ligne.suggestions = [];
         return;
@@ -1813,17 +1980,12 @@ const rechercherArticleModification = async (ligne: any) => {
     try {
         // Utiliser l'agence du proforma pour filtrer les articles
         const agenceId = formModification.agence_id || proformaEnModification.value?.agence_id;
-        const url = agenceId
-            ? `/articles/recherche?recherche=${ligne.nom}&agence_id=${agenceId}`
-            : `/articles/recherche?recherche=${ligne.nom}`;
+        const url = agenceId ? `/articles/recherche?recherche=${ligne.nom}&agence_id=${agenceId}` : `/articles/recherche?recherche=${ligne.nom}`;
 
-        console.log('Appel API:', url);
         const response = await axiosInstance.get(url);
-        console.log('Résultats de la recherche:', response.data);
         ligne.suggestions = response.data || [];
-        console.log('Suggestions définies:', ligne.suggestions.length, 'pour agence:', agenceId);
     } catch (error) {
-        console.error('Erreur lors de la recherche d\'articles:', error);
+        console.error("Erreur lors de la recherche d'articles:", error);
         ligne.suggestions = [];
     }
 };
@@ -1878,21 +2040,23 @@ const sauvegarderModification = async () => {
         return;
     }
     if (!formModification.acheteur.trim()) {
-        alert('Veuillez saisir le nom de l\'acheteur');
+        alert("Veuillez saisir le nom de l'acheteur");
         return;
     }
 
     try {
-        console.log('💾 Sauvegarde des modifications du proforma:', proformaEnModification.value.id);
-
         const payload = {
             client_type: formModification.client_type,
             client_id: formModification.client_id,
+            client_uuid: formModification.client_uuid ?? null,
             client_detail: formModification.client_detail,
             agence_id: formModification.agence_id,
+            agence_uuid: formModification.agence_uuid ?? null,
             commercial_id: formModification.commercial_id,
+            commercial_uuid: formModification.commercial_uuid ?? null,
             acheteur: formModification.acheteur,
             vendeur_id: formModification.vendeur_id,
+            vendeur_uuid: formModification.vendeur_uuid ?? null,
             vendeur: '', // Sera calculé par le backend
             remise_global: formModification.remise_global,
             escompte_global: formModification.escompte_global,
@@ -1901,12 +2065,19 @@ const sauvegarderModification = async () => {
             mode_paiement: 'APRES_VALIDATION',
             acompte: 0,
             articles: formModification.articles.map((article: any) => ({
+                article_id: article.article_id ?? article.id ?? null,
+                article_uuid: article.article_uuid ?? article.uuid ?? null,
                 nom: article.nom,
                 quantite: article.quantite,
                 unite: article.unite,
                 prix_vente_ht: article.prix_vente_ht,
             })),
         };
+
+        window.$uuid?.resolveUuids(payload, {
+            client: clients.value,
+            agence: agences.value,
+        });
 
         const response = await axiosInstance.put(`/proforma/${proformaEnModification.value.id}`, payload);
 
@@ -1925,9 +2096,7 @@ const sauvegarderModification = async () => {
 const annulerProforma = async (proforma: any) => {
     // Vérifier que le proforma peut être annulé
     if (['validee', 'validée', 'annule', 'annulee', 'annulée'].includes(proforma.statut)) {
-        const statutLibelle = proforma.statut === 'validee' || proforma.statut === 'validée' 
-            ? 'validé' 
-            : 'déjà annulé';
+        const statutLibelle = proforma.statut === 'validee' || proforma.statut === 'validée' ? 'validé' : 'déjà annulé';
         alert(`❌ Ce proforma ne peut pas être annulé car il est ${statutLibelle}.`);
         return;
     }
@@ -1944,7 +2113,7 @@ const annulerProforma = async (proforma: any) => {
         const response = await axiosInstance.put(`/proforma/${proforma.id}/annuler`);
 
         // Mettre à jour le proforma dans la liste avec les données complètes retournées par le serveur
-        const index = proformas.value.findIndex(p => p.id === proforma.id);
+        const index = proformas.value.findIndex((p) => p.id === proforma.id);
         if (index !== -1 && response.data?.proforma) {
             // Utiliser Object.assign pour garantir la réactivité de Vue
             Object.assign(proformas.value[index], response.data.proforma);
@@ -1958,20 +2127,18 @@ const annulerProforma = async (proforma: any) => {
         // Afficher un message de succès
         alert('✅ Proforma annulé avec succès !');
     } catch (error: any) {
-        console.error('Erreur lors de l\'annulation:', error);
+        console.error("Erreur lors de l'annulation:", error);
         const errorMessage = error.response?.data?.error || error.message || 'Une erreur est survenue';
-        alert('❌ Erreur lors de l\'annulation du proforma : ' + errorMessage);
+        alert("❌ Erreur lors de l'annulation du proforma : " + errorMessage);
     }
 };
 
 const exporterExcel = () => {
     // Logique d'export Excel
-    console.log('Export Excel des proformas');
 };
 
 const exporterPDF = () => {
     // Logique d'export PDF
-    console.log('Export PDF des proformas');
 };
 
 const formatMontant = (montant: number) => {
@@ -2009,7 +2176,7 @@ const imprimerListeAvecNote = () => {
 const genererPDFListe = (note: string | null = null) => {
     // Construire l'URL avec les filtres et la note
     const params = new URLSearchParams();
-    
+
     // Ajouter tous les filtres actifs
     Object.keys(filtres).forEach((key) => {
         const value = filtres[key as keyof typeof filtres];
@@ -2017,12 +2184,12 @@ const genererPDFListe = (note: string | null = null) => {
             params.append(key, String(value));
         }
     });
-    
+
     // Ajouter la note si présente
     if (note) {
         params.append('note', note);
     }
-    
+
     // Ouvrir le PDF dans un nouvel onglet
     const url = getDownloadUrl(`/proformas/liste/pdf?${params.toString()}`);
     window.open(url, '_blank');
@@ -2228,15 +2395,26 @@ const chargerDonneesAutocompletion = async () => {
 };
 
 // Initialisation
+useDataRefresh(
+    ['proformas', 'clients', 'commerciaux', 'vendeurs', 'agences', 'modes-paiement', 'articles', 'tva', 'remises', 'conditionnements'],
+    async () => {
+        await Promise.all([chargerProformas(), chargerDonneesAutocompletion()]);
+    },
+);
+
 onMounted(() => {
     chargerProformas();
     chargerDonneesAutocompletion();
 });
 
 // Watcher pour rendre les filtres automatiques
-watch(filtres, () => {
-    chargerProformas();
-}, { deep: true });
+watch(
+    filtres,
+    () => {
+        chargerProformas();
+    },
+    { deep: true },
+);
 </script>
 
 <style scoped>

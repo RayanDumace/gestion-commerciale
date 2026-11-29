@@ -2,8 +2,8 @@
 
 namespace App\Observers;
 
-use App\Models\Vendeur;
 use App\Models\User;
+use App\Models\Vendeur;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
@@ -15,38 +15,36 @@ class VendeurObserver
     public function created(Vendeur $vendeur): void
     {
         // Créer un User si le vendeur n'a pas déjà de compte
-        if (!$vendeur->user) {
+        if (! $vendeur->user) {
             // Générer un email si le vendeur n'en a pas
             $email = $vendeur->email;
-            if (!$email) {
+            if (! $email) {
                 // Générer un email basé sur le code ou le matricule
-                $identifiant = $vendeur->code ?: $vendeur->matricule ?: 'vendeur-' . $vendeur->id;
-                $email = strtolower(str_replace([' ', '_'], ['-', '-'], $identifiant)) . '@exsafe.cm';
-                
+                $identifiant = $vendeur->code ?: $vendeur->matricule ?: 'vendeur-'.$vendeur->id;
+                $email = strtolower(str_replace([' ', '_'], ['-', '-'], $identifiant)).'@exsafe.cm';
+
                 // Vérifier que l'email n'existe pas déjà
                 $counter = 1;
                 while (User::where('email', $email)->exists()) {
-                    $email = strtolower(str_replace([' ', '_'], ['-', '-'], $identifiant)) . '-' . $counter . '@exsafe.cm';
+                    $email = strtolower(str_replace([' ', '_'], ['-', '-'], $identifiant)).'-'.$counter.'@exsafe.cm';
                     $counter++;
                 }
             }
-            
+
             // Générer un mot de passe initial (matricule, code ou aléatoire)
             $passwordInitial = $vendeur->matricule ?: $vendeur->code ?: Str::random(10);
-            
-            User::create([
+
+            User::create(array_merge([
                 'name' => $vendeur->nom_complet,
                 'email' => $email,
                 'password' => Hash::make($passwordInitial),
-                'authenticatable_type' => Vendeur::class,
-                'authenticatable_id' => $vendeur->id,
-            ]);
-            
+            ], User::authenticatableAttributes(Vendeur::class, $vendeur->id)));
+
             // Mettre à jour l'email du vendeur si on l'a généré
-            if (!$vendeur->email) {
+            if (! $vendeur->email) {
                 $vendeur->update(['email' => $email]);
             }
-            
+
             // TODO: Envoyer un email avec les identifiants
             // Mail::to($email)->send(new CompteCreeMail($vendeur, $passwordInitial));
         }
@@ -58,18 +56,19 @@ class VendeurObserver
     public function updated(Vendeur $vendeur): void
     {
         // Si le vendeur n'a pas de compte User, en créer un
-        if (!$vendeur->user) {
+        if (! $vendeur->user) {
             $this->created($vendeur);
+
             return;
         }
-        
+
         // Si l'email a changé, mettre à jour le User
         if ($vendeur->isDirty('email') && $vendeur->user) {
             $vendeur->user->update([
                 'email' => $vendeur->email,
             ]);
         }
-        
+
         // Si le nom a changé, mettre à jour le User
         if (($vendeur->isDirty('nom') || $vendeur->isDirty('prenom')) && $vendeur->user) {
             $vendeur->user->update([

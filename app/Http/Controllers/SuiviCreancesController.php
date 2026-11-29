@@ -2,19 +2,19 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\SuiviCreance;
 use App\Models\AlerteCreance;
-use App\Models\FactureVenteDirect;
-use App\Models\Paiement;
 use App\Models\Client;
-use App\Models\Vendeur;
+use App\Models\FactureVenteDirect;
 use App\Models\ModePaiement;
 use App\Models\MouvementCaisse;
-use Illuminate\Http\Request;
+use App\Models\Paiement;
+use App\Models\SuiviCreance;
+use App\Models\Vendeur;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Auth;
 
 class SuiviCreancesController extends Controller
 {
@@ -57,7 +57,7 @@ class SuiviCreancesController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur lors du chargement du tableau de bord',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -67,11 +67,23 @@ class SuiviCreancesController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
+        if ($request->filled('agence_uuid') && ! $request->filled('agence_id')) {
+            $request->merge(['agence_id' => \App\Services\UuidForeignKeyResolver::value($request, 'agence', 'agences')]);
+        }
+        if ($request->filled('caisse_uuid') && ! $request->filled('caisse_id')) {
+            $request->merge(['caisse_id' => \App\Services\UuidForeignKeyResolver::value($request, 'caisse', 'caisses')]);
+        }
         try {
             $request->validate([
-                'client_id' => 'required|exists:clients,id',
-                'vendeur_id' => 'required|exists:vendeurs,id',
-                'mode_paiement_id' => 'required|exists:mode_paiements,id',
+                'client_id' => 'required_without:client_uuid|nullable|exists:clients,id',
+
+                'client_uuid' => 'required_without:client_id|nullable|exists:clients,uuid',
+                'vendeur_id' => 'required_without:vendeur_uuid|nullable|exists:vendeurs,id',
+
+                'vendeur_uuid' => 'required_without:vendeur_id|nullable|exists:vendeurs,uuid',
+                'mode_paiement_id' => 'required_without:mode_paiement_uuid|nullable|exists:mode_paiements,id',
+
+                'mode_paiement_uuid' => 'required_without:mode_paiement_id|nullable|exists:mode_paiements,uuid',
                 'montant_initial' => 'required|numeric|min:0.01',
                 'montant_restant' => 'required|numeric|min:0',
                 'date_echeance' => 'required|date',
@@ -81,15 +93,21 @@ class SuiviCreancesController extends Controller
                 'date_dernier_paiement' => 'nullable|date',
                 'commentaires_suivi' => 'nullable|string|max:1000',
                 'agence_id' => 'nullable|exists:agences,id',
+
+                'agence_uuid' => 'nullable|exists:agences,uuid',
                 'commercial_id' => 'nullable|exists:commerciaux,id',
+
+                'commercial_uuid' => 'nullable|exists:commerciaux,uuid',
                 'numero_facture' => 'nullable|string|max:255',
                 'code_facture' => 'nullable|string|max:255',
                 'caisse_id' => 'nullable|exists:caisses,id',
+
+                'caisse_uuid' => 'nullable|exists:caisses,uuid',
             ]);
 
             // Caisse obligatoire si acompte > 0 (pour enregistrer en mouvements de caisse)
             $acompte = (float) ($request->acompte_initial ?? 0);
-            if ($acompte > 0 && !$request->caisse_id) {
+            if ($acompte > 0 && ! $request->caisse_id) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Veuillez sélectionner une caisse pour enregistrer l\'acompte en mouvements de caisse',
@@ -102,7 +120,7 @@ class SuiviCreancesController extends Controller
                 return response()->json([
                     'success' => false,
                     'message' => 'Le montant restant ne peut pas être supérieur au montant initial',
-                    'errors' => ['montant_restant' => 'Le montant restant ne peut pas être supérieur au montant initial']
+                    'errors' => ['montant_restant' => 'Le montant restant ne peut pas être supérieur au montant initial'],
                 ], 400);
             }
 
@@ -118,10 +136,10 @@ class SuiviCreancesController extends Controller
 
             // Récupérer l'agence par défaut si non fournie
             $agenceId = $request->agence_id;
-            if (!$agenceId) {
+            if (! $agenceId) {
                 $user = Auth::user();
                 $agenceId = $user ? $user->agence_id : null;
-                if (!$agenceId) {
+                if (! $agenceId) {
                     $agenceId = \App\Models\Agence::first()?->id;
                 }
             }
@@ -132,31 +150,36 @@ class SuiviCreancesController extends Controller
                 $facture = FactureVenteDirect::where('code_facture', $request->code_facture)->first();
             }
 
-            if (!$facture) {
+            if (! $facture) {
                 // Récupérer le client pour obtenir son nom
                 $client = Client::find($request->client_id);
                 $nomClient = $client ? $client->nom : 'Non spécifié';
-                
+
                 // Récupérer le vendeur pour obtenir son nom
                 $vendeur = Vendeur::find($request->vendeur_id);
-                $nomVendeur = $vendeur ? trim($vendeur->nom . ' ' . ($vendeur->prenom ?? '')) : 'Non spécifié';
-                
+                $nomVendeur = $vendeur ? trim($vendeur->nom.' '.($vendeur->prenom ?? '')) : 'Non spécifié';
+
                 // Récupérer le mode de paiement pour obtenir son libellé
                 $modePaiement = ModePaiement::find($request->mode_paiement_id);
                 $libelleModePaiement = $modePaiement ? $modePaiement->libelle : 'Non spécifié';
-                
+
                 // Créer une nouvelle facture
                 $facture = FactureVenteDirect::create([
                     'code_facture' => $request->code_facture ?: FactureVenteDirect::genererNumeroFacture(),
                     'reference_externe' => $request->numero_facture,
                     'client_id' => $request->client_id,
+                    'client_uuid' => (\App\Services\UuidForeignKeyResolver::uuidForId('clients', $request->client_id) ?? $request->client_uuid),
                     'agence_id' => $agenceId,
+                    'agence_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('agences', $agenceId),
                     'commercial_id' => $request->commercial_id,
+                    'commercial_uuid' => (\App\Services\UuidForeignKeyResolver::uuidForId('commerciaux', $request->commercial_id) ?? $request->commercial_uuid),
                     'vendeur_id' => $request->vendeur_id,
+                    'vendeur_uuid' => (\App\Services\UuidForeignKeyResolver::uuidForId('vendeurs', $request->vendeur_id) ?? $request->vendeur_uuid),
                     'acheteur' => $nomClient,
                     'vendeur' => $nomVendeur,
                     'mode_paiement' => $libelleModePaiement,
                     'mode_paiement_id' => $request->mode_paiement_id,
+                    'mode_paiement_uuid' => (\App\Services\UuidForeignKeyResolver::uuidForId('mode_paiements', $request->mode_paiement_id) ?? $request->mode_paiement_uuid),
                     'acompte' => $request->acompte_initial ?? 0,
                     'total_ttc' => $request->montant_initial,
                     'montant_ttc' => $request->montant_initial,
@@ -164,22 +187,26 @@ class SuiviCreancesController extends Controller
                     'montant_ht' => $request->montant_initial,
                     'date_facture' => $request->date_facture,
                     'date_echeance' => $request->date_echeance,
-                    'statut' => 'validee', // Facture validée car c'est une créance existante
+                    'statut' => 'validee',
+                    // Facture validée car c'est une créance existante
                     'type_document' => 'creance_manuelle', // FVD créée pour une créance (pas vente directe payée caisse)
                     'created_by' => Auth::id(),
+                    'created_by_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', Auth::id()),
                     'valide_par' => Auth::id(),
+                    'valide_par_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', Auth::id()),
                 ]);
             }
 
             // Calculer le pourcentage payé
-            $pourcentagePaye = $request->montant_initial > 0 
-                ? (($request->montant_initial - $montantRestantCreance) / $request->montant_initial) * 100 
+            $pourcentagePaye = $request->montant_initial > 0
+                ? (($request->montant_initial - $montantRestantCreance) / $request->montant_initial) * 100
                 : 0;
 
             // Créer la créance
             $suiviCreance = SuiviCreance::create([
-                'facture_id' => $facture->id,
+                'facture_id' => $facture->id, 'facture_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('factures', $facture->id),
                 'client_id' => $request->client_id,
+                'client_uuid' => $request->client_uuid ?: \App\Services\UuidForeignKeyResolver::uuidForId('clients', $request->client_id),
                 'montant_initial' => $request->montant_initial,
                 'acompte_initial' => $request->acompte_initial ?? 0,
                 'montant_restant' => $montantRestantCreance,
@@ -195,10 +222,10 @@ class SuiviCreancesController extends Controller
             if ($acompte > 0 && $request->caisse_id) {
                 $caisse = \App\Models\Caisse::find($request->caisse_id);
                 if ($caisse) {
-                    $caissier = \App\Models\Caissier::where('agence_id', $caisse->agence_id)
+                    $caissier = \App\Models\Caissier::where('agence_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $caisse->agence_id))
                         ->where('statut', 'actif')
                         ->first();
-                    if (!$caissier) {
+                    if (! $caissier) {
                         $caissier = \App\Models\Caissier::where('statut', 'actif')->first();
                     }
                     if ($caissier) {
@@ -210,10 +237,11 @@ class SuiviCreancesController extends Controller
                         $typePaiement = $resteApres < 2.0 ? 'paiement_final' : 'acompte';
 
                         $paiement = Paiement::create([
-                            'facture_vente_direct_id' => $facture->id,
-                            'facture_id' => null,
-                            'suivi_creance_id' => $suiviCreance->id,
+                            'facture_vente_direct_id' => $facture->id, 'facture_vente_direct_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('facture_vente_directs', $facture->id),
+                            'facture_id' => null, 'facture_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('factures', null),
+                            'suivi_creance_id' => $suiviCreance->id, 'suivi_creance_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('suivi_creances', $suiviCreance->id),
                             'mode_paiement_id' => $request->mode_paiement_id,
+                            'mode_paiement_uuid' => $request->mode_paiement_uuid ?: \App\Services\UuidForeignKeyResolver::uuidForId('mode_paiements', $request->mode_paiement_id),
                             'montant' => $acompte,
                             'type_paiement' => $typePaiement,
                             'montant_avant_paiement' => $montantInitial,
@@ -224,6 +252,7 @@ class SuiviCreancesController extends Controller
                             'reference' => MouvementCaisse::genererReference(),
                             'observations' => 'Acompte initial - Créance manuelle',
                             'utilisateur_id' => Auth::id(),
+                            'utilisateur_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', Auth::id()),
                             'date_validation' => now(),
                         ]);
 
@@ -239,15 +268,16 @@ class SuiviCreancesController extends Controller
 
                         $reference = $paiement->reference ?? MouvementCaisse::genererReference();
                         if (MouvementCaisse::where('reference', $reference)->exists()) {
-                            $reference = $reference . '-' . strtoupper(substr(uniqid(), -6));
+                            $reference = $reference.'-'.strtoupper(substr(uniqid(), -6));
                         }
 
                         MouvementCaisse::create([
                             'caisse_id' => $request->caisse_id,
+                            'caisse_uuid' => $request->caisse_uuid ?: \App\Services\UuidForeignKeyResolver::uuidForId('caisses', $request->caisse_id),
                             'type_mouvement' => 'entree',
                             'montant' => $acompte,
                             'description' => $description,
-                            'caissier_id' => $caissier->id,
+                            'caissier_id' => $caissier->id, 'caissier_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('caissiers', $caissier->id),
                             'date_operation' => $datePaiement,
                             'reference' => $reference,
                             'statut' => 'valide',
@@ -256,9 +286,10 @@ class SuiviCreancesController extends Controller
                         ]);
 
                         Log::info('Acompte créance manuelle enregistré en caisse', [
-                            'suivi_creance_id' => $suiviCreance->id,
+                            'suivi_creance_id' => $suiviCreance->id, 'suivi_creance_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('suivi_creances', $suiviCreance->id),
                             'paiement_id' => $paiement->id,
                             'caisse_id' => $request->caisse_id,
+                            'caisse_uuid' => $request->caisse_uuid ?: \App\Services\UuidForeignKeyResolver::uuidForId('caisses', $request->caisse_id),
                             'montant' => $acompte,
                         ]);
                     }
@@ -268,9 +299,10 @@ class SuiviCreancesController extends Controller
             DB::commit();
 
             Log::info('Créance créée manuellement', [
-                'creance_id' => $suiviCreance->id,
-                'facture_id' => $facture->id,
+                'creance_id' => $suiviCreance->id, 'creance_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('facture_vente_directs', $suiviCreance->id),
+                'facture_id' => $facture->id, 'facture_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('factures', $facture->id),
                 'client_id' => $request->client_id,
+                'client_uuid' => $request->client_uuid ?: \App\Services\UuidForeignKeyResolver::uuidForId('clients', $request->client_id),
                 'montant_initial' => $request->montant_initial,
             ]);
 
@@ -282,6 +314,7 @@ class SuiviCreancesController extends Controller
 
         } catch (\Illuminate\Validation\ValidationException $e) {
             DB::rollBack();
+
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur de validation',
@@ -291,12 +324,12 @@ class SuiviCreancesController extends Controller
             DB::rollBack();
             Log::error('Erreur lors de la création de la créance', [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
 
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors de l\'enregistrement de la créance: ' . $e->getMessage(),
+                'message' => 'Erreur lors de l\'enregistrement de la créance: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -312,18 +345,18 @@ class SuiviCreancesController extends Controller
                 'facture.alertesCreances',
                 'facture.commercial',
                 'facture.vendeur',
-                'client'
+                'client',
             ])->findOrFail($id);
 
             return response()->json([
                 'success' => true,
-                'suivi_creance' => $suiviCreance
+                'suivi_creance' => $suiviCreance,
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur lors du chargement des détails de la créance',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -339,7 +372,7 @@ class SuiviCreancesController extends Controller
             $query = SuiviCreance::with(['facture.commercial', 'facture.vendeur', 'client']);
 
             // Par défaut, exclure les créances soldées sauf si on demande explicitement à les voir
-            if (!$request->filled('statut') && !$request->filled('inclure_soldees')) {
+            if (! $request->filled('statut') && ! $request->filled('inclure_soldees')) {
                 $query->where('statut_suivi', '!=', 'solde');
             }
 
@@ -349,7 +382,11 @@ class SuiviCreancesController extends Controller
             }
 
             if ($request->filled('client_id')) {
-                $query->where('client_id', $request->client_id);
+                $colonneClient = \App\Services\UuidForeignKeyResolver::columnFor('suivi_creances', 'client_id');
+                $valeurClient = str_ends_with($colonneClient, '_uuid')
+                    ? \App\Services\UuidForeignKeyResolver::keyValue('clients', $request->client_id)
+                    : \App\Services\UuidForeignKeyResolver::idForUuid('clients', $request->client_id);
+                $query->where($colonneClient, $valeurClient);
             }
 
             if ($request->filled('date_debut')) {
@@ -394,37 +431,46 @@ class SuiviCreancesController extends Controller
             // Recherche par nom client
             if ($request->filled('nom_client')) {
                 $query->whereHas('client', function ($q) use ($request) {
-                    $q->where('nom', 'like', '%' . trim($request->nom_client) . '%');
+                    $q->where('nom', 'like', '%'.trim($request->nom_client).'%');
                 });
             }
 
             // Recherche par code client
             if ($request->filled('code_client')) {
                 $query->whereHas('client', function ($q) use ($request) {
-                    $q->where('code', 'like', '%' . trim($request->code_client) . '%');
+                    $q->where('code', 'like', '%'.trim($request->code_client).'%');
                 });
             }
 
             // Recherche par code facture
             if ($request->filled('code_facture')) {
                 $query->whereHas('facture', function ($q) use ($request) {
-                    $q->where('code_facture', 'like', '%' . trim($request->code_facture) . '%');
+                    $q->where('code_facture', 'like', '%'.trim($request->code_facture).'%');
                 });
             }
 
             // Filtre par agence (via la facture)
             if ($request->filled('agence_id')) {
-                $query->whereHas('facture', function ($q) use ($request) {
-                    $q->where('agence_id', $request->agence_id);
+                $colonneAgence = \App\Services\UuidForeignKeyResolver::columnFor('facture_vente_directs', 'agence_id');
+                $valeurAgence = str_ends_with($colonneAgence, '_uuid')
+                    ? \App\Services\UuidForeignKeyResolver::keyValue('agences', $request->agence_id)
+                    : \App\Services\UuidForeignKeyResolver::idForUuid('agences', $request->agence_id);
+                $query->whereHas('facture', function ($q) use ($colonneAgence, $valeurAgence) {
+                    $q->where($colonneAgence, $valeurAgence);
                 });
             }
 
             // Filtre par caisse (créances dont la facture est de l'agence de cette caisse)
             if ($request->filled('caisse_id')) {
-                $caisse = \App\Models\Caisse::find($request->caisse_id);
-                if ($caisse && $caisse->agence_id) {
-                    $query->whereHas('facture', function ($q) use ($caisse) {
-                        $q->where('agence_id', $caisse->agence_id);
+                $caisse = \App\Services\UuidForeignKeyResolver::findModel(\App\Models\Caisse::class, $request->caisse_id);
+                $agenceIdentifier = $caisse?->agence_uuid ?: $caisse?->agence_id;
+                if ($agenceIdentifier) {
+                    $colonneAgence = \App\Services\UuidForeignKeyResolver::columnFor('facture_vente_directs', 'agence_id');
+                    $valeurAgence = str_ends_with($colonneAgence, '_uuid')
+                        ? \App\Services\UuidForeignKeyResolver::keyValue('agences', $agenceIdentifier)
+                        : \App\Services\UuidForeignKeyResolver::idForUuid('agences', $agenceIdentifier);
+                    $query->whereHas('facture', function ($q) use ($colonneAgence, $valeurAgence) {
+                        $q->where($colonneAgence, $valeurAgence);
                     });
                 }
             }
@@ -452,12 +498,13 @@ class SuiviCreancesController extends Controller
                 $payload['periode_debut'] = $periodeDebut;
                 $payload['periode_fin'] = $periodeFin;
             }
+
             return response()->json($payload);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur lors du chargement des créances',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -467,13 +514,16 @@ class SuiviCreancesController extends Controller
      */
     public function creancesSoldees(Request $request): JsonResponse
     {
+        if ($request->filled('client_uuid') && ! $request->filled('client_id')) {
+            $request->merge(['client_id' => \App\Services\UuidForeignKeyResolver::value($request, 'client', 'clients')]);
+        }
         try {
             $query = SuiviCreance::with(['facture.commercial', 'facture.vendeur', 'client'])
                 ->where('statut_suivi', 'solde');
 
             // Filtres additionnels
             if ($request->filled('client_id')) {
-                $query->where('client_id', $request->client_id);
+                $query->where('client_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('clients', $request->client_id));
             }
 
             if ($request->filled('date_debut')) {
@@ -505,13 +555,13 @@ class SuiviCreancesController extends Controller
                     'last_page' => $creances->lastPage(),
                     'per_page' => $creances->perPage(),
                     'total' => $creances->total(),
-                ]
+                ],
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur lors du chargement des créances soldées',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -521,12 +571,19 @@ class SuiviCreancesController extends Controller
      */
     public function enregistrerPaiement(Request $request): JsonResponse
     {
+        if ($request->filled('mode_paiement_uuid') && ! $request->filled('mode_paiement_id')) {
+            $request->merge(['mode_paiement_id' => \App\Services\UuidForeignKeyResolver::value($request, 'mode_paiement', 'mode_paiements')]);
+        }
         try {
             // Validation renforcée
             $request->validate([
-                'suivi_creance_id' => 'required|exists:suivi_creances,id',
+                'suivi_creance_id' => 'required_without:suivi_creance_uuid|nullable|exists:suivi_creances,id',
+
+                'suivi_creance_uuid' => 'required_without:suivi_creance_id|nullable|exists:suivi_creances,uuid',
                 'montant' => 'required|numeric|min:0.01',
-                'mode_paiement_id' => 'required|exists:mode_paiements,id',
+                'mode_paiement_id' => 'required_without:mode_paiement_uuid|nullable|exists:mode_paiements,id',
+
+                'mode_paiement_uuid' => 'required_without:mode_paiement_id|nullable|exists:mode_paiements,uuid',
                 'date_paiement' => 'required|date|before_or_equal:today',
                 'reference' => 'nullable|string|max:255',
                 'observations' => 'nullable|string|max:1000',
@@ -534,19 +591,21 @@ class SuiviCreancesController extends Controller
                 'numero_cheque' => 'nullable|string|max:50',
                 'banque_emetteur' => 'nullable|string|max:100',
                 'valide_par' => 'nullable|exists:users,id',
+                'valide_par_uuid' => 'nullable|exists:users,uuid',
                 'date_validation' => 'nullable|date',
             ]);
 
             DB::beginTransaction();
 
-            $suiviCreance = SuiviCreance::with('facture')->findOrFail($request->suivi_creance_id);
+            $suiviCreanceId = \App\Services\UuidForeignKeyResolver::value($request, 'suivi_creance', 'suivi_creances') ?? $request->input('suivi_creance_id');
+            $suiviCreance = SuiviCreance::with('facture')->findOrFail($suiviCreanceId);
             $facture = $suiviCreance->facture;
 
             // Validation renforcée du montant
             if ($request->montant > $suiviCreance->montant_restant) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Le montant dépasse le reste à payer (' . number_format((float)$suiviCreance->montant_restant, 0, ',', ' ') . ' FCFA)'
+                    'message' => 'Le montant dépasse le reste à payer ('.number_format((float) $suiviCreance->montant_restant, 0, ',', ' ').' FCFA)',
                 ], 400);
             }
 
@@ -573,8 +632,10 @@ class SuiviCreancesController extends Controller
             // Création du paiement avec tous les champs (lié à la créance manuelle)
             $paiement = $facture->paiements()->create([
                 'suivi_creance_id' => $suiviCreance->id,
+                'suivi_creance_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('suivi_creances', $suiviCreance->id),
                 'montant' => $request->montant,
                 'mode_paiement_id' => $request->mode_paiement_id,
+                'mode_paiement_uuid' => (\App\Services\UuidForeignKeyResolver::uuidForId('mode_paiements', $request->mode_paiement_id) ?? $request->mode_paiement_uuid),
                 'type_paiement' => $typePaiement,
                 'montant_avant_paiement' => $montantAvantPaiement,
                 'montant_apres_paiement' => $montantApresPaiement,
@@ -586,20 +647,21 @@ class SuiviCreancesController extends Controller
                 'reference' => $request->reference,
                 'observations' => $request->observations,
                 'valide_par' => $request->valide_par ?? Auth::id(),
+                'valide_par_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', $request->valide_par ?? Auth::id()),
                 'date_validation' => $request->date_validation ? \Carbon\Carbon::parse($request->date_validation) : now(),
             ]);
 
             // Mise à jour du suivi avec validation
             $nouveauReste = $suiviCreance->montant_restant - $request->montant;
-            
+
             // Tolérance pour les problèmes d'arrondi : considérer comme soldé si < 2 FCFA
             $toleranceArrondi = 2.0;
             if ($nouveauReste < 0 || $nouveauReste < $toleranceArrondi) {
                 $nouveauReste = 0; // Éviter les valeurs négatives et les montants résiduels dus aux arrondis
             }
-            
+
             $nouveauPourcentage = $facture->total_ttc > 0 ? (($facture->acompte + $facture->paiements()->sum('montant')) / $facture->total_ttc) * 100 : 0;
-            
+
             // Si le reste est à 0, mettre le pourcentage à 100%
             if ($nouveauReste == 0 && $facture->total_ttc > 0) {
                 $nouveauPourcentage = 100.00;
@@ -625,9 +687,10 @@ class SuiviCreancesController extends Controller
             Log::info('Paiement enregistré', [
                 'paiement_id' => $paiement->id,
                 'creance_id' => $suiviCreance->id,
+                'creance_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('facture_vente_directs', $suiviCreance->id),
                 'montant' => $request->montant,
                 'type' => $typePaiement,
-                'reste_apres' => $resteApresPaiement
+                'reste_apres' => $resteApresPaiement,
             ]);
 
             return response()->json([
@@ -640,13 +703,13 @@ class SuiviCreancesController extends Controller
             DB::rollBack();
             Log::error('Erreur lors de l\'enregistrement du paiement', [
                 'error' => $e->getMessage(),
-                'request_data' => $request->all()
+                'request_data' => $request->all(),
             ]);
 
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur lors de l\'enregistrement du paiement',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -658,17 +721,21 @@ class SuiviCreancesController extends Controller
     {
         try {
             $request->validate([
-                'suivi_creance_id' => 'required|exists:suivi_creances,id',
+                'suivi_creance_id' => 'required_without:suivi_creance_uuid|nullable|exists:suivi_creances,id',
+
+                'suivi_creance_uuid' => 'required_without:suivi_creance_id|nullable|exists:suivi_creances,uuid',
                 'type_alerte' => 'required|in:rappel,relance,mise_en_demeure,recouvrement',
                 'mode_envoi' => 'required|in:email,sms,courrier,telephone',
                 'contenu_message' => 'nullable|string',
             ]);
 
-            $suiviCreance = SuiviCreance::with('facture')->findOrFail($request->suivi_creance_id);
+            $suiviCreanceId = \App\Services\UuidForeignKeyResolver::value($request, 'suivi_creance', 'suivi_creances') ?? $request->input('suivi_creance_id');
+            $suiviCreance = SuiviCreance::with('facture')->findOrFail($suiviCreanceId);
             $facture = $suiviCreance->facture;
 
             $alerte = AlerteCreance::create([
                 'creance_id' => $facture->id,
+                'creance_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('facture_vente_directs', $facture->id),
                 'type_alerte' => $request->type_alerte,
                 'date_alerte' => now(),
                 'date_echeance' => $facture->date_echeance,
@@ -695,7 +762,7 @@ class SuiviCreancesController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur lors de la création de l\'alerte',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -729,7 +796,7 @@ class SuiviCreancesController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur lors de la mise à jour de l\'alerte',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -741,33 +808,21 @@ class SuiviCreancesController extends Controller
     {
         try {
             // Statistiques par statut
-            $statsParStatut = SuiviCreance::selectRaw('
-                statut_suivi,
-                COUNT(*) as nombre,
-                SUM(montant_restant) as montant_total
-            ')
+            $statsParStatut = SuiviCreance::selectRaw(' statut_suivi, COUNT(*) as nombre, SUM(montant_restant) as montant_total ')
                 ->groupBy('statut_suivi')
                 ->get();
 
-            // Statistiques par client
+            // Statistiques par client (la colonne porteuse dépend du schéma)
+            $colonneClientStatistiques = \App\Services\UuidForeignKeyResolver::columnFor('suivi_creances', 'client_id');
             $statsParClient = SuiviCreance::with('client')
-                ->selectRaw('
-                    client_id,
-                    COUNT(*) as nombre_creances,
-                    SUM(montant_restant) as montant_total,
-                    AVG(pourcentage_paye) as pourcentage_moyen
-                ')
-                ->groupBy('client_id')
+                ->selectRaw(" {$colonneClientStatistiques} as client_id, COUNT(*) as nombre_creances, SUM(montant_restant) as montant_total, AVG(pourcentage_paye) as pourcentage_moyen ")
+                ->groupBy($colonneClientStatistiques)
                 ->orderBy('montant_total', 'desc')
                 ->limit(10)
                 ->get();
 
             // Évolution des créances sur les 30 derniers jours
-            $evolution = SuiviCreance::selectRaw('
-                DATE(created_at) as date,
-                COUNT(*) as nouvelles_creances,
-                SUM(montant_restant) as montant_total
-            ')
+            $evolution = SuiviCreance::selectRaw(' DATE(created_at) as date, COUNT(*) as nouvelles_creances, SUM(montant_restant) as montant_total ')
                 ->where('created_at', '>=', now()->subDays(30))
                 ->groupBy('date')
                 ->orderBy('date')
@@ -783,7 +838,7 @@ class SuiviCreancesController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur lors du chargement des statistiques',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -793,6 +848,9 @@ class SuiviCreancesController extends Controller
      */
     public function exporter(Request $request): JsonResponse
     {
+        if ($request->filled('client_uuid') && ! $request->filled('client_id')) {
+            $request->merge(['client_id' => \App\Services\UuidForeignKeyResolver::value($request, 'client', 'clients')]);
+        }
         try {
             $query = SuiviCreance::with(['facture.commercial', 'facture.vendeur', 'client']);
 
@@ -802,7 +860,7 @@ class SuiviCreancesController extends Controller
             }
 
             if ($request->filled('client_id')) {
-                $query->where('client_id', $request->client_id);
+                $query->where('client_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('clients', $request->client_id));
             }
 
             $creances = $query->get();
@@ -830,7 +888,7 @@ class SuiviCreancesController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur lors de l\'export',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -862,7 +920,7 @@ class SuiviCreancesController extends Controller
             if ($acompteInitial > 0) {
                 $dateAcompte = $suiviCreance->created_at ?? $facture->date_facture;
                 $historique[] = [
-                    'id' => 'acompte-' . ($facture->id ?? $suiviCreance->id),
+                    'id' => 'acompte-'.($facture->id ?? $suiviCreance->id),
                     'date' => $dateAcompte,
                     'date_paiement' => $dateAcompte ? (\Carbon\Carbon::parse($dateAcompte)->format('Y-m-d')) : null,
                     'type' => 'acompte',
@@ -877,17 +935,17 @@ class SuiviCreancesController extends Controller
             // Inclure : paiements liés par suivi_creance_id, facture_vente_direct_id, code_facture (FVD) ou table factures (même code)
             $codeFacture = $facture->code_facture ?? '';
             $paiementsCreance = Paiement::where(function ($q) use ($suiviCreance, $facture, $codeFacture) {
-                $q->where('suivi_creance_id', $suiviCreance->id)
+                $q->where('suivi_creance_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('suivi_creances', $suiviCreance->id))
                     ->orWhere(function ($q2) use ($facture) {
-                        $q2->where('facture_vente_direct_id', $facture->id)->whereNull('suivi_creance_id');
+                        $q2->where('facture_vente_direct_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('facture_vente_directs', $facture->id))->whereNull('suivi_creance_uuid');
                     });
                 if ($codeFacture !== '') {
                     $q->orWhereHas('factureVenteDirect', function ($q3) use ($codeFacture) {
                         $q3->where('code_facture', $codeFacture);
                     })
-                    ->orWhereHas('facture', function ($q4) use ($codeFacture) {
-                        $q4->where('code_facture', $codeFacture);
-                    });
+                        ->orWhereHas('facture', function ($q4) use ($codeFacture) {
+                            $q4->where('code_facture', $codeFacture);
+                        });
                 }
             })
                 ->with(['modePaiement', 'utilisateur'])
@@ -898,6 +956,7 @@ class SuiviCreancesController extends Controller
 
             Log::debug('Historique créance: paiements chargés', [
                 'suivi_creance_id' => $suiviCreance->id,
+                'suivi_creance_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('suivi_creances', $suiviCreance->id),
                 'code_facture' => $codeFacture,
                 'nombre_paiements' => $paiementsCreance->count(),
             ]);
@@ -916,39 +975,44 @@ class SuiviCreancesController extends Controller
                     'reste_apres' => max(0, $montantInitial - $cumulPaye),
                     'pourcentage_paye' => $montantInitial > 0 ? ($cumulPaye / $montantInitial) * 100 : 0,
                     'description' => $this->getDescriptionPaiement($paiement),
-                    'utilisateur' => $paiement->utilisateur->name ?? 'N/A'
+                    'utilisateur' => $paiement->utilisateur->name ?? 'N/A',
                 ];
             }
 
             $historique = $this->mergeEncaissementsCaisseDansHistorique($facture->code_facture ?? '', $historique, $montantInitial, $acompteInitial);
 
             // Rattacher les paiements orphelins (même facture ou même code_facture) pour les prochains chargements
-            Paiement::where('facture_vente_direct_id', $facture->id)
-                ->whereNull('suivi_creance_id')
-                ->update(['suivi_creance_id' => $suiviCreance->id]);
+            $rattachementPaiement = \App\Services\UuidForeignKeyResolver::pivotAttributes('paiements', [
+                'suivi_creance_id' => $suiviCreance->id,
+                'suivi_creance_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('suivi_creances', $suiviCreance->id),
+            ]);
+            Paiement::where('facture_vente_direct_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('facture_vente_directs', $facture->id))
+                ->whereNull('suivi_creance_uuid')
+                ->update($rattachementPaiement);
             if ($codeFacture !== '') {
                 $paiementIds = Paiement::whereHas('factureVenteDirect', function ($q) use ($codeFacture) {
                     $q->where('code_facture', $codeFacture);
-                })->whereNull('suivi_creance_id')->pluck('id');
+                })->whereNull('suivi_creance_uuid')->pluck('id');
                 if ($paiementIds->isNotEmpty()) {
-                    Paiement::whereIn('id', $paiementIds)->update(['suivi_creance_id' => $suiviCreance->id]);
+                    Paiement::whereIn('id', $paiementIds)->update($rattachementPaiement);
                 }
                 // Rattacher les paiements liés à la table factures (même code_facture)
-                Paiement::whereNotNull('facture_id')
-                    ->whereNull('facture_vente_direct_id')
-                    ->whereNull('suivi_creance_id')
+                Paiement::whereNotNull('facture_uuid')
+                    ->whereNull('facture_vente_direct_uuid')
+                    ->whereNull('suivi_creance_uuid')
                     ->whereHas('facture', function ($q) use ($codeFacture) {
                         $q->where('code_facture', $codeFacture);
                     })
-                    ->update(['suivi_creance_id' => $suiviCreance->id]);
+                    ->update($rattachementPaiement);
             }
 
             // Recalculer total_paye, montant_restant, pourcentage_paye à partir de l'historique complet (cohérence avec les encaissements affichés)
             $totalPaye = $acompteInitial;
             $dernierDate = $suiviCreance->date_dernier_paiement;
-            if (!empty($historique)) {
+            if (! empty($historique)) {
                 $withTotal = collect($historique)->filter(fn ($h) => isset($h['total_paye']))->sortBy(function ($h) {
                     $d = $h['date'] ?? $h['date_paiement'] ?? null;
+
                     return $d ? (\Carbon\Carbon::parse($d)->timestamp ?? 0) : 0;
                 });
                 if ($withTotal->isNotEmpty()) {
@@ -957,9 +1021,10 @@ class SuiviCreancesController extends Controller
                 }
                 $last = collect($historique)->sortByDesc(function ($h) {
                     $d = $h['date'] ?? $h['date_paiement'] ?? null;
+
                     return $d ? (\Carbon\Carbon::parse($d)->timestamp ?? 0) : 0;
                 })->first();
-                if (!empty($last['date'] ?? $last['date_paiement'])) {
+                if (! empty($last['date'] ?? $last['date_paiement'])) {
                     $dernierDate = \Carbon\Carbon::parse($last['date'] ?? $last['date_paiement']);
                 }
             }
@@ -1003,7 +1068,7 @@ class SuiviCreancesController extends Controller
                 'statut_actuel' => $suiviCreance->fresh()->statut_suivi ?? $suiviCreance->statut_suivi,
                 'jours_retard' => $suiviCreance->getJoursRetard(),
                 'date_echeance' => $facture->date_echeance,
-                'date_dernier_paiement' => $dernierDate
+                'date_dernier_paiement' => $dernierDate,
             ];
 
             return response()->json([
@@ -1011,13 +1076,13 @@ class SuiviCreancesController extends Controller
                 'creance' => $suiviCreance,
                 'facture' => $facture,
                 'historique' => $historique,
-                'statistiques' => $stats
+                'statistiques' => $stats,
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur lors du chargement de l\'historique',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -1027,14 +1092,14 @@ class SuiviCreancesController extends Controller
      */
     private function getDescriptionPaiement($paiement): string
     {
-        $description = "Paiement de " . number_format($paiement->montant, 0, ',', ' ') . " FCFA";
+        $description = 'Paiement de '.number_format($paiement->montant, 0, ',', ' ').' FCFA';
 
         if ($paiement->type_paiement === 'paiement_final') {
-            $description .= " (Paiement final - Créance soldée)";
+            $description .= ' (Paiement final - Créance soldée)';
         } elseif ($paiement->type_paiement === 'acompte') {
-            $description .= " (Acompte)";
+            $description .= ' (Acompte)';
         } else {
-            $description .= " (Paiement partiel)";
+            $description .= ' (Paiement partiel)';
         }
 
         if ($paiement->reference) {
@@ -1069,9 +1134,10 @@ class SuiviCreancesController extends Controller
             })->pluck('reference')
             : collect();
         $cumulPaye = $acompteInitial;
-        if (!empty($historique)) {
+        if (! empty($historique)) {
             $withTotal = collect($historique)->filter(fn ($h) => isset($h['total_paye']))->sortBy(function ($h) {
                 $d = $h['date'] ?? $h['date_paiement'] ?? null;
+
                 return $d ? (\Carbon\Carbon::parse($d)->timestamp ?? 0) : 0;
             });
             if ($withTotal->isNotEmpty()) {
@@ -1080,7 +1146,7 @@ class SuiviCreancesController extends Controller
         }
         foreach ($mouvements as $m) {
             // Exclure si déjà lié via référence MC-xxx (encaissement Saisie encaissement)
-            if (Paiement::where('reference', 'MC-' . ($m->reference ?? $m->id))->exists()) {
+            if (Paiement::where('reference', 'MC-'.($m->reference ?? $m->id))->exists()) {
                 continue;
             }
             // Exclure si Mouvement créé par paiement créance (FactureController) : le Paiement a la ref
@@ -1088,7 +1154,7 @@ class SuiviCreancesController extends Controller
             if ($refsPaiementsFacture->isNotEmpty()) {
                 $mRef = (string) ($m->reference ?? '');
                 $paiementLie = $refsPaiementsFacture->contains($mRef)
-                    || $refsPaiementsFacture->contains(fn ($pRef) => $pRef !== '' && str_starts_with($mRef, $pRef . '-'));
+                    || $refsPaiementsFacture->contains(fn ($pRef) => $pRef !== '' && str_starts_with($mRef, $pRef.'-'));
                 if ($paiementLie) {
                     continue;
                 }
@@ -1102,19 +1168,21 @@ class SuiviCreancesController extends Controller
                 'type' => 'encaissement_caisse',
                 'montant' => $montant,
                 'mode_paiement' => 'Caisse',
-                'reference' => $m->reference ?? ('MV-' . $m->id),
+                'reference' => $m->reference ?? ('MV-'.$m->id),
                 'total_paye' => $cumulPaye,
                 'reste_apres' => max(0, $montantInitial - $cumulPaye),
                 'pourcentage_paye' => $montantInitial > 0 ? ($cumulPaye / $montantInitial) * 100 : 0,
-                'description' => 'Encaissement caisse - Ref: ' . ($m->reference ?? $m->id),
+                'description' => 'Encaissement caisse - Ref: '.($m->reference ?? $m->id),
                 'utilisateur' => $m->caissier ? $m->caissier->nom_complet : 'N/A',
             ];
         }
+
         return collect($historique)->sortBy(function ($h) {
             $d = $h['date'] ?? $h['date_paiement'] ?? null;
             if ($d instanceof \DateTimeInterface) {
                 return $d->getTimestamp();
             }
+
             return $d ? (\Carbon\Carbon::parse($d)->timestamp ?? 0) : 0;
         })->values()->all();
     }
@@ -1126,14 +1194,18 @@ class SuiviCreancesController extends Controller
     public function pdfRecuAcompte($factureId)
     {
         try {
-            if (!Auth::check()) {
+            if (! Auth::check()) {
                 return response()->json(['error' => 'Non authentifié'], 401);
             }
 
             $facture = FactureVenteDirect::with(['client'])->findOrFail($factureId);
-            $suiviCreance = SuiviCreance::where('facture_id', $facture->id)->first();
+            $colonneFacture = \App\Services\UuidForeignKeyResolver::columnFor('suivi_creances', 'facture_id');
+            $valeurFacture = str_ends_with($colonneFacture, '_uuid')
+                ? \App\Services\UuidForeignKeyResolver::keyValue('facture_vente_directs', $facture->id)
+                : \App\Services\UuidForeignKeyResolver::idForUuid('facture_vente_directs', $facture->id);
+            $suiviCreance = SuiviCreance::where($colonneFacture, $valeurFacture)->first();
 
-            if (!$suiviCreance || ($suiviCreance->acompte_initial ?? 0) <= 0) {
+            if (! $suiviCreance || ($suiviCreance->acompte_initial ?? 0) <= 0) {
                 return response()->json(['error' => 'Aucun acompte trouvé pour cette créance'], 404);
             }
 
@@ -1155,14 +1227,16 @@ class SuiviCreancesController extends Controller
             ]);
 
             $pdf->setPaper('a4', 'portrait');
-            $filename = 'recu_acompte_' . ($facture->code_facture ?? $facture->id) . '_' . date('Y-m-d_His') . '.pdf';
+            $filename = 'recu_acompte_'.($facture->code_facture ?? $facture->id).'_'.date('Y-m-d_His').'.pdf';
 
             return $pdf->download($filename);
         } catch (\Exception $e) {
             Log::error('Erreur lors de la génération du PDF reçu acompte', [
                 'facture_id' => $factureId,
+                'facture_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('factures', $factureId),
                 'error' => $e->getMessage(),
             ]);
+
             return response()->json([
                 'error' => 'Erreur lors de la génération du PDF',
                 'message' => $e->getMessage(),

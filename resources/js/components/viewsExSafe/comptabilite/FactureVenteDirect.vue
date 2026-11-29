@@ -107,7 +107,7 @@
                                     <div class="font-medium text-gray-900">{{ client.nom }}</div>
                                     <div class="text-xs text-gray-600">
                                         Code: {{ client.code }}
-                                        <span v-if="client.taux_tva" class="ml-2">- TVA: {{ client.taux_tva.taux_tva }}%</span>
+                                        <span v-if="client.taux_tva" class="ml-2">- TVA: {{ displayNumber(client.taux_tva.taux_tva) }}%</span>
                                     </div>
                                 </div>
                             </div>
@@ -308,11 +308,17 @@
                                     <div class="flex items-center gap-2 text-xs text-gray-600">
                                         <span>Code: {{ agence.code || 'N/A' }}</span>
                                         <span v-if="agence.type_agence" class="rounded bg-blue-100 px-2 py-0.5 text-blue-700">
-                                            {{ agence.type_agence === 'agence' ? 'Agence' : 
-                                               agence.type_agence === 'magasin' ? 'Magasin' : 
-                                               agence.type_agence === 'depot' ? 'Dépôt' : 
-                                               agence.type_agence === 'entrepot' ? 'Entrepôt' : 
-                                               agence.type_agence }}
+                                            {{
+                                                agence.type_agence === 'agence'
+                                                    ? 'Agence'
+                                                    : agence.type_agence === 'magasin'
+                                                      ? 'Magasin'
+                                                      : agence.type_agence === 'depot'
+                                                        ? 'Dépôt'
+                                                        : agence.type_agence === 'entrepot'
+                                                          ? 'Entrepôt'
+                                                          : agence.type_agence
+                                            }}
                                         </span>
                                     </div>
                                 </div>
@@ -406,7 +412,9 @@
                                             <div class="flex flex-col">
                                                 <div class="mb-1 flex items-center justify-between">
                                                     <span class="font-medium text-gray-900">{{ s?.nom || 'Article sans nom' }}</span>
-                                                    <span class="text-xs font-semibold text-blue-600">Stock: {{ s?.stock_actuel || 0 }}</span>
+                                                    <span class="text-xs font-semibold text-blue-600"
+                                                        >Stock: {{ displayNumber(s?.stock_actuel || 0) }}</span
+                                                    >
                                                 </div>
                                                 <div class="flex items-center justify-between text-xs text-gray-600">
                                                     <span class="flex items-center gap-1">
@@ -430,7 +438,7 @@
                                             class="flex items-center justify-between rounded border bg-white px-2 py-1"
                                         >
                                             <span class="text-gray-700">{{ stockAgence.agence_nom }}</span>
-                                            <span class="font-semibold text-blue-600">{{ stockAgence.stock }} unités</span>
+                                            <span class="font-semibold text-blue-600">{{ displayNumber(stockAgence.stock) }} unités</span>
                                         </div>
                                     </div>
                                 </div>
@@ -452,72 +460,38 @@
                                         v-model.number="ligne.quantite"
                                         type="number"
                                         :min="ligne.type === 'service' ? 0 : 1"
-                                        :max="ligne.type === 'service' ? undefined : (ligne.stock_actuel || 1)"
+                                        :max="ligne.type === 'service' ? undefined : ligne.stock_actuel || 1"
                                         :class="[
                                             'w-full rounded-lg border px-3 py-2 shadow-sm focus:border-blue-500 focus:ring-blue-500',
-                                            ligne.type !== 'service' && ligne.stock_actuel !== null && ligne.stock_actuel !== undefined && getQuantiteEnPieces(ligne) > ligne.stock_actuel ? 'border-red-500 bg-red-50' : '',
+                                            ligne.type !== 'service' &&
+                                            ligne.stock_actuel !== null &&
+                                            ligne.stock_actuel !== undefined &&
+                                            getQuantiteEnPieces(ligne) > ligne.stock_actuel
+                                                ? 'border-red-500 bg-red-50'
+                                                : '',
                                         ]"
                                         @input="verifierStock(ligne)"
                                     />
-                                    <div v-if="ligne.type === 'service'" class="mt-1 text-xs text-gray-500">
-                                        💼 Service - Pas de gestion de stock
-                                    </div>
+                                    <div v-if="ligne.type === 'service'" class="mt-1 text-xs text-gray-500">💼 Service - Pas de gestion de stock</div>
                                     <div v-else-if="ligne.stock_actuel !== null && ligne.stock_actuel !== undefined" class="mt-1 text-xs">
-                                        <span :class="getQuantiteEnPieces(ligne) > ligne.stock_actuel ? 'font-semibold text-red-600' : 'text-gray-600'">
-                                            📦 Stock : {{ formatNombre(ligne.stock_actuel) }} pièce(s)
+                                        <span
+                                            :class="getQuantiteEnPieces(ligne) > ligne.stock_actuel ? 'font-semibold text-red-600' : 'text-gray-600'"
+                                        >
+                                            📦 Stock : {{ formatNombre(ligne.stock_actuel) }} {{ conditionnementArticle(ligne).libelle }}
                                         </span>
                                     </div>
                                 </div>
 
                                 <div>
-                                    <label class="mb-2 block text-sm font-medium text-gray-700">
-                                        Prix pour
-                                    </label>
+                                    <label class="mb-2 block text-sm font-medium text-gray-700"> Prix pour </label>
                                     <select
                                         v-model="ligne.prix_pour"
                                         @change="onPrixPourChange(ligne)"
                                         class="w-full rounded-lg border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:ring-blue-500"
                                     >
-                                        <option value="piece">🔹 1 Pièce</option>
-                                        <option value="pack">📦 1 Pack</option>
+                                        <option value="piece">🔹 1 {{ conditionnementArticle(ligne).libelle }}</option>
+                                        <option value="pack">📦 1 {{ conditionnementArticle(ligne).conditionnement }}</option>
                                     </select>
-                                </div>
-
-                                <div>
-                                    <label class="mb-2 block text-sm font-medium text-gray-700">
-                                        Multiplicateur
-                                        <span v-if="ligne.prix_pour === 'pack'" class="text-red-500">*</span>
-                                    </label>
-                                    <input
-                                        v-model.number="ligne.multiplicateur"
-                                        type="number"
-                                        step="0.01"
-                                        min="0.01"
-                                        :disabled="ligne.prix_pour === 'piece'"
-                                        @input="onMultiplicateurChange(ligne)"
-                                        :class="[
-                                            'w-full rounded-lg border px-3 py-2 text-center text-sm font-semibold shadow-sm focus:ring-blue-500',
-                                            ligne.prix_pour === 'piece'
-                                                ? 'cursor-not-allowed border-gray-300 bg-gray-100 text-gray-500'
-                                                : ligne.prix_pour === 'pack' &&
-                                                  (!ligne.multiplicateur || ligne.multiplicateur === 0 || ligne.multiplicateur === 1)
-                                                ? 'border-red-400 bg-red-50 text-red-600 focus:border-red-500 focus:ring-red-100'
-                                                : 'border-gray-300 bg-white text-gray-700 focus:border-blue-500',
-                                        ]"
-                                        :placeholder="ligne.prix_pour === 'pack' ? 'Ex: 24' : '1'"
-                                    />
-                                    <div v-if="ligne.prix_pour === 'pack'" class="mt-1 text-xs font-medium text-red-600">
-                                        ⚠️ Obligatoire : Nombre de pièces par pack (Ex: 24, 12, 6...)
-                                    </div>
-                                    <div v-else class="mt-1 text-xs text-gray-500">
-                                        Désactivé en mode "Pièce" (valeur = 1)
-                                    </div>
-                                    <div
-                                        v-if="ligne.prix_pour === 'pack' && (!ligne.multiplicateur || ligne.multiplicateur === 0)"
-                                        class="mt-1 text-xs font-bold text-red-700"
-                                    >
-                                        ❌ Vous devez saisir le nombre de pièces par pack avant de continuer
-                                    </div>
                                 </div>
 
                                 <div>
@@ -577,7 +551,9 @@
                                 <div class="space-y-3">
                                     <div>
                                         <label class="mb-1.5 block text-xs font-semibold text-gray-700">
-                                            💰 Prix Unitaire HT ({{ ligne.prix_pour === 'piece' ? 'pour 1 pièce' : 'pour 1 pack' }})
+                                            💰 Prix Unitaire HT ({{
+                                                `pour 1 ${ligne.prix_pour === 'piece' ? conditionnementArticle(ligne).libelle : conditionnementArticle(ligne).conditionnement}`
+                                            }})
                                         </label>
                                         <input
                                             :value="ligne.prix_vente_ht || ''"
@@ -661,7 +637,7 @@
                                     <div class="flex items-center justify-between">
                                         <div>
                                             <p class="text-sm font-medium text-blue-800">{{ remiseSelectionnee.libelle }}</p>
-                                            <p class="text-xs text-blue-600">{{ remiseSelectionnee.montant_remise_formate }}</p>
+                                            <p class="text-xs text-blue-600">{{ displayNumber(remiseSelectionnee.montant_remise_formate) }}</p>
                                         </div>
                                         <div v-if="motifSelectionne" class="text-right">
                                             <p class="text-xs text-blue-600">{{ motifSelectionne.icone }} {{ motifSelectionne.libelle }}</p>
@@ -707,12 +683,12 @@
                             <span class="font-medium">Client :</span> {{ clientSelectionne.nom }}
                             <div v-if="clientSelectionne.taux_tva && typeof clientSelectionne.taux_tva === 'object'">
                                 <span class="font-medium">TVA :</span> {{ clientSelectionne.taux_tva.libelle }} ({{
-                                    clientSelectionne.taux_tva.taux_tva
+                                    displayNumber(clientSelectionne.taux_tva.taux_tva)
                                 }}%)
                             </div>
                             <div v-if="clientSelectionne.taux_precompte && typeof clientSelectionne.taux_precompte === 'object'">
                                 <span class="font-medium">Précompte :</span> {{ clientSelectionne.taux_precompte.libelle }} ({{
-                                    clientSelectionne.taux_precompte.taux_precompte
+                                    displayNumber(clientSelectionne.taux_precompte.taux_precompte)
                                 }}%)
                             </div>
                         </div>
@@ -873,7 +849,7 @@
                                     <span class="text-sm font-semibold text-yellow-600">+{{ totalTVAFormate }} FCFA</span>
                                 </div>
                                 <div v-if="form.precompte_global > 0" class="flex items-center justify-between">
-                                    <span class="text-sm font-medium text-gray-700">Précompte (+{{ form.precompte_global }}%) :</span>
+                                    <span class="text-sm font-medium text-gray-700">Précompte (+{{ displayNumber(form.precompte_global) }}%) :</span>
                                     <span class="text-sm font-semibold text-purple-600">+{{ formaterPrix(calculPrecompte) }} FCFA</span>
                                 </div>
                                 <div class="border-t border-gray-200 pt-3">
@@ -911,14 +887,14 @@
                             <Check class="h-5 w-5" /> Valider
                         </button>
                     </div>
-                    
+
                     <!-- Message des champs manquants -->
-                    <div v-if="!formulaireValide && champsManquants.length > 0" class="mt-4 rounded-lg bg-amber-50 border border-amber-200 p-4">
+                    <div v-if="!formulaireValide && champsManquants.length > 0" class="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4">
                         <div class="flex items-start gap-2">
-                            <span class="text-amber-600 text-xl">⚠️</span>
+                            <span class="text-xl text-amber-600">⚠️</span>
                             <div class="flex-1">
-                                <p class="text-sm font-semibold text-amber-800 mb-2">Champs manquants pour valider la facture :</p>
-                                <ul class="list-disc list-inside space-y-1 text-sm text-amber-700">
+                                <p class="mb-2 text-sm font-semibold text-amber-800">Champs manquants pour valider la facture :</p>
+                                <ul class="list-inside list-disc space-y-1 text-sm text-amber-700">
                                     <li v-for="(champ, index) in champsManquants" :key="index">{{ champ }}</li>
                                 </ul>
                             </div>
@@ -957,7 +933,7 @@
                             <div class="space-y-2">
                                 <p><span class="font-semibold">Mode de Paiement :</span> {{ recapitulatif.paiement }}</p>
                                 <p><span class="font-semibold">Acompte :</span> {{ recapitulatif.acompte }} FCFA</p>
-                                <p><span class="font-semibold">Solde à Payer :</span> {{ recapitulatif.solde }} FCFA</p>
+                                <p><span class="font-semibold">Solde à Payer :</span> {{ displayNumber(recapitulatif.solde) }} FCFA</p>
                             </div>
                         </div>
 
@@ -980,7 +956,7 @@
                                 <h4 class="mb-2 font-semibold text-green-800">💰 Remises et Escomptes</h4>
                                 <div class="grid grid-cols-1 gap-2 text-sm">
                                     <div v-if="form.remise_active" class="flex justify-between">
-                                        <span class="font-medium text-gray-700">Remise (-{{ form.remise_global }}%) :</span>
+                                        <span class="font-medium text-gray-700">Remise (-{{ displayNumber(form.remise_global) }}%) :</span>
                                         <span class="font-semibold text-red-600">-{{ formaterPrix(calculRemise) }} FCFA</span>
                                     </div>
                                     <div v-else class="flex justify-between">
@@ -999,7 +975,7 @@
                                 <h4 class="mb-2 font-semibold text-purple-800">📋 Total HT Net</h4>
                                 <div class="flex justify-between">
                                     <span class="font-medium text-gray-700">Total HT Net :</span>
-                                    <span class="text-lg font-bold text-purple-900">{{ recapitulatif.totalHT }} FCFA</span>
+                                    <span class="text-lg font-bold text-purple-900">{{ displayNumber(recapitulatif.totalHT) }} FCFA</span>
                                 </div>
                             </div>
 
@@ -1016,7 +992,7 @@
                             <div v-if="form.precompte_global > 0" class="mb-4 rounded-lg bg-purple-50 p-3">
                                 <h4 class="mb-2 font-semibold text-purple-800">💰 Précompte</h4>
                                 <div class="flex justify-between">
-                                    <span class="font-medium text-gray-700">Précompte (+{{ form.precompte_global }}%) :</span>
+                                    <span class="font-medium text-gray-700">Précompte (+{{ displayNumber(form.precompte_global) }}%) :</span>
                                     <span class="font-semibold text-purple-700">+{{ formaterPrix(calculPrecompte) }} FCFA</span>
                                 </div>
                             </div>
@@ -1040,7 +1016,7 @@
                                     </div>
                                     <div class="flex justify-between border-t pt-2">
                                         <span class="font-medium text-gray-700">Solde à payer :</span>
-                                        <span class="text-lg font-bold text-red-600">{{ recapitulatif.solde }} FCFA</span>
+                                        <span class="text-lg font-bold text-red-600">{{ displayNumber(recapitulatif.solde) }} FCFA</span>
                                     </div>
                                 </div>
                             </div>
@@ -1076,15 +1052,25 @@
                                         <td class="border p-2">{{ i + 1 }}</td>
                                         <td class="border p-2">{{ art.nom }}</td>
                                         <td class="border p-2 text-center">
-                                            {{ art.quantite }} 
+                                            {{ displayNumber(art.quantite) }}
                                             <span class="text-xs text-gray-600">
-                                                {{ (art.prix_pour || 'pack') === 'pack' ? 'pack' : 'pièce' }}{{ art.quantite > 1 ? 's' : '' }}
-                                                <span v-if="(art.prix_pour || 'pack') === 'pack' && art.multiplicateur && art.multiplicateur > 1" class="text-gray-500">
-                                                    ({{ art.multiplicateur }} pièces/pack)
+                                                {{
+                                                    (art.prix_pour || 'pack') === 'pack'
+                                                        ? conditionnementArticle(art).conditionnement
+                                                        : conditionnementArticle(art).libelle
+                                                }}
+                                                <span v-if="(art.prix_pour || 'pack') === 'pack'" class="text-gray-500">
+                                                    {{ totalConditionnement(art, art.quantite, art.multiplicateur) }}
                                                 </span>
                                             </span>
                                         </td>
-                                        <td class="border p-2 text-center">{{ art.unite || '-' }}</td>
+                                        <td class="border p-2 text-center">
+                                            {{
+                                                (art.prix_pour || 'pack') === 'pack'
+                                                    ? conditionnementArticle(art).conditionnement
+                                                    : conditionnementArticle(art).libelle
+                                            }}
+                                        </td>
                                         <td class="border p-2 text-right">{{ formaterPrix(art.prix_vente_ht) }} FCFA</td>
                                         <td class="border p-2 text-right">{{ formaterPrix(art.quantite * art.prix_vente_ht) }} FCFA</td>
                                     </tr>
@@ -1164,7 +1150,7 @@
                                             <div class="mt-1 flex items-center gap-3 text-xs text-gray-500">
                                                 <span v-if="caisse.agence" class="flex items-center gap-1"> 🏢 {{ caisse.agence }} </span>
                                                 <span v-if="caisse.caissier" class="flex items-center gap-1"> 👤 {{ caisse.caissier }} </span>
-                                                <span class="font-semibold text-green-600"> 💰 {{ caisse.solde }} </span>
+                                                <span class="font-semibold text-green-600"> 💰 {{ displayNumber(caisse.solde) }} </span>
                                             </div>
                                         </div>
                                         <div class="ml-3">
@@ -1302,8 +1288,10 @@
 </template>
 
 <script setup>
-import { usePage } from '@inertiajs/vue3';
 import axiosInstance from '@/lib/axios';
+import { conditionnementArticle, totalConditionnement } from '@/lib/conditionnement';
+import { displayNumber } from '@/lib/numberDisplay';
+import { usePage } from '@inertiajs/vue3';
 import { computed, onMounted, ref } from 'vue';
 
 import {
@@ -1336,22 +1324,16 @@ const currentCommercialId = computed(() => {
 });
 
 const currentCommercialName = computed(() => {
-    console.log('🔍 Debug currentUser:', currentUser.value);
-    console.log('🔍 Debug isCurrentUserCommercial:', isCurrentUserCommercial.value);
-
     if (!isCurrentUserCommercial.value) {
-        console.log("❌ L'utilisateur n'est pas un commercial");
         return '';
     }
 
     if (!currentUser.value?.authenticatable) {
-        console.log('❌ Pas de données authenticatable, utilisation du nom de base');
         return currentUser.value?.name || 'Commercial';
     }
 
     const commercial = currentUser.value.authenticatable;
     const name = commercial.nom_complet || commercial.nom || currentUser.value.name || 'Commercial';
-    console.log('✅ Nom du commercial trouvé:', name);
     return name;
 });
 
@@ -1412,7 +1394,6 @@ const currentVendeurName = computed(() => {
     const prenom = vendeur.prenom || '';
     const nom = vendeur.nom || '';
     const fullName = (prenom + ' ' + nom).trim() || currentUser.value?.name || 'Vendeur';
-    console.log('✅ Nom du vendeur trouvé:', fullName);
     return fullName;
 });
 
@@ -1470,7 +1451,7 @@ const champsManquants = computed(() => {
 
     // Vérifier l'acheteur
     if (!form.value.acheteur || form.value.acheteur.trim() === '') {
-        manquants.push('Nom de l\'acheteur');
+        manquants.push("Nom de l'acheteur");
     }
 
     // Vérifier l'agence
@@ -1596,7 +1577,6 @@ const vendeursFiltres = computed(() => {
     }
     const vendeursArray = ensureArray(vendeurs.value);
     const filtres = vendeursArray.filter((vendeur) => vendeur && vendeur.agence_id === form.value.agence_id);
-    console.log('Vendeurs filtrés pour agence', form.value.agence_id, ':', filtres.length, filtres);
     return filtres;
 });
 
@@ -1604,13 +1584,10 @@ const vendeursFiltres = computed(() => {
 async function rechargerDonnees() {
     isLoading.value = true;
     try {
-        console.log('Début du chargement des données...');
-
         // Charger les données une par une pour identifier le problème
         try {
             const clientsRes = await axiosInstance.get('/clients');
             clients.value = Array.isArray(clientsRes.data) ? clientsRes.data : [];
-            console.log('Clients chargés:', clients.value.length);
         } catch (error) {
             console.error('Erreur lors du chargement des clients:', error);
             clients.value = [];
@@ -1620,7 +1597,6 @@ async function rechargerDonnees() {
             // Charger tous les commerciaux sans filtre d'agence pour le formulaire de facture
             const commerciauxRes = await axiosInstance.get('/commerciaux', { params: { all: true } });
             commerciaux.value = Array.isArray(commerciauxRes.data) ? commerciauxRes.data : [];
-            console.log('Commerciaux chargés:', commerciaux.value.length);
         } catch (error) {
             console.error('Erreur lors du chargement des commerciaux:', error);
             commerciaux.value = [];
@@ -1629,8 +1605,6 @@ async function rechargerDonnees() {
         try {
             const vendeursRes = await axiosInstance.get('/vendeurs');
             vendeurs.value = Array.isArray(vendeursRes.data) ? vendeursRes.data : [];
-            console.log('Vendeurs chargés:', vendeurs.value.length);
-            console.log('Données vendeurs:', vendeurs.value);
         } catch (error) {
             console.error('Erreur lors du chargement des vendeurs:', error);
             vendeurs.value = [];
@@ -1639,7 +1613,6 @@ async function rechargerDonnees() {
         try {
             const modesPaiementRes = await axiosInstance.get('/mode-paiements');
             modesPaiement.value = Array.isArray(modesPaiementRes.data) ? modesPaiementRes.data : [];
-            console.log('Modes de paiement chargés:', modesPaiement.value.length);
         } catch (error) {
             console.error('Erreur lors du chargement des modes de paiement:', error);
             modesPaiement.value = [];
@@ -1648,8 +1621,6 @@ async function rechargerDonnees() {
         try {
             const agencesRes = await axiosInstance.get('/agences?all=true&tous_types=1');
             agences.value = Array.isArray(agencesRes.data) ? agencesRes.data : [];
-            console.log('Agences chargées:', agences.value.length);
-            console.log('Données agences:', agences.value);
         } catch (error) {
             console.error('Erreur lors du chargement des agences:', error);
             agences.value = [];
@@ -1658,7 +1629,6 @@ async function rechargerDonnees() {
         try {
             const remisesRes = await axiosInstance.get('/remises/actifs');
             remises.value = Array.isArray(remisesRes.data) ? remisesRes.data : [];
-            console.log('Remises chargées:', remises.value.length);
         } catch (error) {
             console.error('Erreur lors du chargement des remises:', error);
             remises.value = [];
@@ -1667,10 +1637,8 @@ async function rechargerDonnees() {
         try {
             const motifsRes = await axiosInstance.get('/motifs-remise/actifs');
             motifsRemise.value = Array.isArray(motifsRes.data) ? motifsRes.data : [];
-            console.log('Motifs de remise chargés:', motifsRemise.value.length);
             // Debug: afficher le premier motif pour vérifier la structure
             if (motifsRemise.value.length > 0) {
-                console.log('Premier motif:', motifsRemise.value[0]);
             }
         } catch (error) {
             console.error('Erreur lors du chargement des motifs de remise:', error);
@@ -1680,7 +1648,6 @@ async function rechargerDonnees() {
         try {
             const caissesRes = await axiosInstance.get('/caisses', { params: { statut: 'active' } });
             caisses.value = Array.isArray(caissesRes.data) ? caissesRes.data : [];
-            console.log('Caisses actives chargées:', caisses.value.length);
         } catch (error) {
             console.error('Erreur lors du chargement des caisses:', error);
             caisses.value = [];
@@ -1688,8 +1655,6 @@ async function rechargerDonnees() {
 
         // Ne pas charger tous les articles ici, ils seront chargés selon l'agence du vendeur
         tousLesArticles.value = [];
-
-        console.log('Chargement des données terminé');
     } catch (error) {
         console.error('Erreur générale lors du rechargement des données :', error);
         // En cas d'erreur, s'assurer que les tableaux restent des tableaux vides
@@ -1714,10 +1679,8 @@ async function chargerArticlesParAgence(agenceId = null) {
     if (agenceAUtiliser) {
         // Charger les articles d'une agence spécifique
         try {
-            console.log(`🏢 Chargement des articles pour l'agence ${agenceAUtiliser}...`);
             const response = await axiosInstance.get(`/stock-par-agence/${agenceAUtiliser}/articles`);
             tousLesArticles.value = Array.isArray(response.data) ? response.data : [];
-            console.log(`✅ Articles chargés pour l'agence ${agenceAUtiliser}:`, tousLesArticles.value.length);
         } catch (error) {
             console.error(`❌ Erreur lors du chargement des articles:`, error);
             tousLesArticles.value = [];
@@ -1750,13 +1713,9 @@ async function initialiserAgenceVendeur() {
         if (agence) {
             agenceVendeurNom.value = agence.libelle || agence.nom;
             form.value.agence_id = currentVendeurAgenceId.value;
-            console.log('✅ Agence du vendeur initialisée:', agenceVendeurNom.value);
-            console.log("📍 ID de l'agence:", agence.id);
-            console.log('🏙️ ID de la ville:', agence.ville_id);
 
             // Générer le numéro de facture avec l'agence et la ville du vendeur
             numeroFacture.value = genererNumeroFacture(agence.id, agence.ville_id);
-            console.log('📄 Numéro de facture généré:', numeroFacture.value);
 
             // Charger les articles de cette agence
             await chargerArticlesParAgence(currentVendeurAgenceId.value);
@@ -1775,7 +1734,6 @@ function remplirNomVendeur() {
             const prenom = vendeur.prenom || '';
             const nom = vendeur.nom || '';
             form.value.vendeur = (prenom + ' ' + nom).trim();
-            console.log('✅ Nom du vendeur rempli:', form.value.vendeur);
         } else {
             form.value.vendeur = '';
         }
@@ -1790,14 +1748,12 @@ onMounted(async () => {
     // Si l'utilisateur connecté est un commercial, pré-remplir automatiquement
     if (isCurrentUserCommercial.value && currentCommercialId.value) {
         form.value.commercial_id = currentCommercialId.value;
-        console.log('✅ Commercial automatiquement sélectionné:', currentCommercialName.value);
     }
 
     // Si l'utilisateur connecté est un vendeur, pré-remplir automatiquement
     if (isCurrentUserVendeur.value && currentVendeurId.value) {
         form.value.vendeur_id = currentVendeurId.value;
         form.value.vendeur = currentVendeurName.value; // Remplir le nom du vendeur
-        console.log('✅ Vendeur automatiquement sélectionné:', currentVendeurId.value, '-', form.value.vendeur);
 
         // Initialiser l'agence du vendeur et charger les articles
         await initialiserAgenceVendeur();
@@ -1820,9 +1776,11 @@ function toggleSection(section) {
 const form = ref({
     client_type: 'client',
     client_id: '',
+    client_uuid: null,
     client_detail: '',
     agence_id: '', // Sera rempli automatiquement avec l'agence du vendeur
     commercial_id: '',
+    commercial_uuid: null,
     acheteur: '',
     vendeur_id: '', // Sera rempli automatiquement si l'utilisateur est un vendeur
     vendeur: '', // Gardé pour compatibilité avec le backend
@@ -1848,6 +1806,9 @@ function addArticle() {
         prix_vente_ht: 0,
         prix_pour: 'piece', // 'piece' ou 'pack' - précise pour quoi est le prix
         multiplicateur: 0, // Initialisé à 0 pour forcer la saisie (sera mis à 1 en mode "Pièce" automatiquement)
+        conditionnement: '',
+        conditionnement_libelle: '',
+        conditionnement_multiplicateur: 1,
         // Prix disponibles
         prix_grossiste: 0,
         prix_detaillant: 0,
@@ -1872,16 +1833,8 @@ function chercherArticles(query, ligne) {
         return;
     }
 
-    // Filtrer les articles déjà sélectionnés dans d'autres lignes
-    const articlesDejaSelectionnes = form.value.articles
-        .filter((art, idx) => idx !== form.value.articles.indexOf(ligne) && art.nom)
-        .map((art) => art.nom);
-
     const articlesArray = ensureArray(tousLesArticles.value);
-    ligne.suggestions = articlesArray.filter(
-        (article) =>
-            article && article.nom && article.nom.toLowerCase().includes(query.toLowerCase()) && !articlesDejaSelectionnes.includes(article.nom),
-    );
+    ligne.suggestions = articlesArray.filter((article) => article && article.nom && article.nom.toLowerCase().includes(query.toLowerCase()));
 }
 
 function masquerSuggestions(ligne) {
@@ -1909,16 +1862,16 @@ function verifierStock(ligne) {
     if (ligne.type === 'service') {
         return;
     }
-    
+
     // Calculer la quantité en pièces
     const quantiteEnPieces = getQuantiteEnPieces(ligne);
-    
+
     // Le stock est toujours en pièces
     if (ligne.stock_actuel !== undefined && ligne.stock_actuel !== null && quantiteEnPieces > ligne.stock_actuel) {
         // Ajuster la quantité selon le prix_pour
         const prixPour = ligne.prix_pour || 'piece';
         const multiplicateur = parseFloat(ligne.multiplicateur) || 1;
-        
+
         if (prixPour === 'pack') {
             // Si c'est en packs, réduire à la quantité de packs disponibles
             ligne.quantite = Math.floor(ligne.stock_actuel / multiplicateur);
@@ -1935,21 +1888,24 @@ function choisirArticle(index, article) {
 
     const ligne = form.value.articles[index];
     ligne.nom = article.nom || '';
-    ligne.unite = article.unite || '';
+    const conditionnement = conditionnementArticle(article);
+    ligne.unite = conditionnement.conditionnement;
+    ligne.conditionnement = conditionnement.conditionnement;
+    ligne.conditionnement_libelle = conditionnement.libelle;
+    ligne.conditionnement_multiplicateur = conditionnement.multiplicateur;
     ligne.type_prix = '';
     ligne.prix_vente_ht = article.prix_vente_ht || 0;
     ligne.prix_pour = 'pack'; // Par défaut, les prix en DB sont pour un pack
-    
-    // Initialiser le multiplicateur à 0 pour forcer la saisie (éviter les oublis)
-    // L'utilisateur devra saisir le multiplicateur manuellement
-    ligne.multiplicateur = 0;
+
+    ligne.multiplicateur = conditionnement.multiplicateur;
 
     // Stocker le type d'article (important pour les services)
     ligne.type = article.type || 'marchandise';
 
     // Pour les services, stock_actuel est null/undefined
     // Pour les autres articles, utiliser le stock réel
-    ligne.stock_actuel = article.stock_actuel !== null && article.stock_actuel !== undefined ? article.stock_actuel : (ligne.type === 'service' ? null : 0);
+    ligne.stock_actuel =
+        article.stock_actuel !== null && article.stock_actuel !== undefined ? article.stock_actuel : ligne.type === 'service' ? null : 0;
     ligne.stocks_par_agence = article.stocks_par_agence || []; // Copier les détails des stocks par agence
 
     // Copier tous les types de prix de l'article
@@ -1979,18 +1935,12 @@ function choisirArticle(index, article) {
 
     ligne.suggestions = [];
 
-    console.log('📦 Article sélectionné:', article.nom);
-    console.log('🔖 Type:', ligne.type);
-    console.log('🏢 Stocks par agence:', ligne.stocks_par_agence);
-    console.log('💰 Article complet:', article);
-    console.log('💰 Prix - Achat:', ligne.prix_achat, 'Grossiste:', ligne.prix_grossiste, 'Détaillant:', ligne.prix_detaillant);
-
     // Vérifier que la quantité ne dépasse pas le stock (uniquement pour les articles avec stock)
     // Le stock est toujours en pièces, donc on doit convertir la quantité en pièces
     if (ligne.type !== 'service' && ligne.stock_actuel !== null && ligne.stock_actuel !== undefined) {
         const prixPour = ligne.prix_pour || 'pack';
         const multiplicateur = parseFloat(ligne.multiplicateur) || 0;
-        
+
         if (prixPour === 'pack') {
             // Si on facture en packs, vérifier combien de packs complets on peut facturer
             if (multiplicateur > 0) {
@@ -2006,9 +1956,6 @@ function choisirArticle(index, article) {
                 } else {
                     // Limiter la quantité au nombre de packs disponibles
                     ligne.quantite = Math.min(ligne.quantite || 1, packsDisponibles);
-                    console.log(
-                        `✅ Packs disponibles: ${packsDisponibles} (${packsDisponibles * multiplicateur} pièces sur ${ligne.stock_actuel} disponibles)`,
-                    );
                 }
             }
         } else {
@@ -2019,15 +1966,6 @@ function choisirArticle(index, article) {
             }
         }
     }
-    
-    console.log('📊 Configuration après sélection:', {
-        nom: ligne.nom,
-        prix_pour: ligne.prix_pour,
-        multiplicateur: ligne.multiplicateur,
-        quantite: ligne.quantite,
-        stock_actuel: ligne.stock_actuel,
-        quantite_en_pieces: getQuantiteEnPieces(ligne),
-    });
 }
 
 // Fonction pour calculer la quantité en pièces selon le prix_pour et le multiplicateur
@@ -2037,7 +1975,7 @@ function getQuantiteEnPieces(ligne) {
     }
     const quantite = parseFloat(ligne.quantite) || 0;
     const prixPour = ligne.prix_pour || 'piece';
-    
+
     // Le stock est toujours en pièces dans la base de données
     // Si prix_pour = 'piece', la quantité est déjà en pièces (multiplicateur = 1, ignoré)
     // Si prix_pour = 'pack', il faut multiplier par le multiplicateur pour obtenir les pièces
@@ -2070,8 +2008,7 @@ function onPrixPourChange(ligne) {
         // Mode "Pièce" : mettre le multiplicateur à 1 et désactiver le champ
         ligne.multiplicateur = 1;
     } else if (ligne.prix_pour === 'pack') {
-        // Mode "Pack" : mettre le multiplicateur à 0 pour forcer la saisie (éviter les oublis)
-        ligne.multiplicateur = 0;
+        ligne.multiplicateur = conditionnementArticle(ligne).multiplicateur;
     }
 
     // Vérifier et ajuster la quantité si nécessaire (seulement si le multiplicateur est défini en mode pack)
@@ -2087,7 +2024,7 @@ function onPrixPourChange(ligne) {
                 calculerTotaux();
                 return; // Sortir de la fonction, on vérifiera le stock quand le multiplicateur sera saisi
             }
-            
+
             // Vérifier combien de packs complets on peut facturer
             const packsDisponibles = Math.floor(ligne.stock_actuel / multiplicateur);
             if (packsDisponibles === 0) {
@@ -2096,13 +2033,13 @@ function onPrixPourChange(ligne) {
                 ligne.multiplicateur = 1;
                 ligne.quantite = Math.min(ligne.quantite, ligne.stock_actuel);
                 alert(
-                    `⚠️ Stock insuffisant : Vous avez seulement ${ligne.stock_actuel} pièce(s) en stock. Impossible de facturer un pack complet (${multiplicateur} pièces/pack). Passage en mode "Pièce".`,
+                    `⚠️ Stock insuffisant : Vous avez seulement ${ligne.stock_actuel} ${conditionnementArticle(ligne).libelle} en stock. Impossible de facturer un ${conditionnementArticle(ligne).conditionnement} complet (${multiplicateur} ${conditionnementArticle(ligne).libelle}). Passage en mode "Pièce".`,
                 );
             } else if (ligne.quantite > packsDisponibles) {
                 // Réduire la quantité au nombre de packs disponibles
                 ligne.quantite = packsDisponibles;
                 alert(
-                    `⚠️ Stock insuffisant : Vous pouvez facturer maximum ${packsDisponibles} pack(s) complet(s) (${packsDisponibles * multiplicateur} pièces sur ${ligne.stock_actuel} disponibles).`,
+                    `⚠️ Stock insuffisant : Vous pouvez facturer maximum ${packsDisponibles} ${conditionnementArticle(ligne).conditionnement} (${packsDisponibles * multiplicateur} ${conditionnementArticle(ligne).libelle} sur ${ligne.stock_actuel} disponibles).`,
                 );
             }
         } else {
@@ -2124,7 +2061,7 @@ function onMultiplicateurChange(ligne) {
         calculerTotaux();
         return;
     }
-    
+
     // Vérifier que le multiplicateur est valide en mode "Pack"
     if (ligne.prix_pour === 'pack') {
         const multiplicateur = parseFloat(ligne.multiplicateur);
@@ -2133,7 +2070,7 @@ function onMultiplicateurChange(ligne) {
             return;
         }
     }
-    
+
     // Vérifier et ajuster la quantité si nécessaire
     if (ligne.type !== 'service' && ligne.stock_actuel !== null && ligne.stock_actuel !== undefined) {
         const quantiteEnPieces = getQuantiteEnPieces(ligne);
@@ -2141,14 +2078,14 @@ function onMultiplicateurChange(ligne) {
             // Ajuster la quantité selon le prix_pour
             const prixPour = ligne.prix_pour || 'piece';
             const multiplicateur = parseFloat(ligne.multiplicateur) || 1;
-            
+
             if (prixPour === 'pack') {
                 // Si c'est en packs, réduire à la quantité de packs disponibles
                 const packsDisponibles = Math.floor(ligne.stock_actuel / multiplicateur);
                 ligne.quantite = Math.max(0, packsDisponibles);
                 if (packsDisponibles === 0) {
                     alert(
-                        `⚠️ Stock insuffisant : Vous avez seulement ${ligne.stock_actuel} pièce(s) en stock. Impossible de facturer un pack complet (${multiplicateur} pièces/pack).`,
+                        `⚠️ Stock insuffisant : Vous avez seulement ${ligne.stock_actuel} ${conditionnementArticle(ligne).libelle} en stock. Impossible de facturer un ${conditionnementArticle(ligne).conditionnement} complet (${multiplicateur} ${conditionnementArticle(ligne).libelle}).`,
                     );
                 }
             } else {
@@ -2366,28 +2303,29 @@ function rechercherCommerciaux() {
         return;
     }
 
-    commercialSuggestions.value = commerciaux.value
-        .filter((commercial) => {
-            const nom = (commercial.nom || '').toLowerCase();
-            const prenom = (commercial.prenom || '').toLowerCase();
-            const nomComplet = `${nom} ${prenom}`.trim();
-            const code = (commercial.code || '').toLowerCase();
-            const email = (commercial.email || '').toLowerCase();
-            const telephone = (commercial.telephone || '').toLowerCase();
-            const telephonePortable = (commercial.telephone_portable || '').toLowerCase();
-            const matricule = (commercial.matricule || '').toLowerCase();
-            const termeLower = terme.toLowerCase();
+    commercialSuggestions.value = commerciaux.value.filter((commercial) => {
+        const nom = (commercial.nom || '').toLowerCase();
+        const prenom = (commercial.prenom || '').toLowerCase();
+        const nomComplet = `${nom} ${prenom}`.trim();
+        const code = (commercial.code || '').toLowerCase();
+        const email = (commercial.email || '').toLowerCase();
+        const telephone = (commercial.telephone || '').toLowerCase();
+        const telephonePortable = (commercial.telephone_portable || '').toLowerCase();
+        const matricule = (commercial.matricule || '').toLowerCase();
+        const termeLower = terme.toLowerCase();
 
-            // Recherche dans le nom, prénom, nom complet, code, email, téléphone ou matricule
-            return nom.includes(termeLower) || 
-                   prenom.includes(termeLower) || 
-                   nomComplet.includes(termeLower) ||
-                   code.includes(termeLower) ||
-                   email.includes(termeLower) ||
-                   telephone.includes(termeLower) ||
-                   telephonePortable.includes(termeLower) ||
-                   matricule.includes(termeLower);
-        });
+        // Recherche dans le nom, prénom, nom complet, code, email, téléphone ou matricule
+        return (
+            nom.includes(termeLower) ||
+            prenom.includes(termeLower) ||
+            nomComplet.includes(termeLower) ||
+            code.includes(termeLower) ||
+            email.includes(termeLower) ||
+            telephone.includes(termeLower) ||
+            telephonePortable.includes(termeLower) ||
+            matricule.includes(termeLower)
+        );
+    });
 }
 
 function selectionnerCommercial(commercial) {
@@ -2489,9 +2427,6 @@ function selectionnerCaisseModal(caisse) {
     caisseSelectionnee.value = caisse;
     rechercheCaisse.value = caisse.nom || caisse.nom_caisse;
 
-    console.log('✅ Caisse sélectionnée:', caisse.nom || caisse.nom_caisse, '- ID:', caisse.id);
-    console.log('📝 Cette caisse servira pour créer le mouvement de caisse lors de la validation');
-
     // Fermer le modal
     showCaisseModal.value = false;
     showCaisseSuggestions.value = false;
@@ -2542,7 +2477,7 @@ function continuerValidation() {
 // Autocomplétion des agences
 function rechercherAgences() {
     const terme = rechercheAgence.value?.trim() || '';
-    
+
     // Toujours afficher les suggestions quand on tape
     showAgenceSuggestions.value = true;
 
@@ -2560,12 +2495,9 @@ function rechercherAgences() {
             const code = (agence.code || '').toLowerCase();
             const typeAgence = (agence.type_agence || '').toLowerCase();
             const termeLower = terme.toLowerCase();
-            
+
             // Recherche dans le libellé, nom, code ou type d'agence
-            return libelle.includes(termeLower) || 
-                   nom.includes(termeLower) || 
-                   code.includes(termeLower) ||
-                   typeAgence.includes(termeLower);
+            return libelle.includes(termeLower) || nom.includes(termeLower) || code.includes(termeLower) || typeAgence.includes(termeLower);
         })
         .slice(0, 20);
 }
@@ -2580,13 +2512,9 @@ async function selectionnerAgence(agence) {
 
     // Régénérer le numéro de facture avec l'agence et la ville sélectionnées
     numeroFacture.value = genererNumeroFacture(agence.id, agence.ville_id);
-    console.log('📄 Numéro de facture régénéré:', numeroFacture.value);
 
     // Charger les articles de cette agence
     await chargerArticlesParAgence(agence.id);
-
-    console.log('✅ Agence manuelle sélectionnée:', agence.libelle || agence.nom, '- ID:', agence.id);
-    console.log('🏙️ ID de la ville:', agence.ville_id);
 }
 
 function clearAgenceSelection() {
@@ -2601,7 +2529,6 @@ function clearAgenceSelection() {
         const agence = agences.value.find((a) => a.id === currentVendeurAgenceId.value);
         if (agence) {
             numeroFacture.value = genererNumeroFacture(agence.id, agence.ville_id);
-            console.log('📄 Numéro de facture régénéré (retour agence vendeur):', numeroFacture.value);
         }
 
         chargerArticlesParAgence(currentVendeurAgenceId.value);
@@ -2629,7 +2556,6 @@ function handleAgenceKeydown(event) {
 async function onAutresAgencesChange() {
     if (autresAgencesActive.value) {
         // Case cochée : permettre la sélection manuelle
-        console.log("🔄 Activation de la sélection manuelle d'agence");
         // Réinitialiser la sélection manuelle
         agenceManuelleSelectionnee.value = null;
         rechercheAgence.value = '';
@@ -2637,7 +2563,6 @@ async function onAutresAgencesChange() {
         tousLesArticles.value = [];
     } else {
         // Case décochée : revenir à l'agence automatique
-        console.log("🔄 Retour à l'agence automatique");
         agenceManuelleSelectionnee.value = null;
         rechercheAgence.value = '';
 
@@ -2649,7 +2574,6 @@ async function onAutresAgencesChange() {
             const agence = agences.value.find((a) => a.id === currentVendeurAgenceId.value);
             if (agence) {
                 numeroFacture.value = genererNumeroFacture(agence.id, agence.ville_id);
-                console.log('📄 Numéro de facture régénéré (retour agence automatique):', numeroFacture.value);
             }
 
             await chargerArticlesParAgence(currentVendeurAgenceId.value);
@@ -2686,10 +2610,6 @@ function ouvrirRecapitulatif() {
     }
 
     // Debug: afficher les valeurs pour vérification
-    console.log('Validation - Client type:', form.value.client_type);
-    console.log('Validation - Client ID:', form.value.client_id);
-    console.log('Validation - Client detail:', form.value.client_detail);
-    console.log('Validation - Client detail trimmed:', form.value.client_detail.trim());
 
     // Le commercial est maintenant optionnel, donc pas de vérification
 
@@ -2817,15 +2737,21 @@ function resetForm() {
     form.value = {
         client_type: 'client',
         client_id: '',
+        client_uuid: null,
         client_detail: '',
         agence_id: '',
+        agence_uuid: null,
         commercial_id: '',
+        commercial_uuid: null,
         acheteur: '',
         vendeur_id: '',
+        vendeur_uuid: null,
         vendeur: '',
         remise_active: false,
         remise_id: '',
+        remise_uuid: null,
         motif_remise_id: '',
+        motif_remise_uuid: null,
         remise_global: 0,
         escompte_global: 0,
         tva_global: 0,
@@ -2864,7 +2790,6 @@ function resetForm() {
             // Remettre le vendeur automatiquement
             form.value.vendeur_id = currentVendeurId.value;
             form.value.vendeur = currentVendeurName.value;
-            console.log('✅ Vendeur réinitialisé après reset:', form.value.vendeur);
 
             // Réinitialiser l'agence
             initialiserAgenceVendeur();
@@ -2948,16 +2873,22 @@ async function confirmerFacture() {
         const payload = {
             client_type: form.value.client_type,
             client_id: form.value.client_id,
+            client_uuid: form.value.client_uuid ?? null,
             client_detail: form.value.client_detail,
             agence_id: form.value.agence_id,
+            agence_uuid: form.value.agence_uuid ?? null,
             commercial_id: form.value.commercial_id,
+            commercial_uuid: form.value.commercial_uuid ?? null,
             acheteur: form.value.acheteur,
             vendeur_id: form.value.vendeur_id,
+            vendeur_uuid: form.value.vendeur_uuid ?? null,
             vendeur: form.value.vendeur,
             type_document: 'bon_livraison', // Définir explicitement le type de document
             remise_active: form.value.remise_active,
             remise_id: form.value.remise_id,
+            remise_uuid: form.value.remise_uuid ?? null,
             motif_remise_id: form.value.motif_remise_id,
+            motif_remise_uuid: form.value.motif_remise_uuid ?? null,
             remise_global: form.value.remise_global,
             escompte_global: form.value.escompte_global,
             tva_global: form.value.tva_global,
@@ -2971,7 +2902,9 @@ async function confirmerFacture() {
         if (form.value.remise_active) {
             payload.remise_info = {
                 remise_id: form.value.remise_id,
+                remise_uuid: form.value.remise_uuid ?? null,
                 motif_remise_id: form.value.motif_remise_id,
+                motif_remise_uuid: form.value.motif_remise_uuid ?? null,
                 justification: getMotifDescription(motifSelectionne.value) || '',
                 remise_selectionnee: remiseSelectionnee.value,
                 motif_selectionne: motifSelectionne.value,
@@ -2979,9 +2912,6 @@ async function confirmerFacture() {
         }
 
         // Debug: afficher le payload pour vérification
-        console.log('Payload envoyé:', payload);
-        console.log('Client detail:', form.value.client_detail);
-        console.log('Client type:', form.value.client_type);
 
         // Validation supplémentaire avant envoi
         if (form.value.client_type === 'comptoir' && !form.value.client_detail.trim()) {

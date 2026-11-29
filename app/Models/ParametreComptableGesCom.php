@@ -2,12 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\NormalizesSyncColumns;
+use App\Models\Concerns\SyncsUuidForeignKeys;
+use App\Services\UuidForeignKeyResolver;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class ParametreComptableGesCom extends Model
 {
-    use HasFactory;
+    use HasFactory, HasSyncUuid, NormalizesSyncColumns, SyncsUuidForeignKeys;
 
     protected $table = 'parametres_comptables_gescom';
 
@@ -34,7 +38,7 @@ class ParametreComptableGesCom extends Model
         'format_export',
         'export_avec_totaux',
         'export_avec_filtres',
-        'actif'
+        'actif',
     ];
 
     protected $casts = [
@@ -49,13 +53,13 @@ class ParametreComptableGesCom extends Model
         'export_avec_filtres' => 'boolean',
         'actif' => 'boolean',
         'prochain_numero' => 'integer',
-        'ecritures_par_page' => 'integer'
+        'ecritures_par_page' => 'integer',
     ];
 
     /**
      * Obtenir les paramètres actifs
      */
-    public static function getParametresActifs()
+    public static function getParametresActifs(): ?self
     {
         return self::where('actif', true)->first();
     }
@@ -63,13 +67,19 @@ class ParametreComptableGesCom extends Model
     /**
      * Activer un ensemble de paramètres
      */
-    public static function activerParametres($id)
+    public static function activerParametres(mixed $id): void
     {
+        $parametre = UuidForeignKeyResolver::findModel(self::class, $id);
+
+        if (! $parametre) {
+            return;
+        }
+
         // Désactiver tous les autres
         self::where('actif', true)->update(['actif' => false]);
 
         // Activer celui-ci
-        self::where('id', $id)->update(['actif' => true]);
+        $parametre->update(['actif' => true]);
     }
 
     /**
@@ -83,13 +93,13 @@ class ParametreComptableGesCom extends Model
 
         switch ($format) {
             case 'YYYY-NNNN':
-                return $prefixe . '-' . date('Y') . '-' . str_pad($numero, 4, '0', STR_PAD_LEFT);
+                return $prefixe.'-'.date('Y').'-'.str_pad($numero, 4, '0', STR_PAD_LEFT);
             case 'MM-YYYY-NNNN':
-                return $prefixe . '-' . date('m-Y') . '-' . str_pad($numero, 4, '0', STR_PAD_LEFT);
+                return $prefixe.'-'.date('m-Y').'-'.str_pad($numero, 4, '0', STR_PAD_LEFT);
             case 'JJ-MM-YYYY-NNNN':
-                return $prefixe . '-' . date('d-m-Y') . '-' . str_pad($numero, 4, '0', STR_PAD_LEFT);
+                return $prefixe.'-'.date('d-m-Y').'-'.str_pad($numero, 4, '0', STR_PAD_LEFT);
             default:
-                return $prefixe . '-' . str_pad($numero, 4, '0', STR_PAD_LEFT);
+                return $prefixe.'-'.str_pad($numero, 4, '0', STR_PAD_LEFT);
         }
     }
 
@@ -115,15 +125,15 @@ class ParametreComptableGesCom extends Model
             $totalCredit = collect($ecriture['lignes'])->sum('credit');
 
             if (abs($totalDebit - $totalCredit) > 0.01) {
-                $erreurs[] = 'L\'écriture n\'est pas équilibrée (Débit: ' . $totalDebit . ', Crédit: ' . $totalCredit . ')';
+                $erreurs[] = 'L\'écriture n\'est pas équilibrée (Débit: '.$totalDebit.', Crédit: '.$totalCredit.')';
             }
         }
 
         // Contrôle de l'existence des comptes
         if ($this->controle_comptes) {
             foreach ($ecriture['lignes'] as $ligne) {
-                if (!PlanComptable::where('numero', $ligne['compte'])->exists()) {
-                    $erreurs[] = 'Le compte ' . $ligne['compte'] . ' n\'existe pas dans le plan comptable';
+                if (! PlanComptable::where('numero', $ligne['compte'])->exists()) {
+                    $erreurs[] = 'Le compte '.$ligne['compte'].' n\'existe pas dans le plan comptable';
                 }
             }
         }
@@ -172,5 +182,13 @@ class ParametreComptableGesCom extends Model
             default:
                 return 'FCFA';
         }
+    }
+
+    /**
+     * @return array<string, array{uuid: string, table: string}>
+     */
+    protected function uuidForeignKeyMap(): array
+    {
+        return [];
     }
 }

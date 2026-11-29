@@ -25,27 +25,30 @@ class ReassignerCaisseMouvements extends Command
         $caisseId = $this->option('caisse_id');
         $dryRun = $this->option('dry-run');
 
-        if (!$caisseId) {
+        if (! $caisseId) {
             $this->error('Indiquez --caisse_id=<id> (ex: --caisse_id=9).');
+
             return 1;
         }
 
         $caisse = Caisse::find((int) $caisseId);
-        if (!$caisse || $caisse->statut !== 'active') {
+        if (! $caisse || $caisse->statut !== 'active') {
             $this->error("Caisse {$caisseId} introuvable ou inactive.");
+
             return 1;
         }
 
-        $caissier = Caissier::where('agence_id', $caisse->agence_id)->where('statut', 'actif')->first()
+        $caissier = Caissier::where('agence_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $caisse->agence_id))->where('statut', 'actif')->first()
             ?? Caissier::where('statut', 'actif')->first();
-        if (!$caissier) {
+        if (! $caissier) {
             $this->error('Aucun caissier actif pour cette agence.');
+
             return 1;
         }
 
         $query = MouvementCaisse::whereIn('type_mouvement', ['entree', 'encaissement']);
         if ($document !== null && $document !== '') {
-            $query->where('document', 'like', '%' . $document . '%');
+            $query->where('document', 'like', '%'.$document.'%');
         }
         if ($date !== null && $date !== '') {
             $query->whereDate('date_operation', $date);
@@ -54,15 +57,17 @@ class ReassignerCaisseMouvements extends Command
 
         if ($mouvements->isEmpty()) {
             $this->warn('Aucun mouvement trouvé pour les critères donnés.');
+
             return 0;
         }
 
-        $this->info(count($mouvements) . ' mouvement(s) trouvé(s). Réassignation vers caisse « ' . $caisse->nom_caisse . ' » (agence ' . $caisse->agence_id . ').');
+        $this->info(count($mouvements).' mouvement(s) trouvé(s). Réassignation vers caisse « '.$caisse->nom_caisse.' » (agence '.$caisse->agence_id.').');
         if ($dryRun) {
             foreach ($mouvements as $m) {
-                $this->line('  #' . $m->id . ' ' . $m->document . ' ' . $m->date_operation->format('Y-m-d') . ' ' . number_format((float) $m->montant, 0, ',', ' ') . ' FCFA');
+                $this->line('  #'.$m->id.' '.$m->document.' '.$m->date_operation->format('Y-m-d').' '.number_format((float) $m->montant, 0, ',', ' ').' FCFA');
             }
             $this->info('Dry-run : aucun changement. Relancez sans --dry-run pour appliquer.');
+
             return 0;
         }
 
@@ -80,15 +85,20 @@ class ReassignerCaisseMouvements extends Command
                 }
                 $m->update([
                     'caisse_id' => $caisse->id,
+
+                    'caisse_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('caisses', $caisse->id),
                     'caissier_id' => $caissier->id,
+
+                    'caissier_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('caissiers', $caissier->id),
                 ]);
-                $this->line('  #' . $m->id . ' ' . $m->document . ' -> caisse ' . $caisse->nom_caisse);
+                $this->line('  #'.$m->id.' '.$m->document.' -> caisse '.$caisse->nom_caisse);
             }
             DB::commit();
-            $this->info(count($mouvements) . ' mouvement(s) mis à jour (soldes des caisses ajustés).');
+            $this->info(count($mouvements).' mouvement(s) mis à jour (soldes des caisses ajustés).');
         } catch (\Throwable $e) {
             DB::rollBack();
             $this->error($e->getMessage());
+
             return 1;
         }
 

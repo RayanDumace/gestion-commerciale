@@ -108,7 +108,7 @@
         <div class="row">Sous-total: <span>{{ number_format($montantHt + $montantTva, 0, ',', ' ') }} F</span></div>
         @if($montantRemise > 0)
             <div class="row">
-                {{ $typeRemise === 'montant_fixe' ? 'Remise fixe' : 'Remise (' . number_format($tauxRemise, 2, ',', ' ') . '%)' }}:
+                {{ $typeRemise === 'montant_fixe' ? 'Remise fixe' : 'Remise (' . \App\Support\NumberDisplay::format($tauxRemise, 2, ',', ' ') . '%)' }}:
                 <span>- {{ number_format($montantRemise, 0, ',', ' ') }} F</span>
             </div>
         @endif

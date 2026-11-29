@@ -39,9 +39,9 @@
             </td>
             <td style="width: 30%; vertical-align: middle; text-align: right; font-size: 7px; color: #64748b;">
                 <div style="line-height: 1.5;">
-                    <div style="margin-bottom: 3px;">© {{ date('Y') }} <strong style="color: #1e293b;">ExcelTax Safe X-I</strong></div>
-                    <div>Développé par <a href="https://bizgroupsarl.com" style="color: #6366f1; text-decoration: none;">bizgroupsarl.com</a></div>
-                    <div style="margin-top: 5px;">Support: <a href="mailto:direction@bizgroupsarl.com" style="color: #6366f1; text-decoration: none;">direction@bizgroupsarl.com</a></div>
+                    <div style="margin-bottom: 3px;">© {{ date('Y') }} <strong style="color: #1e293b;">Exceltax&nbsp; X-I</strong><br>Support : direction@bizgroupsarl.com</div>
+
+
                 </div>
             </td>
         </tr>

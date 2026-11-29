@@ -2,9 +2,9 @@
 
 namespace App\Console\Commands;
 
-use App\Models\CategorieMP;
-use App\Models\CategorieMarchandise;
 use App\Models\CategorieArticle;
+use App\Models\CategorieMarchandise;
+use App\Models\CategorieMP;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -44,7 +44,8 @@ class SyncCategoriesCommand extends Command
             $this->info('✅ Synchronisation terminée avec succès !');
         } catch (\Exception $e) {
             DB::rollBack();
-            $this->error('❌ Erreur lors de la synchronisation : ' . $e->getMessage());
+            $this->error('❌ Erreur lors de la synchronisation : '.$e->getMessage());
+
             return 1;
         }
 
@@ -63,11 +64,11 @@ class SyncCategoriesCommand extends Command
 
         foreach ($categoriesMP as $categorieMP) {
             // Vérifier si une catégorie d'article existe déjà
-            $categorieArticle = CategorieArticle::where('categorie_mp_id', $categorieMP->id)->first();
+            $categorieArticle = CategorieArticle::where('categorie_mp_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('categories_mp', $categorieMP->id))->first();
 
-            if (!$categorieArticle) {
+            if (! $categorieArticle) {
                 // Créer une nouvelle catégorie d'article
-                $categorieArticle = new CategorieArticle();
+                $categorieArticle = new CategorieArticle;
             }
 
             // Synchroniser les données
@@ -92,11 +93,11 @@ class SyncCategoriesCommand extends Command
 
         foreach ($categoriesMarchandises as $categorieMarchandise) {
             // Vérifier si une catégorie d'article existe déjà
-            $categorieArticle = CategorieArticle::where('categorie_marchandise_id', $categorieMarchandise->id)->first();
+            $categorieArticle = CategorieArticle::where('categorie_marchandise_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('categorie_marchandises', $categorieMarchandise->id))->first();
 
-            if (!$categorieArticle) {
+            if (! $categorieArticle) {
                 // Créer une nouvelle catégorie d'article
-                $categorieArticle = new CategorieArticle();
+                $categorieArticle = new CategorieArticle;
             }
 
             // Synchroniser les données

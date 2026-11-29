@@ -1,868 +1,963 @@
 <template>
-    <div class="mx-auto min-h-screen max-w-7xl bg-gray-50 p-6">
+    <div class="mx-auto w-full max-w-[1600px] space-y-6 p-4 sm:p-6">
         <!-- En-tête -->
-        <div class="mb-6 flex flex-col items-start justify-between sm:flex-row sm:items-center">
-            <div>
-                <h1 class="mb-2 text-3xl font-bold" :class="isConsultationMode ? 'text-blue-800' : isActionMode ? 'text-orange-800' : isCreateMode ? 'text-green-800' : 'text-gray-800'">
-                    {{ isConsultationMode ? '📋 Consultation des Familles d\'Articles' : isActionMode ? '⚙️ Actions sur les Familles d\'Articles' : isCreateMode ? '➕ Créer des Familles d\'Articles' : '📂 Gestion des Familles d\'Articles' }}
-                </h1>
-                <p class="text-gray-600">
-                    {{ isConsultationMode ? 'Consultez les informations détaillées des familles d\'articles, leurs statuts et historiques' : isActionMode ? 'Effectuez des actions sur les familles d\'articles : modifier, supprimer, valider, etc.' : isCreateMode ? 'Créez de nouvelles familles d\'articles. Par défaut, seules les familles créées aujourd\'hui sont affichées.' : 'Gérez vos familles d\'articles' }}
-                </p>
-            </div>
-            <div class="mt-4 flex flex-wrap gap-2 sm:mt-0">
-                <button v-if="isCreateMode || (!isConsultationMode && !isActionMode)" @click="ouvrirModalAjout" class="rounded-lg bg-green-600 px-4 py-2 text-white shadow transition hover:bg-green-700">
-                    ➕ Nouvelle Catégorie
-                </button>
-                <button @click="exporterCategories" class="rounded-lg bg-green-600 px-4 py-2 text-white shadow transition hover:bg-green-700">
-                    📄 Exporter
-                </button>
-            </div>
-        </div>
+        <section
+            class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-emerald-950 to-teal-900 p-6 text-white shadow-xl shadow-emerald-950/10 sm:p-8"
+        >
+            <div class="pointer-events-none absolute -top-24 -right-16 h-72 w-72 rounded-full bg-emerald-400/15 blur-3xl"></div>
+            <div class="pointer-events-none absolute -bottom-28 -left-16 h-72 w-72 rounded-full bg-teal-300/10 blur-3xl"></div>
 
-        <!-- Statistiques -->
-        <div class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-4">
-            <div class="rounded-lg bg-white p-4 shadow">
-                <div class="text-2xl font-bold text-blue-600">{{ categories.length }}</div>
-                <div class="text-sm text-gray-600">Total Catégories</div>
-            </div>
-            <div class="rounded-lg bg-white p-4 shadow">
-                <div class="text-2xl font-bold text-green-600">{{ categoriesActives.length }}</div>
-                <div class="text-sm text-gray-600">Catégories Actives</div>
-            </div>
-            <div class="rounded-lg bg-white p-4 shadow">
-                <div class="text-2xl font-bold text-orange-600">{{ totalArticles }}</div>
-                <div class="text-sm text-gray-600">Articles Classés</div>
-            </div>
-            <div class="rounded-lg bg-white p-4 shadow">
-                <div class="text-2xl font-bold text-purple-600">{{ categoriesAvecArticles.length }}</div>
-                <div class="text-sm text-gray-600">Avec Articles</div>
-            </div>
-        </div>
+            <div class="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+                <div class="max-w-2xl">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span
+                            class="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-bold tracking-wider uppercase ring-1 ring-white/20"
+                        >
+                            <FolderTree class="h-3.5 w-3.5" />
+                            Gestion de Stock
+                        </span>
+                        <span class="rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-bold tracking-wider uppercase ring-1 ring-white/20">
+                            Catalogue
+                        </span>
+                    </div>
 
-        <!-- Statistiques ERP -->
-        <div class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-4">
-            <div class="rounded-lg bg-white p-4 shadow">
-                <div class="text-2xl font-bold text-indigo-600">{{ categoriesHierarchiques.length }}</div>
-                <div class="text-sm text-gray-600">Hiérarchiques</div>
-            </div>
-            <div class="rounded-lg bg-white p-4 shadow">
-                <div class="text-2xl font-bold text-teal-600">{{ categoriesAvecResponsable.length }}</div>
-                <div class="text-sm text-gray-600">Avec Responsable</div>
-            </div>
-            <div class="rounded-lg bg-white p-4 shadow">
-                <div class="text-2xl font-bold text-pink-600">{{ categoriesSynchronisees.length }}</div>
-                <div class="text-sm text-gray-600">Synchronisées ERP</div>
-            </div>
-            <div class="rounded-lg bg-white p-4 shadow">
-                <div class="text-2xl font-bold text-yellow-600">{{ categoriesAvecAlerte.length }}</div>
-                <div class="text-sm text-gray-600">Avec Alerte Stock</div>
-            </div>
-        </div>
+                    <h1 class="mt-5 text-3xl leading-tight font-black tracking-tight sm:text-4xl">Familles d’articles</h1>
+                    <p class="mt-3 text-sm leading-relaxed text-slate-300">
+                        Organisez votre catalogue : familles, hiérarchie, conditionnements, responsables et règles de stock en un seul endroit.
+                    </p>
 
-        <!-- Statistique éléments créés aujourd'hui -->
-        <div v-if="categoriesCreesAujourdhui.length > 0" class="mb-6 rounded-lg border-2 border-blue-300 bg-blue-50 p-4 shadow">
-            <div class="flex items-center justify-between">
-                <div>
-                    <div class="text-2xl font-bold text-blue-700">{{ categoriesCreesAujourdhui.length }}</div>
-                    <div class="text-sm font-medium text-blue-800">📅 Familles créées aujourd'hui</div>
+                    <div class="mt-5 flex flex-wrap items-center gap-3 text-xs text-slate-300">
+                        <span class="inline-flex items-center gap-2 rounded-full bg-white/5 px-3 py-1.5 ring-1 ring-white/10">
+                            <CircleCheck class="h-3.5 w-3.5 text-emerald-300" />
+                            {{ statistiques.actives }} famille(s) active(s)
+                        </span>
+                        <span class="inline-flex items-center gap-2 rounded-full bg-white/5 px-3 py-1.5 ring-1 ring-white/10">
+                            <Package class="h-3.5 w-3.5 text-sky-300" />
+                            {{ statistiques.totalArticles }} article(s) classé(s)
+                        </span>
+                        <span
+                            v-if="statistiques.creeesAujourdhui > 0"
+                            class="inline-flex items-center gap-2 rounded-full bg-lime-400/15 px-3 py-1.5 text-lime-200 ring-1 ring-lime-300/20"
+                        >
+                            <Sparkles class="h-3.5 w-3.5" />
+                            {{ statistiques.creeesAujourdhui }} créée(s) aujourd’hui
+                        </span>
+                    </div>
                 </div>
-                <button
-                    @click="filtres.crees_aujourdhui = true"
-                    class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow transition hover:bg-blue-700"
-                >
-                    Voir les détails
-                </button>
+
+                <div class="flex shrink-0 flex-wrap gap-2">
+                    <button
+                        type="button"
+                        class="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-bold text-emerald-900 shadow-lg transition-transform hover:-translate-y-0.5"
+                        @click="ouvrirModalAjout"
+                    >
+                        <Plus class="h-4 w-4" />
+                        Nouvelle famille
+                    </button>
+                    <button
+                        type="button"
+                        class="inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-3 text-sm font-bold text-white ring-1 ring-white/20 transition-colors hover:bg-white/20"
+                        @click="exporterCategories"
+                    >
+                        <Download class="h-4 w-4" />
+                        Exporter
+                    </button>
+                </div>
             </div>
-        </div>
+        </section>
+
+        <!-- Indicateurs -->
+        <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:shadow-md">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100">
+                        <FolderTree class="h-5 w-5" />
+                    </div>
+                    <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700 uppercase">Total</span>
+                </div>
+                <p class="mt-3 text-2xl font-black text-slate-900">{{ statistiques.total }}</p>
+                <p class="text-xs font-semibold text-slate-500">Familles enregistrées</p>
+            </article>
+
+            <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:shadow-md">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-600 ring-1 ring-sky-100">
+                        <CircleCheck class="h-5 w-5" />
+                    </div>
+                    <span class="rounded-full bg-sky-50 px-2.5 py-1 text-[10px] font-bold text-sky-700 uppercase">Actives</span>
+                </div>
+                <p class="mt-3 text-2xl font-black text-slate-900">{{ statistiques.actives }}</p>
+                <p class="text-xs font-semibold text-slate-500">Familles opérationnelles</p>
+            </article>
+
+            <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:shadow-md">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-600 ring-1 ring-amber-100">
+                        <Package class="h-5 w-5" />
+                    </div>
+                    <span class="rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-700 uppercase">Articles</span>
+                </div>
+                <p class="mt-3 text-2xl font-black text-slate-900">{{ statistiques.totalArticles }}</p>
+                <p class="text-xs font-semibold text-slate-500">Articles classés</p>
+            </article>
+
+            <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:shadow-md">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-50 text-violet-600 ring-1 ring-violet-100">
+                        <Layers3 class="h-5 w-5" />
+                    </div>
+                    <span class="rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-bold text-violet-700 uppercase">Couverture</span>
+                </div>
+                <p class="mt-3 text-2xl font-black text-slate-900">{{ statistiques.avecArticles }}</p>
+                <p class="text-xs font-semibold text-slate-500">Familles avec articles</p>
+            </article>
+        </section>
+
+        <!-- Indicateurs ERP -->
+        <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div class="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+                <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+                    <Boxes class="h-4 w-4" />
+                </div>
+                <div>
+                    <p class="text-sm font-black text-slate-900">{{ statistiques.hierarchiques }}</p>
+                    <p class="text-[11px] font-semibold text-slate-500">Hiérarchiques</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+                <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-50 text-teal-600">
+                    <UserRoundCheck class="h-4 w-4" />
+                </div>
+                <div>
+                    <p class="text-sm font-black text-slate-900">{{ statistiques.avecResponsable }}</p>
+                    <p class="text-[11px] font-semibold text-slate-500">Avec responsable</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+                <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-50 text-sky-600">
+                    <RefreshCw class="h-4 w-4" />
+                </div>
+                <div>
+                    <p class="text-sm font-black text-slate-900">{{ statistiques.synchronisees }}</p>
+                    <p class="text-[11px] font-semibold text-slate-500">Synchronisées ERP</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+                <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-rose-50 text-rose-600">
+                    <TriangleAlert class="h-4 w-4" />
+                </div>
+                <div>
+                    <p class="text-sm font-black text-slate-900">{{ statistiques.avecAlerte }}</p>
+                    <p class="text-[11px] font-semibold text-slate-500">Avec alerte stock</p>
+                </div>
+            </div>
+        </section>
 
         <!-- Filtres -->
-        <div class="mb-6 rounded-lg bg-white p-4 shadow">
-            <div class="mb-4 flex items-center justify-between">
-                <h3 class="text-lg font-semibold">🔍 Filtres de recherche</h3>
-                <button @click="reinitialiserFiltres" class="rounded bg-gray-500 px-3 py-1 text-sm text-white transition-colors hover:bg-gray-600">
-                    🔄 Réinitialiser
+        <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <header class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3.5 sm:px-5">
+                <div class="flex items-center gap-2.5">
+                    <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100">
+                        <SlidersHorizontal class="h-4 w-4" />
+                    </div>
+                    <div>
+                        <h2 class="text-sm font-bold text-slate-900">Recherche & filtres</h2>
+                        <p class="text-[11px] text-slate-500">Affinez la liste des familles d’articles.</p>
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    class="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-emerald-300 hover:text-emerald-700"
+                    @click="reinitialiserFiltres"
+                >
+                    <RotateCcw class="h-3.5 w-3.5" />
+                    Réinitialiser
                 </button>
-            </div>
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-4">
+            </header>
+
+            <div class="grid gap-3 p-4 sm:grid-cols-2 sm:px-5 sm:py-4 lg:grid-cols-4">
                 <div>
-                    <label class="mb-1 block text-sm font-medium text-gray-700">Recherche</label>
-                    <input
-                        v-model="filtres.recherche"
-                        placeholder="Nom, description..."
-                        class="w-full rounded border p-2 focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
-                    />
+                    <label :class="labelClass">Recherche</label>
+                    <div class="relative">
+                        <Search class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        <input v-model="filtres.recherche" :class="[inputClass, 'pl-9']" placeholder="Nom, code, description…" />
+                    </div>
                 </div>
                 <div>
-                    <label class="mb-1 block text-sm font-medium text-gray-700">Type</label>
-                    <select v-model="filtres.type_element" class="w-full rounded border p-2 focus:border-blue-500 focus:ring-2 focus:ring-blue-500">
+                    <label :class="labelClass">Type d’élément</label>
+                    <select v-model="filtres.type_element" :class="inputClass">
                         <option value="">Tous les types</option>
-                        <option value="marchandise">🛍️ Marchandise</option>
-                        <option value="matiere_premiere">🏭 Matière Première</option>
-                        <option value="produit_fini">🏭 Produit Fini</option>
-                        <option value="emballage">📦 Emballage</option>
-                        <option value="service">🛠️ Service</option>
-                        <option value="autre">📋 Autre</option>
+                        <option value="marchandise">Marchandise</option>
+                        <option value="matiere_premiere">Matière première</option>
+                        <option value="produit_fini">Produit fini</option>
+                        <option value="emballage">Emballage</option>
+                        <option value="service">Service</option>
+                        <option value="autre">Autre</option>
                     </select>
                 </div>
                 <div>
-                    <label class="mb-1 block text-sm font-medium text-gray-700">Statut</label>
-                    <select v-model="filtres.statut" class="w-full rounded border p-2 focus:border-blue-500 focus:ring-2 focus:ring-blue-500">
+                    <label :class="labelClass">Statut</label>
+                    <select v-model="filtres.statut" :class="inputClass">
                         <option value="">Tous les statuts</option>
                         <option value="actif">Actif</option>
                         <option value="inactif">Inactif</option>
                     </select>
                 </div>
                 <div>
-                    <label class="mb-1 block text-sm font-medium text-gray-700">Conditionnement</label>
-                    <select
-                        v-model="filtres.conditionnement"
-                        class="w-full rounded border p-2 focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
-                    >
+                    <label :class="labelClass">Conditionnement</label>
+                    <select v-model="filtres.conditionnement" :class="inputClass">
                         <option value="">Tous les conditionnements</option>
-                        <option v-for="conditionnement in conditionnements" :key="conditionnement.id" :value="conditionnement.libelle">
-                            📦 {{ conditionnement.libelle }}
+                        <option v-for="conditionnement in conditionnements" :key="conditionnement.id" :value="conditionnement.conditionnement">
+                            {{ conditionnement.conditionnement }} — {{ conditionnement.libelle }} ×
+                            {{ displayNumber(conditionnement.multiplicateur) }}
                         </option>
                     </select>
                 </div>
-            </div>
-            <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
-                    <label class="mb-1 block text-sm font-medium text-gray-700">📅 Date de début</label>
-                    <input
-                        type="date"
-                        v-model="filtres.date_debut"
-                        @change="handleDateChange"
-                        class="w-full rounded border p-2 focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
-                    />
-                    <p class="mt-1 text-xs text-gray-500">Date de création minimale</p>
+                    <label :class="labelClass">Date de début</label>
+                    <input v-model="filtres.date_debut" type="date" :class="inputClass" @change="handleDateChange" />
                 </div>
                 <div>
-                    <label class="mb-1 block text-sm font-medium text-gray-700">📅 Date de fin</label>
-                    <input
-                        type="date"
-                        v-model="filtres.date_fin"
-                        @change="handleDateChange"
-                        class="w-full rounded border p-2 focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
-                    />
-                    <p class="mt-1 text-xs text-gray-500">Date de création maximale</p>
+                    <label :class="labelClass">Date de fin</label>
+                    <input v-model="filtres.date_fin" type="date" :class="inputClass" @change="handleDateChange" />
                 </div>
-                <div class="flex items-end gap-4">
-                    <label v-if="isCreateMode" class="flex items-center space-x-2">
+                <div class="flex items-end sm:col-span-2">
+                    <label
+                        class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 transition hover:border-emerald-300"
+                    >
                         <input
-                            type="checkbox"
-                            v-model="filtres.afficher_tous"
-                            @change="handleAfficherTousChange"
-                            class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                        />
-                        <span class="text-sm font-medium text-gray-700">Afficher tous les éléments</span>
-                    </label>
-                    <label v-if="!isCreateMode" class="flex items-center space-x-2">
-                        <input
-                            type="checkbox"
                             v-model="filtres.crees_aujourdhui"
+                            type="checkbox"
+                            class="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
                             @change="handleCreesAujourdhuiChange"
-                            class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                         />
-                        <span class="text-sm font-medium text-gray-700">Afficher uniquement les éléments créés aujourd'hui</span>
+                        <span class="text-xs font-semibold text-slate-600">Uniquement les familles créées aujourd’hui</span>
                     </label>
                 </div>
             </div>
-        </div>
+        </section>
 
-        <!-- Liste des catégories -->
-        <div class="overflow-hidden rounded-lg bg-white shadow">
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm">
-                    <thead class="bg-blue-100 tracking-wider text-blue-800 uppercase">
+        <!-- Liste des familles -->
+        <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <header class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3.5 sm:px-5">
+                <div>
+                    <h2 class="text-sm font-bold text-slate-900">Familles enregistrées</h2>
+                    <p class="text-[11px] text-slate-500">{{ pagination.total }} résultat(s) au total</p>
+                </div>
+                <span v-if="categoriesLoading" class="inline-flex items-center gap-2 text-[11px] font-semibold text-emerald-600">
+                    <RefreshCw class="h-3.5 w-3.5 animate-spin" />
+                    Actualisation…
+                </span>
+            </header>
+
+            <div class="overflow-x-auto pb-24">
+                <table class="w-full text-left text-sm">
+                    <thead class="bg-slate-50 text-[11px] font-bold tracking-wider text-slate-500 uppercase">
                         <tr>
-                            <th class="p-3 text-left">REF</th>
-                            <th class="p-3 text-left">Libellé</th>
-                            <th class="p-3 text-left">Catégorie parente</th>
-                            <th class="p-3 text-left">Type</th>
-                            <th class="p-3 text-left">Conditionnement</th>
-                            <th class="p-3 text-center">Articles</th>
-                            <th class="p-3 text-center">Statut</th>
-                            <th class="p-3 text-left">Responsable</th>
-                            <th class="p-3 text-center">Actions</th>
+                            <th class="px-4 py-3">Référence</th>
+                            <th class="px-4 py-3">Libellé</th>
+                            <th class="px-4 py-3">Parent</th>
+                            <th class="px-4 py-3">Type</th>
+                            <th class="px-4 py-3">Conditionnement</th>
+                            <th class="px-4 py-3 text-center">Articles</th>
+                            <th class="px-4 py-3 text-center">Statut</th>
+                            <th class="px-4 py-3">Responsable</th>
+                            <th class="px-4 py-3 text-center">Actions</th>
                         </tr>
                     </thead>
-                    <tbody>
-                        <tr v-for="categorie in categoriesFiltrees" :key="categorie.id" class="border-b transition-colors hover:bg-gray-50">
-                            <td class="rounded bg-gray-100 p-3 px-2 py-1 font-mono text-sm">
-                                {{ categorie.code }}
+                    <tbody class="divide-y divide-slate-100">
+                        <tr v-for="categorie in categoriesFiltrees" :key="categorie.id" class="transition-colors hover:bg-emerald-50/40">
+                            <td class="px-4 py-3">
+                                <span class="rounded-lg bg-slate-100 px-2 py-1 font-mono text-xs font-semibold text-slate-700">{{
+                                    categorie.code
+                                }}</span>
                             </td>
-                            <td class="p-3">
-                                <div class="font-medium">{{ categorie.libelle }}</div>
+                            <td class="px-4 py-3">
+                                <p class="font-semibold text-slate-800">{{ categorie.libelle }}</p>
+                                <p v-if="categorie.description" class="mt-0.5 line-clamp-1 text-[11px] text-slate-400">{{ categorie.description }}</p>
                             </td>
-                            <td class="p-3">
-                                <div v-if="categorie.categorie_parente" class="text-sm">
-                                    <span class="font-mono text-gray-600">{{ categorie.categorie_parente.code }}</span>
-                                    <span class="ml-2 text-gray-700">- {{ categorie.categorie_parente.libelle }}</span>
+                            <td class="px-4 py-3">
+                                <div v-if="categorie.categorie_parente" class="text-xs">
+                                    <span class="font-mono font-semibold text-slate-500">{{ categorie.categorie_parente.code }}</span>
+                                    <span class="ml-1.5 text-slate-600">{{ categorie.categorie_parente.libelle }}</span>
                                 </div>
-                                <span v-else class="text-sm text-gray-400 italic">Aucune</span>
+                                <span v-else class="text-xs text-slate-300 italic">Aucune</span>
                             </td>
-                            <td class="p-3">
-                                <span class="rounded-full px-2 py-1 text-xs" :class="getTypeBadgeClass(categorie.type_element)">
+                            <td class="px-4 py-3">
+                                <span class="rounded-full px-2.5 py-1 text-[11px] font-bold" :class="getTypeBadgeClass(categorie.type_element)">
                                     {{ getTypeLabel(categorie.type_element) }}
                                 </span>
                             </td>
-                            <td class="p-3">
-                                <span class="rounded-full px-2 py-1 text-xs" :class="getConditionnementClass(categorie.conditionnement)">
+                            <td class="px-4 py-3">
+                                <span
+                                    class="rounded-full px-2.5 py-1 text-[11px] font-bold"
+                                    :class="getConditionnementClass(categorie.conditionnement)"
+                                >
                                     {{ getConditionnementLabel(categorie.conditionnement) }}
                                 </span>
                             </td>
-                            <td class="p-3 text-center">
-                                <span class="font-semibold">{{ categorie.articles_count || 0 }}</span>
-                            </td>
-                            <td class="p-3 text-center">
+                            <td class="px-4 py-3 text-center">
                                 <span
-                                    class="rounded-full px-2 py-1 text-xs"
-                                    :class="categorie.actif ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'"
+                                    class="inline-flex h-7 min-w-7 items-center justify-center rounded-lg bg-slate-100 px-2 text-xs font-black text-slate-700"
                                 >
+                                    {{ categorie.articles_count || 0 }}
+                                </span>
+                            </td>
+                            <td class="px-4 py-3 text-center">
+                                <span
+                                    class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold"
+                                    :class="categorie.actif ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'"
+                                >
+                                    <span class="h-1.5 w-1.5 rounded-full" :class="categorie.actif ? 'bg-emerald-500' : 'bg-rose-500'"></span>
                                     {{ categorie.actif ? 'Actif' : 'Inactif' }}
                                 </span>
                             </td>
-                            <td class="p-3">
-                                <span v-if="categorie.responsable" class="text-sm text-gray-700">
+                            <td class="px-4 py-3">
+                                <span v-if="categorie.responsable" class="text-xs font-medium text-slate-600">
                                     {{ categorie.responsable.name || categorie.responsable.email || 'N/A' }}
                                 </span>
-                                <span v-else class="text-sm text-gray-400 italic">Non assigné</span>
+                                <span v-else class="text-xs text-slate-300 italic">Non assigné</span>
                             </td>
-                            <td class="p-3 text-center">
-                                <div class="flex items-center justify-center gap-2">
-                                    <button
-                                        @click="voirDetailsCategorie(categorie)"
-                                        class="text-purple-600 transition hover:text-purple-800"
-                                        :title="isConsultationMode ? 'Voir détails' : 'Voir détails'"
+                            <td class="px-4 py-3 text-center">
+                                <details class="category-actions-menu group relative inline-block text-left">
+                                    <summary
+                                        class="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                                        :aria-label="`Actions de la famille ${categorie.libelle}`"
+                                        title="Plus d'actions"
                                     >
-                                        👁️
-                                    </button>
-                                    <button
-                                        v-if="!isConsultationMode"
-                                        @click="editerCategorie(categorie)"
-                                        class="text-blue-600 transition hover:text-blue-800"
-                                        title="Modifier"
+                                        <EllipsisVertical class="h-5 w-5" aria-hidden="true" />
+                                    </summary>
+                                    <div
+                                        class="absolute right-0 z-50 mt-2 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl"
                                     >
-                                        ✏️
-                                    </button>
-                                    <button
-                                        v-if="!isConsultationMode"
-                                        @click="supprimerCategorie(categorie)"
-                                        class="text-red-600 transition hover:text-red-800"
-                                        title="Supprimer"
-                                    >
-                                        🗑️
-                                    </button>
-                                </div>
+                                        <button
+                                            type="button"
+                                            class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-700 focus-visible:bg-emerald-50 focus-visible:outline-none"
+                                            @click="
+                                                closeActionMenu($event);
+                                                voirDetailsCategorie(categorie);
+                                            "
+                                        >
+                                            <Eye class="h-4 w-4" aria-hidden="true" />
+                                            Voir les détails
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 transition hover:bg-sky-50 hover:text-sky-700 focus-visible:bg-sky-50 focus-visible:outline-none"
+                                            @click="
+                                                closeActionMenu($event);
+                                                editerCategorie(categorie);
+                                            "
+                                        >
+                                            <Pencil class="h-4 w-4" aria-hidden="true" />
+                                            Modifier
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-xs font-semibold text-rose-600 transition hover:bg-rose-50 focus-visible:bg-rose-50 focus-visible:outline-none"
+                                            @click="
+                                                closeActionMenu($event);
+                                                supprimerCategorie(categorie);
+                                            "
+                                        >
+                                            <Trash2 class="h-4 w-4" aria-hidden="true" />
+                                            Supprimer
+                                        </button>
+                                    </div>
+                                </details>
                             </td>
                         </tr>
                     </tbody>
                 </table>
-            </div>
 
-            <!-- Message si aucun résultat -->
-            <div v-if="categoriesFiltrees.length === 0" class="p-8 text-center text-gray-500">
-                <div class="mb-4 text-4xl">📂</div>
-                <div class="mb-2 text-lg font-semibold">Aucune catégorie trouvée</div>
-                <div class="text-sm">Essayez de modifier vos critères de recherche</div>
-            </div>
-        </div>
-
-        <!-- Modal d'ajout/modification -->
-        <div v-if="showModal" class="bg-opacity-50 fixed inset-0 z-50 flex items-center justify-center bg-black p-4">
-            <div class="flex max-h-[95vh] w-full max-w-4xl flex-col rounded-lg bg-white shadow-xl">
-                <!-- Header -->
-                <div class="flex items-center justify-between rounded-t-lg border-b bg-gray-50 p-4">
-                    <div>
-                        <h3 class="text-lg font-semibold">{{ isEditing ? 'Modifier' : 'Nouvelle' }} Catégorie</h3>
-                        <p class="text-sm text-gray-600">
-                            {{ isEditing ? 'Modifiez les informations de la catégorie' : "Créez une nouvelle catégorie d'articles" }}
-                        </p>
-                        <p class="mt-1 text-xs text-red-600">* Champs obligatoires</p>
+                <div
+                    v-if="!categoriesLoading && categoriesFiltrees.length === 0"
+                    class="flex flex-col items-center justify-center px-4 py-14 text-center"
+                >
+                    <div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+                        <FolderTree class="h-7 w-7" />
                     </div>
-                    <button @click="fermerModal" class="p-2 text-gray-400 hover:text-gray-600">
-                        <span class="text-2xl">×</span>
+                    <p class="mt-4 text-sm font-bold text-slate-700">Aucune famille trouvée</p>
+                    <p class="mt-1 text-xs text-slate-500">Essayez de modifier vos critères de recherche.</p>
+                    <button
+                        type="button"
+                        class="mt-4 inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-emerald-300 hover:text-emerald-700"
+                        @click="reinitialiserFiltres"
+                    >
+                        <RotateCcw class="h-3.5 w-3.5" />
+                        Réinitialiser les filtres
                     </button>
                 </div>
 
-                <!-- Content - Scrollable -->
-                <div class="flex-1 overflow-y-auto p-6">
-                    <form @submit.prevent="sauvegarderCategorie" class="space-y-6">
-                        <!-- Section 1: Informations de base -->
-                        <div class="rounded-lg border-2 border-blue-200 bg-blue-50 p-5 shadow-sm">
-                            <div class="mb-4 flex items-center gap-2">
-                                <span class="text-2xl">📋</span>
-                                <h4 class="text-lg font-bold text-blue-900">Informations de base</h4>
-                            </div>
+                <div v-if="categoriesLoading" class="flex items-center justify-center gap-2 py-10 text-xs font-semibold text-slate-400">
+                    <RefreshCw class="h-4 w-4 animate-spin" />
+                    Chargement des familles…
+                </div>
+            </div>
 
-                            <div class="space-y-4">
-                                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <PaginationSimple :pagination="paginationMeta" :disabled="categoriesLoading" label="famille(s)" @change="allerPage" />
+        </section>
+
+        <!-- Modales -->
+        <Teleport to="body">
+            <!-- Ajout / modification -->
+            <div
+                v-if="showModal"
+                class="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+                @click.self="fermerModal"
+            >
+                <div class="flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+                    <header class="flex items-start justify-between gap-4 bg-gradient-to-r from-emerald-600 to-teal-600 px-6 py-5 text-white">
+                        <div>
+                            <p class="text-[11px] font-bold tracking-wider text-emerald-100 uppercase">Catalogue</p>
+                            <h3 class="mt-1 text-xl font-black">{{ isEditing ? 'Modifier la famille' : 'Nouvelle famille' }}</h3>
+                            <p class="mt-1 text-xs text-emerald-100">
+                                {{ isEditing ? 'Mettez à jour les informations de la famille.' : 'Créez une nouvelle famille d’articles.' }}
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            class="flex h-9 w-9 items-center justify-center rounded-lg bg-white/15 transition hover:bg-white/25"
+                            aria-label="Fermer"
+                            @click="fermerModal"
+                        >
+                            <X class="h-5 w-5" />
+                        </button>
+                    </header>
+
+                    <div class="flex-1 overflow-y-auto bg-slate-50/70 p-4 sm:p-5">
+                        <form id="formulaire-famille" class="space-y-4" @submit.prevent="sauvegarderCategorie">
+                            <FormSection title="Informations de base" description="Identification et libellé de la famille." :step="1" tone="emerald">
+                                <template #icon><FolderTree class="h-4 w-4" /></template>
+                                <div class="grid gap-4 sm:grid-cols-2">
                                     <div>
-                                        <label class="mb-2 block text-sm font-semibold text-gray-800">
-                                            Code <span class="text-red-600">*</span>
-                                        </label>
+                                        <label :class="labelClass">Code <span class="text-rose-500">*</span></label>
                                         <input
                                             v-model="form.code"
                                             type="text"
                                             required
-                                            class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 font-mono text-sm uppercase shadow-sm transition focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none"
-                                            placeholder="Ex: HTPR0001"
+                                            :class="[inputClass, 'font-mono uppercase']"
+                                            placeholder="Ex : HTPR0001"
                                             @input="onCodeChange"
                                         />
-                                        <p class="mt-1.5 text-xs text-gray-600">💡 Saisissez le code complet (ex: HTPR0001, FSTO0001)</p>
+                                        <p class="mt-1.5 text-[11px] text-slate-400">Saisissez le code complet (ex : HTPR0001, FSTO0001).</p>
                                     </div>
-
                                     <div>
-                                        <label class="mb-2 block text-sm font-semibold text-gray-800">
-                                            Libellé <span class="text-red-600">*</span>
-                                        </label>
+                                        <label :class="labelClass">Libellé <span class="text-rose-500">*</span></label>
                                         <AutoSuggestInput
                                             v-model="form.libelle"
                                             :suggestions="suggestionsLibelles"
-                                            placeholder="Ex: Matières Premières"
+                                            placeholder="Ex : Matières premières"
                                             required
                                             @suggestion-selected="onSuggestionSelected"
                                         />
                                     </div>
                                 </div>
-
-                                <div>
-                                    <label class="mb-2 block text-sm font-semibold text-gray-800">Description</label>
+                                <div class="mt-4">
+                                    <label :class="labelClass">Description</label>
                                     <textarea
                                         v-model="form.description"
                                         rows="3"
-                                        class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none"
-                                        placeholder="Description détaillée de la catégorie..."
+                                        :class="inputClass"
+                                        placeholder="Description détaillée de la famille…"
                                     ></textarea>
                                 </div>
-                            </div>
-                        </div>
+                            </FormSection>
 
-                        <!-- Section 2: Configuration produit -->
-                        <div class="rounded-lg border-2 border-green-200 bg-green-50 p-5 shadow-sm">
-                            <div class="mb-4 flex items-center gap-2">
-                                <span class="text-2xl">🏭</span>
-                                <h4 class="text-lg font-bold text-green-900">Configuration produit</h4>
-                            </div>
-
-                            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                <div>
-                                    <label class="mb-2 block text-sm font-semibold text-gray-800">
-                                        Type d'élément <span class="text-red-600">*</span>
-                                    </label>
-                                    <select
-                                        v-model="form.type_element"
-                                        @change="updateCompteComptable"
-                                        required
-                                        class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-green-500 focus:ring-2 focus:ring-green-200 focus:outline-none"
-                                    >
-                                        <option value="">Sélectionner un type</option>
-                                        <option value="marchandise">🛍️ Marchandise</option>
-                                        <option value="matiere_premiere">🏭 Matière Première</option>
-                                        <option value="produit_fini">🏭 Produit Fini</option>
-                                        <option value="emballage">📦 Emballage</option>
-                                        <option value="service">🛠️ Service</option>
-                                        <option value="service">🚚 Transport</option>
-                                        <option value="autre">📋 Autre</option>
-                                    </select>
-                                </div>
-
-                                <div>
-                                    <label class="mb-2 block text-sm font-semibold text-gray-800">Conditionnement</label>
-                                    <select
-                                        v-model="form.conditionnement_id"
-                                        class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-green-500 focus:ring-2 focus:ring-green-200 focus:outline-none"
-                                    >
-                                        <option value="">Sélectionner un conditionnement</option>
-                                        <option v-for="conditionnement in conditionnements" :key="conditionnement.id" :value="conditionnement.id">
-                                            📦 {{ conditionnement.libelle }}
-                                        </option>
-                                    </select>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Section 3: Informations ERP & Hiérarchie -->
-                        <div class="rounded-lg border-2 border-purple-200 bg-purple-50 p-5 shadow-sm">
-                            <div class="mb-4 flex items-center gap-2">
-                                <span class="text-2xl">📊</span>
-                                <h4 class="text-lg font-bold text-purple-900">Informations ERP & Hiérarchie</h4>
-                            </div>
-
-                            <div class="space-y-4">
-                                <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                            <FormSection
+                                title="Configuration produit"
+                                description="Type d’élément et conditionnement par défaut."
+                                :step="2"
+                                tone="sky"
+                            >
+                                <template #icon><Package class="h-4 w-4" /></template>
+                                <div class="grid gap-4 sm:grid-cols-2">
                                     <div>
-                                        <label class="mb-2 block text-sm font-semibold text-gray-800">Catégorie parente</label>
-                                        <select
-                                            v-model="form.categorie_parente_id"
-                                            class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-purple-500 focus:ring-2 focus:ring-purple-200 focus:outline-none"
-                                        >
-                                            <option value="">Aucune catégorie parente</option>
-                                            <option v-for="cat in categories" :key="cat.id" :value="cat.id">
-                                                {{ cat.code }} - {{ cat.libelle }}
+                                        <label :class="labelClass">Type d’élément <span class="text-rose-500">*</span></label>
+                                        <select v-model="form.type_element" required :class="inputClass" @change="updateCompteComptable">
+                                            <option value="">Sélectionner un type</option>
+                                            <option value="marchandise">Marchandise</option>
+                                            <option value="matiere_premiere">Matière première</option>
+                                            <option value="produit_fini">Produit fini</option>
+                                            <option value="emballage">Emballage</option>
+                                            <option value="service">Service / Transport</option>
+                                            <option value="autre">Autre</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Conditionnement</label>
+                                        <select v-model="form.conditionnement_id" :class="inputClass">
+                                            <option value="">Sélectionner un conditionnement</option>
+                                            <option v-for="conditionnement in conditionnements" :key="conditionnement.id" :value="conditionnement.id">
+                                                {{ conditionnement.conditionnement }} — {{ conditionnement.libelle }} ×
+                                                {{ displayNumber(conditionnement.multiplicateur) }}
                                             </option>
                                         </select>
                                     </div>
+                                </div>
+                            </FormSection>
 
+                            <FormSection title="Hiérarchie & responsable" description="Rattachement et suivi de la famille." :step="3" tone="purple">
+                                <template #icon><UsersRound class="h-4 w-4" /></template>
+                                <div class="grid gap-4 sm:grid-cols-3">
                                     <div>
-                                        <label class="mb-2 block text-sm font-semibold text-gray-800">Responsable</label>
+                                        <label :class="labelClass">Famille parente</label>
+                                        <select v-model="form.categorie_parente_id" :class="inputClass">
+                                            <option value="">Aucune famille parente</option>
+                                            <option v-for="cat in categoriesDisponibles" :key="cat.id" :value="cat.id">
+                                                {{ cat.code }} — {{ cat.libelle }}
+                                            </option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Responsable</label>
                                         <input
                                             v-if="!isEditing"
                                             type="text"
                                             :value="currentUser?.name || 'Non disponible'"
                                             disabled
-                                            class="w-full cursor-not-allowed rounded-lg border-2 border-gray-300 bg-gray-100 p-2.5 text-sm font-semibold text-gray-700 shadow-sm"
+                                            :class="[inputClass, 'cursor-not-allowed bg-slate-100 font-semibold text-slate-500']"
                                         />
-                                        <select
-                                            v-else
-                                            v-model="form.responsable_id"
-                                            class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-purple-500 focus:ring-2 focus:ring-purple-200 focus:outline-none"
-                                        >
+                                        <select v-else v-model="form.responsable_id" :class="inputClass">
                                             <option value="">Aucun responsable</option>
-                                            <option v-for="user in utilisateurs" :key="user.id" :value="user.id">
-                                                {{ user.name }}
-                                            </option>
+                                            <option v-for="user in utilisateurs" :key="user.id" :value="user.id">{{ user.name }}</option>
                                         </select>
-                                        <p v-if="!isEditing" class="mt-1.5 text-xs text-gray-600">
-                                            👤 Responsable par défaut (non modifiable lors de la création)
-                                        </p>
                                     </div>
-
                                     <div>
-                                        <label class="mb-2 block text-sm font-semibold text-gray-800">Niveau hiérarchique</label>
+                                        <label :class="labelClass">Niveau hiérarchique</label>
                                         <input
                                             v-model="form.niveau_hierarchique"
                                             type="number"
                                             min="1"
                                             max="10"
-                                            class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-purple-500 focus:ring-2 focus:ring-purple-200 focus:outline-none"
+                                            :class="inputClass"
                                             placeholder="1"
                                         />
                                     </div>
                                 </div>
-                            </div>
-                        </div>
+                            </FormSection>
 
-                        <!-- Section 4: Gestion des stocks -->
-                        <div class="rounded-lg border-2 border-orange-200 bg-orange-50 p-5 shadow-sm">
-                            <div class="mb-4 flex items-center gap-2">
-                                <span class="text-2xl">📦</span>
-                                <h4 class="text-lg font-bold text-orange-900">Gestion des stocks</h4>
-                            </div>
-
-                            <div class="space-y-4">
-                                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <FormSection
+                                title="Règles de stock"
+                                description="Seuils, conservation et conditions particulières."
+                                :step="4"
+                                tone="amber"
+                            >
+                                <template #icon><Warehouse class="h-4 w-4" /></template>
+                                <div class="grid gap-4 sm:grid-cols-2">
                                     <div>
-                                        <label class="mb-2 block text-sm font-semibold text-gray-800">Seuil d'alerte stock</label>
-                                        <input
-                                            v-model="form.seuil_alerte"
-                                            type="number"
-                                            min="0"
-                                            class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-orange-500 focus:ring-2 focus:ring-orange-200 focus:outline-none"
-                                            placeholder="0"
-                                        />
+                                        <label :class="labelClass">Seuil d’alerte</label>
+                                        <input v-model="form.seuil_alerte" type="number" min="0" :class="inputClass" placeholder="0" />
                                     </div>
-
                                     <div>
-                                        <label class="mb-2 block text-sm font-semibold text-gray-800">Stock maximum</label>
-                                        <input
-                                            v-model="form.stock_maximum"
-                                            type="number"
-                                            min="0"
-                                            class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-orange-500 focus:ring-2 focus:ring-orange-200 focus:outline-none"
-                                            placeholder="0"
-                                        />
+                                        <label :class="labelClass">Stock maximum</label>
+                                        <input v-model="form.stock_maximum" type="number" min="0" :class="inputClass" placeholder="0" />
                                     </div>
-                                </div>
-
-                                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                     <div>
-                                        <label class="mb-2 block text-sm font-semibold text-gray-800">Conditions de stockage</label>
-                                        <select
-                                            v-model="form.conditions_stockage"
-                                            class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-orange-500 focus:ring-2 focus:ring-orange-200 focus:outline-none"
-                                        >
+                                        <label :class="labelClass">Conditions de stockage</label>
+                                        <select v-model="form.conditions_stockage" :class="inputClass">
                                             <option value="">Aucune condition spéciale</option>
-                                            <option value="temperature_controlee">🌡️ Température contrôlée</option>
-                                            <option value="refrigeration">❄️ Réfrigération</option>
-                                            <option value="congelation">🧊 Congélation</option>
-                                            <option value="secheresse">☀️ Sécheresse</option>
-                                            <option value="humidite_controlee">💧 Humidité contrôlée</option>
-                                            <option value="obscurite">🌑 Obscurité</option>
-                                            <option value="ventilation">💨 Ventilation</option>
+                                            <option value="temperature_controlee">Température contrôlée</option>
+                                            <option value="refrigeration">Réfrigération</option>
+                                            <option value="congelation">Congélation</option>
+                                            <option value="secheresse">Sécheresse</option>
+                                            <option value="humidite_controlee">Humidité contrôlée</option>
+                                            <option value="obscurite">Obscurité</option>
+                                            <option value="ventilation">Ventilation</option>
                                         </select>
                                     </div>
-
                                     <div>
-                                        <label class="mb-2 block text-sm font-semibold text-gray-800">Durée de conservation (jours)</label>
+                                        <label :class="labelClass">Durée de conservation (jours)</label>
+                                        <input v-model="form.duree_conservation" type="number" min="0" :class="inputClass" placeholder="0" />
+                                    </div>
+                                </div>
+                            </FormSection>
+
+                            <FormSection title="Informations complémentaires" description="Tags et notes internes." :step="5" tone="indigo">
+                                <template #icon><ClipboardList class="h-4 w-4" /></template>
+                                <div class="grid gap-4 sm:grid-cols-2">
+                                    <div>
+                                        <label :class="labelClass">Tags / mots-clés</label>
+                                        <input v-model="form.tags" type="text" :class="inputClass" placeholder="tag1, tag2, tag3…" />
+                                        <p class="mt-1.5 text-[11px] text-slate-400">Séparez les tags par des virgules.</p>
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Notes internes</label>
+                                        <textarea
+                                            v-model="form.notes_internes"
+                                            rows="3"
+                                            :class="inputClass"
+                                            placeholder="Notes pour l’équipe…"
+                                        ></textarea>
+                                    </div>
+                                </div>
+                            </FormSection>
+
+                            <FormSection title="Paramètres système" description="Disponibilité et synchronisation." :step="6" tone="slate">
+                                <template #icon><ShieldCheck class="h-4 w-4" /></template>
+                                <div class="flex flex-wrap gap-6">
+                                    <label class="flex cursor-pointer items-center gap-2.5">
                                         <input
-                                            v-model="form.duree_conservation"
-                                            type="number"
-                                            min="0"
-                                            class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-orange-500 focus:ring-2 focus:ring-orange-200 focus:outline-none"
-                                            placeholder="0"
+                                            v-model="form.actif"
+                                            type="checkbox"
+                                            class="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
                                         />
-                                    </div>
+                                        <span class="text-xs font-semibold text-slate-700">Famille active</span>
+                                    </label>
+                                    <label class="flex cursor-pointer items-center gap-2.5">
+                                        <input
+                                            v-model="form.synchronisation_erp"
+                                            type="checkbox"
+                                            class="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                                        />
+                                        <span class="text-xs font-semibold text-slate-700">Synchronisation ERP</span>
+                                    </label>
                                 </div>
-                            </div>
-                        </div>
+                            </FormSection>
+                        </form>
+                    </div>
 
-                        <!-- Section 5: Informations complémentaires -->
-                        <div class="rounded-lg border-2 border-indigo-200 bg-indigo-50 p-5 shadow-sm">
-                            <div class="mb-4 flex items-center gap-2">
-                                <span class="text-2xl">📝</span>
-                                <h4 class="text-lg font-bold text-indigo-900">Informations complémentaires</h4>
-                            </div>
-
-                            <div class="space-y-4">
-                                <div>
-                                    <label class="mb-2 block text-sm font-semibold text-gray-800">Tags/Mots-clés</label>
-                                    <input
-                                        v-model="form.tags"
-                                        type="text"
-                                        class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 focus:outline-none"
-                                        placeholder="tag1, tag2, tag3..."
-                                    />
-                                    <p class="mt-1.5 text-xs text-gray-600">💡 Séparez les tags par des virgules</p>
-                                </div>
-
-                                <div>
-                                    <label class="mb-2 block text-sm font-semibold text-gray-800">Notes internes</label>
-                                    <textarea
-                                        v-model="form.notes_internes"
-                                        rows="3"
-                                        class="w-full rounded-lg border-2 border-gray-300 bg-white p-2.5 text-sm shadow-sm transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 focus:outline-none"
-                                        placeholder="Notes internes pour la gestion..."
-                                    ></textarea>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Section 6: Paramètres système -->
-                        <div class="rounded-lg border-2 border-teal-200 bg-teal-50 p-5 shadow-sm">
-                            <div class="mb-4 flex items-center gap-2">
-                                <span class="text-2xl">⚙️</span>
-                                <h4 class="text-lg font-bold text-teal-900">Paramètres système</h4>
-                            </div>
-
-                            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-8">
-                                <label class="group flex cursor-pointer items-center gap-2">
-                                    <input
-                                        v-model="form.actif"
-                                        type="checkbox"
-                                        class="h-5 w-5 rounded border-2 border-gray-300 text-teal-600 transition focus:ring-2 focus:ring-teal-200"
-                                    />
-                                    <span class="text-sm font-semibold text-gray-800 group-hover:text-teal-700"> ✅ Catégorie active </span>
-                                </label>
-
-                                <label class="group flex cursor-pointer items-center gap-2">
-                                    <input
-                                        v-model="form.synchronisation_erp"
-                                        type="checkbox"
-                                        class="h-5 w-5 rounded border-2 border-gray-300 text-teal-600 transition focus:ring-2 focus:ring-teal-200"
-                                    />
-                                    <span class="text-sm font-semibold text-gray-800 group-hover:text-teal-700"> 🔄 Synchronisation ERP </span>
-                                </label>
-                            </div>
-                        </div>
-                    </form>
-                </div>
-
-                <!-- Footer -->
-                <div class="flex justify-end gap-2 rounded-b-lg border-t bg-gray-50 p-4">
-                    <button @click="fermerModal" class="rounded border px-4 py-2 transition-colors hover:bg-gray-50">Annuler</button>
-                    <button
-                        @click="sauvegarderCategorie"
-                        :disabled="sauvegardeEnCours"
-                        class="rounded bg-blue-600 px-4 py-2 text-white transition-colors hover:bg-blue-700 disabled:bg-gray-400"
-                    >
-                        {{ sauvegardeEnCours ? 'Sauvegarde...' : isEditing ? 'Modifier' : 'Créer' }}
-                    </button>
+                    <footer class="flex items-center justify-end gap-2 border-t border-slate-200 bg-white px-5 py-3.5">
+                        <button
+                            type="button"
+                            class="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-600 transition hover:bg-slate-50"
+                            @click="fermerModal"
+                        >
+                            Annuler
+                        </button>
+                        <button
+                            type="submit"
+                            form="formulaire-famille"
+                            :disabled="sauvegardeEnCours"
+                            class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                            <RefreshCw v-if="sauvegardeEnCours" class="h-3.5 w-3.5 animate-spin" />
+                            <CheckCircle2 v-else class="h-3.5 w-3.5" />
+                            {{ sauvegardeEnCours ? 'Sauvegarde…' : isEditing ? 'Modifier' : 'Créer la famille' }}
+                        </button>
+                    </footer>
                 </div>
             </div>
-        </div>
 
-        <!-- Modal de confirmation de suppression -->
-        <div v-if="showModalSuppression" class="bg-opacity-50 fixed inset-0 z-50 flex items-center justify-center bg-black p-4">
-            <div class="w-full max-w-md rounded-lg bg-white shadow-xl">
-                <div class="p-6">
-                    <h3 class="mb-4 text-lg font-semibold text-red-600">🗑️ Confirmer la suppression</h3>
-                    <p class="mb-6 text-gray-600">
-                        Êtes-vous sûr de vouloir supprimer la catégorie <strong>{{ categorieASupprimer?.libelle }}</strong> ? Cette action est
-                        irréversible.
+            <!-- Confirmation de suppression -->
+            <div
+                v-if="showModalSuppression"
+                class="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+                @click.self="annulerSuppression"
+            >
+                <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+                    <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-rose-50 text-rose-600 ring-1 ring-rose-100">
+                        <Trash2 class="h-6 w-6" />
+                    </div>
+                    <h3 class="mt-4 text-lg font-black text-slate-900">Confirmer la suppression</h3>
+                    <p class="mt-2 text-sm leading-relaxed text-slate-500">
+                        Voulez-vous vraiment supprimer la famille <strong class="text-slate-800">{{ categorieASupprimer?.libelle }}</strong> ? Cette
+                        action est irréversible.
                     </p>
-                    <div class="flex justify-end gap-2">
-                        <button @click="annulerSuppression" class="rounded border px-4 py-2 transition-colors hover:bg-gray-50">Annuler</button>
-                        <button @click="confirmerSuppression" class="rounded bg-red-600 px-4 py-2 text-white transition-colors hover:bg-red-700">
-                            Supprimer
+                    <div class="mt-6 flex justify-end gap-2">
+                        <button
+                            type="button"
+                            class="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-600 transition hover:bg-slate-50"
+                            @click="annulerSuppression"
+                        >
+                            Annuler
+                        </button>
+                        <button
+                            type="button"
+                            class="rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-rose-700"
+                            @click="confirmerSuppression"
+                        >
+                            Supprimer définitivement
                         </button>
                     </div>
                 </div>
             </div>
-        </div>
 
-        <!-- Modal de choix du format d'export -->
-        <div v-if="showModalExport" class="bg-opacity-50 fixed inset-0 z-50 flex items-center justify-center bg-black p-4">
-            <div class="w-full max-w-md rounded-lg bg-white shadow-xl">
-                <div class="p-6">
-                    <h3 class="mb-4 text-lg font-semibold text-blue-800">📄 Exporter les catégories</h3>
-                    <p class="mb-6 text-sm text-gray-600">Choisissez le format d'export souhaité :</p>
-
-                    <div class="space-y-3">
-                        <button
-                            @click="telechargerFichier('pdf')"
-                            class="flex w-full items-center justify-between rounded-lg border-2 border-red-200 bg-red-50 p-4 text-left transition hover:border-red-400 hover:bg-red-100"
-                        >
-                            <div>
-                                <div class="font-semibold text-red-800">📕 Export PDF</div>
-                                <div class="text-xs text-red-600">Document imprimable et professionnel (serveur)</div>
-                            </div>
-                            <span class="text-2xl">→</span>
-                        </button>
-
-                        <button
-                            @click="telechargerFichier('csv')"
-                            class="flex w-full items-center justify-between rounded-lg border-2 border-green-200 bg-green-50 p-4 text-left transition hover:border-green-400 hover:bg-green-100"
-                        >
-                            <div>
-                                <div class="font-semibold text-green-800">📊 Export CSV</div>
-                                <div class="text-xs text-green-600">Fichier Excel/tableur compatible</div>
-                            </div>
-                            <span class="text-2xl">→</span>
-                        </button>
-
-                        <button
-                            @click="telechargerFichier('txt')"
-                            class="flex w-full items-center justify-between rounded-lg border-2 border-blue-200 bg-blue-50 p-4 text-left transition hover:border-blue-400 hover:bg-blue-100"
-                        >
-                            <div>
-                                <div class="font-semibold text-blue-800">📝 Export TXT</div>
-                                <div class="text-xs text-blue-600">Fichier texte simple</div>
-                            </div>
-                            <span class="text-2xl">→</span>
-                        </button>
-                    </div>
-
-                    <button @click="fermerModalExport" class="mt-6 w-full rounded border px-4 py-2 transition-colors hover:bg-gray-50">
-                        Annuler
-                    </button>
-                </div>
-            </div>
-        </div>
-
-        <!-- Modal de détails de catégorie -->
-        <div v-if="showModalDetailsCategorie" class="bg-opacity-50 fixed inset-0 z-50 flex items-center justify-center bg-black p-4">
-            <div class="modal-details-print flex max-h-[95vh] w-full max-w-4xl flex-col rounded-lg bg-white shadow-xl">
-                <!-- Header -->
-                <div class="flex items-center justify-between rounded-t-lg border-b bg-gray-50 p-4">
-                    <div>
-                        <h3 class="text-lg font-semibold">🏷️ Détails de la catégorie</h3>
-                        <p class="text-sm text-gray-600">{{ categorieSelectionne?.libelle }}</p>
-                    </div>
-                    <button @click="fermerModalDetailsCategorie" class="p-2 text-gray-400 hover:text-gray-600">
-                        <span class="text-2xl">×</span>
-                    </button>
-                </div>
-
-                <!-- Content -->
-                <div class="flex-1 overflow-y-auto p-4">
-                    <div v-if="categorieSelectionne" class="space-y-6">
-                        <!-- Informations de base -->
-                        <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
-                            <div>
-                                <h4 class="mb-3 text-lg font-semibold text-gray-800">📋 Informations de base</h4>
-                                <div class="space-y-3">
-                                    <div class="flex justify-between">
-                                        <span class="font-medium text-gray-600">Code:</span>
-                                        <span class="rounded bg-gray-100 px-2 py-1 font-mono">{{ categorieSelectionne.code }}</span>
-                                    </div>
-                                    <div class="flex justify-between">
-                                        <span class="font-medium text-gray-600">Libellé:</span>
-                                        <span class="font-semibold">{{ categorieSelectionne.libelle }}</span>
-                                    </div>
-                                    <div class="flex justify-between">
-                                        <span class="font-medium text-gray-600">Type d'élément:</span>
-                                        <span class="rounded-full bg-blue-100 px-2 py-1 text-xs text-blue-800">
-                                            {{ getTypeLabel(categorieSelectionne.type_element) }}
-                                        </span>
-                                    </div>
-                                    <div class="flex justify-between">
-                                        <span class="font-medium text-gray-600">Conditionnement:</span>
-                                        <span>{{ getConditionnementLabel(categorieSelectionne.conditionnement) }}</span>
-                                    </div>
-                                    <div class="flex justify-between">
-                                        <span class="font-medium text-gray-600">Statut:</span>
-                                        <span
-                                            class="rounded-full px-2 py-1 text-xs"
-                                            :class="categorieSelectionne.actif ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'"
-                                        >
-                                            {{ categorieSelectionne.actif ? 'Actif' : 'Inactif' }}
-                                        </span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div>
-                                <h4 class="mb-3 text-lg font-semibold text-gray-800">📊 Informations ERP</h4>
-                                <div class="space-y-3">
-                                    <div class="flex justify-between">
-                                        <span class="font-medium text-gray-600">Catégorie parente:</span>
-                                        <span>{{ categorieSelectionne.categorie_parente?.libelle || 'Aucune' }}</span>
-                                    </div>
-                                    <div class="flex justify-between">
-                                        <span class="font-medium text-gray-600">Responsable:</span>
-                                        <span>{{ categorieSelectionne.responsable?.name || 'Non assigné' }}</span>
-                                    </div>
-                                    <div class="flex justify-between">
-                                        <span class="font-medium text-gray-600">Niveau hiérarchique:</span>
-                                        <span>{{ categorieSelectionne.niveau_hierarchique || 1 }}</span>
-                                    </div>
-                                </div>
-                            </div>
+            <!-- Export -->
+            <div
+                v-if="showModalExport"
+                class="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+                @click.self="fermerModalExport"
+            >
+                <div class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+                    <div class="flex items-center justify-between gap-4">
+                        <div>
+                            <h3 class="text-lg font-black text-slate-900">Exporter les familles</h3>
+                            <p class="mt-1 text-xs text-slate-500">Choisissez le format souhaité.</p>
                         </div>
+                        <button
+                            type="button"
+                            class="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                            aria-label="Fermer"
+                            @click="fermerModalExport"
+                        >
+                            <X class="h-5 w-5" />
+                        </button>
+                    </div>
 
-                        <!-- Gestion des stocks -->
-                        <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
-                            <div>
-                                <h4 class="mb-3 text-lg font-semibold text-gray-800">📦 Gestion des stocks</h4>
-                                <div class="space-y-3">
-                                    <div class="flex justify-between">
-                                        <span class="font-medium text-gray-600">Seuil d'alerte:</span>
-                                        <span class="font-semibold text-orange-600">{{ categorieSelectionne.seuil_alerte || 0 }}</span>
-                                    </div>
-                                    <div class="flex justify-between">
-                                        <span class="font-medium text-gray-600">Stock maximum:</span>
-                                        <span>{{ categorieSelectionne.stock_maximum || 0 }}</span>
-                                    </div>
-                                    <div class="flex justify-between">
-                                        <span class="font-medium text-gray-600">Conditions de stockage:</span>
-                                        <span>{{ getConditionsStockageLabel(categorieSelectionne.conditions_stockage) }}</span>
-                                    </div>
-                                    <div class="flex justify-between">
-                                        <span class="font-medium text-gray-600">Durée de conservation:</span>
-                                        <span>{{ categorieSelectionne.duree_conservation || 0 }} jours</span>
-                                    </div>
-                                </div>
+                    <div class="mt-5 space-y-2.5">
+                        <button
+                            v-for="format in formatsExport"
+                            :key="format.code"
+                            type="button"
+                            class="flex w-full items-center gap-3 rounded-xl border border-slate-200 p-3.5 text-left transition hover:-translate-y-0.5 hover:shadow-md"
+                            :class="format.hoverClass"
+                            @click="telechargerFichier(format.code)"
+                        >
+                            <div class="flex h-10 w-10 items-center justify-center rounded-lg" :class="format.iconClass">
+                                <component :is="format.icon" class="h-5 w-5" />
                             </div>
+                            <div class="flex-1">
+                                <p class="text-sm font-bold text-slate-800">{{ format.label }}</p>
+                                <p class="text-[11px] text-slate-500">{{ format.description }}</p>
+                            </div>
+                            <ArrowUpRight class="h-4 w-4 text-slate-300" />
+                        </button>
+                    </div>
+                </div>
+            </div>
 
-                            <div>
-                                <h4 class="mb-3 text-lg font-semibold text-gray-800">🔄 Synchronisation</h4>
-                                <div class="space-y-3">
-                                    <div class="flex justify-between">
-                                        <span class="font-medium text-gray-600">Synchronisation ERP:</span>
-                                        <span
-                                            class="rounded-full px-2 py-1 text-xs"
-                                            :class="
-                                                categorieSelectionne.synchronisation_erp ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-                                            "
+            <!-- Détails -->
+            <div
+                v-if="showModalDetailsCategorie"
+                class="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+                @click.self="fermerModalDetailsCategorie"
+            >
+                <div class="modal-details-print flex max-h-[94vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+                    <header class="flex items-start justify-between gap-4 bg-gradient-to-r from-slate-900 to-emerald-900 px-6 py-5 text-white">
+                        <div>
+                            <p class="text-[11px] font-bold tracking-wider text-emerald-200 uppercase">Fiche famille</p>
+                            <h3 class="mt-1 text-xl font-black">{{ categorieSelectionne?.libelle }}</h3>
+                            <p class="mt-1 font-mono text-xs text-slate-300">{{ categorieSelectionne?.code }}</p>
+                        </div>
+                        <button
+                            type="button"
+                            class="flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 transition hover:bg-white/20"
+                            aria-label="Fermer"
+                            @click="fermerModalDetailsCategorie"
+                        >
+                            <X class="h-5 w-5" />
+                        </button>
+                    </header>
+
+                    <div v-if="categorieSelectionne" class="flex-1 overflow-y-auto bg-slate-50/70 p-5">
+                        <div class="grid gap-4 md:grid-cols-2">
+                            <section class="rounded-2xl border border-slate-200 bg-white p-4">
+                                <h4 class="flex items-center gap-2 text-sm font-bold text-slate-900">
+                                    <FolderTree class="h-4 w-4 text-emerald-600" /> Informations de base
+                                </h4>
+                                <dl class="mt-3 space-y-2.5 text-xs">
+                                    <div class="flex items-center justify-between gap-3">
+                                        <dt class="text-slate-500">Type</dt>
+                                        <dd class="font-semibold text-slate-800">{{ getTypeLabel(categorieSelectionne.type_element) }}</dd>
+                                    </div>
+                                    <div class="flex items-center justify-between gap-3">
+                                        <dt class="text-slate-500">Conditionnement</dt>
+                                        <dd class="font-semibold text-slate-800">
+                                            {{ getConditionnementLabel(categorieSelectionne.conditionnement) }}
+                                        </dd>
+                                    </div>
+                                    <div class="flex items-center justify-between gap-3">
+                                        <dt class="text-slate-500">Statut</dt>
+                                        <dd>
+                                            <span
+                                                class="rounded-full px-2.5 py-1 text-[10px] font-bold"
+                                                :class="categorieSelectionne.actif ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'"
+                                            >
+                                                {{ categorieSelectionne.actif ? 'Actif' : 'Inactif' }}
+                                            </span>
+                                        </dd>
+                                    </div>
+                                    <div class="flex items-center justify-between gap-3">
+                                        <dt class="text-slate-500">Famille parente</dt>
+                                        <dd class="font-semibold text-slate-800">
+                                            {{ categorieSelectionne.categorie_parente?.libelle || 'Aucune' }}
+                                        </dd>
+                                    </div>
+                                    <div class="flex items-center justify-between gap-3">
+                                        <dt class="text-slate-500">Responsable</dt>
+                                        <dd class="font-semibold text-slate-800">{{ categorieSelectionne.responsable?.name || 'Non assigné' }}</dd>
+                                    </div>
+                                    <div class="flex items-center justify-between gap-3">
+                                        <dt class="text-slate-500">Niveau hiérarchique</dt>
+                                        <dd class="font-semibold text-slate-800">{{ categorieSelectionne.niveau_hierarchique || 1 }}</dd>
+                                    </div>
+                                </dl>
+                            </section>
+
+                            <section class="rounded-2xl border border-slate-200 bg-white p-4">
+                                <h4 class="flex items-center gap-2 text-sm font-bold text-slate-900">
+                                    <Warehouse class="h-4 w-4 text-amber-600" /> Gestion des stocks
+                                </h4>
+                                <dl class="mt-3 space-y-2.5 text-xs">
+                                    <div class="flex items-center justify-between gap-3">
+                                        <dt class="text-slate-500">Seuil d’alerte</dt>
+                                        <dd class="font-semibold text-amber-700">{{ displayNumber(categorieSelectionne.seuil_alerte || 0) }}</dd>
+                                    </div>
+                                    <div class="flex items-center justify-between gap-3">
+                                        <dt class="text-slate-500">Stock maximum</dt>
+                                        <dd class="font-semibold text-slate-800">{{ displayNumber(categorieSelectionne.stock_maximum || 0) }}</dd>
+                                    </div>
+                                    <div class="flex items-center justify-between gap-3">
+                                        <dt class="text-slate-500">Conditions de stockage</dt>
+                                        <dd class="font-semibold text-slate-800">
+                                            {{ getConditionsStockageLabel(categorieSelectionne.conditions_stockage) }}
+                                        </dd>
+                                    </div>
+                                    <div class="flex items-center justify-between gap-3">
+                                        <dt class="text-slate-500">Durée de conservation</dt>
+                                        <dd class="font-semibold text-slate-800">{{ categorieSelectionne.duree_conservation || 0 }} jours</dd>
+                                    </div>
+                                    <div class="flex items-center justify-between gap-3">
+                                        <dt class="text-slate-500">Synchronisation ERP</dt>
+                                        <dd
+                                            class="font-semibold"
+                                            :class="categorieSelectionne.synchronisation_erp ? 'text-emerald-600' : 'text-slate-400'"
                                         >
                                             {{ categorieSelectionne.synchronisation_erp ? 'Activée' : 'Désactivée' }}
-                                        </span>
+                                        </dd>
                                     </div>
-                                    <div class="flex justify-between">
-                                        <span class="font-medium text-gray-600">Date de création:</span>
-                                        <span>{{ formatDate(categorieSelectionne.created_at) }}</span>
-                                    </div>
-                                    <div class="flex justify-between">
-                                        <span class="font-medium text-gray-600">Créé par:</span>
-                                        <span>{{ categorieSelectionne.created_by?.name || categorieSelectionne.created_by?.email || 'Non disponible' }}</span>
-                                    </div>
-                                    <div class="flex justify-between">
-                                        <span class="font-medium text-gray-600">Dernière modification:</span>
-                                        <span>{{ formatDate(categorieSelectionne.updated_at) }}</span>
-                                    </div>
-                                    <div class="flex justify-between">
-                                        <span class="font-medium text-gray-600">Modifié par:</span>
-                                        <span>{{ categorieSelectionne.updated_by?.name || categorieSelectionne.updated_by?.email || 'Non disponible' }}</span>
-                                    </div>
-                                </div>
-                            </div>
+                                </dl>
+                            </section>
                         </div>
 
-                        <!-- Description et notes -->
-                        <div>
-                            <h4 class="mb-3 text-lg font-semibold text-gray-800">📝 Description et notes</h4>
-                            <div class="space-y-4">
-                                <div>
-                                    <label class="mb-1 block text-sm font-medium text-gray-700">Description</label>
-                                    <div class="rounded border bg-gray-50 p-3">
-                                        {{ categorieSelectionne.description || 'Aucune description' }}
-                                    </div>
+                        <section class="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
+                            <h4 class="flex items-center gap-2 text-sm font-bold text-slate-900">
+                                <RefreshCw class="h-4 w-4 text-sky-600" /> Traçabilité
+                            </h4>
+                            <div class="mt-3 grid gap-3 text-xs sm:grid-cols-2">
+                                <div class="rounded-xl bg-slate-50 p-3">
+                                    <p class="text-[10px] font-bold tracking-wider text-slate-400 uppercase">Création</p>
+                                    <p class="mt-1 font-semibold text-slate-700">{{ formatDate(categorieSelectionne.created_at) }}</p>
+                                    <p class="mt-0.5 text-slate-500">
+                                        Par {{ categorieSelectionne.created_by?.name || categorieSelectionne.created_by?.email || 'Non disponible' }}
+                                    </p>
                                 </div>
-                                <div v-if="categorieSelectionne.tags">
-                                    <label class="mb-1 block text-sm font-medium text-gray-700">Tags</label>
-                                    <div class="flex flex-wrap gap-2">
-                                        <span
-                                            v-for="tag in categorieSelectionne.tags.split(',')"
-                                            :key="tag"
-                                            class="rounded-full bg-purple-100 px-2 py-1 text-xs text-purple-800"
-                                        >
-                                            {{ tag.trim() }}
-                                        </span>
-                                    </div>
-                                </div>
-                                <div v-if="categorieSelectionne.notes_internes">
-                                    <label class="mb-1 block text-sm font-medium text-gray-700">Notes internes</label>
-                                    <div class="rounded border bg-gray-50 p-3">
-                                        {{ categorieSelectionne.notes_internes }}
-                                    </div>
+                                <div class="rounded-xl bg-slate-50 p-3">
+                                    <p class="text-[10px] font-bold tracking-wider text-slate-400 uppercase">Dernière modification</p>
+                                    <p class="mt-1 font-semibold text-slate-700">{{ formatDate(categorieSelectionne.updated_at) }}</p>
+                                    <p class="mt-0.5 text-slate-500">
+                                        Par {{ categorieSelectionne.updated_by?.name || categorieSelectionne.updated_by?.email || 'Non disponible' }}
+                                    </p>
                                 </div>
                             </div>
-                        </div>
+                        </section>
 
-                        <!-- Statistiques -->
-                        <div>
-                            <h4 class="mb-3 text-lg font-semibold text-gray-800">📊 Statistiques</h4>
-                            <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
-                                <div class="rounded bg-blue-50 p-3">
-                                    <div class="text-2xl font-bold text-blue-600">{{ categories.length }}</div>
-                                    <div class="text-sm text-gray-600">Total Catégories</div>
-                                </div>
-                                <div class="rounded bg-green-50 p-3">
-                                    <div class="text-2xl font-bold text-green-600">{{ categoriesActives.length }}</div>
-                                    <div class="text-sm text-gray-600">Catégories Actives</div>
-                                </div>
-                                <div class="rounded bg-orange-50 p-3">
-                                    <div class="text-2xl font-bold text-orange-600">{{ categoriesHierarchiques.length }}</div>
-                                    <div class="text-sm text-gray-600">Avec Sous-catégories</div>
-                                </div>
+                        <section class="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
+                            <h4 class="flex items-center gap-2 text-sm font-bold text-slate-900">
+                                <ClipboardList class="h-4 w-4 text-indigo-600" /> Description & notes
+                            </h4>
+                            <p class="mt-3 text-xs leading-relaxed text-slate-600">{{ categorieSelectionne.description || 'Aucune description' }}</p>
+                            <div v-if="categorieSelectionne.tags" class="mt-3 flex flex-wrap gap-1.5">
+                                <span
+                                    v-for="tag in categorieSelectionne.tags.split(',')"
+                                    :key="tag"
+                                    class="rounded-full bg-indigo-50 px-2.5 py-1 text-[10px] font-bold text-indigo-700"
+                                >
+                                    {{ tag.trim() }}
+                                </span>
                             </div>
-                        </div>
+                            <p v-if="categorieSelectionne.notes_internes" class="mt-3 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
+                                {{ categorieSelectionne.notes_internes }}
+                            </p>
+                        </section>
                     </div>
-                </div>
 
-                <!-- Footer -->
-                <div class="flex justify-end gap-2 rounded-b-lg border-t bg-gray-50 p-4">
-                    <button @click="imprimerDetails" class="rounded bg-blue-600 px-4 py-2 text-white transition-colors hover:bg-blue-700">
-                        🖨️ Imprimer
-                    </button>
-                    
-                    <button @click="fermerModalDetailsCategorie" class="rounded border px-4 py-2 transition-colors hover:bg-gray-50">Fermer</button>
+                    <footer class="flex items-center justify-end gap-2 border-t border-slate-200 bg-white px-5 py-3.5">
+                        <button
+                            type="button"
+                            class="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-600 transition hover:bg-slate-50"
+                            @click="imprimerDetails"
+                        >
+                            <Printer class="h-3.5 w-3.5" />
+                            Imprimer
+                        </button>
+                        <button
+                            type="button"
+                            class="rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-slate-800"
+                            @click="fermerModalDetailsCategorie"
+                        >
+                            Fermer
+                        </button>
+                    </footer>
                 </div>
             </div>
-        </div>
+        </Teleport>
     </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
+import { useDataRefresh } from '@/composables/useDataRefresh';
+import { displayNumber } from '@/lib/numberDisplay';
 import { getDownloadUrl } from '@/utils/url';
 import { usePage } from '@inertiajs/vue3';
-import { computed, onMounted, ref } from 'vue';
+import {
+    ArrowUpRight,
+    Boxes,
+    CheckCircle2,
+    CircleCheck,
+    ClipboardList,
+    Download,
+    EllipsisVertical,
+    Eye,
+    FileDown,
+    FileSpreadsheet,
+    FileText,
+    FolderTree,
+    Layers3,
+    Package,
+    Pencil,
+    Plus,
+    Printer,
+    RefreshCw,
+    RotateCcw,
+    Search,
+    ShieldCheck,
+    SlidersHorizontal,
+    Sparkles,
+    Trash2,
+    TriangleAlert,
+    UserRoundCheck,
+    UsersRound,
+    Warehouse,
+    X,
+} from 'lucide-vue-next';
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import axiosInstance from '../../lib/axios';
+import FormSection from '../shared/FormSection.vue';
+import PaginationSimple from '../ui/PaginationSimple.vue';
 import AutoSuggestInput from './AutoSuggestInput.vue';
-import { useModeDetection } from '@/composables/useModeDetection';
 
-// Props pour détecter le mode
-const props = defineProps({
-    title: {
-        type: String,
-        default: ''
-    }
-});
+const inputClass =
+    'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 shadow-sm outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100';
+const labelClass = 'mb-1.5 block text-[11px] font-bold tracking-wider text-slate-500 uppercase';
 
-// Détecter les modes avec le composable
-const { isCreateMode, isActionMode, isConsultationMode } = useModeDetection(() => props.title);
+const formatsExport = [
+    {
+        code: 'pdf',
+        label: 'Export PDF',
+        description: 'Document imprimable et professionnel.',
+        icon: FileDown,
+        iconClass: 'bg-rose-50 text-rose-600',
+        hoverClass: 'hover:border-rose-300',
+    },
+    {
+        code: 'csv',
+        label: 'Export CSV',
+        description: 'Fichier compatible tableur et Excel.',
+        icon: FileSpreadsheet,
+        iconClass: 'bg-emerald-50 text-emerald-600',
+        hoverClass: 'hover:border-emerald-300',
+    },
+    {
+        code: 'txt',
+        label: 'Export TXT',
+        description: 'Fichier texte simple et léger.',
+        icon: FileText,
+        iconClass: 'bg-sky-50 text-sky-600',
+        hoverClass: 'hover:border-sky-300',
+    },
+];
 
 // Récupérer l'utilisateur connecté
 const page = usePage();
@@ -870,6 +965,7 @@ const currentUser = computed(() => page.props.auth?.user);
 
 // État réactif
 const categories = ref([]);
+const categoriesDisponibles = ref([]);
 const utilisateurs = ref([]);
 const conditionnements = ref([]);
 const showModal = ref(false);
@@ -880,8 +976,26 @@ const isEditing = ref(false);
 const sauvegardeEnCours = ref(false);
 const categorieASupprimer = ref(null);
 const categorieSelectionne = ref(null);
+const categoriesLoading = ref(false);
+const pagination = reactive({
+    currentPage: 1,
+    lastPage: 1,
+    from: 0,
+    to: 0,
+    total: 0,
+});
+const statistiques = reactive({
+    total: 0,
+    actives: 0,
+    totalArticles: 0,
+    avecArticles: 0,
+    hierarchiques: 0,
+    avecResponsable: 0,
+    synchronisees: 0,
+    avecAlerte: 0,
+    creeesAujourdhui: 0,
+});
 
-// Initialiser les filtres selon le mode
 const filtres = ref({
     recherche: '',
     type_element: '',
@@ -889,8 +1003,7 @@ const filtres = ref({
     conditionnement: '',
     date_debut: '',
     date_fin: '',
-    crees_aujourdhui: false, // Sera initialisé dans onMounted selon le mode
-    afficher_tous: false, // Case à cocher pour afficher tous les éléments
+    crees_aujourdhui: false,
 });
 
 const form = ref({
@@ -900,174 +1013,110 @@ const form = ref({
     description: '',
     type_element: '',
     conditionnement: '',
-    conditionnement_id: '', // Ajout du champ conditionnement_id pour la base de données
+    conditionnement_id: '',
     actif: true,
-    categorie_parente_id: '', // Ajout du champ catégorie parente
-    responsable_id: '', // Ajout du champ responsable
-    niveau_hierarchique: 1, // Ajout du champ niveau hiérarchique
-    seuil_alerte: 0, // Ajout du champ seuil d'alerte
-    stock_maximum: 0, // Ajout du champ stock maximum
-    conditions_stockage: '', // Ajout du champ conditions de stockage
-    duree_conservation: 0, // Ajout du champ durée de conservation
-    tags: '', // Ajout du champ tags
-    notes_internes: '', // Ajout du champ notes internes
-    synchronisation_erp: false, // Ajout du champ synchronisation ERP
+    categorie_parente_id: '',
+    responsable_id: '',
+    niveau_hierarchique: 1,
+    seuil_alerte: 0,
+    stock_maximum: 0,
+    conditions_stockage: '',
+    duree_conservation: 0,
+    tags: '',
+    notes_internes: '',
+    synchronisation_erp: false,
 });
 
-// Computed properties
-const categoriesActives = computed(() => {
-    return categories.value.filter((c) => c.actif);
-});
+const paginationMeta = computed(() => ({
+    current_page: pagination.currentPage,
+    last_page: pagination.lastPage,
+    per_page: 10,
+    total: pagination.total,
+    from: pagination.from,
+    to: pagination.to,
+}));
 
-const totalArticles = computed(() => {
-    return categories.value.reduce((total, c) => total + (c.articles_count || 0), 0);
-});
-
-const categoriesAvecArticles = computed(() => {
-    return categories.value.filter((c) => c.articles_count > 0);
-});
-
-const categoriesHierarchiques = computed(() => {
-    return categories.value.filter((c) => c.categorie_parente_id);
-});
-
-const categoriesAvecResponsable = computed(() => {
-    return categories.value.filter((c) => c.responsable_id);
-});
-
-const categoriesSynchronisees = computed(() => {
-    return categories.value.filter((c) => c.synchronisation_erp);
-});
-
-const categoriesAvecAlerte = computed(() => {
-    return categories.value.filter((c) => c.seuil_alerte > 0);
-});
-
-const categoriesCreesAujourdhui = computed(() => {
-    const aujourdhui = new Date();
-    aujourdhui.setHours(0, 0, 0, 0);
-    const demain = new Date(aujourdhui);
-    demain.setDate(demain.getDate() + 1);
-
-    return categories.value.filter((c) => {
-        if (!c.created_at) return false;
-        const dateCreation = new Date(c.created_at);
-        return dateCreation >= aujourdhui && dateCreation < demain;
-    });
-});
-
-// Suggestions pour éviter les doublons de libellés
 const suggestionsLibelles = computed(() => {
-    return categories.value.map((categorie) => ({
+    return categoriesDisponibles.value.map((categorie) => ({
         libelle: categorie.libelle,
         type: 'Catégorie existante',
         description: `Code: ${categorie.code} - Type: ${getTypeLabel(categorie.type_element)}`,
     }));
 });
 
-const categoriesFiltrees = computed(() => {
-    let filtered = categories.value;
-
-    // Filtre par recherche
-    if (filtres.value.recherche) {
-        const terme = filtres.value.recherche.toLowerCase();
-        filtered = filtered.filter(
-            (c) =>
-                c.code.toLowerCase().includes(terme) ||
-                c.libelle.toLowerCase().includes(terme) ||
-                (c.description && c.description.toLowerCase().includes(terme)),
-        );
-    }
-
-    // Filtre par type d'élément
-    if (filtres.value.type_element) {
-        filtered = filtered.filter((c) => c.type_element === filtres.value.type_element);
-    }
-
-    // Filtre par statut
-    if (filtres.value.statut) {
-        filtered = filtered.filter((c) => (filtres.value.statut === 'actif' ? c.actif : !c.actif));
-    }
-
-    // Filtre par conditionnement (comparaison normalisée)
-    if (filtres.value.conditionnement) {
-        // Fonction pour normaliser un conditionnement
-        const normaliser = (cond) => {
-            return cond
-                .toLowerCase()
-                .normalize('NFD')
-                .replace(/[\u0300-\u036f]/g, '') // Enlever les accents
-                .replace(/s$/, '') // Enlever le 's' final
-                .trim();
-        };
-
-        const conditionnementsRecherche = normaliser(filtres.value.conditionnement);
-        filtered = filtered.filter((c) => {
-            if (!c.conditionnement) return false;
-            const condCategorie = normaliser(c.conditionnement);
-            return condCategorie === conditionnementsRecherche;
-        });
-    }
-
-    // Filtre par intervalle de dates de création
-    if (filtres.value.date_debut || filtres.value.date_fin) {
-        filtered = filtered.filter((c) => {
-            if (!c.created_at) return false;
-            const dateCreation = new Date(c.created_at);
-            dateCreation.setHours(0, 0, 0, 0);
-
-            // Filtre par date de début
-            if (filtres.value.date_debut) {
-                const dateDebut = new Date(filtres.value.date_debut);
-                dateDebut.setHours(0, 0, 0, 0);
-                if (dateCreation < dateDebut) return false;
-            }
-
-            // Filtre par date de fin
-            if (filtres.value.date_fin) {
-                const dateFin = new Date(filtres.value.date_fin);
-                dateFin.setHours(23, 59, 59, 999);
-                if (dateCreation > dateFin) return false;
-            }
-
-            return true;
-        });
-    }
-
-    // Filtre par date de création (aujourd'hui)
-    // En mode "Créer", filtrer par défaut les éléments créés aujourd'hui sauf si "Afficher tous" est coché
-    // Dans les autres modes, utiliser la case "créés aujourd'hui" si activée
-    const doitFiltrerAujourdhui = isCreateMode.value 
-        ? !filtres.value.afficher_tous 
-        : filtres.value.crees_aujourdhui;
-    
-    if (doitFiltrerAujourdhui && !filtres.value.date_debut && !filtres.value.date_fin) {
-        const aujourdhui = new Date();
-        aujourdhui.setHours(0, 0, 0, 0);
-        const demain = new Date(aujourdhui);
-        demain.setDate(demain.getDate() + 1);
-
-        filtered = filtered.filter((c) => {
-            if (!c.created_at) return false;
-            const dateCreation = new Date(c.created_at);
-            return dateCreation >= aujourdhui && dateCreation < demain;
-        });
-    }
-
-    return filtered;
-});
+const categoriesFiltrees = computed(() => categories.value);
 
 // Méthodes
-const chargerCategories = async () => {
+let categoriesRequestController;
+const chargerCategories = async (page = 1) => {
+    categoriesRequestController?.abort();
+    const requestController = new AbortController();
+    categoriesRequestController = requestController;
+    categoriesLoading.value = true;
+
     try {
-        const response = await axiosInstance.get('/categories');
-        categories.value = response.data;
+        const response = await axiosInstance.get('/categories', {
+            params: {
+                paginated: 1,
+                page,
+                recherche: filtres.value.recherche || undefined,
+                type_element: filtres.value.type_element || undefined,
+                statut: filtres.value.statut || undefined,
+                conditionnement: filtres.value.conditionnement || undefined,
+                date_debut: filtres.value.date_debut || undefined,
+                date_fin: filtres.value.date_fin || undefined,
+                crees_aujourdhui: filtres.value.crees_aujourdhui ? 1 : undefined,
+            },
+            signal: requestController.signal,
+        });
+        categories.value = Array.isArray(response.data?.data) ? response.data.data : [];
+        pagination.currentPage = response.data?.current_page || 1;
+        pagination.lastPage = response.data?.last_page || 1;
+        pagination.from = response.data?.from || 0;
+        pagination.to = response.data?.to || 0;
+        pagination.total = response.data?.total || 0;
+
+        const stats = response.data?.stats || {};
+        statistiques.total = stats.total || 0;
+        statistiques.actives = stats.actives || 0;
+        statistiques.totalArticles = stats.total_articles || 0;
+        statistiques.avecArticles = stats.avec_articles || 0;
+        statistiques.hierarchiques = stats.hierarchiques || 0;
+        statistiques.avecResponsable = stats.avec_responsable || 0;
+        statistiques.synchronisees = stats.synchronisees || 0;
+        statistiques.avecAlerte = stats.avec_alerte || 0;
+        statistiques.creeesAujourdhui = stats.creees_aujourdhui || 0;
     } catch (error) {
+        if (requestController.signal.aborted) {
+            return;
+        }
+
         console.error('Erreur lors du chargement des catégories:', error);
+        categories.value = [];
+    } finally {
+        if (categoriesRequestController === requestController) {
+            categoriesLoading.value = false;
+        }
     }
 };
 
-// Les types d'éléments sont maintenant définis directement dans le template
+const chargerCategoriesDisponibles = async () => {
+    try {
+        const response = await axiosInstance.get('/categories/all');
+        categoriesDisponibles.value = Array.isArray(response.data) ? response.data : [];
+    } catch (error) {
+        console.error('Erreur lors du chargement des catégories disponibles:', error);
+        categoriesDisponibles.value = [];
+    }
+};
+
+const allerPage = (page) => {
+    if (page < 1 || page > pagination.lastPage || page === pagination.currentPage) {
+        return;
+    }
+
+    chargerCategories(page);
+};
 
 const chargerUtilisateurs = async () => {
     try {
@@ -1082,7 +1131,6 @@ const chargerConditionnements = async () => {
     try {
         const response = await axiosInstance.get('/api/conditionnements');
 
-        // Gérer la réponse des conditionnements
         if (response.data && response.data.success && response.data.data) {
             conditionnements.value = response.data.data;
         } else if (Array.isArray(response.data)) {
@@ -1096,53 +1144,67 @@ const chargerConditionnements = async () => {
     }
 };
 
+let referentielsFormulaireCharges = false;
+let referentielsFormulairePromise;
+const chargerReferentielsFormulaire = async () => {
+    if (referentielsFormulaireCharges) {
+        return;
+    }
+
+    if (referentielsFormulairePromise) {
+        return referentielsFormulairePromise;
+    }
+
+    referentielsFormulairePromise = Promise.all([chargerCategoriesDisponibles(), chargerUtilisateurs()])
+        .then(() => {
+            referentielsFormulaireCharges = true;
+        })
+        .finally(() => {
+            referentielsFormulairePromise = null;
+        });
+
+    return referentielsFormulairePromise;
+};
+
 const ouvrirModalAjout = () => {
-    console.log('Ouverture modal ajout');
     isEditing.value = false;
     reinitialiserForm();
-    // Pré-remplir le responsable avec l'utilisateur connecté
     if (currentUser.value?.id) {
         form.value.responsable_id = currentUser.value.id;
     }
     showModal.value = true;
+    chargerReferentielsFormulaire();
 };
 
 const editerCategorie = (categorie) => {
-    console.log('Édition de la catégorie complète:', JSON.stringify(categorie, null, 2));
-    
     if (!categorie || !categorie.id) {
         console.error('Catégorie invalide:', categorie);
-        alert('Erreur: Impossible de charger les données de la catégorie');
+        window.$toast?.error?.('Impossible de charger les données de la famille.');
         return;
     }
 
     isEditing.value = true;
 
-    // Fonction helper pour obtenir une valeur ou une valeur par défaut
     const getValue = (value, defaultValue = '') => {
         return value !== null && value !== undefined ? value : defaultValue;
     };
 
-    // Fonction helper pour obtenir une valeur numérique
     const getNumericValue = (value, defaultValue = 0) => {
         if (value === null || value === undefined) return defaultValue;
         const num = Number(value);
         return isNaN(num) ? defaultValue : num;
     };
 
-    // Fonction helper pour obtenir une valeur booléenne
     const getBooleanValue = (value, defaultValue = false) => {
         if (value === null || value === undefined) return defaultValue;
         return Boolean(value);
     };
 
-    // Trouver le conditionnement_id depuis le libellé
     let conditionnementId = '';
     const conditionnementLibelle = getValue(categorie.conditionnement);
     if (conditionnementLibelle && conditionnements.value.length > 0) {
         const conditionnementTrouve = conditionnements.value.find((c) => {
-            // Comparaison insensible à la casse et aux accents
-            const libelle1 = (c.libelle || '').toLowerCase().trim();
+            const libelle1 = (c.conditionnement || '').toLowerCase().trim();
             const libelle2 = conditionnementLibelle.toLowerCase().trim();
             return libelle1 === libelle2;
         });
@@ -1151,7 +1213,6 @@ const editerCategorie = (categorie) => {
         }
     }
 
-    // Extraire l'ID de la catégorie parente (peut être dans categorie_parente.id ou categorie_parente_id)
     let categorieParenteId = '';
     if (categorie.categorie_parente_id !== null && categorie.categorie_parente_id !== undefined) {
         categorieParenteId = categorie.categorie_parente_id;
@@ -1159,7 +1220,6 @@ const editerCategorie = (categorie) => {
         categorieParenteId = categorie.categorie_parente.id;
     }
 
-    // Extraire l'ID du responsable (peut être dans responsable.id ou responsable_id)
     let responsableId = '';
     if (categorie.responsable_id !== null && categorie.responsable_id !== undefined) {
         responsableId = categorie.responsable_id;
@@ -1167,7 +1227,6 @@ const editerCategorie = (categorie) => {
         responsableId = categorie.responsable.id;
     }
 
-    // Remplir le formulaire avec toutes les données disponibles
     form.value = {
         id: categorie.id,
         code: getValue(categorie.code),
@@ -1189,13 +1248,8 @@ const editerCategorie = (categorie) => {
         synchronisation_erp: getBooleanValue(categorie.synchronisation_erp, false),
     };
 
-    console.log('Formulaire rempli avec les données:', JSON.stringify(form.value, null, 2));
-    console.log('Conditionnement trouvé:', conditionnementId, 'pour libellé:', conditionnementLibelle);
-    console.log('Catégorie parente ID:', categorieParenteId);
-    console.log('Responsable ID:', responsableId);
-    
-    // Ouvrir le modal après avoir rempli le formulaire
     showModal.value = true;
+    chargerReferentielsFormulaire();
 };
 
 const fermerModal = () => {
@@ -1216,13 +1270,10 @@ const voirDetailsCategorie = (categorie) => {
 
 const imprimerDetails = () => {
     if (!categorieSelectionne.value || !categorieSelectionne.value.id) {
-        if (window.$toast) {
-            window.$toast.error('Aucune catégorie sélectionnée');
-        }
+        window.$toast?.error?.('Aucune famille sélectionnée.');
         return;
     }
 
-    // Ouvrir le PDF dans un nouvel onglet pour téléchargement
     const url = getDownloadUrl(`/categories/${categorieSelectionne.value.id}/pdf`);
     window.open(url, '_blank');
 };
@@ -1237,22 +1288,21 @@ const reinitialiserForm = () => {
         conditionnement: '',
         conditionnement_id: '',
         actif: true,
-        categorie_parente_id: '', // Ajout de la catégorie parente
-        responsable_id: '', // Ajout du responsable
-        niveau_hierarchique: 1, // Ajout du niveau hiérarchique
-        seuil_alerte: 0, // Ajout du seuil d'alerte
-        stock_maximum: 0, // Ajout du stock maximum
-        conditions_stockage: '', // Ajout des conditions de stockage
-        duree_conservation: 0, // Ajout de la durée de conservation
-        tags: '', // Ajout des tags
-        notes_internes: '', // Ajout des notes internes
-        synchronisation_erp: false, // Ajout de la synchronisation ERP
+        categorie_parente_id: '',
+        responsable_id: '',
+        niveau_hierarchique: 1,
+        seuil_alerte: 0,
+        stock_maximum: 0,
+        conditions_stockage: '',
+        duree_conservation: 0,
+        tags: '',
+        notes_internes: '',
+        synchronisation_erp: false,
     };
 };
 
 const sauvegarderCategorie = async () => {
     try {
-        // Validation côté client des champs obligatoires
         const champsObligatoires = {
             Code: form.value.code,
             Libellé: form.value.libelle,
@@ -1267,25 +1317,25 @@ const sauvegarderCategorie = async () => {
         }
 
         if (champsManquants.length > 0) {
+            window.$toast?.error?.(`Champs obligatoires manquants : ${champsManquants.join(', ')}`);
             alert(`Veuillez remplir les champs obligatoires suivants :\n${champsManquants.join('\n')}`);
             return;
         }
 
         sauvegardeEnCours.value = true;
 
-        // Préparer les données pour l'envoi
         const dataToSend = { ...form.value };
 
-        // Convertir conditionnement_id en conditionnement (libellé)
         if (form.value.conditionnement_id) {
             const conditionnementSelectionne = conditionnements.value.find((c) => c.id === form.value.conditionnement_id);
             if (conditionnementSelectionne) {
-                dataToSend.conditionnement = conditionnementSelectionne.libelle;
+                dataToSend.conditionnement = conditionnementSelectionne.conditionnement;
             }
         }
 
-        // Supprimer conditionnement_id car ce n'est pas un champ de la base de données
         delete dataToSend.conditionnement_id;
+
+        const pageApresEnregistrement = isEditing.value ? pagination.currentPage : 1;
 
         if (isEditing.value) {
             await axiosInstance.put(`/categories/${form.value.id}`, dataToSend);
@@ -1293,12 +1343,12 @@ const sauvegarderCategorie = async () => {
             await axiosInstance.post('/categories', dataToSend);
         }
 
-        await chargerCategories();
+        await Promise.all([chargerCategories(pageApresEnregistrement), chargerCategoriesDisponibles()]);
         fermerModal();
+        window.$toast?.success?.(isEditing.value ? 'Famille mise à jour.' : 'Famille créée avec succès.');
     } catch (error) {
         console.error('Erreur lors de la sauvegarde:', error);
 
-        // Afficher les détails de l'erreur de validation
         if (error.response && error.response.status === 422) {
             const errors = error.response.data.errors;
             let errorMessage = 'Erreurs de validation:\n';
@@ -1328,9 +1378,11 @@ const supprimerCategorie = (categorie) => {
 const confirmerSuppression = async () => {
     try {
         await axiosInstance.delete(`/categories/${categorieASupprimer.value.id}`);
-        await chargerCategories();
+        const pageCible = categories.value.length === 1 && pagination.currentPage > 1 ? pagination.currentPage - 1 : pagination.currentPage;
+        await Promise.all([chargerCategories(pageCible), chargerCategoriesDisponibles()]);
         showModalSuppression.value = false;
         categorieASupprimer.value = null;
+        window.$toast?.success?.('Famille supprimée avec succès.');
     } catch (error) {
         console.error('Erreur lors de la suppression:', error);
         alert('Erreur lors de la suppression de la catégorie');
@@ -1354,11 +1406,10 @@ const telechargerFichier = (format) => {
     if (filtres.value.date_debut) params.append('date_debut', filtres.value.date_debut);
     if (filtres.value.date_fin) params.append('date_fin', filtres.value.date_fin);
 
-    if (filtres.value.crees_aujourdhui || (isCreateMode.value && !filtres.value.afficher_tous && !filtres.value.date_debut && !filtres.value.date_fin)) {
+    if (filtres.value.crees_aujourdhui) {
         params.append('crees_aujourdhui', '1');
     }
 
-    // Créer un lien temporaire pour télécharger le fichier
     const link = document.createElement('a');
     const query = params.toString();
     link.href = getDownloadUrl(`/categories/export/${format}${query ? `?${query}` : ''}`);
@@ -1370,9 +1421,6 @@ const telechargerFichier = (format) => {
     fermerModalExport();
 };
 
-// Les anciennes fonctions d'export côté client ne sont plus nécessaires
-// L'export se fait maintenant côté serveur avec un template Blade personnalisable
-
 const reinitialiserFiltres = () => {
     filtres.value = {
         recherche: '',
@@ -1382,21 +1430,11 @@ const reinitialiserFiltres = () => {
         date_debut: '',
         date_fin: '',
         crees_aujourdhui: false,
-        afficher_tous: isCreateMode.value ? false : false, // En mode Créer, par défaut false (affiche seulement aujourd'hui)
     };
 };
 
 const handleCreesAujourdhuiChange = () => {
     if (filtres.value.crees_aujourdhui) {
-        filtres.value.date_debut = '';
-        filtres.value.date_fin = '';
-    }
-};
-
-const handleAfficherTousChange = () => {
-    // Si on coche "Afficher tous", désactiver le filtre "créés aujourd'hui"
-    if (filtres.value.afficher_tous) {
-        filtres.value.crees_aujourdhui = false;
         filtres.value.date_debut = '';
         filtres.value.date_fin = '';
     }
@@ -1410,75 +1448,75 @@ const handleDateChange = () => {
 
 const getConditionnementClass = (conditionnement) => {
     const classes = {
-        pièce: 'bg-blue-100 text-blue-800',
-        kg: 'bg-green-100 text-green-800',
-        litre: 'bg-purple-100 text-purple-800',
-        mètre: 'bg-orange-100 text-orange-800',
-        boîte: 'bg-yellow-100 text-yellow-800',
-        carton: 'bg-indigo-100 text-indigo-800',
-        sachet: 'bg-pink-100 text-pink-800',
-        autre: 'bg-gray-100 text-gray-800',
+        pièce: 'bg-sky-50 text-sky-700',
+        kg: 'bg-emerald-50 text-emerald-700',
+        litre: 'bg-violet-50 text-violet-700',
+        mètre: 'bg-amber-50 text-amber-700',
+        boîte: 'bg-yellow-50 text-yellow-700',
+        carton: 'bg-indigo-50 text-indigo-700',
+        sachet: 'bg-pink-50 text-pink-700',
+        autre: 'bg-slate-100 text-slate-600',
     };
-    return classes[conditionnement] || 'bg-gray-100 text-gray-800';
+    return classes[conditionnement] || 'bg-slate-100 text-slate-600';
 };
 
 const getTypeLabel = (type) => {
     const typeLabels = {
-        marchandise: '🛍️ Marchandise',
-        matiere_premiere: '🏭 Matière Première',
-        produit_fini: '🏭 Produit Fini',
-        emballage: '📦 Emballage',
-        service: '🛠️ Service',
-        autre: '📋 Autre',
+        marchandise: 'Marchandise',
+        matiere_premiere: 'Matière première',
+        produit_fini: 'Produit fini',
+        emballage: 'Emballage',
+        service: 'Service',
+        autre: 'Autre',
     };
     return typeLabels[type] || type || '';
 };
 
 const getTypeBadgeClass = (type) => {
     const badgeClasses = {
-        marchandise: 'bg-green-100 text-green-800',
-        matiere_premiere: 'bg-orange-100 text-orange-800',
-        produit_fini: 'bg-blue-100 text-blue-800',
-        emballage: 'bg-purple-100 text-purple-800',
-        service: 'bg-yellow-100 text-yellow-800',
-        autre: 'bg-gray-100 text-gray-800',
+        marchandise: 'bg-emerald-50 text-emerald-700',
+        matiere_premiere: 'bg-amber-50 text-amber-700',
+        produit_fini: 'bg-sky-50 text-sky-700',
+        emballage: 'bg-violet-50 text-violet-700',
+        service: 'bg-yellow-50 text-yellow-700',
+        autre: 'bg-slate-100 text-slate-600',
     };
-    return badgeClasses[type] || 'bg-gray-100 text-gray-800';
+    return badgeClasses[type] || 'bg-slate-100 text-slate-600';
 };
 
 const getConditionnementLabel = (conditionnement) => {
     const labels = {
-        piece: '🧾 Pièce',
-        lot: '🧺 Lot',
-        palette: '🧺 Palette',
-        boite: '📦 Boite',
-        sac: '📦 Sac',
-        bidon: '💧 Bidon',
-        baril: '🧺 Baril',
-        tonne: '🚚 Tonne',
-        metre_cube: '🧱 Mètre cube',
-        litre: '💧 Litre',
-        kilogramme: '🧊 Kilogramme',
-        gramme: '🧊 Gramme',
-        unite: '🧾 Unité',
+        piece: 'Pièce',
+        lot: 'Lot',
+        palette: 'Palette',
+        boite: 'Boîte',
+        sac: 'Sac',
+        bidon: 'Bidon',
+        baril: 'Baril',
+        tonne: 'Tonne',
+        metre_cube: 'Mètre cube',
+        litre: 'Litre',
+        kilogramme: 'Kilogramme',
+        gramme: 'Gramme',
+        unite: 'Unité',
     };
-    return labels[conditionnement] || conditionnement || 'Aucun conditionnement';
+    return labels[conditionnement] || conditionnement || 'Aucun';
 };
 
 const getConditionsStockageLabel = (conditions) => {
     const labels = {
-        temperature_controlee: '🌡️ Température contrôlée',
-        refrigeration: '❄️ Réfrigération',
-        congelation: '🧊 Congélation',
-        secheresse: '☀️ Sécheresse',
-        humidite_controlee: '💧 Humidité contrôlée',
-        obscurite: '🌑 Obscurité',
-        ventilation: '💨 Ventilation',
-        ambiant: '🌡️ Ambiance',
-        refrigere: '❄️ Réfrigéré',
-        congele: '🧊 Congelé',
-        sec: '☀️ Sec',
-        hors_sol: '📦 Hors sol',
+        temperature_controlee: 'Température contrôlée',
+        refrigeration: 'Réfrigération',
+        congelation: 'Congélation',
+        secheresse: 'Sécheresse',
+        humidite_controlee: 'Humidité contrôlée',
+        obscurite: 'Obscurité',
+        ventilation: 'Ventilation',
+        ambiant: 'Ambiance',
+        refrigere: 'Réfrigéré',
+        congele: 'Congelé',
+        sec: 'Sec',
+        hors_sol: 'Hors sol',
     };
     return labels[conditions] || conditions || 'Aucune condition spéciale';
 };
@@ -1496,58 +1534,92 @@ const formatDate = (dateString) => {
 };
 
 const onCodeChange = () => {
-    // Mettre le code en majuscules
     form.value.code = form.value.code.toUpperCase();
 };
 
-// Gérer la sélection d'une suggestion
-const onSuggestionSelected = (suggestion) => {
-    console.log('Suggestion sélectionnée:', suggestion);
-    // Optionnel : vous pouvez ajouter une logique supplémentaire ici
-    // Par exemple, pré-remplir d'autres champs basés sur la catégorie sélectionnée
+const onSuggestionSelected = () => {};
+
+const closeActionMenu = (event) => {
+    event.currentTarget?.closest('details')?.removeAttribute('open');
 };
 
-// Chargement initial
+const fermerMenusActions = (event) => {
+    const menuClique = event.target.closest('.category-actions-menu');
+    document.querySelectorAll('.category-actions-menu[open]').forEach((menu) => {
+        if (menu !== menuClique) {
+            menu.removeAttribute('open');
+        }
+    });
+};
+
+const fermerModauxAuClavier = (event) => {
+    if (event.key !== 'Escape') return;
+    if (showModal.value) fermerModal();
+    else if (showModalSuppression.value) annulerSuppression();
+    else if (showModalExport.value) fermerModalExport();
+    else if (showModalDetailsCategorie.value) fermerModalDetailsCategorie();
+};
+
+let filtresDebounce;
+watch(
+    filtres,
+    () => {
+        window.clearTimeout(filtresDebounce);
+        filtresDebounce = window.setTimeout(() => chargerCategories(1), 300);
+    },
+    { deep: true },
+);
+
+useDataRefresh(['categories-articles', 'articles', 'conditionnements', 'utilisateurs'], async () => {
+    await Promise.all([chargerCategories(), chargerReferentielsFormulaire()]);
+});
+
 onMounted(() => {
-    // En mode "Créer", activer par défaut le filtre "créés aujourd'hui"
-    if (isCreateMode.value) {
-        filtres.value.crees_aujourdhui = true;
-        filtres.value.afficher_tous = false;
-    }
-    
     chargerCategories();
-    chargerUtilisateurs();
     chargerConditionnements();
+    document.addEventListener('click', fermerMenusActions);
+    document.addEventListener('keydown', fermerModauxAuClavier);
+});
+
+onUnmounted(() => {
+    categoriesRequestController?.abort();
+    window.clearTimeout(filtresDebounce);
+    document.removeEventListener('click', fermerMenusActions);
+    document.removeEventListener('keydown', fermerModauxAuClavier);
 });
 </script>
 
 <style scoped>
-th,
-td {
-    font-size: 0.875rem;
-    text-align: left;
+summary::-webkit-details-marker {
+    display: none;
 }
 
-/* Styles d'impression pour la modal de détails */
+.line-clamp-1 {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+}
+
 @media print {
     body * {
         visibility: hidden;
     }
-    
+
     .modal-details-print,
     .modal-details-print * {
         visibility: visible;
     }
-    
+
     .modal-details-print {
         position: absolute;
-        left: 0;
         top: 0;
+        left: 0;
         width: 100%;
-        background: white;
         padding: 20px;
+        background: white;
     }
-    
+
     .modal-details-print button {
         display: none;
     }

@@ -10,6 +10,13 @@
         .text-center { text-align: center; }
         @page { margin: 10mm 25mm 20mm 25mm; }
     </style>
+    <style>
+        table.table th, table.table td,
+        table.items-table th, table.items-table td {
+            text-align: center !important;
+            vertical-align: middle !important;
+        }
+    </style>
 </head>
 <body>
 @php
@@ -55,17 +62,12 @@
                             @php $totalLignes++; @endphp
                             @php
                                 $quantite = floatval($ligne->quantite ?? 0);
-                                $multiplicateur = 24; // Multiplicateur par défaut (24 pièces = 1 pack)
-                                $quantitePacks = $quantite > 0 ? ($quantite / $multiplicateur) : 0;
                             @endphp
                             <tr style="background-color: #fee2e2;">
                                 <td style="padding: 5px; border: 1px solid #000; font-size: 7px;">{{ $sortie->date_sortie ? (is_string($sortie->date_sortie) ? \Carbon\Carbon::parse($sortie->date_sortie)->format('d/m/Y') : $sortie->date_sortie->format('d/m/Y')) : 'N/A' }}</td>
                                 <td style="padding: 5px; border: 1px solid #000; font-size: 8px;"><strong>{{ $ligne->article ? ($ligne->article->nom ?? 'N/A') : 'N/A' }}</strong></td>
                                 <td style="padding: 5px; border: 1px solid #000; font-size: 7px; text-align: right;">
-                                    <div style="font-weight: bold;">{{ number_format($quantite, 0, ',', ' ') }} pcs</div>
-                                    @if($quantitePacks > 0)
-                                        <div style="font-size: 6px; color: #6b7280; margin-top: 2px;">({{ number_format($quantitePacks, 2, ',', ' ') }} pack)</div>
-                                    @endif
+                                    <div style="font-weight: bold;">{{ \App\Support\DocumentUnitFormatter::quantiteDeStock($ligne, $quantite) }}</div>
                                 </td>
                                 <td style="padding: 5px; border: 1px solid #000; font-size: 7px;">{{ $sortie->entrepot ? ($sortie->entrepot->libelle ?? $sortie->entrepot->nom ?? 'N/A') : 'N/A' }}</td>
                                 <td style="padding: 5px; border: 1px solid #000; font-size: 6px;">{{ $sortie->motif ?? '-' }}</td>
@@ -77,7 +79,7 @@
                             <td style="padding: 5px; border: 1px solid #000; font-size: 7px;">{{ $sortie->date_sortie ? (is_string($sortie->date_sortie) ? \Carbon\Carbon::parse($sortie->date_sortie)->format('d/m/Y') : $sortie->date_sortie->format('d/m/Y')) : 'N/A' }}</td>
                             <td style="padding: 5px; border: 1px solid #000; font-size: 8px;"><strong>N/A</strong></td>
                             <td style="padding: 5px; border: 1px solid #000; font-size: 7px; text-align: right;">
-                                <div style="font-weight: bold;">0 pcs</div>
+                                <div style="font-weight: bold;">0</div>
                             </td>
                             <td style="padding: 5px; border: 1px solid #000; font-size: 7px;">{{ $sortie->entrepot ? ($sortie->entrepot->libelle ?? $sortie->entrepot->nom ?? 'N/A') : 'N/A' }}</td>
                             <td style="padding: 5px; border: 1px solid #000; font-size: 6px;">{{ $sortie->motif ?? '-' }}</td>

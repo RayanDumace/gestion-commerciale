@@ -10,6 +10,13 @@
         .text-center { text-align: center; }
         @page { margin: 10mm 25mm 20mm 25mm; }
     </style>
+    <style>
+        table.table th, table.table td,
+        table.items-table th, table.items-table td {
+            text-align: center !important;
+            vertical-align: middle !important;
+        }
+    </style>
 </head>
 <body>
 @php
@@ -100,10 +107,10 @@
                     <td style="padding: 5px; border: 1px solid #000; font-size: 7px;">{{ \Carbon\Carbon::parse($mouvement['date'])->format('d/m/Y') }}</td>
                     <td style="padding: 5px; border: 1px solid #000; font-size: 7px; font-weight: bold;">{{ $mouvement['type'] === 'entree' ? '▲ E' : '▼ S' }}</td>
                     <td style="padding: 5px; border: 1px solid #000; font-size: 8px;">{{ $mouvement['article']['nom'] ?? 'N/A' }}</td>
-                    <td style="padding: 5px; border: 1px solid #000; font-size: 7px; text-align: right; font-weight: bold;">{{ number_format($mouvement['quantite'], 0, ',', ' ') }} pcs ({{ floor($mouvement['quantite'] / 24) }})</td>
+                    <td style="padding: 5px; border: 1px solid #000; font-size: 7px; text-align: right; font-weight: bold;">{{ \App\Support\DocumentUnitFormatter::quantiteDeStock($mouvement, (float) $mouvement['quantite']) }}</td>
                     <td style="padding: 5px; border: 1px solid #000; font-size: 7px;">{{ $mouvement['entrepot']['libelle'] ?? 'N/A' }}</td>
                     <td style="padding: 5px; border: 1px solid #000; font-size: 6px;">{{ $mouvement['numero'] ?? '-' }}</td>
-                    <td style="padding: 5px; border: 1px solid #000; font-size: 7px; text-align: right; font-weight: bold; {{ $solde >= 0 ? 'color: #059669;' : 'color: #dc2626;' }}">{{ number_format($solde, 0, ',', ' ') }} pcs ({{ floor($solde / 24) }})</td>
+                    <td style="padding: 5px; border: 1px solid #000; font-size: 7px; text-align: right; font-weight: bold; {{ $solde >= 0 ? 'color: #059669;' : 'color: #dc2626;' }}">{{ \App\Support\DocumentUnitFormatter::quantiteDeStock($mouvement, (float) $solde) }}</td>
                 </tr>
                 @empty
                 <tr><td colspan="7" style="text-align: center; padding: 20px; border: 1px solid #000;">Aucun mouvement trouvé</td></tr>

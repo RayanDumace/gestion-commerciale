@@ -1,19 +1,17 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
 use App\Http\Controllers\BanqueController;
 use App\Http\Controllers\CompteBancaireController;
-use App\Http\Controllers\OperationBancaireController;
 use App\Http\Controllers\CompteComptableTresorerieController;
-use App\Http\Controllers\SecurityController;
+use App\Http\Controllers\DatabaseBackupRestoreController;
 use App\Http\Controllers\ExportController;
+use App\Http\Controllers\OperationBancaireController;
+use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
 
 Route::get('/', function () {
     return Inertia::render('Welcome');
 })->name('home');
-
-
 
 Route::get('dashboard', function () {
     return redirect()->route('accueil');
@@ -30,7 +28,7 @@ Route::get('debug-permissions', function () {
         'user' => auth()->user(),
         'permissions' => auth()->user() ? auth()->user()->getAllPermissions() : [],
         'roles' => auth()->user() ? auth()->user()->roles : [],
-        'timestamp' => now()
+        'timestamp' => now(),
     ]);
 })->middleware('auth')->name('debug-permissions');
 
@@ -42,7 +40,9 @@ Route::get('gestion-roles-permissions', function () {
 // Route pour les logs d'activité
 Route::get('logs-activite', function () {
     return Inertia::render('LogsActivite');
-})->name('logs-activite');
+})
+    ->middleware(['auth', 'permission:view.gestion_acces'])
+    ->name('logs-activite');
 
 Route::get('cours1', function () {
     return Inertia::render('cours/Cours1');
@@ -56,6 +56,14 @@ Route::get('import-mapping', [App\Http\Controllers\ImportMappingController::clas
     ->name('import-mapping')
     ->middleware(['auth', 'permission:view.import_mapping']);
 
+Route::get('sauvegarde', [DatabaseBackupRestoreController::class, 'sauvegarde'])
+    ->middleware(['auth', 'permission:view.export'])
+    ->name('sauvegarde');
+
+Route::get('restauration', [DatabaseBackupRestoreController::class, 'restauration'])
+    ->middleware(['auth', 'permission:view.import'])
+    ->name('restauration');
+
 // Routes publiques pour la configuration de la base de données (sans authentification)
 // Ces routes permettent de configurer la DB même si la connexion échoue
 Route::prefix('api/public/database-config')->group(function () {
@@ -65,13 +73,12 @@ Route::prefix('api/public/database-config')->group(function () {
     Route::post('/', [App\Http\Controllers\PublicDatabaseConfigController::class, 'store']);
 });
 
-require __DIR__ . '/settings.php';
-require __DIR__ . '/auth.php';
+require __DIR__.'/settings.php';
+require __DIR__.'/auth.php';
 
-
-require __DIR__ . '/exsafe.php';
-require __DIR__ . '/api.php';
-require __DIR__ . '/recouvrement.php';
+require __DIR__.'/exsafe.php';
+require __DIR__.'/api.php';
+require __DIR__.'/recouvrement.php';
 
 // Routes du module bancaire (sans middleware auth pour le développement)
 // Routes des banques
@@ -90,9 +97,9 @@ Route::patch('operations-bancaires/{operationBancaire}/valider', [OperationBanca
 Route::patch('operations-bancaires/{operationBancaire}/rejeter', [OperationBancaireController::class, 'rejeter'])->name('operations-bancaires.rejeter');
 
 // Routes des comptes comptables de trésorerie
-Route::resource('comptes-comptables-tresorerie', CompteComptableTresorerieController::class);
-Route::patch('comptes-comptables-tresorerie/{compteComptableTresorerie}/toggle-status', [CompteComptableTresorerieController::class, 'toggleStatus'])->name('comptes-comptables-tresorerie.toggle-status');
-Route::get('comptes-comptables-tresorerie/{compteComptableTresorerie}/export', [CompteComptableTresorerieController::class, 'export'])->name('comptes-comptables-tresorerie.export');
 Route::post('comptes-comptables-tresorerie/initialiser-comptes-defaut', [CompteComptableTresorerieController::class, 'initialiserComptesDefaut'])->name('comptes-comptables-tresorerie.initialiser-comptes-defaut');
 Route::get('comptes-comptables-tresorerie/types', [CompteComptableTresorerieController::class, 'getTypes'])->name('comptes-comptables-tresorerie.types');
 Route::get('comptes-comptables-tresorerie/classes', [CompteComptableTresorerieController::class, 'getClasses'])->name('comptes-comptables-tresorerie.classes');
+Route::resource('comptes-comptables-tresorerie', CompteComptableTresorerieController::class);
+Route::patch('comptes-comptables-tresorerie/{compteComptableTresorerie}/toggle-status', [CompteComptableTresorerieController::class, 'toggleStatus'])->name('comptes-comptables-tresorerie.toggle-status');
+Route::get('comptes-comptables-tresorerie/{compteComptableTresorerie}/export', [CompteComptableTresorerieController::class, 'export'])->name('comptes-comptables-tresorerie.export');

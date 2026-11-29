@@ -3,15 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Agence;
-use App\Models\Vendeur;
-use App\Models\FactureVenteDirect;
-use App\Models\StockParEntrepot;
+use App\Services\UuidForeignKeyResolver;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Validator;
-use Barryvdh\DomPDF\Facade\Pdf;
-use Carbon\Carbon;
 
 class AgenceController extends Controller
 {
@@ -22,15 +18,15 @@ class AgenceController extends Controller
         // Filtrer les agences "En Construction" selon les paramètres
         $user = auth()->user();
         $isSuperAdmin = $user && $user->isSuperAdmin();
-        
+
         // Vérifier si l'option est activée dans les paramètres société
         $parametreSociete = \App\Models\ParametreSociete::first();
         $afficherAgencesConstruction = $parametreSociete && $parametreSociete->afficher_agences_construction;
-        
+
         // Masquer les agences en construction si :
         // - L'utilisateur n'est pas super admin OU
         // - L'option n'est pas activée dans les paramètres
-        if (!$isSuperAdmin || !$afficherAgencesConstruction) {
+        if (! $isSuperAdmin || ! $afficherAgencesConstruction) {
             $query->where('statut', '!=', 'en_construction');
         }
 
@@ -39,16 +35,16 @@ class AgenceController extends Controller
             $query->byType($request->type);
         }
 
-            if ($request->filled('statut')) {
-                // Vérifier si l'option est activée dans les paramètres société
-                $parametreSociete = \App\Models\ParametreSociete::first();
-                $afficherAgencesConstruction = $parametreSociete && $parametreSociete->afficher_agences_construction;
-                
-                // Si l'utilisateur n'est pas super admin OU l'option n'est pas activée, et qu'il essaie de filtrer par "en_construction", ignorer ce filtre
-                if (($isSuperAdmin && $afficherAgencesConstruction) || $request->statut !== 'en_construction') {
-                    $query->where('statut', $request->statut);
-                }
+        if ($request->filled('statut')) {
+            // Vérifier si l'option est activée dans les paramètres société
+            $parametreSociete = \App\Models\ParametreSociete::first();
+            $afficherAgencesConstruction = $parametreSociete && $parametreSociete->afficher_agences_construction;
+
+            // Si l'utilisateur n'est pas super admin OU l'option n'est pas activée, et qu'il essaie de filtrer par "en_construction", ignorer ce filtre
+            if (($isSuperAdmin && $afficherAgencesConstruction) || $request->statut !== 'en_construction') {
+                $query->where('statut', $request->statut);
             }
+        }
 
         if ($request->filled('region')) {
             $query->where(function ($q) use ($request) {
@@ -88,15 +84,24 @@ class AgenceController extends Controller
                 $agences = $query->agences()->get();
             }
 
-            // Enrichir chaque agence avec l'ID de la ville
-            $agences = $agences->map(function ($agence) {
-                // Récupérer l'ID de la ville depuis le nom de la ville
-                if ($agence->ville) {
-                    $ville = \App\Models\Ville::where('nom', $agence->ville)->first();
-                    $agence->ville_id = $ville ? $ville->id : null;
-                } else {
-                    $agence->ville_id = null;
+            // Enrichir chaque agence avec l'identifiant de la ville adapté au schéma actif
+            $nomsVilles = $agences->pluck('ville')->filter()->unique()->values();
+            $villesParNom = $nomsVilles->isEmpty()
+                ? collect()
+                : \App\Models\Ville::query()->whereIn('nom', $nomsVilles)->get()->keyBy('nom');
+            $colonnesAgence = UuidForeignKeyResolver::existingColumns('agences', ['ville_id', 'ville_uuid']);
+
+            $agences = $agences->map(function ($agence) use ($villesParNom, $colonnesAgence) {
+                $ville = $agence->ville ? $villesParNom->get($agence->ville) : null;
+
+                if (in_array('ville_id', $colonnesAgence, true)) {
+                    $agence->ville_id = $ville?->id;
                 }
+
+                if (in_array('ville_uuid', $colonnesAgence, true)) {
+                    $agence->ville_uuid = $ville?->uuid;
+                }
+
                 return $agence;
             });
 
@@ -104,7 +109,7 @@ class AgenceController extends Controller
         }
 
         // Mode paginé : Filtrage par type SAUF si tous_types=1 ou filtre type explicite
-        if ($request->get('tous_types') != '1' && !$request->filled('type')) {
+        if ($request->get('tous_types') != '1' && ! $request->filled('type')) {
             // Par défaut : ne montrer que les agences (pas les entrepôts ni dépôts)
             $query->where('type_agence', 'agence');
         }
@@ -127,6 +132,7 @@ class AgenceController extends Controller
                 $agence->chiffre_affaires_mensuel = 0;
                 $agence->alertes_stock = [];
             }
+
             return $agence;
         });
 
@@ -146,24 +152,30 @@ class AgenceController extends Controller
 
             return response()->json([
                 'message' => 'Agence créée avec succès',
-                'agence' => $agence->load(['vendeurs', 'factures'])
+                'agence' => $agence->load(['vendeurs', 'factures']),
             ], 201);
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([
                 'message' => 'Erreur de validation',
-                'errors' => $e->errors()
+                'errors' => $e->errors(),
             ], 422);
         } catch (\Exception $e) {
             return response()->json([
                 'message' => 'Erreur lors de la création de l\'agence',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
 
-    public function show(Agence $agence)
+    public function show(string $agence)
     {
-        $agence->load([
+        $agenceModel = UuidForeignKeyResolver::findModel(Agence::class, $agence);
+
+        if (! $agenceModel) {
+            return response()->json(['message' => 'Agence introuvable'], 404);
+        }
+
+        $agenceModel->load([
             'ville',
             'vendeurs' => function ($query) {
                 $query->where('actif', true);
@@ -174,21 +186,21 @@ class AgenceController extends Controller
             'stocksParEntrepot.article',
             'bordereauxLivraison' => function ($query) {
                 $query->latest();
-            }
+            },
         ]);
 
         // Statistiques détaillées
         try {
             $statistiques = [
-                'nombre_vendeurs' => $agence->nombre_vendeurs,
-                'stock_total' => $agence->stock_total,
-                'nombre_articles' => $agence->nombre_articles,
-                'chiffre_affaires_mensuel' => $agence->getChiffreAffairesMensuel(),
-                'chiffre_affaires_annuel' => $agence->getChiffreAffairesMensuel(null, date('Y')),
-                'factures_mois' => $agence->factures()->whereMonth('date_facture', date('m'))->count(),
-                'alertes_stock' => $agence->getAlertesStock(),
-                'age_agence' => $agence->age,
-                'derniere_activite' => $agence->derniere_activite
+                'nombre_vendeurs' => $agenceModel->nombre_vendeurs,
+                'stock_total' => $agenceModel->stock_total,
+                'nombre_articles' => $agenceModel->nombre_articles,
+                'chiffre_affaires_mensuel' => $agenceModel->getChiffreAffairesMensuel(),
+                'chiffre_affaires_annuel' => $agenceModel->getChiffreAffairesMensuel(null, date('Y')),
+                'factures_mois' => $agenceModel->factures()->whereMonth('date_facture', date('m'))->count(),
+                'alertes_stock' => $agenceModel->getAlertesStock(),
+                'age_agence' => $agenceModel->age,
+                'derniere_activite' => $agenceModel->derniere_activite,
             ];
         } catch (\Exception $e) {
             $statistiques = [
@@ -200,58 +212,70 @@ class AgenceController extends Controller
                 'factures_mois' => 0,
                 'alertes_stock' => [],
                 'age_agence' => 0,
-                'derniere_activite' => 'Jamais'
+                'derniere_activite' => 'Jamais',
             ];
         }
 
         return response()->json([
-            'agence' => $agence,
-            'statistiques' => $statistiques
+            'agence' => $agenceModel,
+            'statistiques' => $statistiques,
         ]);
     }
 
-    public function update(Request $request, Agence $agence)
+    public function update(Request $request, string $agence)
     {
         try {
-            $validated = $this->validateAgence($request, $agence->id);
+            $agenceModel = UuidForeignKeyResolver::findModel(Agence::class, $agence);
+
+            if (! $agenceModel) {
+                return response()->json(['message' => 'Agence introuvable'], 404);
+            }
+
+            $validated = $this->validateAgence($request, $agenceModel->getKey());
             $validated['updated_by'] = 'Système';
 
-            $agence->update($validated);
-            $agence->updateLastActivity();
+            $agenceModel->update($validated);
+            $agenceModel->updateLastActivity();
 
             return response()->json([
                 'message' => 'Agence mise à jour avec succès',
-                'agence' => $agence->fresh()
+                'agence' => $agenceModel->fresh(),
             ]);
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([
                 'message' => 'Erreur de validation',
-                'errors' => $e->errors()
+                'errors' => $e->errors(),
             ], 422);
         } catch (\Exception $e) {
             return response()->json([
                 'message' => 'Erreur lors de la mise à jour de l\'agence',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
 
-    public function destroy(Agence $agence)
+    public function destroy(string $agence)
     {
-        // Vérifier les dépendances
-        $dependances = $this->verifierDependances($agence);
+        $agenceModel = UuidForeignKeyResolver::findModel(Agence::class, $agence);
 
-        if (!empty($dependances)) {
+        if (! $agenceModel) {
+            return response()->json(['message' => 'Agence introuvable'], 404);
+        }
+
+        // Vérifier les dépendances
+        $dependances = $this->verifierDependances($agenceModel);
+
+        if (! empty($dependances)) {
             return response()->json([
                 'message' => 'Impossible de supprimer cette agence car elle a des dépendances',
-                'dependances' => $dependances
+                'dependances' => $dependances,
             ], 422);
         }
 
-        $agence->delete();
+        $agenceModel->delete();
 
         return response()->json([
-            'message' => 'Agence supprimée avec succès'
+            'message' => 'Agence supprimée avec succès',
         ]);
     }
 
@@ -280,7 +304,7 @@ class AgenceController extends Controller
                     } catch (\Exception $e) {
                         return 0;
                     }
-                })
+                }),
             ];
         } catch (\Exception $e) {
             $stats = [
@@ -291,7 +315,7 @@ class AgenceController extends Controller
                 'chiffre_affaires_total' => 0,
                 'total_vendeurs' => 0,
                 'total_stock' => 0,
-                'alertes_total' => 0
+                'alertes_total' => 0,
             ];
         }
 
@@ -306,10 +330,10 @@ class AgenceController extends Controller
         foreach ($agences as $agence) {
             try {
                 $alertesAgence = $agence->getAlertesStock();
-                if (!empty($alertesAgence)) {
+                if (! empty($alertesAgence)) {
                     $alertes[] = [
                         'agence' => $agence->libelle,
-                        'alertes' => $alertesAgence
+                        'alertes' => $alertesAgence,
                     ];
                 }
             } catch (\Exception $e) {
@@ -369,50 +393,50 @@ class AgenceController extends Controller
                 'format' => $format,
                 'filters' => $filtres,
                 'total_agences' => $agences->count(),
-                'exported_at' => now()->toISOString()
+                'exported_at' => now()->toISOString(),
             ]
         );
 
         // Générer le code avec l'ID du log créé
         $codeDocument = $log->code;
-        
+
         // Mettre à jour le log avec le code_document dans les properties
         $properties = $log->properties ?? [];
         $properties['code_document'] = $codeDocument;
         $log->update(['properties' => $properties]);
 
         if (in_array($format, ['csv', 'txt'])) {
-            $delimiter = ";";
+            $delimiter = ';';
             $mime = $format === 'csv' ? 'text/csv' : 'text/plain';
 
             $headers = [
                 'Content-Type' => $mime,
-                'Content-Disposition' => 'attachment; filename="agences_erp.' . $format . '"',
+                'Content-Disposition' => 'attachment; filename="agences_erp.'.$format.'"',
                 'Cache-Control' => 'no-store, no-cache',
                 'Pragma' => 'no-cache',
             ];
 
             $callback = function () use ($agences, $delimiter, $codeDocument) {
-                $output = fopen("php://output", "w");
+                $output = fopen('php://output', 'w');
 
                 // Mentions légales
                 $mentionsLegales = [
-                    "============================================",
-                    "BOZA INVESTMENT",
-                    "RAPPORT DES AGENCES ERP",
-                    "============================================",
-                    "",
-                    "CODE DU DOCUMENT : " . $codeDocument,
-                    "",
+                    '============================================',
+                    'BOZA INVESTMENT',
+                    'RAPPORT DES AGENCES ERP',
+                    '============================================',
+                    '',
+                    'CODE DU DOCUMENT : '.$codeDocument,
+                    '',
                     "Logiciel : Exceltax Safe X I - Système de Gestion d'Entreprise Intégré",
-                    "Version 1.0 - (c) " . date('Y') . " Exceltax Safe X I",
-                    "",
-                    "Ce document est généré automatiquement par BOZA INVESTMENT",
-                    "Toute reproduction ou modification non autorisée est interdite",
-                    "============================================",
-                    "",
-                    "LISTE DES AGENCES",
-                    ""
+                    'Version 1.0 - (c) '.date('Y').' Exceltax Safe X I',
+                    '',
+                    'Ce document est généré automatiquement par BOZA INVESTMENT',
+                    'Toute reproduction ou modification non autorisée est interdite',
+                    '============================================',
+                    '',
+                    'LISTE DES AGENCES',
+                    '',
                 ];
 
                 foreach ($mentionsLegales as $ligne) {
@@ -439,7 +463,7 @@ class AgenceController extends Controller
                     'Chiffre d\'affaires mensuel',
                     'Nombre de vendeurs',
                     'Stock total',
-                    'Dernière activité'
+                    'Dernière activité',
                 ];
                 fputcsv($output, $headers, $delimiter);
 
@@ -469,7 +493,7 @@ class AgenceController extends Controller
                             '0',
                             '0',
                             '0',
-                            'Jamais'
+                            'Jamais',
                         ];
                         fputcsv($output, $data, $delimiter);
                     }
@@ -482,22 +506,23 @@ class AgenceController extends Controller
 
         // Export PDF
         $entreprise = \App\Models\ParametreSociete::first();
-        
+
         $pdf = Pdf::loadView('pdf.agences_erp', [
             'agences' => $agences,
             'date_export' => now()->format('d/m/Y H:i'),
             'filtres' => $filtres,
             'entreprise' => $entreprise,
-            'code_document' => $codeDocument
+            'code_document' => $codeDocument,
         ]);
 
-        return $pdf->download('agences_erp_' . $codeDocument . '.pdf');
+        return $pdf->download('agences_erp_'.$codeDocument.'.pdf');
     }
 
     public function regions()
     {
         try {
             $regions = Agence::distinct()->pluck('region')->filter()->sort()->values();
+
             return response()->json($regions);
         } catch (\Exception $e) {
             return response()->json([]);
@@ -508,6 +533,7 @@ class AgenceController extends Controller
     {
         try {
             $villes = Agence::distinct()->pluck('ville')->filter()->sort()->values();
+
             return response()->json($villes);
         } catch (\Exception $e) {
             return response()->json([]);
@@ -521,8 +547,9 @@ class AgenceController extends Controller
             'depot_principale' => 'Dépôt Principal',
             'agence' => 'Agence',
             'bureau' => 'Bureau',
-            'direction' => 'Direction'
+            'direction' => 'Direction',
         ];
+
         return response()->json($types);
     }
 
@@ -532,18 +559,19 @@ class AgenceController extends Controller
             'active' => 'Active',
             'inactive' => 'Inactive',
             'en_construction' => 'En Construction',
-            'fermee' => 'Fermée'
+            'fermee' => 'Fermée',
         ];
+
         return response()->json($statuts);
     }
 
     public function validateAgence(Request $request, $agenceId = null): array
     {
+        $ignoreIdentifiant = $agenceId ? ','.$agenceId : '';
         $rules = [
-            'identifiant' => 'required|string|max:50|unique:agences,identifiant,' . $agenceId,
+            'identifiant' => 'required|string|max:50|unique:agences,identifiant'.$ignoreIdentifiant,
             'libelle' => 'required|string|max:255',
             'ville' => 'required|string|max:100',
-            'ville_id' => 'nullable|exists:villes,id',
             'pays' => 'nullable|string|max:100',
             'code_postal' => 'nullable|string|max:20',
             'region' => 'nullable|string|max:100',
@@ -584,8 +612,16 @@ class AgenceController extends Controller
             'rayon_livraison' => 'nullable|numeric|min:0',
             'notes_maintenance' => 'nullable|string',
             'equipements' => 'nullable|string',
-            'commentaires' => 'nullable|string'
+            'commentaires' => 'nullable|string',
         ];
+
+        if (UuidForeignKeyResolver::hasColumn('agences', 'ville_id') && UuidForeignKeyResolver::hasColumn('villes', 'id')) {
+            $rules['ville_id'] = 'nullable|exists:villes,id';
+        }
+
+        if (UuidForeignKeyResolver::hasColumn('agences', 'ville_uuid') && UuidForeignKeyResolver::hasColumn('villes', 'uuid')) {
+            $rules['ville_uuid'] = 'nullable|exists:villes,uuid';
+        }
 
         $messages = [
             'identifiant.required' => 'L\'identifiant est obligatoire',
@@ -618,7 +654,7 @@ class AgenceController extends Controller
             'nombre_employes.integer' => 'Le nombre d\'employés doit être un nombre entier',
             'nombre_employes.min' => 'Le nombre d\'employés doit être positif',
             'rayon_livraison.numeric' => 'Le rayon de livraison doit être un nombre',
-            'rayon_livraison.min' => 'Le rayon de livraison doit être positif'
+            'rayon_livraison.min' => 'Le rayon de livraison doit être positif',
         ];
 
         return $request->validate($rules, $messages);
@@ -670,22 +706,30 @@ class AgenceController extends Controller
     {
         try {
             // Exclure les agences en construction selon les paramètres société
-            $query = Agence::whereExists(function ($query) {
+            $useUuid = UuidForeignKeyResolver::hasColumn('agences', 'uuid')
+                && UuidForeignKeyResolver::hasColumn('stocks_par_agence', 'entrepot_uuid');
+
+            $query = Agence::whereExists(function ($query) use ($useUuid) {
                 $query->select(DB::raw(1))
                     ->from('stocks_par_agence')
-                    ->whereColumn('stocks_par_agence.entrepot_id', 'agences.id');
+                    ->whereColumn(
+                        $useUuid ? 'stocks_par_agence.entrepot_uuid' : 'stocks_par_agence.entrepot_id',
+                        $useUuid ? 'agences.uuid' : 'agences.id',
+                    );
             })
-                ->select('id', 'identifiant', 'libelle', 'ville', 'type_agence', 'statut')
+                ->select(UuidForeignKeyResolver::selectColumns('agences', [
+                    'id', 'uuid', 'identifiant', 'libelle', 'ville', 'type_agence', 'statut',
+                ]))
                 ->where('statut', 'active')
                 ->excludeConstruction();
-            
+
             $agences = $query->orderBy('libelle')->get();
 
             return response()->json($agences);
         } catch (\Exception $e) {
             return response()->json([
                 'message' => 'Erreur lors de la récupération des agences avec articles',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }

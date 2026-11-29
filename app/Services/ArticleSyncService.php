@@ -3,8 +3,8 @@
 namespace App\Services;
 
 use App\Models\Article;
-use App\Models\MatierePremiere;
 use App\Models\Marchandise;
+use App\Models\MatierePremiere;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -30,7 +30,7 @@ class ArticleSyncService
 
             // Mettre à jour le timestamp de synchronisation
             $article->update([
-                'last_sync_at' => now()
+                'last_sync_at' => now(),
             ]);
 
             DB::commit();
@@ -40,7 +40,7 @@ class ArticleSyncService
             return true;
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error("Erreur lors de la synchronisation inverse de l'article {$article->id}: " . $e->getMessage());
+            Log::error("Erreur lors de la synchronisation inverse de l'article {$article->id}: ".$e->getMessage());
             throw $e;
         }
     }
@@ -132,10 +132,10 @@ class ArticleSyncService
      */
     public function getSyncInfo(Article $article): array
     {
-        if (!$this->canSync($article)) {
+        if (! $this->canSync($article)) {
             return [
                 'can_sync' => false,
-                'message' => 'Cet article ne provient pas de la gestion de production'
+                'message' => 'Cet article ne provient pas de la gestion de production',
             ];
         }
 
@@ -144,7 +144,7 @@ class ArticleSyncService
             'source' => $article->source_sync,
             'last_sync' => $article->last_sync_at,
             'source_id' => null,
-            'source_name' => null
+            'source_name' => null,
         ];
 
         if ($article->source_sync === 'mp' && $article->matiere_premiere_id) {
@@ -173,12 +173,12 @@ class ArticleSyncService
             DB::beginTransaction();
 
             // D'abord, synchroniser la catégorie de la matière première vers la table des catégories d'articles
-            $categorieSyncService = new \App\Services\CategorieSyncService();
+            $categorieSyncService = new \App\Services\CategorieSyncService;
             $categorieArticle = $categorieSyncService->syncCategorieMP($matierePremiere->categorie);
 
             // Trouver l'article correspondant
             $article = Article::where('source_sync', 'mp')
-                ->where('matiere_premiere_id', $matierePremiere->id)
+                ->where('matiere_premiere_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('matieres_premieres', $matierePremiere->id))
                 ->first();
 
             if ($article) {
@@ -192,7 +192,7 @@ class ArticleSyncService
                     'stock_min' => $matierePremiere->seuil_alerte,
                     'actif' => $matierePremiere->actif,
                     'taux_tva' => $matierePremiere->taux_tva,
-                    'last_sync_at' => now()
+                    'last_sync_at' => now(),
                     // SUPPRIMÉ : stock_actuel, prix_achat, prix_vente_ht, valeur_stock
                 ]);
             } else {
@@ -209,7 +209,7 @@ class ArticleSyncService
                     'remise' => 0,
                     'source_sync' => 'mp',
                     'matiere_premiere_id' => $matierePremiere->id,
-                    'last_sync_at' => now()
+                    'last_sync_at' => now(),
                     // SUPPRIMÉ : stock_actuel, prix_achat, prix_vente_ht, valeur_stock
                 ]);
             }
@@ -221,7 +221,7 @@ class ArticleSyncService
             return $article;
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error("Erreur lors de la synchronisation de la matière première {$matierePremiere->id}: " . $e->getMessage());
+            Log::error("Erreur lors de la synchronisation de la matière première {$matierePremiere->id}: ".$e->getMessage());
             throw $e;
         }
     }
@@ -235,12 +235,12 @@ class ArticleSyncService
             DB::beginTransaction();
 
             // D'abord, synchroniser la catégorie de la marchandise vers la table des catégories d'articles
-            $categorieSyncService = new \App\Services\CategorieSyncService();
+            $categorieSyncService = new \App\Services\CategorieSyncService;
             $categorieArticle = $categorieSyncService->syncCategorieMarchandise($marchandise->categorie);
 
             // Trouver l'article correspondant
             $article = Article::where('source_sync', 'marchandise')
-                ->where('marchandise_id', $marchandise->id)
+                ->where('marchandise_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('marchandises', $marchandise->id))
                 ->first();
 
             if ($article) {
@@ -254,7 +254,7 @@ class ArticleSyncService
                     'stock_min' => $marchandise->seuil_alerte,
                     'actif' => $marchandise->actif,
                     'taux_tva' => $marchandise->taux_tva,
-                    'last_sync_at' => now()
+                    'last_sync_at' => now(),
                     // SUPPRIMÉ : stock_actuel, prix_achat, prix_vente_ht, valeur_stock
                 ]);
             } else {
@@ -271,7 +271,7 @@ class ArticleSyncService
                     'remise' => 0,
                     'source_sync' => 'marchandise',
                     'marchandise_id' => $marchandise->id,
-                    'last_sync_at' => now()
+                    'last_sync_at' => now(),
                     // SUPPRIMÉ : stock_actuel, prix_achat, prix_vente_ht, valeur_stock
                 ]);
             }
@@ -283,7 +283,7 @@ class ArticleSyncService
             return $article;
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error("Erreur lors de la synchronisation de la marchandise {$marchandise->id}: " . $e->getMessage());
+            Log::error("Erreur lors de la synchronisation de la marchandise {$marchandise->id}: ".$e->getMessage());
             throw $e;
         }
     }
@@ -311,6 +311,6 @@ class ArticleSyncService
      */
     private function genererCodeArticle($codeSource)
     {
-        return 'ART-' . $codeSource;
+        return 'ART-'.$codeSource;
     }
 }

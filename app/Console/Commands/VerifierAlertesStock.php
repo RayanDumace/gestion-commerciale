@@ -2,11 +2,11 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
 use App\Models\StockParEntrepot;
 use App\Models\User;
-use Illuminate\Support\Facades\Mail;
+use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 
 class VerifierAlertesStock extends Command
 {
@@ -45,13 +45,14 @@ class VerifierAlertesStock extends Command
 
         if ($alertes->isEmpty()) {
             $this->info('✅ Aucune alerte de stock détectée');
+
             return 0;
         }
 
         $this->warn("⚠️ {$alertes->count()} alertes de stock détectées");
 
         // Grouper les alertes par entrepôt
-        $alertesParEntrepot = $alertes->groupBy('entrepot_id');
+        $alertesParEntrepot = $alertes->groupBy('entrepot_uuid');
 
         foreach ($alertesParEntrepot as $entrepotId => $alertesEntrepot) {
             $entrepot = $alertesEntrepot->first()->entrepot;
@@ -86,6 +87,7 @@ class VerifierAlertesStock extends Command
         }
 
         $this->info("\n✅ Vérification des alertes terminée");
+
         return 0;
     }
 
@@ -97,14 +99,14 @@ class VerifierAlertesStock extends Command
         $message = "Alertes de stock - Entrepôt: {$entrepot->libelle}\n";
 
         if ($ruptures->count() > 0) {
-            $message .= "Ruptures: " . $ruptures->count() . "\n";
+            $message .= 'Ruptures: '.$ruptures->count()."\n";
             foreach ($ruptures as $stock) {
                 $message .= "- {$stock->article->nom}: {$stock->stock_actuel} {$stock->article->unite}\n";
             }
         }
 
         if ($alertes->count() > 0) {
-            $message .= "Alertes: " . $alertes->count() . "\n";
+            $message .= 'Alertes: '.$alertes->count()."\n";
             foreach ($alertes as $stock) {
                 $message .= "- {$stock->article->nom}: {$stock->stock_actuel} {$stock->article->unite} (seuil: {$stock->seuil_alerte})\n";
             }
@@ -125,7 +127,8 @@ class VerifierAlertesStock extends Command
             ->get();
 
         if ($responsables->isEmpty()) {
-            $this->warn("  ⚠️ Aucun responsable trouvé pour les alertes email");
+            $this->warn('  ⚠️ Aucun responsable trouvé pour les alertes email');
+
             return;
         }
 
@@ -138,7 +141,7 @@ class VerifierAlertesStock extends Command
                     'ruptures' => $ruptures,
                     'alertes' => $alertes,
                     'totalAlertes' => $totalAlertes,
-                    'responsable' => $responsable
+                    'responsable' => $responsable,
                 ], function ($message) use ($responsable, $entrepot, $totalAlertes) {
                     $message->to($responsable->email, $responsable->name)
                         ->subject("🚨 {$totalAlertes} alerte(s) de stock - {$entrepot->libelle}");
@@ -146,7 +149,7 @@ class VerifierAlertesStock extends Command
 
                 $this->info("  📧 Alerte envoyée à {$responsable->email}");
             } catch (\Exception $e) {
-                $this->error("  ❌ Erreur envoi email à {$responsable->email}: " . $e->getMessage());
+                $this->error("  ❌ Erreur envoi email à {$responsable->email}: ".$e->getMessage());
             }
         }
     }

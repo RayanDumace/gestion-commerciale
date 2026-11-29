@@ -3,9 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\UuidForeignKeyResolver;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\Rules;
 
 class AutresUtilisateursController extends Controller
 {
@@ -15,7 +15,7 @@ class AutresUtilisateursController extends Controller
     public function index()
     {
         $utilisateurs = User::whereNull('authenticatable_type')
-            ->select('id', 'name', 'email', 'role', 'created_at')
+            ->select('id', 'uuid', 'name', 'email', 'role', 'created_at')
             ->orderBy('created_at', 'desc')
             ->get();
 
@@ -55,22 +55,22 @@ class AutresUtilisateursController extends Controller
             'password' => Hash::make($validated['password']),
             'role' => $validated['role'] ?? null,
             'authenticatable_type' => null,
-            'authenticatable_id' => null,
+            'authenticatable_uuid' => null,
         ]);
 
         return response()->json([
             'message' => 'Utilisateur créé avec succès',
-            'utilisateur' => $utilisateur
+            'utilisateur' => $utilisateur,
         ], 201);
     }
 
     /**
      * Afficher un utilisateur spécifique
      */
-    public function show($id)
+    public function show(mixed $id)
     {
         $utilisateur = User::whereNull('authenticatable_type')
-            ->findOrFail($id);
+            ->findOrFail($this->resolveUserKey($id));
 
         return response()->json($utilisateur);
     }
@@ -78,19 +78,19 @@ class AutresUtilisateursController extends Controller
     /**
      * Mettre à jour un utilisateur
      */
-    public function update(Request $request, $id)
+    public function update(Request $request, mixed $id)
     {
         $utilisateur = User::whereNull('authenticatable_type')
-            ->findOrFail($id);
+            ->findOrFail($this->resolveUserKey($id));
 
         $validated = $request->validate([
             'name' => 'sometimes|required|string|max:255',
-            'email' => 'sometimes|required|string|email|max:255|unique:users,email,' . $id,
+            'email' => ['sometimes', 'required', 'string', 'email', 'max:255', \Illuminate\Validation\Rule::unique('users', 'email')->ignore($utilisateur)],
             'password' => ['nullable', 'string', 'min:8'],
             'role' => 'nullable|string|max:255',
         ]);
 
-        if (!empty($validated['password'])) {
+        if (! empty($validated['password'])) {
             $validated['password'] = Hash::make($validated['password']);
         } else {
             unset($validated['password']);
@@ -100,22 +100,36 @@ class AutresUtilisateursController extends Controller
 
         return response()->json([
             'message' => 'Utilisateur mis à jour avec succès',
-            'utilisateur' => $utilisateur
+            'utilisateur' => $utilisateur,
         ]);
     }
 
     /**
      * Supprimer un utilisateur
      */
-    public function destroy($id)
+    public function destroy(mixed $id)
     {
         $utilisateur = User::whereNull('authenticatable_type')
-            ->findOrFail($id);
+            ->findOrFail($this->resolveUserKey($id));
 
         $utilisateur->delete();
 
         return response()->json([
-            'message' => 'Utilisateur supprimé avec succès'
+            'message' => 'Utilisateur supprimé avec succès',
         ]);
+    }
+
+    private function resolveUserKey(mixed $identifier): mixed
+    {
+        if (! UuidForeignKeyResolver::isUuid($identifier)) {
+            return $identifier;
+        }
+
+        $user = UuidForeignKeyResolver::findModel(User::class, $identifier);
+        if ($user === null || $user->authenticatable_type !== null) {
+            abort(404, 'Utilisateur introuvable');
+        }
+
+        return $user->getKey();
     }
 }

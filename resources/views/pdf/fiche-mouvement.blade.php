@@ -19,6 +19,13 @@
         .sortie { background-color: #fee2e2; }
         @page { margin: 10mm 25mm 20mm 25mm; }
     </style>
+    <style>
+        table.table th, table.table td,
+        table.items-table th, table.items-table td {
+            text-align: center !important;
+            vertical-align: middle !important;
+        }
+    </style>
 </head>
 <body>
 @php
@@ -51,7 +58,7 @@
     @if(isset($article))
     <div class="article-info">
         <h3>Article : {{ $article->nom ?? '-' }}</h3>
-        <p style="font-size: 8px;"><strong>Code:</strong> {{ $article->code ?? '-' }} | <strong>Stock actuel:</strong> {{ number_format($article->stock_actuel ?? 0, 2, ',', ' ') }} {{ $article->unite ?? 'pce' }}</p>
+        <p style="font-size: 8px;"><strong>Code:</strong> {{ $article->code ?? '-' }} | <strong>Stock actuel:</strong> {{ \App\Support\NumberDisplay::format($article->stock_actuel ?? 0, 2, ',', ' ') }} {{ $article->unite ?? 'pce' }}</p>
     </div>
     @endif
     
@@ -82,9 +89,14 @@
         </div>
         <div class="info-row">
             <div class="info-label">Quantité:</div>
-            <div class="info-value"><strong>{{ number_format($data['quantite'] ?? 0, 2, ',', ' ') }} pcs</strong>
-                @if(($data['quantite'] ?? 0) > 0)
-                    <span style="font-size: 7px;">({{ floor(($data['quantite'] ?? 0) / 24) }} packs)</span>
+            @php
+                $multiplicateurConditionnement = \App\Support\DocumentUnitFormatter::multiplicateurConditionnement($article);
+                $conditionnementArticle = \App\Support\DocumentUnitFormatter::conditionnement($article);
+                $libelleQuantite = \App\Support\DocumentUnitFormatter::libelle($article);
+            @endphp
+            <div class="info-value"><strong>{{ \App\Support\DocumentUnitFormatter::formaterNombre((float) ($data['quantite'] ?? 0)) }} {{ $libelleQuantite }}</strong>
+                @if(($data['quantite'] ?? 0) > 0 && $multiplicateurConditionnement > 1)
+                    <span style="font-size: 7px;">({{ \App\Support\DocumentUnitFormatter::formaterNombre((float) (($data['quantite'] ?? 0) / $multiplicateurConditionnement)) }} {{ $conditionnementArticle }})</span>
                 @endif
             </div>
         </div>
@@ -99,19 +111,19 @@
         <div class="section-title">💰 Informations Financières</div>
         <div class="info-row">
             <div class="info-label">Prix unitaire:</div>
-            <div class="info-value text-right">{{ number_format($data['prix_unitaire'] ?? 0, 2, ',', ' ') }} FCFA</div>
+            <div class="info-value text-right">{{ \App\Support\NumberDisplay::format($data['prix_unitaire'] ?? 0, 2, ',', ' ') }} FCFA</div>
         </div>
         <div class="info-row">
             <div class="info-label">Montant HT:</div>
-            <div class="info-value text-right"><strong>{{ number_format($data['montant_ht'] ?? 0, 2, ',', ' ') }} FCFA</strong></div>
+            <div class="info-value text-right"><strong>{{ \App\Support\NumberDisplay::format($data['montant_ht'] ?? 0, 2, ',', ' ') }} FCFA</strong></div>
         </div>
         <div class="info-row">
             <div class="info-label">Taux TVA:</div>
-            <div class="info-value text-right">{{ ($data['taux_tva'] ?? 0) > 0 ? number_format($data['taux_tva'], 2, ',', ' ') . '%' : '-' }}</div>
+            <div class="info-value text-right">{{ ($data['taux_tva'] ?? 0) > 0 ? \App\Support\NumberDisplay::format($data['taux_tva'], 2, ',', ' ') . '%' : '-' }}</div>
         </div>
         <div class="info-row">
             <div class="info-label">Montant TTC:</div>
-            <div class="info-value text-right"><strong>{{ number_format($montant_ttc, 2, ',', ' ') }} FCFA</strong></div>
+            <div class="info-value text-right"><strong>{{ \App\Support\NumberDisplay::format($montant_ttc, 2, ',', ' ') }} FCFA</strong></div>
         </div>
     </div>
 

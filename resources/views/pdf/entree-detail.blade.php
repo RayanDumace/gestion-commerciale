@@ -52,48 +52,6 @@
         return $classes[$statut] ?? 'badge';
     };
 
-    // Fonction pour calculer le nombre de pièces à partir du conditionnement
-    $calculerQuantitePieces = function($quantite, $conditionnement) {
-        if (!$conditionnement) return $quantite;
-        if (preg_match('/P(\d+)/i', $conditionnement, $matches)) {
-            $piecesParPack = (int)$matches[1];
-            return $quantite * $piecesParPack;
-        }
-        return $quantite;
-    };
-
-    // Fonction pour formater la quantité avec l'unité appropriée (pièce ou pack)
-    $formaterQuantiteAvecUnite = function($ligne) use ($calculerQuantitePieces) {
-        $quantiteStockee = floatval($ligne->quantite ?? 0);
-        if ($quantiteStockee == 0) return '0';
-        
-        // Récupérer le conditionnement de l'article
-        $conditionnement = $ligne->article->conditionnement ?? null;
-        
-        // La quantité stockée est toujours en pièces (convertie avant sauvegarde)
-        // Pour déterminer si c'était un pack ou une pièce, vérifier si la quantité est divisible par le conditionnement
-        $piecesParPack = 0;
-        if ($conditionnement && preg_match('/P(\d+)/i', $conditionnement, $matches)) {
-            $piecesParPack = (int)$matches[1];
-        }
-        
-        // Si on a un conditionnement et que la quantité est divisible par le nombre de pièces par pack,
-        // alors c'était probablement un pack
-        $estPack = $piecesParPack > 0 && fmod($quantiteStockee, $piecesParPack) == 0;
-        
-        if ($estPack) {
-            // C'était un pack, calculer le nombre de packs
-            $nombrePacks = $quantiteStockee / $piecesParPack;
-            $packsFormates = number_format($nombrePacks, 2, ',', ' ');
-            $piecesFormatees = number_format($quantiteStockee, 0, ',', ' ');
-            
-            return $packsFormates . ' pack' . ($nombrePacks > 1 ? 's' : '') . ' (' . $piecesFormatees . ' pièce' . ($quantiteStockee > 1 ? 's' : '') . ')';
-        } else {
-            // C'était une pièce (ou quantité non divisible par le conditionnement)
-            $quantiteFormatee = number_format($quantiteStockee, 2, ',', ' ');
-            return $quantiteFormatee . ' pièce' . ($quantiteStockee > 1 ? 's' : '');
-        }
-    };
 @endphp
 
 @include("pdf.partials.headers.{$modeleHeader}", ['document_title' => "BON D'ENTRÉE DE STOCK", 'document_code' => $code_document ?? $entree->numero, 'entreprise' => $entreprise])
@@ -140,7 +98,7 @@
             @foreach($entree->lignes as $ligne)
             <tr>
                 <td>{{ $ligne->article->nom ?? 'N/A' }}</td>
-                <td style="text-align: right;">{{ $formaterQuantiteAvecUnite($ligne) }}</td>
+                <td style="text-align: right;">{{ $ligne->quantite_affichee }}</td>
                 <td style="text-align: right;">{{ number_format($ligne->prix_achat ?? 0, 0, ',', ' ') }} FCFA</td>
                 <td style="text-align: right;">{{ number_format(($ligne->quantite ?? 0) * ($ligne->prix_achat ?? 0), 0, ',', ' ') }} FCFA</td>
             </tr>

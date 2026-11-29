@@ -2,32 +2,44 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\DB;
-use App\Services\ArticleReverseSyncService;
-use Barryvdh\DomPDF\Facade\Pdf;
-
 use App\Models\Article;
 use App\Models\ParametreSociete;
+use App\Services\ArticleReverseSyncService;
+use App\Services\UuidForeignKeyResolver;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class ArticleController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request): JsonResponse
     {
-        $query = Article::with(['categorie', 'categorieMP', 'responsable', 'agence', 'createdBy', 'updatedBy']);
+        if ($request->filled('categorie_uuid') && ! $request->filled('categorie_id')) {
+            $request->merge(['categorie_id' => \App\Services\UuidForeignKeyResolver::value($request, 'categorie', 'categorie_articles')]);
+        }
+        if ($request->filled('agence_uuid') && ! $request->filled('agence_id')) {
+            $request->merge(['agence_id' => \App\Services\UuidForeignKeyResolver::value($request, 'agence', 'agences')]);
+        }
+        $relations = $request->boolean('compact')
+            ? ['categorie:id,libelle,conditionnement']
+            : ['categorie', 'categorieMP', 'responsable', 'agence', 'createdBy', 'updatedBy'];
+        $query = Article::with($relations);
 
         // Filtrage par agence (via stocks_par_agence) selon le rôle
         $user = auth()->user();
-        if ($user && !$user->canViewAllAgencies()) {
+        if ($user && ! $user->canViewAllAgencies()) {
             $agenceId = $user->getAgenceId();
             if ($agenceId) {
                 // Utiliser directement la table stocks_par_agence pour filtrer par agence
-                $query->whereExists(function ($subQuery) use ($agenceId) {
+                $colonneArticleStock = UuidForeignKeyResolver::columnFor('stocks_par_agence', 'article_uuid');
+                $colonneEntrepot = UuidForeignKeyResolver::columnFor('stocks_par_agence', 'entrepot_uuid');
+                $query->whereExists(function ($subQuery) use ($agenceId, $colonneArticleStock, $colonneEntrepot) {
                     $subQuery->select(DB::raw(1))
                         ->from('stocks_par_agence')
-                        ->whereColumn('stocks_par_agence.article_id', 'articles.id')
-                        ->where('stocks_par_agence.entrepot_id', $agenceId);
+                        ->whereColumn('stocks_par_agence.'.$colonneArticleStock, 'articles.'.UuidForeignKeyResolver::keyColumn('articles'))
+                        ->where('stocks_par_agence.'.$colonneEntrepot, UuidForeignKeyResolver::keyValue('agences', $agenceId));
                 });
             } else {
                 // Si l'utilisateur n'a pas d'agence, ne rien retourner
@@ -35,17 +47,22 @@ class ArticleController extends Controller
             }
         } elseif ($user && $user->canViewAllAgencies() && $request->has('agence_id') && $request->agence_id) {
             // Si superviseur/super admin, permettre un filtre manuel par agence
-            $query->whereExists(function ($subQuery) use ($request) {
+            $colonneArticleStock = UuidForeignKeyResolver::columnFor('stocks_par_agence', 'article_uuid');
+            $colonneEntrepot = UuidForeignKeyResolver::columnFor('stocks_par_agence', 'entrepot_uuid');
+            $query->whereExists(function ($subQuery) use ($request, $colonneArticleStock, $colonneEntrepot) {
                 $subQuery->select(DB::raw(1))
                     ->from('stocks_par_agence')
-                    ->whereColumn('stocks_par_agence.article_id', 'articles.id')
-                    ->where('stocks_par_agence.entrepot_id', $request->agence_id);
+                    ->whereColumn('stocks_par_agence.'.$colonneArticleStock, 'articles.'.UuidForeignKeyResolver::keyColumn('articles'))
+                    ->where('stocks_par_agence.'.$colonneEntrepot, UuidForeignKeyResolver::keyValue('agences', $request->agence_id));
             });
         }
 
         // Filtrage par catégorie
         if ($request->has('categorie_id') && $request->categorie_id) {
-            $query->where('categorie_id', $request->categorie_id);
+            $query->where(
+                UuidForeignKeyResolver::columnFor('articles', 'categorie_uuid'),
+                UuidForeignKeyResolver::keyValue('categorie_articles', $request->categorie_id),
+            );
         }
 
         // Filtrage par type
@@ -55,7 +72,7 @@ class ArticleController extends Controller
 
         // Filtrage par statut
         if ($request->has('actif') && $request->actif !== '') {
-            $query->where('actif', $request->actif);
+            $query->where('actif', $request->boolean('actif'));
         }
 
         // Filtrage par prix
@@ -84,27 +101,36 @@ class ArticleController extends Controller
         }
 
         // Tri
-        $sortBy = $request->get('sort_by', 'created_at');
-        $sortOrder = $request->get('sort_order', 'desc');
+        $sortBy = in_array($request->get('sort_by'), ['created_at', 'code', 'nom', 'prix_detailant'], true)
+            ? $request->get('sort_by')
+            : 'created_at';
+        $sortOrder = $request->get('sort_order') === 'asc' ? 'asc' : 'desc';
         $query->orderBy($sortBy, $sortOrder);
 
-        // Retourner tous les articles (pas de pagination pour le composant Vue)
-        $articles = $query->get();
+        $query->orderBy('id', $sortOrder);
+
+        $paginator = $request->boolean('paginated')
+            ? $query->paginate(10)->withQueryString()
+            : null;
+        $articles = $paginator?->getCollection() ?? $query->get();
 
         // Si on demande les stocks par entrepôt
+        $colonneArticleStock = UuidForeignKeyResolver::columnFor('stocks_par_agence', 'article_uuid');
+        $colonneEntrepotStock = UuidForeignKeyResolver::columnFor('stocks_par_agence', 'entrepot_uuid');
+
         if ($request->has('with_stocks') && $request->with_stocks) {
             $articleIds = $articles->pluck('id');
-            
+
             // Récupérer tous les stocks par agence pour tous les articles
             $stocksParAgence = DB::table('stocks_par_agence')
-                ->select('article_id', 'entrepot_id', 'stock_actuel')
-                ->whereIn('article_id', $articleIds)
+                ->select($colonneArticleStock, 'stock_actuel')
+                ->whereIn($colonneArticleStock, UuidForeignKeyResolver::uuidsForIds('articles', $articleIds))
                 ->get()
-                ->groupBy('article_id');
+                ->groupBy($colonneArticleStock);
 
             // Ajouter les stocks par agence à chaque article
             foreach ($articles as $article) {
-                $article->stocksParEntrepot = $stocksParAgence->get($article->id, collect());
+                $article->stocksParEntrepot = $stocksParAgence->get(UuidForeignKeyResolver::keyValue('articles', $article->id), collect());
             }
         }
 
@@ -112,23 +138,31 @@ class ArticleController extends Controller
         if ($request->has('entrepot_id') && $request->entrepot_id) {
             $articleIds = $articles->pluck('id');
             $stocks = DB::table('stocks_par_agence')
-                ->whereIn('article_id', $articleIds)
-                ->where('entrepot_id', $request->entrepot_id)
-                ->pluck('stock_actuel', 'article_id');
+                ->whereIn($colonneArticleStock, UuidForeignKeyResolver::uuidsForIds('articles', $articleIds))
+                ->where($colonneEntrepotStock, UuidForeignKeyResolver::keyValue('agences', $request->entrepot_id))
+                ->pluck('stock_actuel', $colonneArticleStock);
 
             foreach ($articles as $article) {
-                $article->stock_entrepot = $stocks->get($article->id, 0);
+                $article->stock_entrepot = $stocks->get(UuidForeignKeyResolver::keyValue('articles', $article->id), 0);
             }
         }
 
         // S'assurer que les relations sont bien chargées et sérialisées
-        return response()->json($articles->map(function ($article) {
+        $serializedArticles = $articles->map(function ($article) {
             return [
                 ...$article->toArray(),
-                'created_by_name' => $article->createdBy ? $article->createdBy->name : null,
-                'updated_by_name' => $article->updatedBy ? $article->updatedBy->name : null,
+                'created_by_name' => $article->relationLoaded('createdBy') ? $article->createdBy?->name : null,
+                'updated_by_name' => $article->relationLoaded('updatedBy') ? $article->updatedBy?->name : null,
             ];
-        }));
+        });
+
+        if ($paginator) {
+            $paginator->setCollection($serializedArticles);
+
+            return response()->json($paginator);
+        }
+
+        return response()->json($serializedArticles);
     }
 
     public function store(Request $request)
@@ -136,12 +170,14 @@ class ArticleController extends Controller
         $data = $request->validate([
             'code' => 'required|string|unique:articles,code',
             'nom' => 'required|string',
-            'categorie_id' => 'required|exists:categorie_articles,id',
+            'categorie_id' => 'nullable|exists:categorie_articles,id',
+            'categorie_uuid' => 'nullable|exists:categorie_articles,uuid',
             'description' => 'nullable|string',
             'unite' => 'required_unless:type,service|nullable|string',
             'conditionnement' => 'required_unless:type,service|nullable|string|max:255',
             'type' => 'required|in:marchandise,matiere_premiere,produit_fini,emballage,service,autre',
             'localisation' => 'nullable|integer|exists:agences,id',
+            'localisation_uuid' => 'nullable|exists:agences,uuid',
             'stock_min' => 'nullable|numeric|min:0',
             'stock_max' => 'nullable|numeric|min:0',
             'prix_achat' => 'nullable|numeric|min:0',
@@ -152,15 +188,28 @@ class ArticleController extends Controller
             'prix_supermarche' => 'nullable|numeric|min:0',
             'prix_caviste' => 'nullable|numeric|min:0',
             'actif' => 'required|boolean',
-            // Nouveaux champs
             'categorie_mp_id' => 'nullable|exists:categories_mp,id',
+            'categorie_mp_uuid' => 'nullable|exists:categories_mp,uuid',
             'responsable_id' => 'nullable|exists:users,id',
+            'responsable_uuid' => 'nullable|exists:users,uuid',
             'seuil_alerte' => 'nullable|numeric|min:0',
             'stock_maximum' => 'nullable|numeric|min:0',
             'conditions_stockage' => 'nullable|in:ambiant,refrigere,congele,sec,hors_sol',
             'tags' => 'nullable|string',
             'notes_internes' => 'nullable|string',
         ]);
+
+        $data = \App\Services\UuidForeignKeyResolver::resolve($data, [
+            'categorie' => 'categorie_articles',
+            'categorie_mp' => 'categories_mp',
+            'responsable' => 'users',
+        ]);
+        if (! empty($data['localisation_uuid']) && empty($data['localisation'])) {
+            $data['localisation'] = \DB::table('agences')->where('uuid', $data['localisation_uuid'])->value('id');
+        }
+        if (empty($data['categorie_id'] ?? null)) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['categorie_id' => 'La catégorie est requise.']);
+        }
 
         // Nettoyer les données
         $data = $this->nettoyerDonnees($data);
@@ -188,7 +237,10 @@ class ArticleController extends Controller
     public function articlesByCategorie($categorieId, Request $request)
     {
         $query = Article::with(['categorie', 'categorieMP', 'responsable', 'agence'])
-            ->where('categorie_id', $categorieId);
+            ->where(
+                UuidForeignKeyResolver::columnFor('articles', 'categorie_uuid'),
+                UuidForeignKeyResolver::keyValue('categorie_articles', $categorieId),
+            );
 
         // Appliquer les mêmes filtres que la méthode index
         if ($request->has('statut') && $request->statut) {
@@ -241,14 +293,15 @@ class ArticleController extends Controller
         $article = Article::findOrFail($id);
 
         $data = $request->validate([
-            'code' => 'required|string|unique:articles,code,' . $id . ',id',
+            'code' => 'required|string|unique:articles,code,'.$id.',id',
             'nom' => 'required|string',
-            'categorie_id' => 'required|exists:categorie_articles,id',
+            'categorie_id' => 'nullable|exists:categorie_articles,id',
             'description' => 'nullable|string',
             'unite' => 'required_unless:type,service|nullable|string',
             'conditionnement' => 'required_unless:type,service|nullable|string|max:255',
             'type' => 'required|in:marchandise,matiere_premiere,produit_fini,emballage,service,autre',
             'localisation' => 'nullable|integer|exists:agences,id',
+            'localisation_uuid' => 'nullable|exists:agences,uuid',
             'stock_min' => 'nullable|numeric|min:0',
             'stock_max' => 'nullable|numeric|min:0',
             'prix_achat' => 'nullable|numeric|min:0',
@@ -259,7 +312,6 @@ class ArticleController extends Controller
             'prix_supermarche' => 'nullable|numeric|min:0',
             'prix_caviste' => 'nullable|numeric|min:0',
             'actif' => 'required|boolean',
-            // Nouveaux champs
             'categorie_mp_id' => 'nullable|exists:categories_mp,id',
             'responsable_id' => 'nullable|exists:users,id',
             'seuil_alerte' => 'nullable|numeric|min:0',
@@ -268,6 +320,18 @@ class ArticleController extends Controller
             'tags' => 'nullable|string',
             'notes_internes' => 'nullable|string',
         ]);
+
+        $data = \App\Services\UuidForeignKeyResolver::resolve($data, [
+            'categorie' => 'categorie_articles',
+            'categorie_mp' => 'categories_mp',
+            'responsable' => 'users',
+        ]);
+        if (! empty($data['localisation_uuid']) && empty($data['localisation'])) {
+            $data['localisation'] = \DB::table('agences')->where('uuid', $data['localisation_uuid'])->value('id');
+        }
+        if (empty($data['categorie_id'] ?? null)) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['categorie_id' => 'La catégorie est requise.']);
+        }
 
         // Nettoyer les données
         $data = $this->nettoyerDonnees($data);
@@ -281,14 +345,14 @@ class ArticleController extends Controller
         $article->update($fillableData);
 
         // Synchronisation inverse si l'article provient de la gestion de production
-        $syncService = new ArticleReverseSyncService();
+        $syncService = new ArticleReverseSyncService;
         if ($syncService->canSync($article)) {
             try {
                 $syncService->syncToSource($article);
                 $article->refresh(); // Recharger les données mises à jour
             } catch (\Exception $e) {
                 // Log l'erreur mais ne pas faire échouer la mise à jour
-                Log::warning("Échec de la synchronisation inverse pour l'article {$article->id}: " . $e->getMessage());
+                Log::warning("Échec de la synchronisation inverse pour l'article {$article->id}: ".$e->getMessage());
             }
         }
 
@@ -298,6 +362,7 @@ class ArticleController extends Controller
     public function destroy(Article $article)
     {
         $article->delete();
+
         return response()->noContent();
     }
 
@@ -306,21 +371,24 @@ class ArticleController extends Controller
      */
     public function genererCompte(Request $request)
     {
+        if ($request->filled('categorie_uuid') && ! $request->filled('categorie_id')) {
+            $request->merge(['categorie_id' => \App\Services\UuidForeignKeyResolver::value($request, 'categorie', 'categorie_articles')]);
+        }
         $categorieId = $request->input('categorie_id');
 
-        if (!$categorieId) {
+        if (! $categorieId) {
             return response()->json(['error' => 'ID de catégorie requis'], 400);
         }
 
         $categorie = \App\Models\CategorieArticle::find($categorieId);
 
-        if (!$categorie) {
+        if (! $categorie) {
             return response()->json(['error' => 'Catégorie non trouvée'], 404);
         }
 
         // Trouver le dernier numéro utilisé pour cette catégorie
-        $dernierArticle = Article::where('categorie_id', $categorieId)
-            ->where('compte', 'LIKE', $categorie->compte_comptable . '%')
+        $dernierArticle = Article::where('categorie_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('categories_mp', $categorieId))
+            ->where('compte', 'LIKE', $categorie->compte_comptable.'%')
             ->orderBy('compte', 'desc')
             ->first();
 
@@ -332,10 +400,10 @@ class ArticleController extends Controller
             $prochainNumero = 1;
         }
 
-        $compteArticle = $categorie->compte_comptable . str_pad($prochainNumero, 3, '0', STR_PAD_LEFT);
+        $compteArticle = $categorie->compte_comptable.str_pad($prochainNumero, 3, '0', STR_PAD_LEFT);
 
         return response()->json([
-            'compte_article' => $compteArticle
+            'compte_article' => $compteArticle,
         ]);
     }
 
@@ -344,16 +412,19 @@ class ArticleController extends Controller
      */
     public function genererCodeArticle(Request $request)
     {
+        if ($request->filled('categorie_uuid') && ! $request->filled('categorie_id')) {
+            $request->merge(['categorie_id' => \App\Services\UuidForeignKeyResolver::value($request, 'categorie', 'categorie_articles')]);
+        }
         $categorieId = $request->input('categorie_id');
         $reference = $request->input('reference', '');
 
-        if (!$categorieId) {
+        if (! $categorieId) {
             return response()->json(['error' => 'ID de catégorie requis'], 400);
         }
 
         $categorie = \App\Models\CategorieArticle::find($categorieId);
 
-        if (!$categorie) {
+        if (! $categorie) {
             return response()->json(['error' => 'Catégorie non trouvée'], 404);
         }
 
@@ -367,10 +438,10 @@ class ArticleController extends Controller
 
         // Construire le pattern de recherche pour cette série
         // Format: CODE_CATEGORIE-REFERENCE-XXXX ou CODE_CATEGORIE--XXXX
-        $patternPrefix = $codeCategorie . '-' . ($reference ? $reference . '-' : '-');
+        $patternPrefix = $codeCategorie.'-'.($reference ? $reference.'-' : '-');
 
         // Trouver tous les articles de cette série
-        $articlesSerie = Article::where('code', 'LIKE', $patternPrefix . '%')
+        $articlesSerie = Article::where('code', 'LIKE', $patternPrefix.'%')
             ->get();
 
         $prochainNumero = 1;
@@ -378,8 +449,8 @@ class ArticleController extends Controller
         if ($articlesSerie->isNotEmpty()) {
             // Extraire tous les numéros de cette série
             $numeros = [];
-            $patternRegex = '/^' . preg_quote($codeCategorie, '/') . '-' . 
-                           ($reference ? preg_quote($reference, '/') . '-' : '-') . 
+            $patternRegex = '/^'.preg_quote($codeCategorie, '/').'-'.
+                           ($reference ? preg_quote($reference, '/').'-' : '-').
                            '(\d+)$/';
 
             foreach ($articlesSerie as $article) {
@@ -388,17 +459,17 @@ class ArticleController extends Controller
                 }
             }
 
-            if (!empty($numeros)) {
+            if (! empty($numeros)) {
                 $prochainNumero = max($numeros) + 1;
             }
         }
 
         // Construire le nouveau code
-        $nouveauCode = $codeCategorie . '-' . ($reference ? $reference . '-' : '-') . 
+        $nouveauCode = $codeCategorie.'-'.($reference ? $reference.'-' : '-').
                       str_pad($prochainNumero, 4, '0', STR_PAD_LEFT);
 
         return response()->json([
-            'code' => $nouveauCode
+            'code' => $nouveauCode,
         ]);
     }
 
@@ -416,7 +487,7 @@ class ArticleController extends Controller
             'conditions_stockage',
             'compte_comptable',
             'tags',
-            'notes_internes'
+            'notes_internes',
         ];
 
         foreach ($nullableFields as $field) {
@@ -433,7 +504,7 @@ class ArticleController extends Controller
      */
     public function getSyncInfo(Article $article)
     {
-        $syncService = new ArticleReverseSyncService();
+        $syncService = new ArticleReverseSyncService;
         $syncInfo = $syncService->getSyncInfo($article);
 
         return response()->json($syncInfo);
@@ -466,9 +537,9 @@ class ArticleController extends Controller
             if ($agenceId) {
                 $query->where(function ($q) use ($agenceId) {
                     $q->whereHas('stocksParEntrepot', function ($subQ) use ($agenceId) {
-                        $subQ->where('entrepot_id', $agenceId);
+                        $subQ->where('entrepot_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $agenceId));
                     })
-                    ->orWhere('type', 'service'); // Inclure les services même sans stock
+                        ->orWhere('type', 'service'); // Inclure les services même sans stock
                 });
             }
 
@@ -479,7 +550,7 @@ class ArticleController extends Controller
                     $stockAgence = 0;
                     if ($agenceId && $article->stocksParEntrepot) {
                         $stockEntrepot = $article->stocksParEntrepot
-                            ->where('entrepot_id', $agenceId)
+                            ->where('entrepot_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $agenceId))
                             ->first();
                         $stockAgence = $stockEntrepot ? $stockEntrepot->stock_actuel : 0;
                     }
@@ -492,7 +563,7 @@ class ArticleController extends Controller
                         'stock' => $stockAgence,
                         'type' => $article->type ?? 'marchandise',
                         'categorie' => $article->categorie ? $article->categorie->nom : 'N/A',
-                        'conditionnement' => $article->conditionnement ?? null
+                        'conditionnement' => $article->conditionnement ?? null,
                     ];
                 });
 
@@ -524,33 +595,45 @@ class ArticleController extends Controller
      */
     public function export(Request $request, $format)
     {
+        if ($request->filled('categorie_uuid') && ! $request->filled('categorie_id')) {
+            $request->merge(['categorie_id' => \App\Services\UuidForeignKeyResolver::value($request, 'categorie', 'categorie_articles')]);
+        }
+        if ($request->filled('agence_uuid') && ! $request->filled('agence_id')) {
+            $request->merge(['agence_id' => \App\Services\UuidForeignKeyResolver::value($request, 'agence', 'agences')]);
+        }
         // Charger les articles avec les relations
         $query = Article::with(['categorie', 'categorieMP', 'responsable', 'agence']);
+        $colonneArticleStock = UuidForeignKeyResolver::columnFor('stocks_par_agence', 'article_uuid');
+        $colonneEntrepotStock = UuidForeignKeyResolver::columnFor('stocks_par_agence', 'entrepot_uuid');
+        $cleArticle = UuidForeignKeyResolver::keyColumn('articles');
 
         $user = auth()->user();
-        if ($user && !$user->canViewAllAgencies()) {
+        if ($user && ! $user->canViewAllAgencies()) {
             $agenceId = $user->getAgenceId();
             if ($agenceId) {
-                $query->whereExists(function ($subQuery) use ($agenceId) {
+                $query->whereExists(function ($subQuery) use ($agenceId, $colonneArticleStock, $colonneEntrepotStock, $cleArticle) {
                     $subQuery->select(DB::raw(1))
                         ->from('stocks_par_agence')
-                        ->whereColumn('stocks_par_agence.article_id', 'articles.id')
-                        ->where('stocks_par_agence.entrepot_id', $agenceId);
+                        ->whereColumn('stocks_par_agence.'.$colonneArticleStock, 'articles.'.$cleArticle)
+                        ->where('stocks_par_agence.'.$colonneEntrepotStock, UuidForeignKeyResolver::keyValue('agences', $agenceId));
                 });
             } else {
                 $query->whereRaw('1 = 0');
             }
         } elseif ($user && $user->canViewAllAgencies() && $request->filled('agence_id')) {
-            $query->whereExists(function ($subQuery) use ($request) {
+            $query->whereExists(function ($subQuery) use ($request, $colonneArticleStock, $colonneEntrepotStock, $cleArticle) {
                 $subQuery->select(DB::raw(1))
                     ->from('stocks_par_agence')
-                    ->whereColumn('stocks_par_agence.article_id', 'articles.id')
-                    ->where('stocks_par_agence.entrepot_id', $request->agence_id);
+                    ->whereColumn('stocks_par_agence.'.$colonneArticleStock, 'articles.'.$cleArticle)
+                    ->where('stocks_par_agence.'.$colonneEntrepotStock, UuidForeignKeyResolver::keyValue('agences', $request->agence_id));
             });
         }
 
         if ($request->filled('categorie_id')) {
-            $query->where('categorie_id', $request->categorie_id);
+            $query->where(
+                UuidForeignKeyResolver::columnFor('articles', 'categorie_uuid'),
+                UuidForeignKeyResolver::keyValue('categorie_articles', $request->categorie_id),
+            );
         }
 
         if ($request->filled('type')) {
@@ -605,9 +688,10 @@ class ArticleController extends Controller
                 'produit_fini' => 'Produit Fini',
                 'emballage' => 'Emballage',
                 'service' => 'Service',
-                'autre' => 'Autre'
+                'autre' => 'Autre',
             ];
             $article->type_label = $labels[$article->type] ?? $article->type;
+
             return $article;
         });
 
@@ -615,10 +699,10 @@ class ArticleController extends Controller
         $stats = [
             'total' => $articles->count(),
             'actifs' => $articles->where('actif', true)->count(),
-            'valeur_totale' => $articles->sum(function($article) {
-                return ($article->prix_detailant ?? 0);
+            'valeur_totale' => $articles->sum(function ($article) {
+                return $article->prix_detailant ?? 0;
             }),
-            'categories' => $articles->pluck('categorie_id')->unique()->count(),
+            'categories' => $articles->pluck('categorie_uuid')->unique()->count(),
         ];
 
         if ($format === 'pdf') {
@@ -630,13 +714,13 @@ class ArticleController extends Controller
                 properties: [
                     'format' => $format,
                     'total_articles' => $articles->count(),
-                    'exported_at' => now()->toISOString()
+                    'exported_at' => now()->toISOString(),
                 ]
             );
 
             // Générer le code avec l'ID du log créé
             $codeDocument = $log->code;
-            
+
             // Mettre à jour le log avec le code_document dans les properties
             $properties = $log->properties ?? [];
             $properties['code_document'] = $codeDocument;
@@ -649,13 +733,14 @@ class ArticleController extends Controller
                 'articles' => $articles,
                 'stats' => $stats,
                 'entreprise' => $entreprise,
-                'code_document' => $codeDocument
+                'code_document' => $codeDocument,
             ]);
 
             // Configuration du PDF - Orientation portrait pour plus de hauteur
             $pdf->setPaper('a4', 'portrait');
 
-            $filename = 'articles_' . $codeDocument . '.pdf';
+            $filename = 'articles_'.$codeDocument.'.pdf';
+
             return $pdf->download($filename);
         }
 
@@ -668,41 +753,41 @@ class ArticleController extends Controller
                 properties: [
                     'format' => $format,
                     'total_articles' => $articles->count(),
-                    'exported_at' => now()->toISOString()
+                    'exported_at' => now()->toISOString(),
                 ]
             );
 
             // Générer le code avec l'ID du log créé
             $codeDocument = $log->code;
-            
+
             // Mettre à jour le log avec le code_document dans les properties
             $properties = $log->properties ?? [];
             $properties['code_document'] = $codeDocument;
             $log->update(['properties' => $properties]);
 
-            $filename = 'articles_' . $codeDocument . '.csv';
+            $filename = 'articles_'.$codeDocument.'.csv';
 
             $callback = function () use ($articles, $codeDocument) {
                 $file = fopen('php://output', 'w');
 
                 // Mentions légales
                 $mentionsLegales = [
-                    "============================================",
-                    "BOZA INVESTMENT",
-                    "LISTE DES ARTICLES",
-                    "============================================",
-                    "",
-                    "CODE DU DOCUMENT : " . $codeDocument,
-                    "",
+                    '============================================',
+                    'BOZA INVESTMENT',
+                    'LISTE DES ARTICLES',
+                    '============================================',
+                    '',
+                    'CODE DU DOCUMENT : '.$codeDocument,
+                    '',
                     "Logiciel : Exceltax Safe X I - Système de Gestion d'Entreprise Intégré",
-                    "Version 1.0 - (c) " . date('Y') . " Exceltax Safe X I",
-                    "",
-                    "Ce document est généré automatiquement par BOZA INVESTMENT",
-                    "Toute reproduction ou modification non autorisée est interdite",
-                    "============================================",
-                    "",
-                    "LISTE DES ARTICLES",
-                    ""
+                    'Version 1.0 - (c) '.date('Y').' Exceltax Safe X I',
+                    '',
+                    'Ce document est généré automatiquement par BOZA INVESTMENT',
+                    'Toute reproduction ou modification non autorisée est interdite',
+                    '============================================',
+                    '',
+                    'LISTE DES ARTICLES',
+                    '',
                 ];
 
                 foreach ($mentionsLegales as $ligne) {
@@ -710,7 +795,7 @@ class ArticleController extends Controller
                 }
 
                 // BOM UTF-8 pour Excel
-                fprintf($file, chr(0xEF) . chr(0xBB) . chr(0xBF));
+                fprintf($file, chr(0xEF).chr(0xBB).chr(0xBF));
 
                 // En-têtes
                 fputcsv($file, [
@@ -718,7 +803,7 @@ class ArticleController extends Controller
                     'Nom',
                     'Catégorie',
                     'Prix (FCFA)',
-                    'Statut'
+                    'Statut',
                 ], ';');
 
                 // Données
@@ -728,7 +813,7 @@ class ArticleController extends Controller
                         $article->nom,
                         $article->categorie->libelle ?? '',
                         number_format($article->prix_detailant ?? 0, 0, ',', ' '),
-                        $article->actif ? 'Actif' : 'Inactif'
+                        $article->actif ? 'Actif' : 'Inactif',
                     ], ';');
                 }
 
@@ -750,49 +835,49 @@ class ArticleController extends Controller
                 properties: [
                     'format' => $format,
                     'total_articles' => $articles->count(),
-                    'exported_at' => now()->toISOString()
+                    'exported_at' => now()->toISOString(),
                 ]
             );
 
             // Générer le code avec l'ID du log créé
             $codeDocument = $log->code;
-            
+
             // Mettre à jour le log avec le code_document dans les properties
             $properties = $log->properties ?? [];
             $properties['code_document'] = $codeDocument;
             $log->update(['properties' => $properties]);
 
-            $filename = 'articles_' . $codeDocument . '.txt';
+            $filename = 'articles_'.$codeDocument.'.txt';
 
-            $content = str_repeat('=', 80) . "\n";
+            $content = str_repeat('=', 80)."\n";
             $content .= "BOZA INVESTMENT\n";
             $content .= "LISTE DES ARTICLES\n";
-            $content .= str_repeat('=', 80) . "\n\n";
-            $content .= "CODE DU DOCUMENT : " . $codeDocument . "\n\n";
+            $content .= str_repeat('=', 80)."\n\n";
+            $content .= 'CODE DU DOCUMENT : '.$codeDocument."\n\n";
             $content .= "Logiciel : Exceltax Safe X I - Système de Gestion d'Entreprise Intégré\n";
-            $content .= "Version 1.0 - (c) " . date('Y') . " Exceltax Safe X I\n\n";
+            $content .= 'Version 1.0 - (c) '.date('Y')." Exceltax Safe X I\n\n";
             $content .= "Ce document est généré automatiquement par BOZA INVESTMENT\n";
             $content .= "Toute reproduction ou modification non autorisée est interdite\n";
-            $content .= str_repeat('=', 80) . "\n\n";
+            $content .= str_repeat('=', 80)."\n\n";
             $content .= "STATISTIQUES :\n";
-            $content .= "Nombre d'articles : " . $stats['total'] . "\n";
-            $content .= "Articles actifs : " . $stats['actifs'] . "\n";
-            $content .= "Valeur totale : " . number_format($stats['valeur_totale'], 0, ',', ' ') . " FCFA\n\n";
-            $content .= str_repeat('=', 80) . "\n\n";
+            $content .= "Nombre d'articles : ".$stats['total']."\n";
+            $content .= 'Articles actifs : '.$stats['actifs']."\n";
+            $content .= 'Valeur totale : '.number_format($stats['valeur_totale'], 0, ',', ' ')." FCFA\n\n";
+            $content .= str_repeat('=', 80)."\n\n";
 
             foreach ($articles as $index => $article) {
-                $content .= ($index + 1) . ". " . $article->code . " - " . $article->nom . "\n";
-                $content .= str_repeat('-', 80) . "\n";
-                $content .= "   Categorie        : " . ($article->categorie->libelle ?? '-') . "\n";
-                $content .= "   Prix Detaillant  : " . number_format($article->prix_detailant ?? 0, 0, ',', ' ') . " FCFA\n";
-                $content .= "   Statut           : " . ($article->actif ? 'Actif' : 'Inactif') . "\n";
+                $content .= ($index + 1).'. '.$article->code.' - '.$article->nom."\n";
+                $content .= str_repeat('-', 80)."\n";
+                $content .= '   Categorie        : '.($article->categorie->libelle ?? '-')."\n";
+                $content .= '   Prix Detaillant  : '.number_format($article->prix_detailant ?? 0, 0, ',', ' ')." FCFA\n";
+                $content .= '   Statut           : '.($article->actif ? 'Actif' : 'Inactif')."\n";
                 $content .= "\n";
             }
 
-            $content .= str_repeat('=', 80) . "\n";
+            $content .= str_repeat('=', 80)."\n";
             $content .= "                     Fin du rapport - BOZA INVESTMENT\n";
             $content .= "                     Logiciel : Exceltax Safe X I\n";
-            $content .= str_repeat('=', 80) . "\n";
+            $content .= str_repeat('=', 80)."\n";
 
             return response($content, 200, [
                 'Content-Type' => 'text/plain; charset=UTF-8',
@@ -815,8 +900,8 @@ class ArticleController extends Controller
                 ->where('ville', $ville)
                 ->where(function ($query) {
                     $query->where('type_agence', 'agence')
-                          ->orWhere('libelle', 'like', '%AGENCE%')
-                          ->orWhereNull('type_agence'); // Inclure aussi celles sans type défini
+                        ->orWhere('libelle', 'like', '%AGENCE%')
+                        ->orWhereNull('type_agence'); // Inclure aussi celles sans type défini
                 })
                 ->where('libelle', 'not like', '%DEPOT%') // Exclure les dépôts par nom
                 ->pluck('id');
@@ -827,14 +912,14 @@ class ArticleController extends Controller
 
             // Récupérer les articles qui ont du stock dans au moins une des agences de cette ville
             $articles = Article::with(['categorie', 'stocks' => function ($query) use ($agenceIds) {
-                $query->whereIn('entrepot_id', $agenceIds);
+                $query->whereIn('entrepot_uuid', \App\Services\UuidForeignKeyResolver::uuidsForIds('agences', $agenceIds));
             }])
-            ->whereHas('stocks', function ($q) use ($agenceIds) {
-                $q->whereIn('entrepot_id', $agenceIds)
-                    ->where('stock_actuel', '>', 0);
-            })
-            ->where('actif', true)
-            ->orderBy('nom');
+                ->whereHas('stocks', function ($q) use ($agenceIds) {
+                    $q->whereIn('entrepot_uuid', \App\Services\UuidForeignKeyResolver::uuidsForIds('agences', $agenceIds))
+                        ->where('stock_actuel', '>', 0);
+                })
+                ->where('actif', true)
+                ->orderBy('nom');
 
             // Pagination pour éviter de charger tous les articles
             $perPage = request()->get('per_page', 50);
@@ -844,7 +929,7 @@ class ArticleController extends Controller
             $articles->getCollection()->transform(function ($article) use ($agenceIds) {
                 // Calculer le stock total uniquement pour les agences (pas les dépôts)
                 $stockTotal = $article->stocks()
-                    ->whereIn('entrepot_id', $agenceIds)
+                    ->whereIn('entrepot_uuid', \App\Services\UuidForeignKeyResolver::uuidsForIds('agences', $agenceIds))
                     ->sum('stock_actuel');
 
                 $article->stock_actuel = $stockTotal;
@@ -854,16 +939,16 @@ class ArticleController extends Controller
 
                 // Ajouter le détail par agence (uniquement les agences, pas les dépôts)
                 $stocksAgences = $article->stocks()
-                    ->whereIn('entrepot_id', $agenceIds)
+                    ->whereIn('entrepot_uuid', \App\Services\UuidForeignKeyResolver::uuidsForIds('agences', $agenceIds))
                     ->with('agence:id,libelle,ville')
                     ->where('stock_actuel', '>', 0)
                     ->get();
 
                 $article->stocks_par_agence = $stocksAgences->map(function ($stock) {
                     return [
-                        'agence_id' => $stock->entrepot_id,
+                        'agence_id' => $stock->entrepot_id, 'agence_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('agences', $stock->entrepot_id),
                         'agence_nom' => $stock->agence ? $stock->agence->libelle : 'N/A',
-                        'stock' => $stock->stock_actuel
+                        'stock' => $stock->stock_actuel,
                     ];
                 })->values();
 
@@ -875,12 +960,12 @@ class ArticleController extends Controller
             Log::error('Erreur lors de la récupération des articles par ville', [
                 'ville' => $ville,
                 'message' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
 
             return response()->json([
                 'error' => 'Erreur lors de la récupération des articles',
-                'message' => $e->getMessage()
+                'message' => $e->getMessage(),
             ], 500);
         }
     }
@@ -897,20 +982,20 @@ class ArticleController extends Controller
                 'responsable',
                 'agence',
                 'createdBy',
-                'updatedBy'
+                'updatedBy',
             ])->findOrFail($id);
 
             // Récupérer les informations de l'entreprise
             $entreprise = ParametreSociete::first();
 
             // Générer un code document unique
-            $codeDocument = 'ART-DET-' . now()->format('Ymd-His') . '-' . strtoupper(substr(md5($article->code), 0, 6));
+            $codeDocument = 'ART-DET-'.now()->format('Ymd-His').'-'.strtoupper(substr(md5($article->code), 0, 6));
 
             // Générer le PDF
             $pdf = Pdf::loadView('pdf.article-detail', [
                 'article' => $article,
                 'entreprise' => $entreprise,
-                'code_document' => $codeDocument
+                'code_document' => $codeDocument,
             ]);
 
             // Configuration du PDF
@@ -920,36 +1005,38 @@ class ArticleController extends Controller
             $pdf->setOption('margin-left', '8mm');
             $pdf->setOption('margin-right', '8mm');
 
-            $filename = 'article_' . $article->code . '_' . now()->format('Y-m-d') . '.pdf';
+            $filename = 'article_'.$article->code.'_'.now()->format('Y-m-d').'.pdf';
 
             return $pdf->download($filename);
 
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
             Log::warning('Article introuvable pour génération PDF', [
                 'id' => $id,
-                'user_id' => auth()->id()
+                'user_id' => auth()->id(),
+                'user_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', auth()->id()),
             ]);
 
             return response()->json([
                 'error' => 'Article introuvable',
-                'message' => 'L\'article demandé n\'existe pas ou a été supprimé.'
+                'message' => 'L\'article demandé n\'existe pas ou a été supprimé.',
             ], 404);
         } catch (\Exception $e) {
             Log::error('Erreur lors de la génération du PDF article', [
                 'id' => $id,
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
-                'user_id' => auth()->id()
+                'user_id' => auth()->id(),
+                'user_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', auth()->id()),
             ]);
 
             $message = 'Une erreur est survenue lors de la génération du PDF.';
             if (config('app.debug')) {
-                $message .= ' Détails: ' . $e->getMessage();
+                $message .= ' Détails: '.$e->getMessage();
             }
 
             return response()->json([
                 'error' => 'Erreur lors de la génération du PDF',
-                'message' => $message
+                'message' => $message,
             ], 500);
         }
     }

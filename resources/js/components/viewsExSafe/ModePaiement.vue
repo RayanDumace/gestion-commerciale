@@ -329,7 +329,7 @@
                                     step="0.01"
                                     min="0"
                                     class="w-full rounded border p-2 focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
-                                    placeholder="0.00"
+                                    placeholder="0"
                                 />
                             </div>
 
@@ -343,7 +343,7 @@
                                     min="0"
                                     max="100"
                                     class="w-full rounded border p-2 focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
-                                    placeholder="0.00"
+                                    placeholder="0"
                                 />
                             </div>
 
@@ -356,7 +356,7 @@
                                     step="0.01"
                                     min="0"
                                     class="w-full rounded border p-2 focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
-                                    placeholder="0.00"
+                                    placeholder="0"
                                 />
                             </div>
                         </div>
@@ -414,7 +414,7 @@
                                     step="0.01"
                                     min="0"
                                     class="w-full rounded border p-2 focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
-                                    placeholder="0.00"
+                                    placeholder="0"
                                 />
                             </div>
 
@@ -427,7 +427,7 @@
                                     step="0.01"
                                     min="0"
                                     class="w-full rounded border p-2 focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
-                                    placeholder="0.00"
+                                    placeholder="0"
                                 />
                             </div>
                         </div>
@@ -568,6 +568,7 @@
 
 <script setup>
 import axiosInstance from '@/lib/axios';
+import { routeIdentifier } from '@/utils/uuidForeignKeys';
 import { onMounted, ref, watch } from 'vue';
 
 // État réactif
@@ -769,7 +770,7 @@ const desactiverMode = async (mode) => {
     }
 
     try {
-        await axiosInstance.patch(`/mode-paiements/${mode.id}/desactiver`);
+        await axiosInstance.patch(`/mode-paiements/${routeIdentifier(mode)}/desactiver`);
         await chargerModesPaiement();
         alert('Mode de paiement désactivé avec succès');
     } catch (error) {
@@ -784,7 +785,7 @@ const reactiverMode = async (mode) => {
     }
 
     try {
-        await axiosInstance.patch(`/mode-paiements/${mode.id}/reactiver`);
+        await axiosInstance.patch(`/mode-paiements/${routeIdentifier(mode)}/reactiver`);
         await chargerModesPaiement();
         alert('Mode de paiement réactivé avec succès');
     } catch (error) {
@@ -798,7 +799,7 @@ const confirmerSuppression = async () => {
 
     try {
         suppressionEnCours.value = true;
-        await axiosInstance.delete(`/mode-paiements/${modeASupprimer.value.id}`);
+        await axiosInstance.delete(`/mode-paiements/${routeIdentifier(modeASupprimer.value)}`);
         await chargerModesPaiement();
         modalSuppressionOuvert.value = false;
         modeASupprimer.value = null;
@@ -831,7 +832,7 @@ const sauvegarderMode = async () => {
 
         if (modeEnCours.value) {
             // Modification
-            await axiosInstance.put(`/mode-paiements/${modeEnCours.value.id}`, form.value);
+            await axiosInstance.put(`/mode-paiements/${routeIdentifier(modeEnCours.value)}`, form.value);
         } else {
             // Ajout
             await axiosInstance.post('/mode-paiements', form.value);

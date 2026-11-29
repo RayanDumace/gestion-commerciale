@@ -109,6 +109,13 @@ const onglets = [
 ]
 
 // Méthodes
+const fetchJson = (url) => fetch(url, {
+    headers: {
+        Accept: 'application/json',
+        'X-Requested-With': 'XMLHttpRequest'
+    }
+});
+
 const chargerGrandLivre = async () => {
     try {
         loading.value = true
@@ -117,10 +124,10 @@ const chargerGrandLivre = async () => {
         if (filtres.value.date_fin) params.append('date_fin', filtres.value.date_fin)
         if (filtres.value.compte) params.append('compte', filtres.value.compte)
 
-        const response = await fetch(`/ecritures-comptables/grand-livre?${params}`)
+        const response = await fetchJson(`/ecritures-comptables/grand-livre?${params}`)
         if (response.ok) {
             const data = await response.json()
-            grandLivreData.value = data
+            grandLivreData.value = Array.isArray(data) ? { lignes: data, soldes: {} } : data
         }
     } catch (error) {
         console.error('Erreur lors du chargement du grand livre:', error)
@@ -136,7 +143,7 @@ const chargerBalance = async () => {
         if (filtres.value.date_debut) params.append('date_debut', filtres.value.date_debut)
         if (filtres.value.date_fin) params.append('date_fin', filtres.value.date_fin)
 
-        const response = await fetch(`/ecritures-comptables/balance?${params}`)
+        const response = await fetchJson(`/ecritures-comptables/balance?${params}`)
         if (response.ok) {
             const data = await response.json()
             balanceData.value = data
@@ -151,7 +158,7 @@ const chargerBalance = async () => {
 const chargerFactures = async () => {
     try {
         loading.value = true
-        const response = await fetch('/factures')
+        const response = await fetchJson('/factures')
         if (response.ok) {
             const data = await response.json()
             factures.value = data
@@ -183,7 +190,7 @@ const refreshData = () => {
 
 const exportFEC = async () => {
     try {
-        const response = await fetch('/ecritures-comptables/export-fec')
+        const response = await fetchJson('/ecritures-comptables/export-fec')
         if (response.ok) {
             const data = await response.json()
 

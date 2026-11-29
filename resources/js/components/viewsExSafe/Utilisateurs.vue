@@ -95,11 +95,7 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-200">
-                        <tr
-                            v-for="user in utilisateursFiltres"
-                            :key="user.id"
-                            class="transition-colors duration-200 hover:bg-blue-50"
-                        >
+                        <tr v-for="user in utilisateursFiltres" :key="user.id" class="transition-colors duration-200 hover:bg-blue-50">
                             <td class="px-6 py-4">
                                 <span class="font-mono text-sm text-gray-600">#{{ user.id }}</span>
                             </td>
@@ -141,9 +137,7 @@
                             </td>
                         </tr>
                         <tr v-if="utilisateursFiltres.length === 0">
-                            <td colspan="5" class="px-6 py-8 text-center text-gray-500">
-                                Aucun super utilisateur trouvé
-                            </td>
+                            <td colspan="5" class="px-6 py-8 text-center text-gray-500">Aucun super utilisateur trouvé</td>
                         </tr>
                     </tbody>
                 </table>
@@ -151,41 +145,27 @@
         </div>
 
         <!-- Message de protection -->
-        <div
-            v-if="utilisateurs.length === 1"
-            class="mt-6 rounded-lg border border-orange-200 bg-orange-50 p-4"
-        >
+        <div v-if="utilisateurs.length === 1" class="mt-6 rounded-lg border border-orange-200 bg-orange-50 p-4">
             <div class="flex items-start gap-3">
                 <span class="text-2xl">⚠️</span>
                 <div>
                     <div class="font-semibold text-orange-800">Protection Activée</div>
                     <div class="text-sm text-orange-700">
-                        Il ne reste qu'un seul super utilisateur. La suppression est désactivée pour maintenir
-                        l'accès à l'application.
+                        Il ne reste qu'un seul super utilisateur. La suppression est désactivée pour maintenir l'accès à l'application.
                     </div>
                 </div>
             </div>
         </div>
 
         <!-- Alerte de succès -->
-        <div
-            v-if="showSuccessAlert"
-            class="fixed right-6 top-6 z-50 rounded-lg border border-green-200 bg-green-50 p-4 shadow-xl"
-        >
+        <div v-if="showSuccessAlert" class="fixed top-6 right-6 z-50 rounded-lg border border-green-200 bg-green-50 p-4 shadow-xl">
             <div class="flex items-center gap-3">
                 <span class="text-2xl">✅</span>
                 <div>
                     <div class="font-semibold text-green-800">{{ successMessage }}</div>
                     <div v-if="passwordGenere" class="mt-2 flex items-center gap-2">
-                        <code class="rounded bg-green-100 px-2 py-1 font-mono text-sm text-green-800">{{
-                            passwordGenere
-                        }}</code>
-                        <button
-                            @click="copierMotDePasse(passwordGenere)"
-                            class="text-sm text-green-600 hover:text-green-800"
-                        >
-                            📋 Copier
-                        </button>
+                        <code class="rounded bg-green-100 px-2 py-1 font-mono text-sm text-green-800">{{ passwordGenere }}</code>
+                        <button @click="copierMotDePasse(passwordGenere)" class="text-sm text-green-600 hover:text-green-800">📋 Copier</button>
                     </div>
                 </div>
             </div>
@@ -194,7 +174,7 @@
         <!-- Modal Ajout/Modification -->
         <div
             v-if="showModalForm"
-            class="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4"
+            class="bg-opacity-50 fixed inset-0 z-50 flex items-center justify-center bg-black p-4"
             @click.self="fermerModalForm"
         >
             <div class="w-full max-w-md rounded-xl bg-white p-6 shadow-2xl">
@@ -221,7 +201,7 @@
                             type="email"
                             required
                             class="w-full rounded-lg border border-gray-300 px-4 py-2 focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
-                            placeholder="Ex: admin@exsafe.com"
+                            placeholder="Ex: admin@exceltax.com"
                         />
                     </div>
 
@@ -262,7 +242,7 @@
         <!-- Modal Mot de passe -->
         <div
             v-if="showModalPassword"
-            class="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4"
+            class="bg-opacity-50 fixed inset-0 z-50 flex items-center justify-center bg-black p-4"
             @click.self="fermerModalMotDePasse"
         >
             <div class="w-full max-w-md rounded-xl bg-white p-6 shadow-2xl">
@@ -317,8 +297,8 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue';
 import axiosInstance from '@/lib/axios';
+import { computed, onMounted, ref } from 'vue';
 
 // État
 const utilisateurs = ref([]);
@@ -347,9 +327,7 @@ const utilisateursFiltres = computed(() => {
     if (!recherche.value) return utilisateurs.value;
 
     const rechercheLower = recherche.value.toLowerCase();
-    return utilisateurs.value.filter(
-        (u) => u.name.toLowerCase().includes(rechercheLower) || u.email.toLowerCase().includes(rechercheLower)
-    );
+    return utilisateurs.value.filter((u) => u.name.toLowerCase().includes(rechercheLower) || u.email.toLowerCase().includes(rechercheLower));
 });
 
 // Statistiques

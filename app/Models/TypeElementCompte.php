@@ -2,12 +2,13 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use App\Models\Concerns\HasSyncUuid;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 
 class TypeElementCompte extends Model
 {
-    use HasFactory;
+    use HasFactory, HasSyncUuid;
 
     protected $table = 'type_elements_comptes';
 
@@ -16,11 +17,11 @@ class TypeElementCompte extends Model
         'libelle',
         'compte_defaut',
         'compte_libelle',
-        'actif'
+        'actif',
     ];
 
     protected $casts = [
-        'actif' => 'boolean'
+        'actif' => 'boolean',
     ];
 
     /**

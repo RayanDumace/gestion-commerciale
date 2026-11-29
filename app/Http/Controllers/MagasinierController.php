@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Magasinier;
 use App\Models\Agence;
+use App\Models\Magasinier;
+use App\Services\UuidForeignKeyResolver;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class MagasinierController extends Controller
 {
@@ -13,13 +15,16 @@ class MagasinierController extends Controller
      */
     public function index(Request $request)
     {
+        if ($request->filled('agence_uuid') && ! $request->filled('agence_id')) {
+            $request->merge(['agence_id' => UuidForeignKeyResolver::value($request, 'agence', 'agences')]);
+        }
         $query = Magasinier::with('agence')
             ->filterByAgency(); // Filtre automatique par agence selon le rôle
-        
+
         // Exclure les magasiniers des agences en construction
         $validAgencyIds = Agence::getValidAgencyIds();
-        if (!empty($validAgencyIds)) {
-            $query->whereIn('agence_id', $validAgencyIds);
+        if (! empty($validAgencyIds)) {
+            $query->whereIn('agence_uuid', UuidForeignKeyResolver::uuidsForIds('agences', $validAgencyIds));
         } else {
             // Si aucune agence valide, ne rien retourner
             $query->whereRaw('1 = 0');
@@ -28,11 +33,11 @@ class MagasinierController extends Controller
         // Filtres
         if ($request->has('recherche') && $request->recherche) {
             $recherche = $request->recherche;
-            $query->where(function($q) use ($recherche) {
+            $query->where(function ($q) use ($recherche) {
                 $q->where('nom', 'like', "%{$recherche}%")
-                  ->orWhere('prenom', 'like', "%{$recherche}%")
-                  ->orWhere('email', 'like', "%{$recherche}%")
-                  ->orWhere('matricule', 'like', "%{$recherche}%");
+                    ->orWhere('prenom', 'like', "%{$recherche}%")
+                    ->orWhere('email', 'like', "%{$recherche}%")
+                    ->orWhere('matricule', 'like', "%{$recherche}%");
             });
         }
 
@@ -42,10 +47,12 @@ class MagasinierController extends Controller
 
         // Si l'utilisateur est superviseur/super admin, permettre un filtre manuel par agence
         $user = \Illuminate\Support\Facades\Auth::user();
-        if ($user && $user->canViewAllAgencies() && $request->has('agence_id') && $request->agence_id) {
+        $agenceIdentifier = $request->input('agence_uuid') ?? $request->input('agence_id');
+        if ($user && $user->canViewAllAgencies() && $agenceIdentifier) {
+            $agenceId = UuidForeignKeyResolver::idForUuid('agences', $agenceIdentifier);
             // Vérifier que l'agence n'est pas en construction (si l'option n'est pas activée)
-            if (in_array($request->agence_id, $validAgencyIds)) {
-                $query->where('agence_id', $request->agence_id);
+            if (in_array($agenceId, $validAgencyIds)) {
+                $query->where('agence_uuid', UuidForeignKeyResolver::uuidForId('agences', $agenceId));
             }
         }
 
@@ -59,6 +66,7 @@ class MagasinierController extends Controller
         $magasiniers = $magasiniers->map(function ($magasinier) {
             return [
                 'id' => $magasinier->id,
+                'uuid' => UuidForeignKeyResolver::routeIdentifier($magasinier),
                 'nom' => $magasinier->nom,
                 'prenom' => $magasinier->prenom,
                 'nom_complet' => $magasinier->nom_complet,
@@ -67,6 +75,7 @@ class MagasinierController extends Controller
                 'telephone' => $magasinier->telephone,
                 'matricule' => $magasinier->matricule,
                 'agence_id' => $magasinier->agence_id,
+                'agence_uuid' => $magasinier->agence_uuid ?? UuidForeignKeyResolver::uuidForId('agences', $magasinier->agence_id),
                 'agence' => $magasinier->agence ? $magasinier->agence->libelle : 'N/A',
                 'statut' => $magasinier->statut,
                 'role' => $magasinier->role,
@@ -95,11 +104,17 @@ class MagasinierController extends Controller
                 'email' => 'required|email|unique:magasiniers,email',
                 'telephone' => 'nullable|string|max:255',
                 'matricule' => 'nullable|string|max:255|unique:magasiniers,matricule',
-                'agence_id' => 'required|exists:agences,id',
+                'agence_id' => 'required_without:agence_uuid|nullable|exists:agences,id',
+
+                'agence_uuid' => 'required_without:agence_id|nullable|exists:agences,uuid',
                 'statut' => 'nullable|in:actif,inactif,suspendu',
                 'role' => 'nullable|in:magasinier,superviseur,chef_magasin',
                 'date_affectation' => 'required|date',
                 'notes' => 'nullable|string',
+            ]);
+
+            $validated = UuidForeignKeyResolver::resolve($validated, [
+                'agence' => 'agences',
             ]);
 
             $magasinier = Magasinier::create($validated);
@@ -112,7 +127,7 @@ class MagasinierController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors de la création du magasinier: ' . $e->getMessage(),
+                'message' => 'Erreur lors de la création du magasinier: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -120,13 +135,14 @@ class MagasinierController extends Controller
     /**
      * Afficher les détails d'un magasinier
      */
-    public function show($id)
+    public function show(mixed $id)
     {
         try {
-            $magasinier = Magasinier::with('agence')->findOrFail($id);
+            $magasinier = Magasinier::with('agence')->findOrFail($this->resolveMagasinierKey($id));
 
             $data = [
                 'id' => $magasinier->id,
+                'uuid' => UuidForeignKeyResolver::routeIdentifier($magasinier),
                 'nom' => $magasinier->nom,
                 'prenom' => $magasinier->prenom,
                 'nom_complet' => $magasinier->nom_complet,
@@ -135,6 +151,7 @@ class MagasinierController extends Controller
                 'telephone' => $magasinier->telephone,
                 'matricule' => $magasinier->matricule,
                 'agence_id' => $magasinier->agence_id,
+                'agence_uuid' => $magasinier->agence_uuid ?? UuidForeignKeyResolver::uuidForId('agences', $magasinier->agence_id),
                 'agence' => $magasinier->agence ? $magasinier->agence->libelle : 'N/A',
                 'statut' => $magasinier->statut,
                 'role' => $magasinier->role,
@@ -160,22 +177,28 @@ class MagasinierController extends Controller
     /**
      * Mettre à jour un magasinier
      */
-    public function update(Request $request, $id)
+    public function update(Request $request, mixed $id)
     {
         try {
-            $magasinier = Magasinier::findOrFail($id);
+            $magasinier = Magasinier::findOrFail($this->resolveMagasinierKey($id));
 
             $validated = $request->validate([
                 'nom' => 'required|string|max:255',
                 'prenom' => 'required|string|max:255',
-                'email' => 'required|email|unique:magasiniers,email,' . $id,
+                'email' => ['required', 'email', Rule::unique('magasiniers', 'email')->ignore($magasinier)],
                 'telephone' => 'nullable|string|max:255',
-                'matricule' => 'nullable|string|max:255|unique:magasiniers,matricule,' . $id,
-                'agence_id' => 'required|exists:agences,id',
+                'matricule' => ['nullable', 'string', 'max:255', Rule::unique('magasiniers', 'matricule')->ignore($magasinier)],
+                'agence_id' => 'nullable|exists:agences,id',
+
+                'agence_uuid' => 'nullable|exists:agences,uuid',
                 'statut' => 'nullable|in:actif,inactif,suspendu',
                 'role' => 'nullable|in:magasinier,superviseur,chef_magasin',
                 'date_affectation' => 'required|date',
                 'notes' => 'nullable|string',
+            ]);
+
+            $validated = UuidForeignKeyResolver::resolve($validated, [
+                'agence' => 'agences',
             ]);
 
             $magasinier->update($validated);
@@ -188,7 +211,7 @@ class MagasinierController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors de la modification du magasinier: ' . $e->getMessage(),
+                'message' => 'Erreur lors de la modification du magasinier: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -196,10 +219,10 @@ class MagasinierController extends Controller
     /**
      * Supprimer un magasinier
      */
-    public function destroy($id)
+    public function destroy(mixed $id)
     {
         try {
-            $magasinier = Magasinier::findOrFail($id);
+            $magasinier = Magasinier::findOrFail($this->resolveMagasinierKey($id));
             $magasinier->delete();
 
             return response()->json([
@@ -209,7 +232,7 @@ class MagasinierController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors de la suppression du magasinier: ' . $e->getMessage(),
+                'message' => 'Erreur lors de la suppression du magasinier: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -217,10 +240,10 @@ class MagasinierController extends Controller
     /**
      * Suspendre/Activer un magasinier
      */
-    public function suspendre($id)
+    public function suspendre(mixed $id)
     {
         try {
-            $magasinier = Magasinier::findOrFail($id);
+            $magasinier = Magasinier::findOrFail($this->resolveMagasinierKey($id));
 
             // Alterner entre suspendu et actif
             $nouveauStatut = $magasinier->statut === 'suspendu' ? 'actif' : 'suspendu';
@@ -236,9 +259,23 @@ class MagasinierController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors de la modification du statut: ' . $e->getMessage(),
+                'message' => 'Erreur lors de la modification du statut: '.$e->getMessage(),
             ], 500);
         }
+    }
+
+    private function resolveMagasinierKey(mixed $identifier): mixed
+    {
+        if (! UuidForeignKeyResolver::isUuid($identifier)) {
+            return $identifier;
+        }
+
+        $magasinier = UuidForeignKeyResolver::findModel(Magasinier::class, $identifier);
+        if ($magasinier === null) {
+            abort(404, 'Magasinier introuvable');
+        }
+
+        return $magasinier->getKey();
     }
 
     /**
@@ -250,19 +287,21 @@ class MagasinierController extends Controller
             // Exclure les magasiniers des agences en construction
             $validAgencyIds = Agence::getValidAgencyIds();
             $magasiniersQuery = Magasinier::query();
-            if (!empty($validAgencyIds)) {
-                $magasiniersQuery->whereIn('agence_id', $validAgencyIds);
+            if (! empty($validAgencyIds)) {
+                $magasiniersQuery->whereIn('agence_uuid', UuidForeignKeyResolver::uuidsForIds('agences', $validAgencyIds));
             } else {
                 $magasiniersQuery->whereRaw('1 = 0');
             }
-            
+
             $stats = [
                 'total_magasiniers' => (clone $magasiniersQuery)->count(),
                 'magasiniers_actifs' => (clone $magasiniersQuery)->where('statut', 'actif')->count(),
                 'magasiniers_suspendus' => (clone $magasiniersQuery)->where('statut', 'suspendu')->count(),
                 'superviseurs' => (clone $magasiniersQuery)->where('role', 'superviseur')->count(),
                 'chefs_magasin' => (clone $magasiniersQuery)->where('role', 'chef_magasin')->count(),
-                'agences_associees' => (clone $magasiniersQuery)->distinct('agence_id')->count('agence_id'),
+                'agences_associees' => (clone $magasiniersQuery)->distinct()->count(
+                    UuidForeignKeyResolver::selectColumns('magasiniers', ['agence_uuid', 'agence_id'])[0]
+                ),
             ];
 
             return response()->json($stats);

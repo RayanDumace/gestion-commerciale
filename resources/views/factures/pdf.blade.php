@@ -151,7 +151,7 @@
                 <tr>
                     <td>{{ $index + 1 }}</td>
                     <td>{{ $ligne->article->nom ?? $ligne->nom }}</td>
-                    <td>{{ $ligne->quantite }}</td>
+                    <td>{{ \App\Support\NumberDisplay::format($ligne->quantite, 4, ',', ' ') }}</td>
                     <td>{{ number_format($ligne->prix_vente_ht, 0, ',', '.') }} FCFA</td>
                     <td>{{ $ligne->tva }}%</td>
                     <td>{{ number_format($ligne->quantite * $ligne->prix_vente_ht, 0, ',', '.') }} FCFA</td>
@@ -202,7 +202,6 @@
 
     <div class="footer">
         <p>Merci de votre confiance</p>
-        <p>Cette facture est générée automatiquement par le système ExSafe</p>
     </div>
 </body>
 

@@ -2,10 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\CompteStandard;
 use App\Models\PlanComptable;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Http\Request;
 
 class CompteStandardController extends Controller
 {
@@ -16,11 +15,11 @@ class CompteStandardController extends Controller
     {
         $planComptable = PlanComptable::where('actif', true)->first();
 
-        if (!$planComptable) {
+        if (! $planComptable) {
             return response()->json(['error' => 'Aucun plan comptable actif trouvé'], 404);
         }
 
-        $comptes = CompteStandard::where('plan_standard_id', $planComptable->id)
+        $comptes = CompteStandard::where('plan_standard_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('plans_comptables_standards', $planComptable->id))
             ->orderBy('numero')
             ->get();
 
@@ -39,17 +38,17 @@ class CompteStandardController extends Controller
             'niveau' => 'required|integer|min:1|max:10',
             'parent_numero' => 'nullable|string|max:20',
             'collectif' => 'boolean',
-            'obligatoire' => 'boolean'
+            'obligatoire' => 'boolean',
         ]);
 
         $planComptable = PlanComptable::where('actif', true)->first();
 
-        if (!$planComptable) {
+        if (! $planComptable) {
             return response()->json(['error' => 'Aucun plan comptable actif trouvé'], 404);
         }
 
         // Vérifier si le numéro de compte existe déjà
-        $compteExistant = CompteStandard::where('plan_standard_id', $planComptable->id)
+        $compteExistant = CompteStandard::where('plan_standard_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('plans_comptables_standards', $planComptable->id))
             ->where('numero', $request->numero)
             ->first();
 
@@ -59,33 +58,33 @@ class CompteStandardController extends Controller
 
         // Vérifier si le compte parent existe (si spécifié)
         if ($request->parent_numero) {
-            $parentExistant = CompteStandard::where('plan_standard_id', $planComptable->id)
+            $parentExistant = CompteStandard::where('plan_standard_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('plans_comptables_standards', $planComptable->id))
                 ->where('numero', $request->parent_numero)
                 ->first();
 
-            if (!$parentExistant) {
+            if (! $parentExistant) {
                 return response()->json(['error' => 'Le compte parent spécifié n\'existe pas'], 422);
             }
         }
 
         try {
             $compte = CompteStandard::create([
-                'plan_standard_id' => $planComptable->id,
+                'plan_standard_id' => $planComptable->id, 'plan_standard_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('plans_comptables_standards', $planComptable->id),
                 'numero' => $request->numero,
                 'libelle' => $request->libelle,
                 'type' => $request->type,
                 'niveau' => $request->niveau,
                 'parent_numero' => $request->parent_numero,
                 'collectif' => $request->collectif ?? false,
-                'obligatoire' => $request->obligatoire ?? false
+                'obligatoire' => $request->obligatoire ?? false,
             ]);
 
             return response()->json([
                 'message' => 'Compte ajouté avec succès',
-                'compte' => $compte
+                'compte' => $compte,
             ], 201);
         } catch (\Exception $e) {
-            return response()->json(['error' => 'Erreur lors de l\'ajout du compte: ' . $e->getMessage()], 500);
+            return response()->json(['error' => 'Erreur lors de l\'ajout du compte: '.$e->getMessage()], 500);
         }
     }
 
@@ -101,24 +100,24 @@ class CompteStandardController extends Controller
             'niveau' => 'required|integer|min:1|max:10',
             'parent_numero' => 'nullable|string|max:20',
             'collectif' => 'boolean',
-            'obligatoire' => 'boolean'
+            'obligatoire' => 'boolean',
         ]);
 
         $planComptable = PlanComptable::where('actif', true)->first();
 
-        if (!$planComptable) {
+        if (! $planComptable) {
             return response()->json(['error' => 'Aucun plan comptable actif trouvé'], 404);
         }
 
-        $compte = CompteStandard::where('plan_standard_id', $planComptable->id)
+        $compte = CompteStandard::where('plan_standard_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('plans_comptables_standards', $planComptable->id))
             ->find($id);
 
-        if (!$compte) {
+        if (! $compte) {
             return response()->json(['error' => 'Compte non trouvé'], 404);
         }
 
         // Vérifier si le nouveau numéro existe déjà (sauf pour ce compte)
-        $compteExistant = CompteStandard::where('plan_standard_id', $planComptable->id)
+        $compteExistant = CompteStandard::where('plan_standard_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('plans_comptables_standards', $planComptable->id))
             ->where('numero', $request->numero)
             ->where('id', '!=', $id)
             ->first();
@@ -129,11 +128,11 @@ class CompteStandardController extends Controller
 
         // Vérifier si le compte parent existe (si spécifié)
         if ($request->parent_numero) {
-            $parentExistant = CompteStandard::where('plan_standard_id', $planComptable->id)
+            $parentExistant = CompteStandard::where('plan_standard_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('plans_comptables_standards', $planComptable->id))
                 ->where('numero', $request->parent_numero)
                 ->first();
 
-            if (!$parentExistant) {
+            if (! $parentExistant) {
                 return response()->json(['error' => 'Le compte parent spécifié n\'existe pas'], 422);
             }
 
@@ -151,15 +150,15 @@ class CompteStandardController extends Controller
                 'niveau' => $request->niveau,
                 'parent_numero' => $request->parent_numero,
                 'collectif' => $request->collectif ?? false,
-                'obligatoire' => $request->obligatoire ?? false
+                'obligatoire' => $request->obligatoire ?? false,
             ]);
 
             return response()->json([
                 'message' => 'Compte modifié avec succès',
-                'compte' => $compte
+                'compte' => $compte,
             ]);
         } catch (\Exception $e) {
-            return response()->json(['error' => 'Erreur lors de la modification du compte: ' . $e->getMessage()], 500);
+            return response()->json(['error' => 'Erreur lors de la modification du compte: '.$e->getMessage()], 500);
         }
     }
 
@@ -170,19 +169,19 @@ class CompteStandardController extends Controller
     {
         $planComptable = PlanComptable::where('actif', true)->first();
 
-        if (!$planComptable) {
+        if (! $planComptable) {
             return response()->json(['error' => 'Aucun plan comptable actif trouvé'], 404);
         }
 
-        $compte = CompteStandard::where('plan_standard_id', $planComptable->id)
+        $compte = CompteStandard::where('plan_standard_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('plans_comptables_standards', $planComptable->id))
             ->find($id);
 
-        if (!$compte) {
+        if (! $compte) {
             return response()->json(['error' => 'Compte non trouvé'], 404);
         }
 
         // Vérifier si le compte a des enfants
-        $enfants = CompteStandard::where('plan_standard_id', $planComptable->id)
+        $enfants = CompteStandard::where('plan_standard_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('plans_comptables_standards', $planComptable->id))
             ->where('parent_numero', $compte->numero)
             ->count();
 
@@ -199,10 +198,10 @@ class CompteStandardController extends Controller
             $compte->delete();
 
             return response()->json([
-                'message' => 'Compte supprimé avec succès'
+                'message' => 'Compte supprimé avec succès',
             ]);
         } catch (\Exception $e) {
-            return response()->json(['error' => 'Erreur lors de la suppression du compte: ' . $e->getMessage()], 500);
+            return response()->json(['error' => 'Erreur lors de la suppression du compte: '.$e->getMessage()], 500);
         }
     }
 
@@ -217,8 +216,8 @@ class CompteStandardController extends Controller
                 'passif' => 'Passif',
                 'charge' => 'Charge',
                 'produit' => 'Produit',
-                'tresorerie' => 'Trésorerie'
-            ]
+                'tresorerie' => 'Trésorerie',
+            ],
         ]);
     }
 
@@ -229,11 +228,11 @@ class CompteStandardController extends Controller
     {
         $planComptable = PlanComptable::where('actif', true)->first();
 
-        if (!$planComptable) {
+        if (! $planComptable) {
             return response()->json(['error' => 'Aucun plan comptable actif trouvé'], 404);
         }
 
-        $comptesParents = CompteStandard::where('plan_standard_id', $planComptable->id)
+        $comptesParents = CompteStandard::where('plan_standard_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('plans_comptables_standards', $planComptable->id))
             ->where('collectif', true)
             ->orderBy('numero')
             ->get(['numero', 'libelle']);

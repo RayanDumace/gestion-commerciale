@@ -119,7 +119,7 @@
                 <div>
                     <label class="mb-2 block text-sm font-medium text-gray-700">Agence</label>
                     <select
-                        v-model="filtres.agence_id"
+                        v-model="filtres.agence_uuid"
                         class="w-full rounded-lg border border-gray-300 px-4 py-2 focus:border-orange-400 focus:ring-2 focus:ring-orange-400 focus:outline-none"
                         :disabled="isAgencesLoading"
                     >
@@ -131,7 +131,11 @@
                             (${nombreAgences})`
                             }}
                         </option>
-                        <option v-for="agence in Array.isArray(agences) ? agences.filter((a) => a && a.id) : []" :key="agence.id" :value="agence.id">
+                        <option
+                            v-for="agence in Array.isArray(agences) ? agences.filter((a) => a && (a.uuid || a.id)) : []"
+                            :key="agence.uuid || agence.id"
+                            :value="agence.uuid || agence.id"
+                        >
                             {{ agence.libelle || agence.identifiant || 'Agence sans nom' }}
                         </option>
                     </select>
@@ -153,7 +157,7 @@
                 Affichage de <span class="font-semibold">{{ vendeursFiltres.length }}</span> vendeur(s) sur
                 <span class="font-semibold">{{ vendeurs.length }}</span> total | Agences: <span class="font-semibold">{{ nombreAgences }}</span>
             </div>
-            <div v-if="filtres.recherche || filtres.statut || filtres.agence_id" class="text-sm font-medium text-orange-600">🔍 Filtres actifs</div>
+            <div v-if="filtres.recherche || filtres.statut || filtres.agence_uuid" class="text-sm font-medium text-orange-600">🔍 Filtres actifs</div>
         </div>
 
         <!-- Tableau des vendeurs -->
@@ -194,13 +198,13 @@
                                     <div class="mb-2 text-lg font-medium">Aucun vendeur trouvé</div>
                                     <div class="text-sm">
                                         {{
-                                            filtres.recherche || filtres.statut || filtres.agence_id
+                                            filtres.recherche || filtres.statut || filtres.agence_uuid
                                                 ? 'Essayez de modifier vos critères de recherche'
                                                 : "Aucun vendeur n'a encore été ajouté"
                                         }}
                                     </div>
                                     <button
-                                        v-if="!filtres.recherche && !filtres.statut && !filtres.agence_id"
+                                        v-if="!filtres.recherche && !filtres.statut && !filtres.agence_uuid"
                                         @click="ouvrirFormulaire('add')"
                                         class="mt-4 rounded-lg bg-orange-500 px-6 py-2 text-white transition-colors duration-200 hover:bg-orange-600"
                                     >
@@ -242,7 +246,7 @@
                                             :style="{ width: Math.min(vendeur.realisation_mensuelle || 0, 100) + '%' }"
                                         ></div>
                                     </div>
-                                    <div class="text-xs text-gray-600">{{ (vendeur.realisation_mensuelle || 0).toFixed(1) }}%</div>
+                                    <div class="text-xs text-gray-600">{{ trimDecimalZeros((vendeur.realisation_mensuelle || 0).toFixed(1)) }}%</div>
                                 </div>
                             </td>
                             <td class="px-6 py-4">
@@ -261,7 +265,7 @@
                                         <span>✏️</span> Modifier
                                     </button>
                                     <button
-                                        @click="supprimerVendeur(vendeur.id)"
+                                        @click="supprimerVendeur(routeIdentifier(vendeur))"
                                         class="flex items-center gap-1 rounded-lg bg-red-500 px-3 py-1 text-sm text-white transition-colors duration-200 hover:bg-red-600"
                                     >
                                         <span>🗑️</span> Supprimer
@@ -365,7 +369,7 @@
                                 <div>
                                     <label class="mb-2 block font-medium text-gray-700">
                                         Email
-                                        <span class="text-red-500 ml-1">*</span>
+                                        <span class="ml-1 text-red-500">*</span>
                                     </label>
                                     <input
                                         v-model="form.email"
@@ -459,7 +463,7 @@
                                 <div>
                                     <label class="mb-2 block font-medium text-gray-700"> Agence <span class="font-bold text-red-500">*</span> </label>
                                     <select
-                                        v-model="form.agence_id"
+                                        v-model="form.agence_uuid"
                                         required
                                         class="w-full rounded-xl border border-gray-300 px-4 py-2 shadow-sm transition-all duration-200 focus:border-orange-400 focus:ring-2 focus:ring-orange-400 focus:outline-none"
                                         :disabled="isAgencesLoading"
@@ -473,9 +477,9 @@
                                             }}
                                         </option>
                                         <option
-                                            v-for="agence in Array.isArray(agences) ? agences.filter((a) => a && a.id) : []"
-                                            :key="agence.id"
-                                            :value="agence.id"
+                                            v-for="agence in Array.isArray(agences) ? agences.filter((a) => a && (a.uuid || a.id)) : []"
+                                            :key="agence.uuid || agence.id"
+                                            :value="agence.uuid || agence.id"
                                         >
                                             {{ agence.libelle || agence.identifiant || 'Agence sans nom' }}
                                         </option>
@@ -542,7 +546,7 @@
                                         min="0"
                                         max="100"
                                         class="w-full rounded-xl border border-green-300 px-4 py-2 shadow-sm transition-all duration-200 focus:border-green-400 focus:ring-2 focus:ring-green-400 focus:outline-none"
-                                        placeholder="0.00"
+                                        placeholder="0"
                                     />
                                 </div>
                                 <div>
@@ -554,7 +558,7 @@
                                         min="0"
                                         max="100"
                                         class="w-full rounded-xl border border-green-300 px-4 py-2 shadow-sm transition-all duration-200 focus:border-green-400 focus:ring-2 focus:ring-green-400 focus:outline-none"
-                                        placeholder="0.00"
+                                        placeholder="0"
                                     />
                                 </div>
                                 <div>
@@ -565,7 +569,7 @@
                                         step="0.01"
                                         min="0"
                                         class="w-full rounded-xl border border-green-300 px-4 py-2 shadow-sm transition-all duration-200 focus:border-green-400 focus:ring-2 focus:ring-green-400 focus:outline-none"
-                                        placeholder="0.00"
+                                        placeholder="0"
                                     />
                                 </div>
                                 <div>
@@ -576,7 +580,7 @@
                                         step="0.01"
                                         min="0"
                                         class="w-full rounded-xl border border-green-300 px-4 py-2 shadow-sm transition-all duration-200 focus:border-green-400 focus:ring-2 focus:ring-green-400 focus:outline-none"
-                                        placeholder="0.00"
+                                        placeholder="0"
                                     />
                                 </div>
                                 <div v-if="formMode === 'edition'">
@@ -587,7 +591,7 @@
                                         step="0.01"
                                         min="0"
                                         class="w-full rounded-xl border border-green-300 px-4 py-2 shadow-sm transition-all duration-200 focus:border-green-400 focus:ring-2 focus:ring-green-400 focus:outline-none"
-                                        placeholder="0.00"
+                                        placeholder="0"
                                     />
                                 </div>
                             </div>
@@ -793,9 +797,11 @@
 
 <script setup>
 import axiosInstance from '@/lib/axios';
+import { trimDecimalZeros } from '@/lib/numberDisplay';
+import { getDownloadUrl } from '@/utils/url';
+import { routeIdentifier } from '@/utils/uuidForeignKeys';
 import { computed, onMounted, ref } from 'vue';
 import PasswordResetModal from '../shared/PasswordResetModal.vue';
-import { getDownloadUrl } from '@/utils/url';
 
 const vendeurs = ref([]);
 const agences = ref([]);
@@ -816,6 +822,7 @@ const filtres = ref({
     recherche: '',
     statut: '',
     agence_id: '',
+    agence_uuid: null,
 });
 
 const tri = ref({
@@ -862,6 +869,7 @@ const form = ref({
     contact_urgence_telephone: '',
     contact_urgence_relation: '',
     agence_id: '',
+    agence_uuid: null,
     actif: true,
 });
 
@@ -921,12 +929,11 @@ const vendeursFiltres = computed(() => {
         resultat = resultat.filter((v) => v && v.statut === filtres.value.statut);
     }
 
-    // Filtrage par agence
-    if (filtres.value.agence_id && filtres.value.agence_id !== '') {
-        const agenceId = parseInt(filtres.value.agence_id);
-        if (!isNaN(agenceId)) {
-            resultat = resultat.filter((v) => v && v.agence_id === agenceId);
-        }
+    // Filtrage par agence (UUID prioritaire, compatibilité ID)
+    if (filtres.value.agence_uuid) {
+        resultat = resultat.filter((v) => v && v.agence_uuid === filtres.value.agence_uuid);
+    } else if (filtres.value.agence_id && filtres.value.agence_id !== '') {
+        resultat = resultat.filter((v) => v && String(v.agence_id) === String(filtres.value.agence_id));
     }
 
     // Tri
@@ -1005,7 +1012,6 @@ const chargerVendeurs = async () => {
         } else {
             vendeurs.value = [];
         }
-        console.log('Vendeurs chargés:', vendeurs.value.length);
     } catch (error) {
         console.error('Erreur lors du chargement des vendeurs:', error);
         vendeurs.value = []; // S'assurer que vendeurs.value reste un tableau
@@ -1024,7 +1030,6 @@ const chargerAgences = async () => {
         const data = response.data.data || response.data || [];
         // S'assurer que les données sont bien un tableau
         agences.value = Array.isArray(data) ? data : [];
-        console.log('Agences chargées:', agences.value);
     } catch (error) {
         console.error('Erreur lors du chargement des agences:', error);
         agences.value = [];
@@ -1096,6 +1101,7 @@ const ouvrirFormulaire = (mode, vendeur = null) => {
             contact_urgence_telephone: '',
             contact_urgence_relation: '',
             agence_id: '',
+            agence_uuid: null,
             actif: true,
         };
 
@@ -1142,7 +1148,7 @@ const validerFormulaire = () => {
         erreurs.push('Le nom du vendeur est obligatoire');
     }
 
-    if (!form.value.agence_id) {
+    if (!form.value.agence_uuid && !form.value.agence_id) {
         erreurs.push("L'agence est obligatoire");
     }
 
@@ -1226,12 +1232,10 @@ const enregistrer = async () => {
             }
         });
 
-        console.log('Données à envoyer:', donnees);
-
         if (formMode.value === 'add') {
             await axiosInstance.post('/vendeurs', donnees);
         } else if (formMode.value === 'edition') {
-            await axiosInstance.put(`/vendeurs/${selectedVendeur.value.id}`, donnees);
+            await axiosInstance.put(`/vendeurs/${routeIdentifier(selectedVendeur.value)}`, donnees);
         }
 
         fermerModal();
@@ -1277,7 +1281,7 @@ const exporter = (format) => {
     const params = new URLSearchParams();
     if (filtres.value.recherche) params.append('recherche', filtres.value.recherche);
     if (filtres.value.statut) params.append('statut', filtres.value.statut);
-    if (filtres.value.agence_id) params.append('agence_id', filtres.value.agence_id);
+    if (filtres.value.agence_uuid) params.append('agence_uuid', filtres.value.agence_uuid);
 
     const query = params.toString();
     window.open(getDownloadUrl(`/export/vendeurs.${format}${query ? `?${query}` : ''}`), '_blank');
@@ -1289,6 +1293,7 @@ const reinitialiserFiltres = () => {
         recherche: '',
         statut: '',
         agence_id: '',
+        agence_uuid: null,
     };
 };
 
@@ -1345,7 +1350,9 @@ const ouvrirModalMotDePasse = (vendeur) => {
 };
 
 const handlePasswordSuccess = (data) => {
-    alert(`✅ Mot de passe réinitialisé avec succès pour ${data.user.name}\n\nNouveau mot de passe : ${data.password}\n\n(Le mot de passe a été copié dans le presse-papier)`);
+    alert(
+        `✅ Mot de passe réinitialisé avec succès pour ${data.user.name}\n\nNouveau mot de passe : ${data.password}\n\n(Le mot de passe a été copié dans le presse-papier)`,
+    );
     showPasswordModal.value = false;
 };
 

@@ -2,32 +2,72 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Response;
+use App\Http\Requests\PerformancePeriodeRequest;
 use App\Models\Commercial;
 use App\Models\ParametreSociete;
+use App\Services\PerformanceVentesService;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 class CommerciauxController extends Controller
 {
+    public function __construct(
+        private readonly PerformanceVentesService $performances,
+    ) {}
+
     public function index(Request $request)
     {
         $query = Commercial::query();
-        
+
+        if ($request->boolean('compact')) {
+            $query->select([
+                'id',
+                'uuid',
+                'code',
+                'nom',
+                'prenom',
+                'email',
+                'telephone',
+                'telephone_portable',
+                'matricule',
+                'statut',
+                'sexe',
+                'date_embauche',
+                'objectif_mensuel',
+                'chiffre_affaires_actuel',
+                'commission_base',
+                'commission_supplementaire',
+            ]);
+        }
+
         // Si le paramètre all=true est passé, retourner tous les commerciaux sans filtre d'agence
         // Utile pour les formulaires où on veut sélectionner n'importe quel commercial
         if ($request->get('all') === 'true' || $request->get('all') === true) {
             // Pas de filtre, retourner tous les commerciaux
             $commerciaux = $query->orderBy('nom')->orderBy('prenom')->get();
+
             return response()->json($commerciaux);
         }
-        
+
         // Sinon, appliquer le filtre par agence selon le rôle
         $commerciaux = $query->filterByAgency()
             ->orderBy('nom')
             ->orderBy('prenom')
             ->get();
+
         return response()->json($commerciaux);
+    }
+
+    /**
+     * Performances commerciales calculées à la volée sur les factures validées.
+     */
+    public function performances(PerformancePeriodeRequest $request): JsonResponse
+    {
+        return response()->json(
+            $this->performances->performances('commercial', $request->validated()),
+        );
     }
 
     public function store(Request $request)
@@ -90,7 +130,7 @@ class CommerciauxController extends Controller
     public function update(Request $request, Commercial $commercial)
     {
         $request->validate([
-            'code' => 'nullable|unique:commerciaux,code,' . $commercial->id . '|string|max:20',
+            'code' => 'nullable|unique:commerciaux,code,'.$commercial->id.'|string|max:20',
             'nom' => 'required|string|max:255',
             'prenom' => 'nullable|string|max:255',
             'email' => 'required|email|max:255',
@@ -142,12 +182,14 @@ class CommerciauxController extends Controller
         $data['pays'] = $data['pays'] ?? 'Cameroun';
 
         $commercial->update($data);
+
         return $commercial;
     }
 
     public function destroy(Commercial $commercial)
     {
         $commercial->delete();
+
         return response()->json(['message' => 'Commercial supprimé avec succès.']);
     }
 
@@ -174,12 +216,12 @@ class CommerciauxController extends Controller
     {
         // Récupérer les informations de l'entreprise
         $entreprise = ParametreSociete::first();
-        
+
         $html = view('exports.commerciaux-pdf', compact('commerciaux', 'entreprise'))->render();
 
         $pdf = Pdf::loadHTML($html);
 
-        return $pdf->download('commerciaux_' . date('Y-m-d') . '.pdf');
+        return $pdf->download('commerciaux_'.date('Y-m-d').'.pdf');
     }
 
     /**
@@ -187,11 +229,11 @@ class CommerciauxController extends Controller
      */
     private function exportCSV($commerciaux)
     {
-        $filename = 'commerciaux_' . date('Y-m-d') . '.csv';
+        $filename = 'commerciaux_'.date('Y-m-d').'.csv';
 
         $headers = [
             'Content-Type' => 'text/csv',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
         ];
 
         $callback = function () use ($commerciaux) {
@@ -212,7 +254,7 @@ class CommerciauxController extends Controller
                 'Objectif Mensuel',
                 'Commission Base',
                 'Commission Supplémentaire',
-                'Réalisation (%)'
+                'Réalisation (%)',
             ]);
 
             // Données
@@ -231,7 +273,7 @@ class CommerciauxController extends Controller
                     $commercial->objectif_mensuel,
                     $commercial->commission_base,
                     $commercial->commission_supplementaire,
-                    $commercial->realisation_mensuelle
+                    $commercial->realisation_mensuelle,
                 ]);
             }
 
@@ -246,140 +288,66 @@ class CommerciauxController extends Controller
      */
     private function exportTXT($commerciaux)
     {
-        $content = "LISTE DES COMMERCIAUX - " . date('d/m/Y H:i') . "\n";
-        $content .= str_repeat("=", 80) . "\n\n";
+        $content = 'LISTE DES COMMERCIAUX - '.date('d/m/Y H:i')."\n";
+        $content .= str_repeat('=', 80)."\n\n";
 
         foreach ($commerciaux as $index => $commercial) {
-            $content .= ($index + 1) . ". {$commercial->nom_complet}\n";
+            $content .= ($index + 1).". {$commercial->nom_complet}\n";
             $content .= "   Code: {$commercial->code}\n";
             $content .= "   Email: {$commercial->email}\n";
             $content .= "   Téléphone: {$commercial->telephone}\n";
             $content .= "   Statut: {$commercial->statut_label}\n";
             $content .= "   Poste: {$commercial->poste}\n";
             $content .= "   Zone: {$commercial->zone_geographique}\n";
-            $content .= "   CA Actuel: " . number_format($commercial->chiffre_affaires_actuel, 0, ',', ' ') . " FCFA\n";
-            $content .= "   Objectif: " . number_format($commercial->objectif_mensuel, 0, ',', ' ') . " FCFA\n";
+            $content .= '   CA Actuel: '.number_format($commercial->chiffre_affaires_actuel, 0, ',', ' ')." FCFA\n";
+            $content .= '   Objectif: '.number_format($commercial->objectif_mensuel, 0, ',', ' ')." FCFA\n";
             $content .= "   Réalisation: {$commercial->realisation_mensuelle}%\n";
-            $content .= "   Commission: " . ($commercial->commission_base + $commercial->commission_supplementaire) . "%\n";
+            $content .= '   Commission: '.($commercial->commission_base + $commercial->commission_supplementaire)."%\n";
             $content .= "\n";
         }
 
-        $filename = 'commerciaux_' . date('Y-m-d') . '.txt';
+        $filename = 'commerciaux_'.date('Y-m-d').'.txt';
 
         return response($content)
             ->header('Content-Type', 'text/plain')
-            ->header('Content-Disposition', 'attachment; filename="' . $filename . '"');
+            ->header('Content-Disposition', 'attachment; filename="'.$filename.'"');
     }
 
     /**
      * Obtenir le rapport de performance détaillé d'un commercial
      */
-    public function rapportPerformance(Commercial $commercial, Request $request)
+    public function rapportPerformance(Commercial $commercial, Request $request): JsonResponse
     {
-        $dateDebut = $request->get('date_debut', now()->startOfMonth());
-        $dateFin = $request->get('date_fin', now()->endOfMonth());
+        $rapport = $this->performances->rapport('commercial', $commercial->id, $request->all());
 
-        // Statistiques des ventes
-        $ventes = $commercial->factures()
-            ->whereBetween('date_facture', [$dateDebut, $dateFin])
-            ->where('statut', '!=', 'annulée')
-            ->get();
-
-        $totalVentes = $ventes->count();
-        $totalCA = $ventes->sum('total_ttc');
-        $moyenneVente = $totalVentes > 0 ? $totalCA / $totalVentes : 0;
-
-        // Performance par jour
-        $performanceQuotidienne = $ventes->groupBy(function ($vente) {
-            return $vente->date_facture->format('Y-m-d');
-        })->map(function ($ventesJour) {
-            return [
-                'nombre_ventes' => $ventesJour->count(),
-                'ca_jour' => $ventesJour->sum('total_ttc')
-            ];
-        });
-
-        // Top clients
-        $topClients = $ventes->groupBy('client_id')
-            ->map(function ($ventesClient) {
-                return [
-                    'client_id' => $ventesClient->first()->client_id,
-                    'client_nom' => $ventesClient->first()->acheteur,
-                    'nombre_ventes' => $ventesClient->count(),
-                    'ca_total' => $ventesClient->sum('total_ttc')
-                ];
-            })
-            ->sortByDesc('ca_total')
-            ->take(10);
-
-        // Calcul des commissions
-        $commissionBase = ($totalCA * $commercial->commission_base) / 100;
-        $commissionSupplementaire = ($totalCA * $commercial->commission_supplementaire) / 100;
-        $commissionTotale = $commissionBase + $commissionSupplementaire;
-
-        // Réalisation des objectifs
-        $realisationMensuelle = $commercial->objectif_mensuel > 0 ?
-            ($totalCA / $commercial->objectif_mensuel) * 100 : 0;
-
-        return response()->json([
-            'commercial' => $commercial,
-            'periode' => [
-                'debut' => $dateDebut,
-                'fin' => $dateFin
-            ],
-            'statistiques' => [
-                'total_ventes' => $totalVentes,
-                'total_ca' => $totalCA,
-                'moyenne_vente' => $moyenneVente,
-                'realisation_objectif' => round($realisationMensuelle, 1)
-            ],
-            'commissions' => [
-                'base' => $commissionBase,
-                'supplementaire' => $commissionSupplementaire,
-                'totale' => $commissionTotale
-            ],
-            'performance_quotidienne' => $performanceQuotidienne,
-            'top_clients' => $topClients->values()
-        ]);
+        return response()->json($rapport);
     }
 
     /**
      * Calculer et mettre à jour les commissions d'un commercial
      */
-    public function calculerCommissions(Commercial $commercial, Request $request)
+    public function calculerCommissions(Commercial $commercial, Request $request): JsonResponse
     {
-        $dateDebut = $request->get('date_debut', now()->startOfMonth());
-        $dateFin = $request->get('date_fin', now()->endOfMonth());
-
-        $ventes = $commercial->factures()
-            ->whereBetween('date_facture', [$dateDebut, $dateFin])
-            ->where('statut', '!=', 'annulée')
-            ->get();
-
-        $totalCA = $ventes->sum('total_ttc');
-        $commissionBase = ($totalCA * $commercial->commission_base) / 100;
-        $commissionSupplementaire = ($totalCA * $commercial->commission_supplementaire) / 100;
-        $commissionTotale = $commissionBase + $commissionSupplementaire;
+        $rapport = $this->performances->rapport('commercial', $commercial->id, $request->all());
 
         return response()->json([
             'commercial' => $commercial->nom_complet,
-            'periode' => [
-                'debut' => $dateDebut,
-                'fin' => $dateFin
-            ],
+            'periode' => $rapport['periode'],
             'ventes' => [
-                'nombre' => $ventes->count(),
-                'total_ca' => $totalCA
+                'nombre' => $rapport['statistiques']['total_ventes'],
+                'total_ca' => $rapport['statistiques']['total_ca'],
             ],
             'commissions' => [
-                'base' => round($commissionBase, 2),
-                'supplementaire' => round($commissionSupplementaire, 2),
-                'totale' => round($commissionTotale, 2)
+                'base' => $rapport['commissions']['base'],
+                'supplementaire' => $rapport['commissions']['supplementaire'],
+                'totale' => $rapport['commissions']['totale'],
             ],
             'taux' => [
-                'base' => $commercial->commission_base,
-                'supplementaire' => $commercial->commission_supplementaire
-            ]
+                'base' => $rapport['commissions']['taux_base'],
+                'supplementaire' => $rapport['commissions']['taux_supplementaire'],
+            ],
+            'statistiques' => $rapport['statistiques'],
+            'factures' => $rapport['factures'],
         ]);
     }
 
@@ -392,19 +360,19 @@ class CommerciauxController extends Controller
             'objectif_mensuel' => 'nullable|numeric|min:0',
             'objectif_annuel' => 'nullable|numeric|min:0',
             'commission_base' => 'nullable|numeric|min:0|max:100',
-            'commission_supplementaire' => 'nullable|numeric|min:0|max:100'
+            'commission_supplementaire' => 'nullable|numeric|min:0|max:100',
         ]);
 
         $commercial->update($request->only([
             'objectif_mensuel',
             'objectif_annuel',
             'commission_base',
-            'commission_supplementaire'
+            'commission_supplementaire',
         ]));
 
         return response()->json([
             'message' => 'Objectifs mis à jour avec succès',
-            'commercial' => $commercial
+            'commercial' => $commercial,
         ]);
     }
 
@@ -433,7 +401,7 @@ class CommerciauxController extends Controller
                     'ca_actuel' => $commercial->chiffre_affaires_actuel,
                     'objectif' => $commercial->objectif_mensuel,
                     'realisation' => round($commercial->realisation_mensuelle, 1),
-                    'commission_totale' => $commercial->commission_totale
+                    'commission_totale' => $commercial->commission_totale,
                 ];
             });
 
@@ -493,28 +461,35 @@ class CommerciauxController extends Controller
         $commercial->update(['statut' => $nouveauStatut]);
 
         return response()->json([
-            'message' => "Statut du commercial mis à jour",
+            'message' => 'Statut du commercial mis à jour',
             'nouveau_statut' => $nouveauStatut,
-            'commercial' => $commercial
+            'commercial' => $commercial,
         ]);
     }
 
     /**
      * Obtenir l'historique des ventes d'un commercial
      */
-    public function historiqueVentes(Commercial $commercial, Request $request)
+    public function historiqueVentes(Commercial $commercial, Request $request): JsonResponse
     {
-        $dateDebut = $request->get('date_debut', now()->subMonths(3));
-        $dateFin = $request->get('date_fin', now());
+        [$dateDebut, $dateFin] = $this->performances->resoudreDates(
+            $request->get('date_debut', now()->subMonths(3)),
+            $request->get('date_fin', now()),
+        );
 
-        $ventes = $commercial->factures()
-            ->whereBetween('date_facture', [$dateDebut, $dateFin])
-            ->where('statut', '!=', 'annulée')
-            ->with(['client'])
-            ->orderBy('date_facture', 'desc')
-            ->paginate($request->get('par_page', 15));
+        $ventes = $this->performances->collecterVentes($dateDebut, $dateFin, 'commercial', $commercial->id);
+        $parPage = max(1, min(200, (int) $request->get('par_page', 15)));
+        $page = max(1, (int) $request->get('page', 1));
 
-        return response()->json($ventes);
+        $paginateur = new LengthAwarePaginator(
+            $ventes->forPage($page, $parPage)->values()->all(),
+            $ventes->count(),
+            $parPage,
+            $page,
+            ['path' => $request->url()],
+        );
+
+        return response()->json($paginateur);
     }
 
     /**
@@ -540,7 +515,7 @@ class CommerciauxController extends Controller
             'licencies' => $licencies,
             'total_ca' => $totalCA,
             'total_objectif' => $totalObjectif,
-            'realisation_globale' => round($realisationGlobale, 1)
+            'realisation_globale' => round($realisationGlobale, 1),
         ]);
     }
 
@@ -571,7 +546,7 @@ class CommerciauxController extends Controller
                     'total_objectif' => $stat->total_objectif,
                     'realisation' => round($realisation, 1),
                     'commission_moyenne_base' => round($stat->commission_moyenne_base, 2),
-                    'commission_moyenne_supplementaire' => round($stat->commission_moyenne_supplementaire, 2)
+                    'commission_moyenne_supplementaire' => round($stat->commission_moyenne_supplementaire, 2),
                 ];
             });
 

@@ -3,11 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\CategorieMP;
-use App\Models\CategorieArticle;
 use App\Models\User;
 use App\Services\CategorieSyncService;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -22,14 +21,14 @@ class CategorieMPController extends Controller
             'categorieParente:id,libelle',
             'responsable:id,name',
             'createdBy:id,name',
-            'updatedBy:id,name'
+            'updatedBy:id,name',
         ])
             ->withCount([
                 'matieresPremieres',
                 'matieresPremieres as matieres_premieres_actives_count' => function ($query) {
                     $query->where('actif', true);
                 },
-                'sousCategories'
+                'sousCategories',
             ])
             ->orderBy('libelle')
             ->get();
@@ -50,7 +49,7 @@ class CategorieMPController extends Controller
             'sousCategories',
             'responsable',
             'createdBy',
-            'updatedBy'
+            'updatedBy',
         ]);
 
         return response()->json($categorieMP);
@@ -77,23 +76,25 @@ class CategorieMPController extends Controller
             $categorieMP = CategorieMP::create($data);
 
             // Synchroniser avec la table categorie_articles
-            $syncService = new CategorieSyncService();
+            $syncService = new CategorieSyncService;
             $syncService->syncCategorieMP($categorieMP);
 
             // Charger les relations pour la réponse
             $categorieMP->load([
                 'categorieParente:id,libelle',
                 'responsable:id,name',
-                'createdBy:id,name'
+                'createdBy:id,name',
             ]);
 
             DB::commit();
+
             return response()->json($categorieMP, 201);
         } catch (\Exception $e) {
             DB::rollBack();
+
             return response()->json([
                 'message' => 'Erreur lors de la création de la catégorie',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -114,9 +115,9 @@ class CategorieMPController extends Controller
 
         // Vérifier qu'on ne crée pas de boucle dans la hiérarchie
         if (isset($data['categorie_parente_id']) && $data['categorie_parente_id']) {
-            if (!$this->peutEtreParente($categorieMP, $data['categorie_parente_id'])) {
+            if (! $this->peutEtreParente($categorieMP, $data['categorie_parente_id'])) {
                 return response()->json([
-                    'message' => 'Impossible de définir cette catégorie comme parente (boucle hiérarchique)'
+                    'message' => 'Impossible de définir cette catégorie comme parente (boucle hiérarchique)',
                 ], 422);
             }
         }
@@ -127,23 +128,25 @@ class CategorieMPController extends Controller
             $categorieMP->update($data);
 
             // Synchroniser avec la table categorie_articles
-            $syncService = new CategorieSyncService();
+            $syncService = new CategorieSyncService;
             $syncService->syncCategorieMP($categorieMP);
 
             // Charger les relations pour la réponse
             $categorieMP->load([
                 'categorieParente:id,libelle',
                 'responsable:id,name',
-                'updatedBy:id,name'
+                'updatedBy:id,name',
             ]);
 
             DB::commit();
+
             return response()->json($categorieMP);
         } catch (\Exception $e) {
             DB::rollBack();
+
             return response()->json([
                 'message' => 'Erreur lors de la mise à jour de la catégorie',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -156,14 +159,14 @@ class CategorieMPController extends Controller
         // Vérifier s'il y a des matières premières liées
         if ($categorieMP->matieresPremieres()->count() > 0) {
             return response()->json([
-                'message' => 'Impossible de supprimer cette catégorie car elle contient des matières premières'
+                'message' => 'Impossible de supprimer cette catégorie car elle contient des matières premières',
             ], 422);
         }
 
         // Vérifier s'il y a des sous-catégories
         if ($categorieMP->sousCategories()->count() > 0) {
             return response()->json([
-                'message' => 'Impossible de supprimer cette catégorie car elle contient des sous-catégories'
+                'message' => 'Impossible de supprimer cette catégorie car elle contient des sous-catégories',
             ], 422);
         }
 
@@ -173,12 +176,14 @@ class CategorieMPController extends Controller
             $categorieMP->delete();
 
             DB::commit();
+
             return response()->json(null, 204);
         } catch (\Exception $e) {
             DB::rollBack();
+
             return response()->json([
                 'message' => 'Erreur lors de la suppression de la catégorie',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -224,13 +229,13 @@ class CategorieMPController extends Controller
             $tentatives++;
 
             // Chercher le dernier code de l'année en cours
-            $dernierCode = CategorieMP::where('code', 'like', $prefixe . $annee . '%')
+            $dernierCode = CategorieMP::where('code', 'like', $prefixe.$annee.'%')
                 ->orderBy('code', 'desc')
                 ->first();
 
             if ($dernierCode) {
                 // Extraire le numéro du dernier code (4 chiffres après l'année)
-                $partieNumerique = substr($dernierCode->code, strlen($prefixe . $annee));
+                $partieNumerique = substr($dernierCode->code, strlen($prefixe.$annee));
                 $dernierNumero = (int) $partieNumerique;
                 $nouveauNumero = $dernierNumero + 1;
             } else {
@@ -242,10 +247,10 @@ class CategorieMPController extends Controller
                 // Si on dépasse 9999, on recommence à 1 avec un suffixe différent
                 $nouveauNumero = 1;
                 $suffixe = 'A';
-                $code = $prefixe . $annee . str_pad($nouveauNumero, 3, '0', STR_PAD_LEFT) . $suffixe;
+                $code = $prefixe.$annee.str_pad($nouveauNumero, 3, '0', STR_PAD_LEFT).$suffixe;
             } else {
                 // Formater le code : MP + année + numéro sur 4 chiffres
-                $code = $prefixe . $annee . str_pad($nouveauNumero, 4, '0', STR_PAD_LEFT);
+                $code = $prefixe.$annee.str_pad($nouveauNumero, 4, '0', STR_PAD_LEFT);
             }
 
             // Vérifier si le code existe déjà (double vérification)
@@ -256,18 +261,18 @@ class CategorieMPController extends Controller
         if ($tentatives >= $maxTentatives) {
             $timestamp = time();
             $random = rand(100, 999);
-            $code = $prefixe . $annee . substr($timestamp, -3) . $random;
+            $code = $prefixe.$annee.substr($timestamp, -3).$random;
 
             // Vérifier à nouveau l'unicité
             while (CategorieMP::where('code', $code)->exists()) {
                 $random = rand(100, 999);
-                $code = $prefixe . $annee . substr($timestamp, -3) . $random;
+                $code = $prefixe.$annee.substr($timestamp, -3).$random;
             }
         }
 
         return response()->json([
             'code' => $code,
-            'format' => 'MP' . $annee . 'XXXX (où XXXX est un numéro séquentiel, max 9999)'
+            'format' => 'MP'.$annee.'XXXX (où XXXX est un numéro séquentiel, max 9999)',
         ]);
     }
 
@@ -285,7 +290,7 @@ class CategorieMPController extends Controller
             $tentatives++;
 
             // Chercher le dernier compte avec le préfixe 601
-            $dernierCompte = CategorieMP::where('compte_comptable', 'like', $prefixe . '%')
+            $dernierCompte = CategorieMP::where('compte_comptable', 'like', $prefixe.'%')
                 ->orderBy('compte_comptable', 'desc')
                 ->first();
 
@@ -299,7 +304,7 @@ class CategorieMPController extends Controller
             }
 
             // Formater le compte : 601 + numéro sur 3 chiffres
-            $compte = $prefixe . str_pad($nouveauNumero, 3, '0', STR_PAD_LEFT);
+            $compte = $prefixe.str_pad($nouveauNumero, 3, '0', STR_PAD_LEFT);
 
             // Vérifier si le compte existe déjà
             $existe = CategorieMP::where('compte_comptable', $compte)->exists();
@@ -309,18 +314,18 @@ class CategorieMPController extends Controller
         if ($tentatives >= $maxTentatives) {
             $timestamp = time();
             $random = rand(1, 999);
-            $compte = $prefixe . str_pad($random, 3, '0', STR_PAD_LEFT);
+            $compte = $prefixe.str_pad($random, 3, '0', STR_PAD_LEFT);
 
             // Vérifier à nouveau l'unicité
             while (CategorieMP::where('compte_comptable', $compte)->exists()) {
                 $random = rand(1, 999);
-                $compte = $prefixe . str_pad($random, 3, '0', STR_PAD_LEFT);
+                $compte = $prefixe.str_pad($random, 3, '0', STR_PAD_LEFT);
             }
         }
 
         return response()->json([
             'compte_comptable' => $compte,
-            'format' => '601XXX (où XXX est un numéro séquentiel)'
+            'format' => '601XXX (où XXX est un numéro séquentiel)',
         ]);
     }
 
@@ -346,9 +351,12 @@ class CategorieMPController extends Controller
      */
     public function rechercher(Request $request): JsonResponse
     {
+        if ($request->filled('responsable_uuid') && ! $request->filled('responsable_id')) {
+            $request->merge(['responsable_id' => \App\Services\UuidForeignKeyResolver::value($request, 'responsable', 'users')]);
+        }
         $query = CategorieMP::with([
             'categorieParente:id,libelle',
-            'responsable:id,name'
+            'responsable:id,name',
         ])
             ->withCount('matieresPremieres');
 
@@ -368,11 +376,11 @@ class CategorieMPController extends Controller
         }
 
         if ($request->has('responsable_id') && $request->responsable_id) {
-            $query->where('responsable_id', $request->responsable_id);
+            $query->where('responsable_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('users', $request->responsable_id));
         }
 
         if ($request->has('categorie_parente_id') && $request->categorie_parente_id) {
-            $query->where('categorie_parente_id', $request->categorie_parente_id);
+            $query->where('categorie_parente_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('categories_mp', $request->categorie_parente_id));
         }
 
         $categories = $query->orderBy('libelle')->get();
@@ -387,7 +395,7 @@ class CategorieMPController extends Controller
     {
         $categories = CategorieMP::with([
             'categorieParente:id,libelle',
-            'responsable:id,name'
+            'responsable:id,name',
         ])
             ->withCount('matieresPremieres')
             ->orderBy('libelle')
@@ -395,12 +403,10 @@ class CategorieMPController extends Controller
 
         // Pour l'instant, retourner un message placeholder
         return response()->json([
-            'message' => 'Export ' . strtoupper($format) . ' des catégories MP - Fonctionnalité à implémenter',
-            'data' => $categories
+            'message' => 'Export '.strtoupper($format).' des catégories MP - Fonctionnalité à implémenter',
+            'data' => $categories,
         ]);
     }
-
-
 
     /**
      * Nettoyer les données avant sauvegarde
@@ -414,7 +420,7 @@ class CategorieMPController extends Controller
             'seuil_alerte',
             'conditions_stockage',
             'tags',
-            'notes_internes'
+            'notes_internes',
         ];
 
         foreach ($champsNullables as $champ) {
@@ -444,13 +450,14 @@ class CategorieMPController extends Controller
 
         // Vérifier récursivement dans la hiérarchie
         $parent = CategorieMP::find($parentId);
-        if (!$parent) {
+        if (! $parent) {
             return true;
         }
 
         // Vérifier si la catégorie actuelle est dans les descendants du parent potentiel
         $descendants = $this->getDescendants($parent);
-        return !in_array($categorie->id, $descendants);
+
+        return ! in_array($categorie->id, $descendants);
     }
 
     /**

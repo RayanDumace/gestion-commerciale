@@ -27,8 +27,15 @@
                     <p class="text-gray-800">{{ modalContenu.data.adresse }}</p>
                 </div>
                 <div class="rounded-lg bg-green-50 p-4">
-                    <p class="text-sm text-gray-600">Nombre de factures: <span class="font-bold text-green-600">{{ modalContenu.data.nombre_factures }}</span></p>
-                    <p class="text-sm text-gray-600">Évolution: <span :class="modalContenu.data.evolution >= 0 ? 'text-green-600' : 'text-red-600'" class="font-bold">{{ modalContenu.data.evolution >= 0 ? '+' : '' }}{{ modalContenu.data.evolution }}%</span></p>
+                    <p class="text-sm text-gray-600">
+                        Nombre de factures: <span class="font-bold text-green-600">{{ modalContenu.data.nombre_factures }}</span>
+                    </p>
+                    <p class="text-sm text-gray-600">
+                        Évolution:
+                        <span :class="modalContenu.data.evolution >= 0 ? 'text-green-600' : 'text-red-600'" class="font-bold"
+                            >{{ modalContenu.data.evolution >= 0 ? '+' : '' }}{{ modalContenu.data.evolution }}%</span
+                        >
+                    </p>
                 </div>
             </div>
 
@@ -49,11 +56,11 @@
                         </div>
                         <div>
                             <label class="text-sm font-semibold text-gray-600">Stock actuel</label>
-                            <p class="text-lg font-bold text-red-600">{{ modalContenu.data.article.stock_actuel }}</p>
+                            <p class="text-lg font-bold text-red-600">{{ displayNumber(modalContenu.data.article.stock_actuel) }}</p>
                         </div>
                         <div>
                             <label class="text-sm font-semibold text-gray-600">Stock minimum</label>
-                            <p class="text-gray-800">{{ modalContenu.data.article.stock_min }}</p>
+                            <p class="text-gray-800">{{ displayNumber(modalContenu.data.article.stock_min) }}</p>
                         </div>
                     </div>
                     <div v-if="modalContenu.data.stocks_par_entrepot && modalContenu.data.stocks_par_entrepot.length > 0">
@@ -66,7 +73,7 @@
                             >
                                 <span class="text-gray-700">Entrepôt #{{ stock.entrepot_id }}</span>
                                 <span :class="stock.stock_actuel <= 0 ? 'text-red-600' : 'text-gray-800'" class="font-semibold">
-                                    {{ stock.stock_actuel }} unités
+                                    {{ displayNumber(stock.stock_actuel) }} unités
                                 </span>
                             </div>
                         </div>
@@ -167,12 +174,13 @@
                 <button
                     v-for="p in periodes"
                     :key="p.value"
-                    @click="periode = p.value; chargerDonnees()"
+                    @click="
+                        periode = p.value;
+                        chargerDonnees();
+                    "
                     :class="[
                         'rounded-lg px-4 py-2 font-semibold transition-all',
-                        periode === p.value
-                            ? 'bg-green-600 text-white shadow-lg'
-                            : 'bg-white text-gray-700 hover:bg-gray-100',
+                        periode === p.value ? 'bg-green-600 text-white shadow-lg' : 'bg-white text-gray-700 hover:bg-gray-100',
                     ]"
                 >
                     {{ p.label }}
@@ -237,9 +245,7 @@
                     <div class="mb-1 text-3xl font-bold">
                         {{ vueEnsemble.stock_critique?.nombre || 0 }}
                     </div>
-                    <div class="text-sm opacity-90">
-                        {{ vueEnsemble.stock_critique?.articles_en_rupture || 0 }} articles en rupture
-                    </div>
+                    <div class="text-sm opacity-90">{{ vueEnsemble.stock_critique?.articles_en_rupture || 0 }} articles en rupture</div>
                 </div>
 
                 <!-- Trésorerie -->
@@ -301,20 +307,13 @@
                                 </div>
                                 <div class="text-right">
                                     <div class="font-bold text-green-600">{{ formatMontant(client.total_ca) }}</div>
-                                    <div
-                                        :class="[
-                                            'text-sm font-semibold',
-                                            client.evolution >= 0 ? 'text-green-600' : 'text-red-600',
-                                        ]"
-                                    >
+                                    <div :class="['text-sm font-semibold', client.evolution >= 0 ? 'text-green-600' : 'text-red-600']">
                                         {{ client.evolution >= 0 ? '+' : '' }}{{ client.evolution }}%
                                     </div>
                                 </div>
                             </div>
                         </div>
-                        <div v-if="topClients.length === 0" class="py-8 text-center text-gray-500">
-                            Aucun client pour cette période
-                        </div>
+                        <div v-if="topClients.length === 0" class="py-8 text-center text-gray-500">Aucun client pour cette période</div>
                     </div>
                 </div>
 
@@ -339,13 +338,7 @@
                             >
                                 <div class="flex items-start gap-2">
                                     <span class="text-lg">
-                                        {{
-                                            alerte.type === 'stock_rupture'
-                                                ? '📦'
-                                                : alerte.type === 'echeance_paiement'
-                                                  ? '⏰'
-                                                  : '⚠️'
-                                        }}
+                                        {{ alerte.type === 'stock_rupture' ? '📦' : alerte.type === 'echeance_paiement' ? '⏰' : '⚠️' }}
                                     </span>
                                     <div class="flex-1">
                                         <div class="font-semibold text-gray-800">{{ alerte.titre }}</div>
@@ -357,9 +350,7 @@
                                 </div>
                             </div>
                         </div>
-                        <div v-if="alertesUrgentes.length === 0" class="py-8 text-center text-gray-500">
-                            Aucune alerte urgente
-                        </div>
+                        <div v-if="alertesUrgentes.length === 0" class="py-8 text-center text-gray-500">Aucune alerte urgente</div>
                     </div>
 
                     <!-- Activité récente -->
@@ -383,9 +374,7 @@
                                 </div>
                             </div>
                         </div>
-                        <div v-if="activitesRecentes.length === 0" class="py-8 text-center text-gray-500">
-                            Aucune activité récente
-                        </div>
+                        <div v-if="activitesRecentes.length === 0" class="py-8 text-center text-gray-500">Aucune activité récente</div>
                     </div>
                 </div>
             </div>
@@ -394,10 +383,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, watch, nextTick } from 'vue';
-import axiosInstance from '@/lib/axios';
-import { Chart, registerables } from 'chart.js';
 import ModalDetail from '@/components/ui/ModalDetail.vue';
+import axiosInstance from '@/lib/axios';
+import { displayNumber, trimDecimalZeros } from '@/lib/numberDisplay';
+import { Chart, registerables } from 'chart.js';
+import { nextTick, onMounted, ref, watch } from 'vue';
 
 Chart.register(...registerables);
 
@@ -413,7 +403,7 @@ const chartCanvas = ref<HTMLCanvasElement | null>(null);
 let chartInstance: Chart | null = null;
 
 const periodes = [
-    { value: 'jour', label: 'Aujourd\'hui' },
+    { value: 'jour', label: "Aujourd'hui" },
     { value: 'semaine', label: 'Semaine' },
     { value: 'mois', label: 'Mois' },
     { value: 'annee', label: 'Année' },
@@ -501,16 +491,18 @@ const creerGraphique = () => {
 
 // Formater un montant
 const formatMontant = (montant: number) => {
-    return new Intl.NumberFormat('fr-FR', {
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0,
-    }).format(montant) + ' FCFA';
+    return (
+        new Intl.NumberFormat('fr-FR', {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 0,
+        }).format(montant) + ' FCFA'
+    );
 };
 
 // Formater un montant en version courte (pour les axes)
 const formatMontantCourt = (montant: number) => {
     if (montant >= 1000000) {
-        return (montant / 1000000).toFixed(1) + 'M';
+        return trimDecimalZeros((montant / 1000000).toFixed(1)) + 'M';
     } else if (montant >= 1000) {
         return (montant / 1000).toFixed(0) + 'K';
     }
@@ -526,15 +518,15 @@ const formatDate = (date: string | Date) => {
     const hours = Math.floor(diff / 3600000);
     const days = Math.floor(diff / 86400000);
 
-    if (minutes < 1) return 'À l\'instant';
+    if (minutes < 1) return "À l'instant";
     if (minutes < 60) return `Il y a ${minutes} min`;
     if (hours < 24) return `Il y a ${hours}h`;
     if (days < 7) return `Il y a ${days} jour${days > 1 ? 's' : ''}`;
-    
-    return d.toLocaleDateString('fr-FR', { 
-        day: 'numeric', 
+
+    return d.toLocaleDateString('fr-FR', {
+        day: 'numeric',
         month: 'short',
-        year: d.getFullYear() !== now.getFullYear() ? 'numeric' : undefined
+        year: d.getFullYear() !== now.getFullYear() ? 'numeric' : undefined,
     });
 };
 
@@ -557,7 +549,13 @@ const afficherDetailClient = async (client: any) => {
 const afficherDetailAlerte = async (alerte: any) => {
     modalTitre.value = alerte.titre;
     try {
-        const itemId = alerte.data.article_id || alerte.data.facture_id || alerte.data.client_id;
+        const itemId =
+            alerte.data.article_uuid ||
+            alerte.data.facture_uuid ||
+            alerte.data.client_uuid ||
+            alerte.data.article_id ||
+            alerte.data.facture_id ||
+            alerte.data.client_id;
         const response = await axiosInstance.get(`/api/dashboard/alerte/${alerte.type}/${itemId}`);
         modalContenu.value = {
             type: alerte.type,
@@ -622,4 +620,3 @@ onMounted(() => {
     background: #555;
 }
 </style>
-

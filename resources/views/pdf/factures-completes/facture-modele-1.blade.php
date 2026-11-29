@@ -165,6 +165,13 @@
             line-height: 1.2;
         }
     </style>
+    <style>
+        table.table th, table.table td,
+        table.items-table th, table.items-table td {
+            text-align: center !important;
+            vertical-align: middle !important;
+        }
+    </style>
 </head>
 <body>
     {{-- Header entreprise avec logo --}}
@@ -282,6 +289,9 @@
                         @else
                             No de TVA: [Numéro de TVA du client]<br/>
                         @endif
+                        @if($facture->client && $facture->client->rcc)
+                            RCC: {{ $facture->client->rcc }}<br/>
+                        @endif
                     </p>
                 </td>
             </tr>
@@ -326,26 +336,23 @@
                     </td>
                     @php
                         $quantite = $ligne->quantite ?? 0;
-                        // Déterminer le type d'unité: utiliser type_unite si disponible, sinon prix_pour, sinon 'piece' par défaut
-                        $typeUnite = $ligne->type_unite ?? $ligne->prix_pour ?? 'piece';
-                        $multiplicateur = floatval($ligne->multiplicateur ?? 1);
+                        $typeUnite = \App\Support\DocumentUnitFormatter::type($ligne);
+                        $multiplicateur = \App\Support\DocumentUnitFormatter::multiplicateur($ligne);
                         $quantitePieces = ($typeUnite === 'pack' && $multiplicateur > 1) ? ($quantite * $multiplicateur) : null;
-                        $uniteAffichage = $typeUnite === 'pack' ? 'pack' : 'pièce';
+                        $uniteAffichage = \App\Support\DocumentUnitFormatter::unitePourQuantite($ligne, (float) $quantite);
                     @endphp
                     <td colspan="2" style="width: 15%;" class="table-row">
                         <p style="margin-top: 0.1cm; orphans: 2; widows: 2; text-align: center">
                             <strong>{{ number_format($quantite, 0, ',', ' ') }}</strong>
                             <span style="font-size: 7pt; color: #64748b;">
-                                {{ $uniteAffichage }}{{ $quantite > 1 ? 's' : '' }}
+                                {{ $uniteAffichage }}
                             </span>
                             @if($quantitePieces)
                                 <br/><span style="font-size: 6pt; color: #94a3b8;">
-                                    ({{ number_format($quantitePieces, 0, ',', ' ') }} pièces)
+                                    {{ \App\Support\DocumentUnitFormatter::conversion($ligne, (float) $quantite) }}
                                 </span>
                             @endif
-                            @if($ligne->unite)
-                                <br/><span style="font-size: 7pt;">{{ $ligne->unite }}</span>
-                            @endif
+                            <br/><span style="font-size: 7pt;">{{ $uniteAffichage }}</span>
                         </p>
                     </td>
                     <td colspan="2" style="width: 15%;" class="table-row">
@@ -360,7 +367,7 @@
                     </td>
                     <td style="width: 15%;" class="table-row">
                         <p style="margin-top: 0.1cm; orphans: 2; widows: 2; text-align: center">
-                            {{ number_format($ligne->taux_tva ?? 0, 2, ',', ' ') }}%
+                            {{ \App\Support\NumberDisplay::format($ligne->taux_tva ?? 0, 2, ',', ' ') }}%
                         </p>
                     </td>
                 </tr>

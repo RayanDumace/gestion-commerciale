@@ -1,699 +1,648 @@
 <template>
     <div class="min-h-screen bg-gradient-to-br from-green-50 to-orange-50">
         <!-- Sidebar -->
-        <aside class="fixed h-full w-72 overflow-y-auto border-r border-green-200 bg-white shadow-xl z-50">
-            <div class="border-b border-green-200 p-6 text-center text-2xl font-bold tracking-wide text-green-700">ExcelTax Safe</div>
-            <nav class="mt-4 text-sm">
-                <ul>
-                    <li v-for="(menu, index) in menuItems" :key="index" class="mb-3">
-                        <details class="group mx-3 overflow-hidden rounded-lg bg-green-100 transition-all" :open="openMenus.has(menu.label)">
-                            <summary
-                                class="cursor-pointer px-4 py-2 font-semibold text-green-900 transition-colors hover:bg-green-200"
-                                @click.prevent="toggleMenu(menu.label)"
-                            >
-                                {{ menu.label }}
-                            </summary>
-                            <ul class="pt-2 pb-2 pl-6 text-gray-700">
-                                <template v-for="(item, i) in menu.children" :key="i">
-                                    <li
-                                        v-if="typeof item === 'string' && canView(item)"
+        <aside
+            class="fixed inset-y-0 left-0 z-50 flex h-screen flex-col overflow-hidden border-r border-emerald-950/50 bg-gradient-to-b from-slate-900 via-slate-900 to-emerald-950 text-slate-200 shadow-2xl transition-[width] duration-300 ease-out"
+            :class="sidebarCollapsed ? 'w-20' : 'w-72'"
+        >
+            <!-- Marque -->
+            <div class="flex items-center gap-3 border-b border-white/10 px-3 py-4" :class="sidebarCollapsed ? 'flex-col gap-2 px-2' : ''">
+                <div
+                    class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 text-white shadow-lg ring-1 shadow-emerald-950/40 ring-white/20"
+                >
+                    <Building2 class="h-5 w-5" />
+                </div>
+
+                <div v-if="!sidebarCollapsed" class="min-w-0 flex-1">
+                    <p class="truncate text-sm font-bold text-white" :title="entrepriseNomCourt">
+                        {{ entrepriseNomCourt || 'Exceltax' }}
+                    </p>
+                    <p class="truncate text-[10px] font-semibold tracking-widest text-emerald-200/70 uppercase">ExcelTax Safe</p>
+                </div>
+
+                <button
+                    type="button"
+                    class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/5 text-slate-300 ring-1 ring-white/10 transition-colors hover:bg-white/10 hover:text-white"
+                    :title="sidebarCollapsed ? 'Déployer le menu' : 'Réduire le menu'"
+                    :aria-label="sidebarCollapsed ? 'Déployer le menu' : 'Réduire le menu'"
+                    @click="toggleSidebar"
+                >
+                    <PanelLeftOpen v-if="sidebarCollapsed" class="h-4 w-4" />
+                    <PanelLeftClose v-else class="h-4 w-4" />
+                </button>
+            </div>
+
+            <!-- Navigation -->
+            <nav class="sidebar-scroll flex-1 overflow-x-hidden overflow-y-auto px-2 py-3 text-sm">
+                <ul class="space-y-1">
+                    <li v-for="(menu, index) in menuItems" :key="index">
+                        <button
+                            type="button"
+                            class="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 font-semibold transition-colors"
+                            :class="[
+                                openMenus.has(menu.label) && !sidebarCollapsed
+                                    ? 'bg-white/10 text-white shadow-inner ring-1 ring-white/10'
+                                    : 'text-slate-300 hover:bg-white/5 hover:text-white',
+                                sidebarCollapsed ? 'justify-center px-0' : '',
+                            ]"
+                            :title="sidebarCollapsed ? menu.label : undefined"
+                            :aria-expanded="openMenus.has(menu.label)"
+                            @click="gererClicMenu(menu.label)"
+                        >
+                            <component
+                                :is="getMenuIcon(menu.label)"
+                                class="h-[18px] w-[18px] shrink-0 transition-colors"
+                                :class="openMenus.has(menu.label) ? 'text-emerald-300' : 'text-slate-400 group-hover:text-emerald-300'"
+                            />
+                            <span v-if="!sidebarCollapsed" class="flex-1 truncate text-left text-[13px]">{{ menu.label }}</span>
+                            <ChevronDown
+                                v-if="!sidebarCollapsed"
+                                class="h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200"
+                                :class="openMenus.has(menu.label) ? 'rotate-0 text-emerald-300' : '-rotate-90'"
+                            />
+                        </button>
+
+                        <ul v-if="!sidebarCollapsed && openMenus.has(menu.label)" class="mt-1 ml-3 space-y-0.5 border-l border-white/10 pl-2">
+                            <template v-for="(item, i) in menu.children" :key="i">
+                                <li v-if="typeof item === 'string' && canView(item)">
+                                    <button
+                                        type="button"
+                                        class="group flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13px] transition-colors"
+                                        :class="
+                                            estActif(item)
+                                                ? 'bg-emerald-500/15 font-semibold text-emerald-200'
+                                                : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                                        "
+                                        @mouseenter="preloadWindowView(item)"
+                                        @focus="preloadWindowView(item)"
                                         @click="openWindow(item, viewMap[item])"
-                                        class="cursor-pointer rounded px-2 py-1 transition hover:bg-orange-100 hover:text-orange-700"
                                     >
-                                        {{ item }}
-                                    </li>
-                                    <li v-else-if="item && item.children" class="px-2 py-1">
-                                        <details :open="openMenus.has(item.label)">
-                                            <summary class="cursor-pointer hover:text-orange-700" @click="toggleMenu(item.label)">
-                                                {{ item.label }}
-                                            </summary>
-                                            <ul class="pl-4">
-                                                <template v-for="(child, j) in item.children || []" :key="j">
-                                                    <li
-                                                        v-if="typeof child === 'string' && canView(child)"
-                                                        @click="openWindow(child, viewMap[child])"
-                                                        class="cursor-pointer rounded px-2 py-1 transition hover:bg-orange-100 hover:text-orange-700"
-                                                    >
-                                                        {{ child }}
-                                                    </li>
-                                                    <li v-else-if="child && child.children" class="px-2 py-1">
-                                                        <details :open="openMenus.has(child.label)">
-                                                            <summary class="cursor-pointer hover:text-orange-700" @click="toggleMenu(child.label)">
-                                                                {{ child.label }}
-                                                            </summary>
-                                                            <ul class="pl-4">
-                                                                <template v-for="(grandChild, k) in child.children || []" :key="k">
-                                                                    <li
-                                                                        v-if="typeof grandChild === 'string' && canView(grandChild)"
-                                                                        @click="openWindow(grandChild, viewMap[grandChild])"
-                                                                        class="cursor-pointer rounded px-2 py-1 transition hover:bg-orange-100 hover:text-orange-700"
-                                                                    >
-                                                                        {{ grandChild }}
-                                                                    </li>
-                                                                </template>
-                                                            </ul>
-                                                        </details>
-                                                    </li>
-                                                </template>
-                                            </ul>
-                                        </details>
-                                    </li>
-                                </template>
-                            </ul>
-                        </details>
+                                        <span
+                                            class="h-1.5 w-1.5 shrink-0 rounded-full transition-colors"
+                                            :class="estActif(item) ? 'bg-emerald-400' : 'bg-slate-500 group-hover:bg-emerald-400'"
+                                        ></span>
+                                        <span class="truncate">{{ item }}</span>
+                                    </button>
+                                </li>
+                                <li v-else-if="item && item.children">
+                                    <button
+                                        type="button"
+                                        class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13px] font-medium transition-colors"
+                                        :class="openMenus.has(item.label) ? 'text-white' : 'text-slate-200 hover:bg-white/5 hover:text-white'"
+                                        @click="toggleMenu(item.label)"
+                                    >
+                                        <ChevronRight
+                                            class="h-3.5 w-3.5 shrink-0 text-slate-500 transition-transform duration-200"
+                                            :class="openMenus.has(item.label) ? 'rotate-90 text-emerald-300' : ''"
+                                        />
+                                        <span class="flex-1 truncate">{{ item.label }}</span>
+                                    </button>
+                                    <ul v-if="openMenus.has(item.label)" class="mt-0.5 space-y-0.5 pl-3">
+                                        <template v-for="(child, j) in item.children || []" :key="j">
+                                            <li v-if="typeof child === 'string' && canView(child)">
+                                                <button
+                                                    type="button"
+                                                    class="group flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors"
+                                                    :class="
+                                                        estActif(child)
+                                                            ? 'bg-emerald-500/15 font-semibold text-emerald-200'
+                                                            : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                                                    "
+                                                    @mouseenter="preloadWindowView(child)"
+                                                    @focus="preloadWindowView(child)"
+                                                    @click="openWindow(child, viewMap[child], viewPropsMap[child])"
+                                                >
+                                                    <span
+                                                        class="h-1 w-1 shrink-0 rounded-full transition-colors"
+                                                        :class="estActif(child) ? 'bg-emerald-400' : 'bg-slate-600 group-hover:bg-emerald-400'"
+                                                    ></span>
+                                                    <span class="truncate">{{ child }}</span>
+                                                </button>
+                                            </li>
+                                            <li v-else-if="child && child.children">
+                                                <button
+                                                    type="button"
+                                                    class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition-colors"
+                                                    :class="
+                                                        openMenus.has(child.label) ? 'text-white' : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                                                    "
+                                                    @click="toggleMenu(child.label)"
+                                                >
+                                                    <ChevronRight
+                                                        class="h-3 w-3 shrink-0 text-slate-500 transition-transform duration-200"
+                                                        :class="openMenus.has(child.label) ? 'rotate-90 text-emerald-300' : ''"
+                                                    />
+                                                    <span class="flex-1 truncate">{{ child.label }}</span>
+                                                </button>
+                                                <ul v-if="openMenus.has(child.label)" class="mt-0.5 space-y-0.5 pl-3">
+                                                    <template v-for="(grandChild, k) in child.children || []" :key="k">
+                                                        <li v-if="typeof grandChild === 'string' && canView(grandChild)">
+                                                            <button
+                                                                type="button"
+                                                                class="group flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors"
+                                                                :class="
+                                                                    estActif(grandChild)
+                                                                        ? 'bg-emerald-500/15 font-semibold text-emerald-200'
+                                                                        : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                                                                "
+                                                                @mouseenter="preloadWindowView(grandChild)"
+                                                                @focus="preloadWindowView(grandChild)"
+                                                                @click="openWindow(grandChild, viewMap[grandChild], viewPropsMap[grandChild])"
+                                                            >
+                                                                <span
+                                                                    class="h-1 w-1 shrink-0 rounded-full transition-colors"
+                                                                    :class="
+                                                                        estActif(grandChild)
+                                                                            ? 'bg-emerald-400'
+                                                                            : 'bg-slate-600 group-hover:bg-emerald-400'
+                                                                    "
+                                                                ></span>
+                                                                <span class="truncate">{{ grandChild }}</span>
+                                                            </button>
+                                                        </li>
+                                                    </template>
+                                                </ul>
+                                            </li>
+                                        </template>
+                                    </ul>
+                                </li>
+                            </template>
+                        </ul>
                     </li>
                 </ul>
             </nav>
+
+            <!-- Pied -->
+            <div class="border-t border-white/10 px-3 py-3">
+                <div v-if="!sidebarCollapsed" class="flex items-center justify-between text-[10px] font-medium text-slate-400">
+                    <span>Version IV.4.0.0</span>
+                    <span class="inline-flex items-center gap-1 text-emerald-300">
+                        <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400"></span>
+                        En ligne
+                    </span>
+                </div>
+                <div v-else class="flex justify-center">
+                    <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400"></span>
+                </div>
+            </div>
         </aside>
 
         <!-- Page content -->
-        <div class="ml-72">
-            <header class="flex items-center justify-between border-b border-green-200 bg-white px-8 py-4 shadow-md">
-                <div>
-                    <div class="text-sm text-gray-500">
-                        {{ currentPath?.join(' / ') || 'Accueil / Tableau de bord' }}
-                    </div>
-                    <div class="mt-1 text-xl font-semibold text-green-800">
-                        {{ entrepriseNom || currentPath?.at(-1) || 'Tableau de bord' }}
-                    </div>
-                </div>
-                <div class="flex items-center gap-4">
-                    <!-- Voyant de connexion base de données -->
-                    <div
-                        class="flex items-center gap-2 rounded-lg border px-3 py-1.5"
-                        :class="[dbConnectionType === 'mysql' ? 'border-green-300 bg-green-50' : 'border-gray-300 bg-gray-50']"
-                        :title="dbConnectionType === 'mysql' ? 'Connexion MySQL (En ligne)' : 'Connexion SQLite (Hors ligne)'"
-                    >
-                        <div
-                            class="h-2.5 w-2.5 rounded-full"
-                            :class="[dbConnectionType === 'mysql' ? 'animate-pulse bg-green-500' : 'bg-gray-400']"
-                        ></div>
-                        <span class="text-xs font-semibold" :class="[dbConnectionType === 'mysql' ? 'text-green-700' : 'text-gray-700']">
-                            {{ dbConnectionType === 'mysql' ? 'En ligne' : 'Hors ligne' }}
-                        </span>
-                    </div>
-                    <div class="text-sm text-gray-600 italic">Fenêtres ouvertes : {{ windows.length }}</div>
-                    <div class="flex items-center gap-3 rounded-lg border border-gray-200 bg-gray-50 px-4 py-2">
-                        <div class="flex items-center gap-2">
-                            <div class="flex h-8 w-8 items-center justify-center rounded-full bg-green-600 text-sm font-semibold text-white">
-                                {{ userName.charAt(0).toUpperCase() }}
-                            </div>
-                            <div class="text-sm">
-                                <div class="font-semibold text-gray-800">{{ userName }}</div>
-                                <div class="text-xs text-gray-500">Connecté</div>
-                            </div>
+        <div class="transition-[margin] duration-300 ease-out" :class="sidebarCollapsed ? 'ml-20' : 'ml-72'">
+            <!-- En-tête -->
+            <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 px-5 py-3 shadow-sm backdrop-blur-xl sm:px-8">
+                <div class="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3">
+                    <div class="flex min-w-0 items-center gap-3">
+                        <div class="hidden h-9 w-1 rounded-full bg-gradient-to-b from-emerald-400 to-teal-600 sm:block"></div>
+                        <div class="min-w-0">
+                            <p class="truncate text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+                                {{ currentPath?.join(' / ') || 'Accueil / Tableau de bord' }}
+                            </p>
+                            <p class="truncate text-lg font-bold text-slate-900">
+                                {{ entrepriseNom || currentPath?.at(-1) || 'Tableau de bord' }}
+                            </p>
                         </div>
-                        <div class="h-6 w-px bg-gray-300"></div>
-                        <button
-                            @click="debugPermissions"
-                            class="flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white transition-all duration-200 hover:bg-blue-700"
-                            title="Debug permissions"
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div
+                            v-if="page.props.auth?.can_view_online_users"
+                            class="inline-flex items-center rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold shadow-sm"
                         >
-                            <span>🔍</span>
-                            <span>Debug</span>
-                        </button>
-                        <button
-                            @click="deconnexion"
-                            class="flex items-center gap-1 rounded-lg bg-red-600 px-3 py-1.5 text-sm font-semibold text-white transition-all duration-200 hover:bg-red-700"
-                            title="Se déconnecter"
+                            <OnlineUsersBadge />
+                        </div>
+
+                        <div
+                            class="hidden items-center gap-2 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600 lg:inline-flex"
                         >
-                            <span>🚪</span>
-                            <span>Déconnexion</span>
-                        </button>
+                            <AppWindow class="h-3.5 w-3.5" />
+                            {{ windows.length }} fenêtre(s)
+                        </div>
+
+                        <div class="flex items-center gap-2 rounded-full border border-slate-200 bg-white py-1 pr-1 pl-1.5 shadow-sm">
+                            <div
+                                class="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-xs font-bold text-white shadow"
+                            >
+                                {{ userInitials }}
+                            </div>
+                            <div class="hidden leading-tight sm:block">
+                                <p class="text-xs font-bold text-slate-800">{{ userName }}</p>
+                                <p class="text-[10px] text-slate-400">Connecté</p>
+                            </div>
+                            <button
+                                type="button"
+                                class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-blue-50 text-blue-600 transition-colors hover:bg-blue-100"
+                                title="Debug permissions"
+                                aria-label="Debug permissions"
+                                @click="debugPermissions"
+                            >
+                                <SearchCheck class="h-4 w-4" />
+                            </button>
+                            <button
+                                type="button"
+                                class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-rose-50 text-rose-600 transition-colors hover:bg-rose-100"
+                                title="Se déconnecter"
+                                aria-label="Se déconnecter"
+                                @click="deconnexion"
+                            >
+                                <LogOut class="h-4 w-4" />
+                            </button>
+                        </div>
                     </div>
                 </div>
             </header>
 
-            <main class="p-8">
-                <!-- Tableau de bord commercial si l'utilisateur est un commercial -->
+            <!-- Contenu -->
+            <main class="mx-auto max-w-[1600px] space-y-8 p-5 pb-28 sm:p-8 sm:pb-32">
+                <!-- Tableaux de bord dédiés -->
                 <TableauBordCommercial v-if="isCommercial" />
-
-                <!-- Tableau de bord vendeur si l'utilisateur est un vendeur -->
                 <TableauBordVendeur v-else-if="isVendeur" />
 
-                <!-- Message de bienvenue par défaut pour les autres utilisateurs -->
-                <div v-else class="py-12">
-                    <div class="mb-8 text-center">
-                        <div class="mb-4 bg-gradient-to-r from-orange-600 to-red-600 bg-clip-text text-4xl font-bold text-transparent shadow-sm">
-                            ExSafe Manager 360
-                        </div>
-                        <p class="text-lg text-gray-600">Bienvenue sur votre système de gestion</p>
-                    </div>
-
-                    <!-- Section Nouvelles Mises à Jour avec effets 3D -->
-                    <div class="mx-auto mt-12 max-w-7xl perspective-1000">
-                        <!-- Conteneur principal avec effet 3D -->
+                <!-- Page d'accueil complète -->
+                <template v-else>
+                    <!-- Bannière d'accueil -->
+                    <section
+                        class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-emerald-950 to-teal-900 p-7 text-white shadow-2xl shadow-emerald-950/20 sm:p-10"
+                    >
+                        <div class="pointer-events-none absolute -top-28 -right-20 h-80 w-80 rounded-full bg-emerald-400/15 blur-3xl"></div>
+                        <div class="pointer-events-none absolute -bottom-32 -left-20 h-80 w-80 rounded-full bg-teal-300/10 blur-3xl"></div>
                         <div
-                            class="relative rounded-3xl border-2 border-white/20 bg-gradient-to-br from-blue-100/90 via-purple-100/90 to-pink-100/90 p-10 shadow-2xl backdrop-blur-sm transform-gpu"
-                            style="transform-style: preserve-3d; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.6);"
-                        >
-                            <!-- Effet de brillance animé -->
-                            <div
-                                class="absolute inset-0 rounded-3xl bg-gradient-to-r from-transparent via-white/20 to-transparent opacity-50 pointer-events-none"
-                                style="animation: shimmer 3s infinite; transform: translateX(-100%) skewX(-25deg);"
-                            ></div>
+                            class="pointer-events-none absolute top-1/3 left-1/2 h-64 w-64 rounded-full border border-white/5"
+                            aria-hidden="true"
+                        ></div>
 
-                            <!-- Header avec effet 3D amélioré -->
-                            <div class="relative mb-8 flex flex-col items-center justify-center">
-                                <!-- Icône principale avec effet 3D -->
-                                <div class="relative mb-6 transform-gpu" style="transform-style: preserve-3d;">
-                                    <!-- Ombre portée multiple pour effet de profondeur -->
-                                    <div
-                                        class="absolute inset-0 rounded-full bg-gradient-to-r from-blue-400 to-purple-500 opacity-30 blur-2xl animate-pulse pointer-events-none"
-                                        style="transform: translateZ(-20px) scale(1.1);"
-                                    ></div>
-                                    <div
-                                        class="absolute inset-0 rounded-full bg-gradient-to-r from-purple-400 to-pink-500 opacity-20 blur-xl animate-pulse pointer-events-none"
-                                        style="transform: translateZ(-10px) scale(1.05); animation-delay: 0.5s;"
-                                    ></div>
-                                    <div
-                                        class="relative rounded-full bg-gradient-to-r from-blue-500 via-purple-600 to-pink-600 p-6 shadow-2xl transform-gpu hover:scale-110 transition-transform duration-500"
-                                        style="transform-style: preserve-3d; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3), inset 0 2px 0 rgba(255, 255, 255, 0.4), inset 0 -2px 0 rgba(0, 0, 0, 0.2);"
+                        <div class="relative grid gap-8 lg:grid-cols-[1fr_300px] lg:items-center">
+                            <div>
+                                <div class="flex flex-wrap items-center gap-2.5">
+                                    <span
+                                        class="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-bold tracking-wider uppercase ring-1 ring-white/20"
                                     >
-                                        <div class="relative" style="transform: translateZ(10px);">
-                                            <svg
-                                                class="h-10 w-10 text-white drop-shadow-lg"
-                                                fill="none"
-                                                stroke="currentColor"
-                                                viewBox="0 0 24 24"
-                                                style="filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.3));"
-                                            >
-                                                <path
-                                                    stroke-linecap="round"
-                                                    stroke-linejoin="round"
-                                                    stroke-width="2"
-                                                    d="M13 10V3L4 14h7v7l9-11h-7z"
-                                                />
-                                            </svg>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <!-- Titre avec effet 3D -->
-                                <h2
-                                    class="relative mb-4 bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 bg-clip-text text-4xl font-extrabold text-transparent drop-shadow-lg transform-gpu"
-                                    style="text-shadow: 0 4px 8px rgba(0, 0, 0, 0.1), 0 2px 4px rgba(0, 0, 0, 0.06); letter-spacing: -0.02em; transform: translateZ(5px);"
-                                >
-                                    🎉 Nouvelles Mises à Jour
-                                </h2>
-
-                                <!-- Badges avec effet 3D -->
-                                <div class="mt-4 flex items-center justify-center gap-4 flex-wrap">
-                                    <div
-                                        class="group relative inline-flex items-center rounded-2xl bg-white/90 px-4 py-2.5 text-sm font-bold text-blue-800 shadow-xl backdrop-blur-sm transform-gpu transition-all duration-300 hover:scale-110 hover:shadow-2xl"
-                                        style="transform-style: preserve-3d; box-shadow: 0 10px 25px -5px rgba(59, 130, 246, 0.4), 0 0 0 1px rgba(59, 130, 246, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);"
+                                        <span class="h-2 w-2 animate-pulse rounded-full bg-lime-300"></span>
+                                        Espace de travail
+                                    </span>
+                                    <span
+                                        class="rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-bold tracking-wider uppercase ring-1 ring-white/20"
                                     >
-                                        <div
-                                            class="absolute inset-0 rounded-2xl bg-gradient-to-r from-blue-400 to-blue-600 opacity-0 group-hover:opacity-10 transition-opacity duration-300 pointer-events-none"
-                                        ></div>
-                                        <svg
-                                            class="mr-2 h-5 w-5 transform-gpu transition-transform duration-300 group-hover:rotate-12"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            viewBox="0 0 24 24"
-                                            style="transform: translateZ(5px);"
-                                        >
-                                            <path
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                stroke-width="2"
-                                                d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"
-                                            />
-                                        </svg>
-                                        <span class="relative" style="transform: translateZ(5px);">Version IV.3.1.0</span>
-                                    </div>
-                                    <div
-                                        class="group relative inline-flex items-center rounded-2xl bg-white/90 px-4 py-2.5 text-sm font-bold text-purple-800 shadow-xl backdrop-blur-sm transform-gpu transition-all duration-300 hover:scale-110 hover:shadow-2xl"
-                                        style="transform-style: preserve-3d; box-shadow: 0 10px 25px -5px rgba(147, 51, 234, 0.4), 0 0 0 1px rgba(147, 51, 234, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);"
-                                    >
-                                        <div
-                                            class="absolute inset-0 rounded-2xl bg-gradient-to-r from-purple-400 to-pink-600 opacity-0 group-hover:opacity-10 transition-opacity duration-300 pointer-events-none"
-                                        ></div>
-                                        <svg
-                                            class="mr-2 h-5 w-5 transform-gpu transition-transform duration-300 group-hover:rotate-12"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            viewBox="0 0 24 24"
-                                            style="transform: translateZ(5px);"
-                                        >
-                                            <path
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                stroke-width="2"
-                                                d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
-                                            />
-                                        </svg>
-                                        <span class="relative" style="transform: translateZ(5px);">18 janvier 2026</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Sous-titre avec effet de brillance -->
-                            <p
-                                class="relative mb-10 text-center text-xl font-semibold text-gray-800 transform-gpu"
-                                style="text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); transform: translateZ(2px);"
-                            >
-                                Découvrez les améliorations majeures de la gestion des créances et du suivi financier
-                            </p>
-
-                            <!-- Features Grid avec effets 3D -->
-                            <div class="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3 relative">
-                                <!-- Feature 1: Gestion Unifiée des Créances -->
-                                <div
-                                    class="group relative transform-gpu rounded-2xl border-2 border-white/30 bg-white/95 p-7 shadow-2xl backdrop-blur-sm transition-all duration-500 hover:-translate-y-4 hover:scale-105 hover:rotate-1"
-                                    style="transform-style: preserve-3d; box-shadow: 0 20px 40px -10px rgba(59, 130, 246, 0.2), 0 0 0 1px rgba(255, 255, 255, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -1px 0 rgba(0, 0, 0, 0.05);"
-                                >
-                                    <!-- Effet de brillance au survol -->
-                                        <div
-                                            class="absolute inset-0 rounded-2xl bg-gradient-to-br from-blue-400/0 via-blue-400/10 to-purple-400/0 opacity-0 transition-opacity duration-500 group-hover:opacity-100 pointer-events-none"
-                                            style="transform: translateZ(-1px);"
-                                        ></div>
-                                    <div class="relative mb-5 flex items-center" style="transform: translateZ(10px);">
-                                        <!-- Icône avec effet 3D et ombre -->
-                                        <div
-                                            class="relative rounded-xl bg-gradient-to-br from-blue-500 via-blue-600 to-purple-600 p-4 shadow-xl transform-gpu transition-all duration-500 group-hover:scale-110 group-hover:rotate-6"
-                                            style="transform-style: preserve-3d; box-shadow: 0 15px 35px -5px rgba(59, 130, 246, 0.4), inset 0 2px 0 rgba(255, 255, 255, 0.3), inset 0 -2px 0 rgba(0, 0, 0, 0.2);"
-                                        >
-                                            <!-- Reflet lumineux -->
-                                            <div
-                                                class="absolute top-1 left-1 h-3 w-3 rounded-full bg-white/40 blur-sm"
-                                                style="transform: translateZ(5px);"
-                                            ></div>
-                                            <svg
-                                                class="relative h-7 w-7 text-white drop-shadow-lg"
-                                                fill="none"
-                                                stroke="currentColor"
-                                                viewBox="0 0 24 24"
-                                                style="filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2)); transform: translateZ(5px);"
-                                            >
-                                                <path
-                                                    stroke-linecap="round"
-                                                    stroke-linejoin="round"
-                                                    stroke-width="2"
-                                                    d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"
-                                                />
-                                            </svg>
-                                        </div>
-                                        <h3
-                                            class="ml-4 text-2xl font-extrabold text-gray-900 transform-gpu transition-all duration-300 group-hover:text-blue-600"
-                                            style="text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); transform: translateZ(5px);"
-                                        >
-                                            Gestion Unifiée des Créances
-                                        </h3>
-                                    </div>
-                                    <p class="relative mb-4 text-gray-700 leading-relaxed" style="transform: translateZ(5px);">
-                                        Affichage simultané des <strong class="text-blue-600 font-bold">créances manuelles et calculées</strong> dans une vue
-                                        unique
-                                    </p>
-                                    <ul class="relative space-y-3 text-sm text-gray-700" style="transform: translateZ(5px);">
-                                        <li class="flex items-start transform-gpu transition-transform duration-300 hover:translate-x-1">
-                                            <span class="mr-3 text-2xl">📋</span>
-                                            <span class="pt-0.5">Créances manuelles (Suivi personnalisé)</span>
-                                        </li>
-                                        <li class="flex items-start transform-gpu transition-transform duration-300 hover:translate-x-1">
-                                            <span class="mr-3 text-2xl">🧮</span>
-                                            <span class="pt-0.5">Créances calculées (Depuis factures)</span>
-                                        </li>
-                                        <li class="flex items-start transform-gpu transition-transform duration-300 hover:translate-x-1">
-                                            <span class="mr-3 text-2xl">👁️</span>
-                                            <span class="pt-0.5">Distinction claire par source</span>
-                                        </li>
-                                    </ul>
-                                </div>
-
-                                <!-- Feature 2: Paiements Intégrés -->
-                                <div
-                                    class="group relative transform-gpu rounded-2xl border-2 border-white/30 bg-white/95 p-7 shadow-2xl backdrop-blur-sm transition-all duration-500 hover:-translate-y-4 hover:scale-105 hover:-rotate-1"
-                                    style="transform-style: preserve-3d; box-shadow: 0 20px 40px -10px rgba(147, 51, 234, 0.2), 0 0 0 1px rgba(255, 255, 255, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -1px 0 rgba(0, 0, 0, 0.05);"
-                                >
-                                        <div
-                                            class="absolute inset-0 rounded-2xl bg-gradient-to-br from-purple-400/0 via-purple-400/10 to-pink-400/0 opacity-0 transition-opacity duration-500 group-hover:opacity-100 pointer-events-none"
-                                            style="transform: translateZ(-1px);"
-                                        ></div>
-                                    <div class="relative mb-5 flex items-center" style="transform: translateZ(10px);">
-                                        <div
-                                            class="relative rounded-xl bg-gradient-to-br from-purple-500 via-purple-600 to-pink-600 p-4 shadow-xl transform-gpu transition-all duration-500 group-hover:scale-110 group-hover:rotate-6"
-                                            style="transform-style: preserve-3d; box-shadow: 0 15px 35px -5px rgba(147, 51, 234, 0.4), inset 0 2px 0 rgba(255, 255, 255, 0.3), inset 0 -2px 0 rgba(0, 0, 0, 0.2);"
-                                        >
-                                            <div
-                                                class="absolute top-1 left-1 h-3 w-3 rounded-full bg-white/40 blur-sm"
-                                                style="transform: translateZ(5px);"
-                                            ></div>
-                                            <svg
-                                                class="relative h-7 w-7 text-white drop-shadow-lg"
-                                                fill="none"
-                                                stroke="currentColor"
-                                                viewBox="0 0 24 24"
-                                                style="filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2)); transform: translateZ(5px);"
-                                            >
-                                                <path
-                                                    stroke-linecap="round"
-                                                    stroke-linejoin="round"
-                                                    stroke-width="2"
-                                                    d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"
-                                                />
-                                            </svg>
-                                        </div>
-                                        <h3
-                                            class="ml-4 text-2xl font-extrabold text-gray-900 transform-gpu transition-all duration-300 group-hover:text-purple-600"
-                                            style="text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); transform: translateZ(5px);"
-                                        >
-                                            Paiements Intégrés
-                                        </h3>
-                                    </div>
-                                    <p class="relative mb-4 text-gray-700 leading-relaxed" style="transform: translateZ(5px);">
-                                        Enregistrement de paiements sur <strong class="text-purple-600 font-bold">créances manuelles et calculées</strong> avec
-                                        mise à jour automatique
-                                    </p>
-                                    <ul class="relative space-y-3 text-sm text-gray-700" style="transform: translateZ(5px);">
-                                        <li class="flex items-start transform-gpu transition-transform duration-300 hover:translate-x-1">
-                                            <span class="mr-3 text-2xl">💰</span>
-                                            <span class="pt-0.5">Paiements partiels et complets</span>
-                                        </li>
-                                        <li class="flex items-start transform-gpu transition-transform duration-300 hover:translate-x-1">
-                                            <span class="mr-3 text-2xl">🔄</span>
-                                            <span class="pt-0.5">Mise à jour automatique du solde restant</span>
-                                        </li>
-                                        <li class="flex items-start transform-gpu transition-transform duration-300 hover:translate-x-1">
-                                            <span class="mr-3 text-2xl">📊</span>
-                                            <span class="pt-0.5">Historique complet des paiements</span>
-                                        </li>
-                                    </ul>
-                                </div>
-
-                                <!-- Feature 3: Synchronisation Caisse -->
-                                <div
-                                    class="group relative transform-gpu rounded-2xl border-2 border-white/30 bg-white/95 p-7 shadow-2xl backdrop-blur-sm transition-all duration-500 hover:-translate-y-4 hover:scale-105 hover:rotate-1"
-                                    style="transform-style: preserve-3d; box-shadow: 0 20px 40px -10px rgba(34, 197, 94, 0.2), 0 0 0 1px rgba(255, 255, 255, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -1px 0 rgba(0, 0, 0, 0.05);"
-                                >
-                                    <div
-                                        class="absolute inset-0 rounded-2xl bg-gradient-to-br from-green-400/0 via-green-400/10 to-emerald-400/0 opacity-0 transition-opacity duration-500 group-hover:opacity-100 pointer-events-none"
-                                        style="transform: translateZ(-1px);"
-                                    ></div>
-                                    <div class="relative mb-5 flex items-center" style="transform: translateZ(10px);">
-                                        <div
-                                            class="relative rounded-xl bg-gradient-to-br from-green-500 via-emerald-600 to-teal-600 p-4 shadow-xl transform-gpu transition-all duration-500 group-hover:scale-110 group-hover:rotate-6"
-                                            style="transform-style: preserve-3d; box-shadow: 0 15px 35px -5px rgba(34, 197, 94, 0.4), inset 0 2px 0 rgba(255, 255, 255, 0.3), inset 0 -2px 0 rgba(0, 0, 0, 0.2);"
-                                        >
-                                            <div
-                                                class="absolute top-1 left-1 h-3 w-3 rounded-full bg-white/40 blur-sm"
-                                                style="transform: translateZ(5px);"
-                                            ></div>
-                                            <svg
-                                                class="relative h-7 w-7 text-white drop-shadow-lg"
-                                                fill="none"
-                                                stroke="currentColor"
-                                                viewBox="0 0 24 24"
-                                                style="filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2)); transform: translateZ(5px);"
-                                            >
-                                                <path
-                                                    stroke-linecap="round"
-                                                    stroke-linejoin="round"
-                                                    stroke-width="2"
-                                                    d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                                                />
-                                            </svg>
-                                        </div>
-                                        <h3
-                                            class="ml-4 text-2xl font-extrabold text-gray-900 transform-gpu transition-all duration-300 group-hover:text-green-600"
-                                            style="text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); transform: translateZ(5px);"
-                                        >
-                                            Synchronisation Caisse
-                                        </h3>
-                                    </div>
-                                    <p class="relative mb-4 text-gray-700 leading-relaxed" style="transform: translateZ(5px);">
-                                        Mise à jour <strong class="text-green-600 font-bold">automatique et instantanée</strong> du solde de caisse après
-                                        chaque paiement
-                                    </p>
-                                    <ul class="relative space-y-3 text-sm text-gray-700" style="transform: translateZ(5px);">
-                                        <li class="flex items-start transform-gpu transition-transform duration-300 hover:translate-x-1">
-                                            <span class="mr-3 text-2xl">⚡</span>
-                                            <span class="pt-0.5">Actualisation en temps réel</span>
-                                        </li>
-                                        <li class="flex items-start transform-gpu transition-transform duration-300 hover:translate-x-1">
-                                            <span class="mr-3 text-2xl">💵</span>
-                                            <span class="pt-0.5">Encaissement automatique dans la caisse</span>
-                                        </li>
-                                        <li class="flex items-start transform-gpu transition-transform duration-300 hover:translate-x-1">
-                                            <span class="mr-3 text-2xl">📈</span>
-                                            <span class="pt-0.5">Traçabilité complète des mouvements</span>
-                                        </li>
-                                    </ul>
-                                </div>
-
-                                <!-- Feature 4: Vue Complète par Client -->
-                                <div
-                                    class="group relative transform-gpu rounded-2xl border-2 border-white/30 bg-white/95 p-7 shadow-2xl backdrop-blur-sm transition-all duration-500 hover:-translate-y-4 hover:scale-105 hover:-rotate-1"
-                                    style="transform-style: preserve-3d; box-shadow: 0 20px 40px -10px rgba(249, 115, 22, 0.2), 0 0 0 1px rgba(255, 255, 255, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -1px 0 rgba(0, 0, 0, 0.05);"
-                                >
-                                    <div
-                                        class="absolute inset-0 rounded-2xl bg-gradient-to-br from-orange-400/0 via-orange-400/10 to-red-400/0 opacity-0 transition-opacity duration-500 group-hover:opacity-100 pointer-events-none"
-                                        style="transform: translateZ(-1px);"
-                                    ></div>
-                                    <div class="relative mb-5 flex items-center" style="transform: translateZ(10px);">
-                                        <div
-                                            class="relative rounded-xl bg-gradient-to-br from-orange-500 via-red-600 to-rose-600 p-4 shadow-xl transform-gpu transition-all duration-500 group-hover:scale-110 group-hover:rotate-6"
-                                            style="transform-style: preserve-3d; box-shadow: 0 15px 35px -5px rgba(249, 115, 22, 0.4), inset 0 2px 0 rgba(255, 255, 255, 0.3), inset 0 -2px 0 rgba(0, 0, 0, 0.2);"
-                                        >
-                                            <div
-                                                class="absolute top-1 left-1 h-3 w-3 rounded-full bg-white/40 blur-sm"
-                                                style="transform: translateZ(5px);"
-                                            ></div>
-                                            <svg
-                                                class="relative h-7 w-7 text-white drop-shadow-lg"
-                                                fill="none"
-                                                stroke="currentColor"
-                                                viewBox="0 0 24 24"
-                                                style="filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2)); transform: translateZ(5px);"
-                                            >
-                                                <path
-                                                    stroke-linecap="round"
-                                                    stroke-linejoin="round"
-                                                    stroke-width="2"
-                                                    d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
-                                                />
-                                            </svg>
-                                        </div>
-                                        <h3
-                                            class="ml-4 text-2xl font-extrabold text-gray-900 transform-gpu transition-all duration-300 group-hover:text-orange-600"
-                                            style="text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); transform: translateZ(5px);"
-                                        >
-                                            Vue Complète par Client
-                                        </h3>
-                                    </div>
-                                    <p class="relative mb-4 text-gray-700 leading-relaxed" style="transform: translateZ(5px);">
-                                        Visualisation consolidée de <strong class="text-orange-600 font-bold">toutes les créances</strong> par client avec
-                                        montants totaux
-                                    </p>
-                                    <ul class="relative space-y-3 text-sm text-gray-700" style="transform: translateZ(5px);">
-                                        <li class="flex items-start transform-gpu transition-transform duration-300 hover:translate-x-1">
-                                            <span class="mr-3 text-2xl">👥</span>
-                                            <span class="pt-0.5">Agrégation manuelles + calculées</span>
-                                        </li>
-                                        <li class="flex items-start transform-gpu transition-transform duration-300 hover:translate-x-1">
-                                            <span class="mr-3 text-2xl">📊</span>
-                                            <span class="pt-0.5">Montant total et nombre d'échéances</span>
-                                        </li>
-                                        <li class="flex items-start transform-gpu transition-transform duration-300 hover:translate-x-1">
-                                            <span class="mr-3 text-2xl">🔍</span>
-                                            <span class="pt-0.5">Filtres avancés par type et montant</span>
-                                        </li>
-                                    </ul>
-                                </div>
-
-                                <!-- Feature 5: Créances Soldées -->
-                                <div
-                                    class="group relative transform-gpu rounded-2xl border-2 border-white/30 bg-white/95 p-7 shadow-2xl backdrop-blur-sm transition-all duration-500 hover:-translate-y-4 hover:scale-105 hover:rotate-1"
-                                    style="transform-style: preserve-3d; box-shadow: 0 20px 40px -10px rgba(99, 102, 241, 0.2), 0 0 0 1px rgba(255, 255, 255, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -1px 0 rgba(0, 0, 0, 0.05);"
-                                >
-                                    <div
-                                        class="absolute inset-0 rounded-2xl bg-gradient-to-br from-indigo-400/0 via-indigo-400/10 to-blue-400/0 opacity-0 transition-opacity duration-500 group-hover:opacity-100 pointer-events-none"
-                                        style="transform: translateZ(-1px);"
-                                    ></div>
-                                    <div class="relative mb-5 flex items-center" style="transform: translateZ(10px);">
-                                        <div
-                                            class="relative rounded-xl bg-gradient-to-br from-indigo-500 via-indigo-600 to-blue-600 p-4 shadow-xl transform-gpu transition-all duration-500 group-hover:scale-110 group-hover:rotate-6"
-                                            style="transform-style: preserve-3d; box-shadow: 0 15px 35px -5px rgba(99, 102, 241, 0.4), inset 0 2px 0 rgba(255, 255, 255, 0.3), inset 0 -2px 0 rgba(0, 0, 0, 0.2);"
-                                        >
-                                            <div
-                                                class="absolute top-1 left-1 h-3 w-3 rounded-full bg-white/40 blur-sm"
-                                                style="transform: translateZ(5px);"
-                                            ></div>
-                                            <svg
-                                                class="relative h-7 w-7 text-white drop-shadow-lg"
-                                                fill="none"
-                                                stroke="currentColor"
-                                                viewBox="0 0 24 24"
-                                                style="filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2)); transform: translateZ(5px);"
-                                            >
-                                                <path
-                                                    stroke-linecap="round"
-                                                    stroke-linejoin="round"
-                                                    stroke-width="2"
-                                                    d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                                                />
-                                            </svg>
-                                        </div>
-                                        <h3
-                                            class="ml-4 text-2xl font-extrabold text-gray-900 transform-gpu transition-all duration-300 group-hover:text-indigo-600"
-                                            style="text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); transform: translateZ(5px);"
-                                        >
-                                            Créances Soldées
-                                        </h3>
-                                    </div>
-                                    <p class="relative mb-4 text-gray-700 leading-relaxed" style="transform: translateZ(5px);">
-                                        Suivi complet des créances <strong class="text-indigo-600 font-bold">entièrement payées</strong> avec historique et
-                                        statistiques
-                                    </p>
-                                    <ul class="relative space-y-3 text-sm text-gray-700" style="transform: translateZ(5px);">
-                                        <li class="flex items-start transform-gpu transition-transform duration-300 hover:translate-x-1">
-                                            <span class="mr-3 text-2xl">✅</span>
-                                            <span class="pt-0.5">Détection automatique du solde</span>
-                                        </li>
-                                        <li class="flex items-start transform-gpu transition-transform duration-300 hover:translate-x-1">
-                                            <span class="mr-3 text-2xl">📅</span>
-                                            <span class="pt-0.5">Délai de règlement calculé</span>
-                                        </li>
-                                        <li class="flex items-start transform-gpu transition-transform duration-300 hover:translate-x-1">
-                                            <span class="mr-3 text-2xl">📈</span>
-                                            <span class="pt-0.5">Statistiques de recouvrement</span>
-                                        </li>
-                                    </ul>
-                                </div>
-
-                                <!-- Feature 6: Tous les Onglets Améliorés -->
-                                <div
-                                    class="group relative transform-gpu rounded-2xl border-2 border-white/30 bg-white/95 p-7 shadow-2xl backdrop-blur-sm transition-all duration-500 hover:-translate-y-4 hover:scale-105 hover:-rotate-1"
-                                    style="transform-style: preserve-3d; box-shadow: 0 20px 40px -10px rgba(20, 184, 166, 0.2), 0 0 0 1px rgba(255, 255, 255, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -1px 0 rgba(0, 0, 0, 0.05);"
-                                >
-                                    <div
-                                        class="absolute inset-0 rounded-2xl bg-gradient-to-br from-teal-400/0 via-teal-400/10 to-cyan-400/0 opacity-0 transition-opacity duration-500 group-hover:opacity-100 pointer-events-none"
-                                        style="transform: translateZ(-1px);"
-                                    ></div>
-                                    <div class="relative mb-5 flex items-center" style="transform: translateZ(10px);">
-                                        <div
-                                            class="relative rounded-xl bg-gradient-to-br from-teal-500 via-cyan-600 to-blue-600 p-4 shadow-xl transform-gpu transition-all duration-500 group-hover:scale-110 group-hover:rotate-6"
-                                            style="transform-style: preserve-3d; box-shadow: 0 15px 35px -5px rgba(20, 184, 166, 0.4), inset 0 2px 0 rgba(255, 255, 255, 0.3), inset 0 -2px 0 rgba(0, 0, 0, 0.2);"
-                                        >
-                                            <div
-                                                class="absolute top-1 left-1 h-3 w-3 rounded-full bg-white/40 blur-sm"
-                                                style="transform: translateZ(5px);"
-                                            ></div>
-                                            <svg
-                                                class="relative h-7 w-7 text-white drop-shadow-lg"
-                                                fill="none"
-                                                stroke="currentColor"
-                                                viewBox="0 0 24 24"
-                                                style="filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2)); transform: translateZ(5px);"
-                                            >
-                                                <path
-                                                    stroke-linecap="round"
-                                                    stroke-linejoin="round"
-                                                    stroke-width="2"
-                                                    d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"
-                                                />
-                                            </svg>
-                                        </div>
-                                        <h3
-                                            class="ml-4 text-2xl font-extrabold text-gray-900 transform-gpu transition-all duration-300 group-hover:text-teal-600"
-                                            style="text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); transform: translateZ(5px);"
-                                        >
-                                            Tous les Onglets Améliorés
-                                        </h3>
-                                    </div>
-                                    <p class="relative mb-4 text-gray-700 leading-relaxed" style="transform: translateZ(5px);">
-                                        Intégration complète dans <strong class="text-teal-600 font-bold">tous les modules</strong> de gestion des créances
-                                    </p>
-                                    <ul class="relative space-y-3 text-sm text-gray-700" style="transform: translateZ(5px);">
-                                        <li class="flex items-start transform-gpu transition-transform duration-300 hover:translate-x-1">
-                                            <span class="mr-3 text-2xl">📊</span>
-                                            <span class="pt-0.5">Échéances : Vue unifiée</span>
-                                        </li>
-                                        <li class="flex items-start transform-gpu transition-transform duration-300 hover:translate-x-1">
-                                            <span class="mr-3 text-2xl">🚨</span>
-                                            <span class="pt-0.5">Recouvrement : Toutes créances</span>
-                                        </li>
-                                        <li class="flex items-start transform-gpu transition-transform duration-300 hover:translate-x-1">
-                                            <span class="mr-3 text-2xl">💳</span>
-                                            <span class="pt-0.5">Paiements : Historique complet</span>
-                                        </li>
-                                    </ul>
-                                </div>
-                            </div>
-
-                            <!-- Footer avec call-to-action avec effet 3D -->
-                            <div class="relative mt-10 text-center" style="transform: translateZ(10px);">
-                                <div
-                                    class="group relative inline-flex transform-gpu items-center rounded-2xl bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 px-8 py-4 font-bold text-white shadow-2xl transition-all duration-500 hover:scale-110 hover:shadow-3xl"
-                                    style="transform-style: preserve-3d; box-shadow: 0 20px 60px -10px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.1), inset 0 2px 0 rgba(255, 255, 255, 0.4), inset 0 -2px 0 rgba(0, 0, 0, 0.3);"
-                                >
-                                    <!-- Effet de brillance animé au survol -->
-                                    <div
-                                        class="absolute inset-0 rounded-2xl bg-gradient-to-r from-transparent via-white/30 to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100 pointer-events-none"
-                                        style="animation: shimmer 2s infinite; transform: translateX(-100%) skewX(-25deg);"
-                                    ></div>
-                                    <svg
-                                        class="relative mr-3 h-6 w-6 transform-gpu transition-transform duration-500 group-hover:translate-x-2"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        viewBox="0 0 24 24"
-                                        style="filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3)); transform: translateZ(5px);"
-                                    >
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6" />
-                                    </svg>
-                                    <span class="relative text-lg" style="transform: translateZ(5px); text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);">
-                                        Testez les nouvelles fonctionnalités dans "Gestion des Créances"
+                                        v IV.4.0.0
                                     </span>
                                 </div>
+
+                                <h1 class="mt-6 text-3xl leading-tight font-black tracking-tight sm:text-5xl">
+                                    Bonjour,
+                                    <span class="bg-gradient-to-r from-emerald-300 to-teal-200 bg-clip-text text-transparent">
+                                        {{ userName.split(' ')[0] }}
+                                    </span>
+                                    <span class="animate-wave-hand inline-block origin-bottom-right">👋</span>
+                                </h1>
+                                <p class="mt-4 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">
+                                    Votre environnement Exceltax Manager 360 est prêt. Accédez à vos modules, suivez l’activité de l’équipe et
+                                    découvrez les dernières améliorations apportées à votre espace.
+                                </p>
+
+                                <div class="mt-7 flex flex-wrap items-center gap-3">
+                                    <button
+                                        type="button"
+                                        class="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-emerald-900 shadow-lg transition-transform hover:-translate-y-0.5"
+                                        @mouseenter="preloadWindowView('Suivi de livraison')"
+                                        @focus="preloadWindowView('Suivi de livraison')"
+                                        @click="openWindow('Suivi de livraison', viewMap['Suivi de livraison'])"
+                                    >
+                                        <Truck class="h-4 w-4" />
+                                        Ouvrir le suivi de livraison
+                                        <ArrowUpRight class="h-4 w-4" />
+                                    </button>
+                                    <a
+                                        href="#nouveautes"
+                                        class="inline-flex items-center gap-2 rounded-xl bg-white/10 px-5 py-3 text-sm font-bold text-white ring-1 ring-white/20 transition-colors hover:bg-white/20"
+                                    >
+                                        Voir les nouveautés
+                                        <ChevronRight class="h-4 w-4" />
+                                    </a>
+                                </div>
+                            </div>
+
+                            <!-- Carte résumé -->
+                            <div class="rounded-2xl border border-white/10 bg-white/5 p-5 shadow-xl backdrop-blur-xl">
+                                <div class="flex items-center gap-2 text-emerald-200">
+                                    <CalendarDays class="h-4 w-4" />
+                                    <span class="text-[11px] font-bold tracking-widest uppercase">Aujourd’hui</span>
+                                </div>
+                                <p class="mt-2 text-lg leading-snug font-bold capitalize">{{ dateDuJour }}</p>
+
+                                <div class="my-4 h-px bg-white/10"></div>
+
+                                <div class="space-y-3 text-sm">
+                                    <div class="flex items-center justify-between gap-3">
+                                        <span class="text-slate-300">Modules disponibles</span>
+                                        <span class="font-bold text-white">{{ menuItems.length }}</span>
+                                    </div>
+                                    <div class="flex items-center justify-between gap-3">
+                                        <span class="text-slate-300">Fenêtres ouvertes</span>
+                                        <span class="font-bold text-white">{{ windows.length }}</span>
+                                    </div>
+                                    <div v-if="page.props.auth?.can_view_online_users" class="flex items-center justify-between gap-3">
+                                        <span class="text-slate-300">Équipe connectée</span>
+                                        <OnlineUsersBadge />
+                                    </div>
+                                </div>
                             </div>
                         </div>
-                    </div>
-                </div>
+                    </section>
+
+                    <!-- Indicateurs -->
+                    <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                        <article
+                            class="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
+                        >
+                            <div class="flex items-start justify-between gap-3">
+                                <div
+                                    class="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100"
+                                >
+                                    <LayoutGrid class="h-5 w-5" />
+                                </div>
+                                <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700 uppercase">Actif</span>
+                            </div>
+                            <p class="mt-4 text-3xl font-black text-slate-900">{{ menuItems.length }}</p>
+                            <p class="text-xs font-semibold text-slate-500">Modules accessibles</p>
+                        </article>
+
+                        <article
+                            class="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
+                        >
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-50 text-sky-600 ring-1 ring-sky-100">
+                                    <AppWindow class="h-5 w-5" />
+                                </div>
+                                <span class="rounded-full bg-sky-50 px-2.5 py-1 text-[10px] font-bold text-sky-700 uppercase">Session</span>
+                            </div>
+                            <p class="mt-4 text-3xl font-black text-slate-900">{{ windows.length }}</p>
+                            <p class="text-xs font-semibold text-slate-500">Fenêtres ouvertes</p>
+                        </article>
+
+                        <article
+                            class="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
+                        >
+                            <div class="flex items-start justify-between gap-3">
+                                <div
+                                    class="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100"
+                                >
+                                    <KeyRound class="h-5 w-5" />
+                                </div>
+                                <span class="rounded-full bg-indigo-50 px-2.5 py-1 text-[10px] font-bold text-indigo-700 uppercase">Sécurisé</span>
+                            </div>
+                            <p class="mt-4 text-xl font-black text-slate-900">Accès contrôlés</p>
+                            <p class="text-xs font-semibold text-slate-500">Permissions par rôle et par société</p>
+                        </article>
+
+                        <article
+                            class="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
+                        >
+                            <div class="flex items-start justify-between gap-3">
+                                <div
+                                    class="flex h-11 w-11 items-center justify-center rounded-xl bg-violet-50 text-violet-600 ring-1 ring-violet-100"
+                                >
+                                    <Sparkles class="h-5 w-5" />
+                                </div>
+                                <span class="rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-bold text-violet-700 uppercase">Release</span>
+                            </div>
+                            <p class="mt-4 text-3xl font-black text-slate-900">IV.4</p>
+                            <p class="text-xs font-semibold text-slate-500">Version en cours</p>
+                        </article>
+                    </section>
+
+                    <!-- Accès rapides -->
+                    <section class="space-y-4">
+                        <div class="flex flex-wrap items-end justify-between gap-3">
+                            <div>
+                                <h2 class="text-xl font-black tracking-tight text-slate-900">Accès rapides</h2>
+                                <p class="mt-1 text-sm text-slate-500">Vos modules les plus utilisés, à portée de clic.</p>
+                            </div>
+                            <span
+                                class="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-slate-500 ring-1 ring-slate-200"
+                            >
+                                <Zap class="h-3.5 w-3.5 text-amber-500" />
+                                Chargement à la demande
+                            </span>
+                        </div>
+
+                        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                            <template v-for="item in accesRapides" :key="item.titre">
+                                <button
+                                    v-if="canView(item.titre) && viewMap[item.titre]"
+                                    type="button"
+                                    class="group flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-emerald-300 hover:shadow-lg"
+                                    @mouseenter="preloadWindowView(item.titre)"
+                                    @focus="preloadWindowView(item.titre)"
+                                    @click="openWindow(item.titre, viewMap[item.titre])"
+                                >
+                                    <div
+                                        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ring-1"
+                                        :class="[item.iconClass, item.ringClass]"
+                                    >
+                                        <component :is="item.icon" class="h-5 w-5" />
+                                    </div>
+                                    <div class="min-w-0 flex-1">
+                                        <p class="truncate text-sm font-bold text-slate-800">{{ item.titre }}</p>
+                                        <p class="truncate text-[11px] text-slate-400">{{ item.description }}</p>
+                                    </div>
+                                    <ArrowUpRight class="h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-emerald-600" />
+                                </button>
+                            </template>
+                        </div>
+                    </section>
+
+                    <!-- Dernières mises à jour -->
+                    <section id="nouveautes" class="scroll-mt-24 space-y-5">
+                        <div class="flex flex-wrap items-end justify-between gap-3">
+                            <div>
+                                <h2 class="text-xl font-black tracking-tight text-slate-900">Dernières mises à jour</h2>
+                                <p class="mt-1 text-sm text-slate-500">Ce qui a changé récemment dans votre espace de travail.</p>
+                            </div>
+                            <span
+                                class="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm"
+                            >
+                                <Sparkles class="h-3.5 w-3.5" />
+                                Version IV.4.0.0 · 23 novembre 2026
+                            </span>
+                        </div>
+
+                        <div class="grid gap-5 lg:grid-cols-[280px_1fr]">
+                            <!-- Bandeau version -->
+                            <aside
+                                class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-600 via-violet-700 to-purple-800 p-6 text-white shadow-lg"
+                            >
+                                <div class="pointer-events-none absolute -top-16 -right-10 h-40 w-40 rounded-full bg-white/10 blur-2xl"></div>
+                                <div class="relative">
+                                    <span
+                                        class="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-[10px] font-bold tracking-widest uppercase ring-1 ring-white/25"
+                                    >
+                                        <Sparkles class="h-3 w-3" /> Journal
+                                    </span>
+                                    <p class="mt-6 text-4xl font-black tracking-tight">IV.4.0.0</p>
+                                    <p class="mt-1 text-xs text-indigo-100">Version stable</p>
+
+                                    <div class="mt-6 space-y-3 border-t border-white/15 pt-5 text-sm">
+                                        <div class="flex items-center justify-between gap-3">
+                                            <span class="text-indigo-100">Nouveautés</span>
+                                            <span class="font-bold">{{ nouveautes.length }}</span>
+                                        </div>
+                                        <div class="flex items-center justify-between gap-3">
+                                            <span class="text-indigo-100">Modules concernés</span>
+                                            <span class="font-bold">12</span>
+                                        </div>
+                                        <div class="flex items-center justify-between gap-3">
+                                            <span class="text-indigo-100">Statut</span>
+                                            <span class="inline-flex items-center gap-1.5 font-bold text-lime-300">
+                                                <span class="h-1.5 w-1.5 rounded-full bg-lime-300"></span> Déployé
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </aside>
+
+                            <!-- Cartes de nouveautés -->
+                            <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                                <article
+                                    v-for="item in nouveautes"
+                                    :key="item.titre"
+                                    :class="[
+                                        'group relative flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl',
+                                        item.hoverClass,
+                                    ]"
+                                >
+                                    <div class="mb-4 flex items-start justify-between gap-3">
+                                        <div :class="['flex h-11 w-11 items-center justify-center rounded-xl text-xl shadow-sm', item.iconClass]">
+                                            {{ item.icon }}
+                                        </div>
+                                        <span :class="['rounded-full px-2.5 py-1 text-[10px] font-bold tracking-wide uppercase', item.badgeClass]">
+                                            {{ item.badge }}
+                                        </span>
+                                    </div>
+
+                                    <h3 class="text-sm font-black text-slate-900">{{ item.titre }}</h3>
+                                    <p class="mt-2 text-xs leading-relaxed text-slate-500">{{ item.description }}</p>
+
+                                    <ul class="mt-4 flex-1 space-y-2">
+                                        <li v-for="point in item.points" :key="point" class="flex items-start gap-2 text-xs text-slate-600">
+                                            <span :class="['mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full', item.dotClass]"></span>
+                                            <span>{{ point }}</span>
+                                        </li>
+                                    </ul>
+
+                                    <div :class="['mt-5 border-t border-slate-100 pt-3 text-[11px] font-bold', item.footerClass]">
+                                        {{ item.acces }}
+                                    </div>
+                                </article>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Appel à l'action -->
+                    <section
+                        class="flex flex-col items-start justify-between gap-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:flex-row sm:items-center"
+                    >
+                        <div class="flex items-start gap-4">
+                            <div
+                                class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100"
+                            >
+                                <UsersRound class="h-6 w-6" />
+                            </div>
+                            <div>
+                                <p class="text-base font-black text-slate-900">Un réglage à ajuster ?</p>
+                                <p class="mt-1 text-sm text-slate-500">
+                                    Les rôles, permissions et options de présence se gèrent désormais depuis un espace dédié.
+                                </p>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            class="inline-flex shrink-0 items-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-slate-800"
+                            @mouseenter="preloadWindowView('Gestion des rôles et permissions')"
+                            @focus="preloadWindowView('Gestion des rôles et permissions')"
+                            @click="openWindow('Gestion des rôles et permissions', viewMap['Gestion des rôles et permissions'])"
+                        >
+                            <KeyRound class="h-4 w-4" />
+                            Gérer les accès
+                            <ArrowUpRight class="h-4 w-4" />
+                        </button>
+                    </section>
+                </template>
             </main>
         </div>
 
         <!-- Floating Windows -->
         <FloatingWindow
             v-for="(win, i) in windows"
-            :key="i"
-            v-bind="win"
+            :key="win.id"
+            :windowId="'win-' + win.id"
             :title="win.title"
             :viewName="win.viewName"
+            :props="win.props"
             :x="win.x"
             :y="win.y"
             :minimized="win.minimized"
             :maximized="win.maximized"
             :index="i"
-            :isActive="activeWindowIndex === i"
-            :otherWindowsPositions="otherWindowsPositions(i)"
-            @close="closeWindow(i)"
-            @minimize="minimizeWindow(i)"
-            @restore="restoreWindow(i)"
-            @toggle-maximize="toggleMaximize(i)"
-            @bringToFront="bringToFront(i)"
-            @updatePosition="updateWindowPosition(i, $event)"
+            :isActive="activeWindowId === win.id"
+            @close="closeWindow(win.id)"
+            @minimize="minimizeWindow(win.id)"
+            @restore="restoreWindow(win.id)"
+            @toggle-maximize="toggleMaximize(win.id)"
+            @bringToFront="bringToFront(win.id)"
+            @updatePosition="updateWindowPosition(win.id, $event)"
+            @updated="loadEntrepriseNom"
+            @open-window="handleOpenWindow"
         />
 
         <!-- Toast Component -->
         <Toast />
 
         <!-- Barre des vignettes -->
-        <div class="fixed bottom-0 left-0 z-[60] flex w-full space-x-2 overflow-x-auto border-t border-gray-300 bg-gray-100 p-2" v-if="windows.length > 0">
-            <div
-                v-for="(win, i) in windows"
-                :key="win.title + '-thumb'"
-                @click="win.minimized ? restoreWindow(i) : bringToFront(i)"
-                :title="win.minimized ? 'Cliquer pour restaurer ' + win.title : win.title"
-                :class="[
-                    'flex min-w-[120px] cursor-pointer items-center space-x-2 rounded bg-white px-3 py-1 shadow hover:bg-green-200',
-                    activeWindowIndex === i ? 'ring-2 ring-green-500' : '',
-                    win.minimized ? 'border border-orange-300 bg-orange-50' : '',
-                ]"
-            >
-                <span>🗂️</span>
-                <span class="truncate">{{ win.title }}</span>
-                <button @click.stop="closeWindow(i)" class="rounded px-1 font-bold text-red-500 hover:text-red-700" title="Fermer la fenêtre">
-                    ×
+        <div
+            v-if="windows.length > 0"
+            class="fixed bottom-0 left-0 z-[60] w-full border-t border-slate-200/80 bg-white/85 shadow-[0_-8px_30px_-12px_rgba(15,23,42,0.15)] backdrop-blur-xl"
+        >
+            <div class="mx-auto flex max-w-[1600px] items-center gap-2 overflow-x-auto px-4 py-2.5 sm:px-8">
+                <div class="hidden shrink-0 items-center gap-2 pr-2 text-slate-400 sm:flex">
+                    <AppWindow class="h-4 w-4" />
+                    <span class="text-[10px] font-bold tracking-widest uppercase">Session</span>
+                </div>
+                <div class="h-6 w-px shrink-0 bg-slate-200"></div>
+
+                <button
+                    v-for="win in windows"
+                    :key="win.id + '-thumb'"
+                    type="button"
+                    class="group flex max-w-[220px] min-w-[150px] shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-left shadow-sm transition-all duration-200"
+                    :class="[
+                        activeWindowId === win.id
+                            ? 'border-emerald-300 bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200'
+                            : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50',
+                        win.minimized ? 'opacity-70' : '',
+                    ]"
+                    :title="win.minimized ? 'Cliquer pour restaurer ' + win.title : win.title"
+                    @click="win.minimized ? restoreWindow(win.id) : bringToFront(win.id)"
+                >
+                    <span
+                        class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg"
+                        :class="activeWindowId === win.id ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-500'"
+                    >
+                        <AppWindow class="h-3.5 w-3.5" />
+                    </span>
+                    <span class="min-w-0 flex-1 truncate text-xs font-semibold">{{ win.title }}</span>
+                    <span v-if="win.minimized" class="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-700 uppercase">
+                        Min.
+                    </span>
+                    <span
+                        role="button"
+                        tabindex="0"
+                        class="flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-rose-100 hover:text-rose-600"
+                        title="Fermer la fenêtre"
+                        @click.stop="closeWindow(win.id)"
+                        @keydown.enter.stop="closeWindow(win.id)"
+                    >
+                        ×
+                    </span>
                 </button>
             </div>
         </div>
@@ -701,13 +650,43 @@
 </template>
 
 <script setup lang="ts">
+import OnlineUsersBadge from '@/components/OnlineUsersBadge.vue';
 import FloatingWindow from '@/components/ui/FloatingWindow.vue';
+import { preloadView } from '@/components/views/viewLoader';
 import TableauBordCommercial from '@/components/viewsExSafe/TableauBordCommercial.vue';
 import TableauBordVendeur from '@/components/viewsExSafe/TableauBordVendeur.vue';
 import axiosInstance from '@/lib/axios';
 import { redirectTo } from '@/utils/url';
-import { usePage, router } from '@inertiajs/vue3';
-import { computed, nextTick, onMounted, ref } from 'vue';
+import { router, usePage } from '@inertiajs/vue3';
+import {
+    AppWindow,
+    ArrowUpRight,
+    BarChart3,
+    Building2,
+    CalendarClock,
+    CalendarDays,
+    ChevronDown,
+    ChevronRight,
+    Factory,
+    FolderTree,
+    KeyRound,
+    LayoutDashboard,
+    LayoutGrid,
+    LogOut,
+    Package,
+    PanelLeftClose,
+    PanelLeftOpen,
+    SearchCheck,
+    Settings2,
+    ShoppingCart,
+    Sparkles,
+    Truck,
+    UsersRound,
+    Wallet,
+    Wrench,
+    Zap,
+} from 'lucide-vue-next';
+import { computed, onMounted, ref } from 'vue';
 import { useMenuFilter } from '../composables/usePermissions';
 
 interface MenuItemType {
@@ -719,6 +698,41 @@ interface MenuItemType {
 const page = usePage();
 const user = computed(() => page.props.auth?.user);
 const userName = computed(() => user.value?.name || 'Utilisateur');
+
+const userInitials = computed(() => {
+    const parties = userName.value.trim().split(/\s+/).filter(Boolean);
+    return `${parties[0]?.[0] || 'U'}${parties[1]?.[0] || ''}`.toUpperCase();
+});
+
+const dateDuJour = computed(() =>
+    new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date()),
+);
+
+// État du menu latéral (repliable, mémorisé)
+const SIDEBAR_STORAGE_KEY = 'exceltax.sidebar.collapsed';
+
+const lireEtatSidebar = (): boolean => {
+    try {
+        return typeof window !== 'undefined' && window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === '1';
+    } catch {
+        return false;
+    }
+};
+
+const sidebarCollapsed = ref(lireEtatSidebar());
+
+const persistSidebarState = (): void => {
+    try {
+        localStorage.setItem(SIDEBAR_STORAGE_KEY, sidebarCollapsed.value ? '1' : '0');
+    } catch {
+        // Stockage indisponible : on ignore silencieusement.
+    }
+};
+
+const toggleSidebar = (): void => {
+    sidebarCollapsed.value = !sidebarCollapsed.value;
+    persistSidebarState();
+};
 
 // Vérifier si l'utilisateur est un commercial
 const isCommercial = computed(() => {
@@ -732,38 +746,311 @@ const isVendeur = computed(() => {
     return authenticatableType === 'App\\Models\\Vendeur';
 });
 
+// Nouveautés présentées sur la page d'accueil
+const nouveautes = [
+    {
+        icon: '🚚',
+        titre: 'Suivi de livraison',
+        badge: 'Nouveau',
+        badgeClass: 'bg-emerald-100 text-emerald-700',
+        iconClass: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100',
+        hoverClass: 'hover:border-emerald-300',
+        dotClass: 'bg-emerald-500',
+        footerClass: 'text-emerald-700',
+        description: 'Un espace dédié aux livreurs pour piloter chaque tournée, du départ à la validation sur le terrain.',
+        points: ['Livraisons affectées et étapes de tournée', 'Points de livraison géolocalisés', 'Signature client et rapports de terrain'],
+        acces: 'Gestion Commerciale → Suivi de livraison',
+    },
+    {
+        icon: '🏗️',
+        titre: 'Module de location',
+        badge: 'Nouveau',
+        badgeClass: 'bg-orange-100 text-orange-700',
+        iconClass: 'bg-orange-50 text-orange-700 ring-1 ring-orange-100',
+        hoverClass: 'hover:border-orange-300',
+        dotClass: 'bg-orange-500',
+        footerClass: 'text-orange-700',
+        description: 'Un cycle de location complet, du contrat jusqu’au retour du matériel et à sa facturation.',
+        points: [
+            'Articles retournables ou consommables avec caution',
+            'Proforma, bon de commande, bon de livraison et facture liés',
+            'Prolongations, avenants, retours et facturation d’anomalies',
+        ],
+        acces: 'Gestion Commerciale → Location',
+    },
+    {
+        icon: '🗺️',
+        titre: 'Tournées & feuilles de route',
+        badge: 'Nouveau',
+        badgeClass: 'bg-blue-100 text-blue-700',
+        iconClass: 'bg-blue-50 text-blue-700 ring-1 ring-blue-100',
+        hoverClass: 'hover:border-blue-300',
+        dotClass: 'bg-blue-500',
+        footerClass: 'text-blue-700',
+        description: 'Planifiez les livraisons par bordereau et suivez chaque arrêt jusqu’à sa clôture.',
+        points: [
+            'Création depuis les bordereaux ou livraisons existantes',
+            'Arrêts, échecs et stock régularisé automatiquement',
+            'Feuille de route imprimable pour les livreurs',
+        ],
+        acces: 'Gestion Commerciale → Livraisons',
+    },
+    {
+        icon: '📊',
+        titre: 'Analyse du chiffre d’affaires',
+        badge: 'Nouveau',
+        badgeClass: 'bg-lime-100 text-lime-700',
+        iconClass: 'bg-lime-50 text-lime-700 ring-1 ring-lime-100',
+        hoverClass: 'hover:border-lime-300',
+        dotClass: 'bg-lime-500',
+        footerClass: 'text-lime-700',
+        description: 'Une lecture fine des ventes avec des rapports exportables et des données filtrées par agence.',
+        points: [
+            'Filtres période, client, article, vendeur et mode de paiement',
+            'Classements, indicateurs financiers et répartitions',
+            'Export CSV, Excel et PDF',
+        ],
+        acces: 'Rapports & Analyses → Commercial',
+    },
+    {
+        icon: '🏆',
+        titre: 'Performance & commissions',
+        badge: 'Amélioré',
+        badgeClass: 'bg-fuchsia-100 text-fuchsia-700',
+        iconClass: 'bg-fuchsia-50 text-fuchsia-700 ring-1 ring-fuchsia-100',
+        hoverClass: 'hover:border-fuchsia-300',
+        dotClass: 'bg-fuchsia-500',
+        footerClass: 'text-fuchsia-700',
+        description: 'Le suivi des équipes commerciales intègre de nouveaux paliers et objectifs adaptés à la période.',
+        points: [
+            'Commissions calculées sur les ventes et conversions validées',
+            'Paliers et objectifs adaptés à chaque période',
+            'Tableau de bord commercial enrichi',
+        ],
+        acces: 'Tableau de Bord → Indicateurs détaillés',
+    },
+    {
+        icon: '🔄',
+        titre: 'Synchronisation des données',
+        badge: 'Nouveau',
+        badgeClass: 'bg-sky-100 text-sky-700',
+        iconClass: 'bg-sky-50 text-sky-700 ring-1 ring-sky-100',
+        hoverClass: 'hover:border-sky-300',
+        dotClass: 'bg-sky-500',
+        footerClass: 'text-sky-700',
+        description: 'Les données restent à jour sur tous les postes de travail après chaque modification.',
+        points: [
+            'Modifications publiées aux autres sessions connectées',
+            'Listes ouvertes actualisées automatiquement',
+            'Cohérence des données sans rechargement manuel',
+        ],
+        acces: 'Automatique dans tout l’espace de travail',
+    },
+    {
+        icon: '🧱',
+        titre: 'Interfaces & listes',
+        badge: 'Amélioré',
+        badgeClass: 'bg-cyan-100 text-cyan-700',
+        iconClass: 'bg-cyan-50 text-cyan-700 ring-1 ring-cyan-100',
+        hoverClass: 'hover:border-cyan-300',
+        dotClass: 'bg-cyan-500',
+        footerClass: 'text-cyan-700',
+        description: 'Des listes plus rapides et des écrans plus clairs pour travailler au quotidien.',
+        points: [
+            'Pagination sur les articles, clients et créances',
+            'Listes de stock et modales de détail repensées',
+            'Recherche et filtres affinés sur les documents',
+        ],
+        acces: 'Gestion de Stock et Gestion Commerciale',
+    },
+    {
+        icon: '🟢',
+        titre: 'Présence en ligne',
+        badge: 'Nouveau',
+        badgeClass: 'bg-sky-100 text-sky-700',
+        iconClass: 'bg-sky-50 text-sky-700 ring-1 ring-sky-100',
+        hoverClass: 'hover:border-sky-300',
+        dotClass: 'bg-sky-500',
+        footerClass: 'text-sky-700',
+        description: 'Savoir en un coup d’œil qui est connecté, avec une liste détaillée mise à jour automatiquement.',
+        points: [
+            'Compteur temps réel des utilisateurs connectés',
+            'Rôle et heure de connexion de chaque personne',
+            'Actualisation automatique par heartbeat',
+        ],
+        acces: 'Badge visible dans l’en-tête (super utilisateur)',
+    },
+    {
+        icon: '📦',
+        titre: 'Conditionnements intelligents',
+        badge: 'Amélioré',
+        badgeClass: 'bg-violet-100 text-violet-700',
+        iconClass: 'bg-violet-50 text-violet-700 ring-1 ring-violet-100',
+        hoverClass: 'hover:border-violet-300',
+        dotClass: 'bg-violet-500',
+        footerClass: 'text-violet-700',
+        description: 'Des conditionnements paramétrables qui connaissent leur contenance et se convertissent seuls.',
+        points: ['Multiplicateur par carton, pack ou palette', 'Conversion automatique pack ↔ pièces', 'Conditionnement mémorisé sur les documents'],
+        acces: 'Paramétrage → Conditionnement',
+    },
+    {
+        icon: '↩️',
+        titre: 'Avoirs en unités mixtes',
+        badge: 'Amélioré',
+        badgeClass: 'bg-amber-100 text-amber-700',
+        iconClass: 'bg-amber-50 text-amber-700 ring-1 ring-amber-100',
+        hoverClass: 'hover:border-amber-300',
+        dotClass: 'bg-amber-500',
+        footerClass: 'text-amber-700',
+        description: 'Les retours conservent leur unité d’origine et acceptent désormais les quantités décimales.',
+        points: ['Quantités décimales prises en charge', 'Retour en pack ou en pièce', 'Conditionnement et libellé d’origine conservés'],
+        acces: 'Gestion Commerciale → Facture avoir',
+    },
+    {
+        icon: '🧾',
+        titre: 'Motifs de stock enrichis',
+        badge: 'Nouveau',
+        badgeClass: 'bg-rose-100 text-rose-700',
+        iconClass: 'bg-rose-50 text-rose-700 ring-1 ring-rose-100',
+        hoverClass: 'hover:border-rose-300',
+        dotClass: 'bg-rose-500',
+        footerClass: 'text-rose-700',
+        description: 'De nouveaux motifs encadrent les mouvements sensibles avec les informations obligatoires.',
+        points: [
+            'Retour fournisseur, échantillon, don, dépréciation',
+            'Champs obligatoires adaptés à chaque motif',
+            'Contrôles et traçabilité renforcés',
+        ],
+        acces: 'Gestion de Stock → Créer une sortie de stock',
+    },
+    {
+        icon: '💰',
+        titre: 'Documents & affichage',
+        badge: 'Amélioré',
+        badgeClass: 'bg-teal-100 text-teal-700',
+        iconClass: 'bg-teal-50 text-teal-700 ring-1 ring-teal-100',
+        hoverClass: 'hover:border-teal-300',
+        dotClass: 'bg-teal-500',
+        footerClass: 'text-teal-700',
+        description: 'Des documents plus lisibles et des montants toujours présentés avec justesse.',
+        points: ['Montants FCFA arrondis automatiquement', 'Quantités sans décimales inutiles', 'PDF et impressions modernisés, nouvelle signature'],
+        acces: 'Tous les documents : factures, bons, bordereaux, stocks',
+    },
+    {
+        icon: '🔐',
+        titre: 'Espace rôles & permissions',
+        badge: 'Refondu',
+        badgeClass: 'bg-indigo-100 text-indigo-700',
+        iconClass: 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-100',
+        hoverClass: 'hover:border-indigo-300',
+        dotClass: 'bg-indigo-500',
+        footerClass: 'text-indigo-700',
+        description: 'Une gestion des accès plus claire, plus rapide et entièrement repensée.',
+        points: [
+            'Interface compacte avec chargement à la demande',
+            'Modal de permissions avec recherche et progression',
+            'Réglage de la présence en ligne par rôle',
+        ],
+        acces: 'Menu → Gestion des rôles et permissions → Options',
+    },
+    {
+        icon: '🧭',
+        titre: 'Navigation repliable',
+        badge: 'Nouveau',
+        badgeClass: 'bg-cyan-100 text-cyan-700',
+        iconClass: 'bg-cyan-50 text-cyan-700 ring-1 ring-cyan-100',
+        hoverClass: 'hover:border-cyan-300',
+        dotClass: 'bg-cyan-500',
+        footerClass: 'text-cyan-700',
+        description: 'Le menu latéral adopte un design sombre et peut se réduire d’un simple clic.',
+        points: ['Mode compact à 80 px avec infobulles', 'État mémorisé entre les sessions', 'Icônes par module et élément actif surligné'],
+        acces: 'Bouton flèche en haut du menu latéral',
+    },
+];
+
+// Accès rapides affichés sur la page d'accueil
+const accesRapides = [
+    {
+        titre: 'Suivi de livraison',
+        description: 'Tournées et preuves de livraison',
+        icon: Truck,
+        iconClass: 'bg-emerald-50 text-emerald-600',
+        ringClass: 'ring-emerald-100',
+    },
+    {
+        titre: 'Créer Location',
+        description: 'Contrats, retours et facturation',
+        icon: CalendarClock,
+        iconClass: 'bg-orange-50 text-orange-600',
+        ringClass: 'ring-orange-100',
+    },
+    {
+        titre: 'Gestion des rôles et permissions',
+        description: 'Accès, rôles et présence',
+        icon: KeyRound,
+        iconClass: 'bg-violet-50 text-violet-600',
+        ringClass: 'ring-violet-100',
+    },
+    {
+        titre: 'Paramètre société',
+        description: 'Identité et options de la société',
+        icon: Building2,
+        iconClass: 'bg-sky-50 text-sky-600',
+        ringClass: 'ring-sky-100',
+    },
+    {
+        titre: 'Gérer Articles',
+        description: 'Catalogue et conditionnements',
+        icon: Package,
+        iconClass: 'bg-amber-50 text-amber-600',
+        ringClass: 'ring-amber-100',
+    },
+    {
+        titre: 'Afficher Clients',
+        description: 'Fiche et suivi client',
+        icon: UsersRound,
+        iconClass: 'bg-rose-50 text-rose-600',
+        ringClass: 'ring-rose-100',
+    },
+    {
+        titre: 'Facture vente direct',
+        description: 'Émettre une facture',
+        icon: ShoppingCart,
+        iconClass: 'bg-teal-50 text-teal-600',
+        ringClass: 'ring-teal-100',
+    },
+    {
+        titre: 'Indicateurs détaillés',
+        description: 'Analyses et performance',
+        icon: BarChart3,
+        iconClass: 'bg-indigo-50 text-indigo-600',
+        ringClass: 'ring-indigo-100',
+    },
+    {
+        titre: 'Configuration caisses',
+        description: 'Trésorerie et caisses',
+        icon: Wallet,
+        iconClass: 'bg-orange-50 text-orange-600',
+        ringClass: 'ring-orange-100',
+    },
+];
+
 // Système de permissions
 const { filterMenuItems, canView, initializeFromProps } = useMenuFilter();
 
-// Type de connexion à la base de données
-const dbConnectionType = ref<'sqlite' | 'mysql'>('sqlite');
-
 // Nom de l'entreprise
 const entrepriseNom = ref<string>('');
+const entrepriseNomCourt = ref<string>('');
 
 // Charger le nom de l'entreprise depuis l'API
 const loadEntrepriseNom = async () => {
     try {
         const response = await axiosInstance.get('/entreprise');
-        if (response.data && response.data.nom) {
-            entrepriseNom.value = response.data.nom;
-        }
+        const entrepriseActive = response.data?.active;
+        entrepriseNom.value = entrepriseActive?.nom || '';
+        entrepriseNomCourt.value = entrepriseActive?.nom_court?.trim() || entrepriseNom.value;
     } catch (error) {
-        console.warn('Impossible de charger le nom de l\'entreprise:', error);
-    }
-};
-
-// Charger le type de connexion depuis l'API
-const loadDatabaseConnectionType = async () => {
-    try {
-        const response = await axiosInstance.get('/api/database-settings');
-        if (response.data.success && response.data.config) {
-            dbConnectionType.value = response.data.config.type || 'sqlite';
-        }
-    } catch (error) {
-        console.warn('Impossible de charger le type de connexion:', error);
-        // Par défaut, SQLite
-        dbConnectionType.value = 'sqlite';
+        console.warn("Impossible de charger le nom de l'entreprise:", error);
     }
 };
 
@@ -775,20 +1062,14 @@ if (user.value) {
 // Charger les données au montage
 onMounted(() => {
     loadEntrepriseNom();
-    loadDatabaseConnectionType();
 });
 
 // Fonction de debug pour les permissions
 const debugPermissions = async () => {
-    console.log('🔍 Début du debug des permissions...');
-    console.log('🔄 Rechargement de la page pour appliquer les corrections...');
     window.location.reload();
 };
 
 const currentPath = ref<string[]>();
-function updatePath(...segments: string[]) {
-    currentPath.value = segments;
-}
 
 // Fonction de déconnexion
 async function deconnexion() {
@@ -804,128 +1085,156 @@ async function deconnexion() {
     }
 }
 
-function bringToFront(index: number) {
-    // Mettre à jour l'index de la fenêtre active
-    activeWindowIndex.value = index;
+type FenetreOuverte = {
+    id: number;
+    title: string;
+    viewName: string;
+    minimized?: boolean;
+    maximized?: boolean;
+    x: number;
+    y: number;
+    props?: Record<string, any>;
+};
 
-    // Réordonner les fenêtres pour que la fenêtre active soit à la fin du tableau
-    if (index !== windows.value.length - 1) {
-        const win = windows.value.splice(index, 1)[0];
-        windows.value.push(win);
-        activeWindowIndex.value = windows.value.length - 1;
-    }
+const windows = ref<FenetreOuverte[]>([]);
+let nextWindowId = 0;
 
-    // Forcer la mise à jour du DOM
-    nextTick(() => {
-        // S'assurer que la fenêtre est bien au premier plan
-        const windowElements = document.querySelectorAll('.floating-window');
-        windowElements.forEach((el, i) => {
-            if (i === activeWindowIndex.value) {
-                (el as HTMLElement).style.zIndex = '1000';
-            } else {
-                (el as HTMLElement).style.zIndex = '100';
-            }
-        });
-    });
+const fenetresOuvertes = computed(() => new Set(windows.value.map((win) => win.title)));
+const estActif = (titre: string): boolean => fenetresOuvertes.value.has(titre);
 
-    // Ajouter un délai pour s'assurer que le z-index est bien appliqué
-    setTimeout(() => {
-        if (activeWindowIndex.value !== null) {
-            const activeWindow = document.querySelector(`.floating-window:nth-child(${activeWindowIndex.value + 1})`) as HTMLElement;
-            if (activeWindow) {
-                activeWindow.style.zIndex = '1000';
-            }
-        }
-    }, 10);
+const activeWindowId = ref<number | null>(null);
+
+function bringToFront(id: number): void {
+    activeWindowId.value = id;
 }
 
-function updateWindowPosition(index: number, pos: { x: number; y: number }) {
-    if (windows.value[index]) {
-        windows.value[index].x = pos.x;
-        windows.value[index].y = pos.y;
+function updateWindowPosition(id: number, pos: { x: number; y: number }): void {
+    const fenetre = windows.value.find((win) => win.id === id);
+
+    if (fenetre) {
+        fenetre.x = pos.x;
+        fenetre.y = pos.y;
     }
 }
 
-function closeWindow(index: number) {
+function closeWindow(id: number): void {
+    const index = windows.value.findIndex((win) => win.id === id);
+
+    if (index === -1) {
+        return;
+    }
+
     windows.value.splice(index, 1);
-    // Réajuster l'index de la fenêtre active
-    if (activeWindowIndex.value === index) {
-        activeWindowIndex.value = windows.value.length > 0 ? windows.value.length - 1 : null;
-    } else if (activeWindowIndex.value !== null && activeWindowIndex.value > index) {
-        activeWindowIndex.value--;
+
+    if (activeWindowId.value === id) {
+        activeWindowId.value = windows.value.length > 0 ? windows.value[windows.value.length - 1].id : null;
     }
 }
 
-const openMenuIndex = ref<number | null>(null);
+function preloadWindowView(title: string): void {
+    const viewName = viewMap[title];
 
-const zIndexCounter = ref(200);
-const windows = ref<
-    {
-        title: string;
-        viewName: string;
-        minimized?: boolean;
-        maximized?: boolean;
-        x: number;
-        y: number;
-    }[]
->([]);
+    if (!viewName || viewName.startsWith('route:') || viewName.startsWith('/')) {
+        return;
+    }
 
-const activeWindowIndex = ref<number | null>(null);
+    preloadView(viewName);
+}
 
-function openWindow(title: string, viewName: string) {
-    if (!viewName) return;
+function openWindow(title: string, viewName: string, childProps?: Record<string, any>): void {
+    if (!viewName) {
+        return;
+    }
+
     if (viewName.startsWith('route:')) {
         router.visit((window as any).route(viewName.slice(6)));
         return;
     }
+
     if (viewName.startsWith('/')) {
         router.visit(viewName);
         return;
     }
-    if (windows.value.find((w) => w.title === title)) return;
+
+    const fenetreExistante = windows.value.find((win) => win.title === title);
+
+    if (fenetreExistante) {
+        fenetreExistante.minimized = false;
+        if (childProps) {
+            fenetreExistante.props = childProps;
+        }
+        bringToFront(fenetreExistante.id);
+        return;
+    }
+
     const offset = 40 * windows.value.length;
     const screenWidth = window.innerWidth;
     const screenHeight = window.innerHeight;
     const baseX = 100 + offset;
     const baseY = 100 + offset;
+    const id = nextWindowId++;
+
     windows.value.push({
+        id,
         title,
         viewName,
         minimized: false,
         maximized: false,
-        x: baseX % (screenWidth - 500),
-        y: baseY % (screenHeight - 300),
+        props: childProps,
+        x: baseX % Math.max(screenWidth - 500, 1),
+        y: baseY % Math.max(screenHeight - 300, 1),
     });
-    bringToFront(windows.value.length - 1);
+
+    bringToFront(id);
 }
 
-function minimizeWindow(index: number) {
-    windows.value[index].minimized = true;
-    if (activeWindowIndex.value === index) {
-        activeWindowIndex.value = null;
+type OpenWindowPayload = {
+    title: string;
+    viewName: string;
+    props?: Record<string, any>;
+};
+
+function handleOpenWindow(payload: OpenWindowPayload): void {
+    if (!payload?.title || !payload?.viewName) {
+        return;
+    }
+    openWindow(payload.title, payload.viewName, payload.props);
+}
+
+function minimizeWindow(id: number): void {
+    const fenetre = windows.value.find((win) => win.id === id);
+
+    if (!fenetre) {
+        return;
+    }
+
+    fenetre.minimized = true;
+
+    if (activeWindowId.value === id) {
+        activeWindowId.value = null;
     }
 }
 
-function restoreWindow(index: number) {
-    windows.value[index].minimized = false;
-    bringToFront(index);
+function restoreWindow(id: number): void {
+    const fenetre = windows.value.find((win) => win.id === id);
+
+    if (!fenetre) {
+        return;
+    }
+
+    fenetre.minimized = false;
+    bringToFront(id);
 }
 
-function toggleMaximize(index: number) {
-    windows.value[index].maximized = !windows.value[index].maximized;
-    bringToFront(index);
-}
+function toggleMaximize(id: number): void {
+    const fenetre = windows.value.find((win) => win.id === id);
 
-// Prépare la liste des autres fenêtres pour le snap (exclut la fenêtre courante)
-function otherWindowsPositions(currentIndex: number) {
-    return windows.value
-        .filter((_, i) => i !== currentIndex && !windows.value[i].minimized && !windows.value[i].maximized)
-        .map((w) => ({
-            x: w.x,
-            y: w.y,
-            width: 400, // largeur fixe
-            height: 300, // hauteur approximative, tu peux adapter
-        }));
+    if (!fenetre) {
+        return;
+    }
+
+    fenetre.maximized = !fenetre.maximized;
+    bringToFront(id);
 }
 
 // // Exemple d'ouverture au démarrage (tu peux supprimer ou adapter)
@@ -946,7 +1255,9 @@ const viewMap: Record<string, string> = {
     Import: 'Import',
     Export: 'Export',
     'Correction mappings': 'ImportMapping',
-    'Mapping champs': 'MappingChamps',
+    Sauvegarde: 'Sauvegarde',
+    Restauration: 'Restauration',
+    'Logs système': 'LogsActivite',
     'Personnaliser interface': 'PersonnaliserInterface',
     'Pont comptable': 'PontComptable',
     'Annuler pont': 'AnnulerPont',
@@ -969,6 +1280,7 @@ const viewMap: Record<string, string> = {
     'Gestion des Livraisons': 'GestionLivraisons',
     'Bordereau de livraison partielle': 'BordereauLivraisonPartielle',
     'Suivi des livraisons': 'SuiviLivraisons',
+    'Suivi de livraison': 'SuiviLivraisons',
     'Conversion bordereau → facture': 'ConversionBLFacture',
     Transporteurs: 'Transporteur',
     'Action Facture': 'ConsultFacture',
@@ -980,6 +1292,9 @@ const viewMap: Record<string, string> = {
     'Action Bon de commande': 'ConsultBonCommande',
     'Afficher Bon de commande': 'ConsultBonCommande',
     'Créer Bon de commande': 'ConsultBonCommande',
+    'Créer Location': 'LocationManager',
+    'Action Location': 'LocationManager',
+    'Afficher Location': 'LocationManager',
     // 'Règlement': 'ConsultReglement',
     'Saisie des règles*': 'SaisieRegles',
     'B. commande': 'BonCommande',
@@ -1003,12 +1318,8 @@ const viewMap: Record<string, string> = {
     'Paramètres facturation': 'ParametresFacturation',
     'Format de facturation': 'BillingFormats',
 
-    'Créer Familles articles': 'CategoriesArticlesForm',
-    'Créer Articles': 'ListeArticle',
-    'Action Familles articles': 'CategoriesArticlesForm',
-    'Action Articles': 'ListeArticle',
-    'Afficher Familles articles': 'CategoriesArticlesForm',
-    'Afficher Articles': 'ListeArticle',
+    'Gérer Familles articles': 'CategoriesArticlesForm',
+    'Gérer Articles': 'ListeArticle',
     // "Types d'éléments et comptes": 'TypesElementsComptes',
     'Créer Entrée stock': 'EntreeStock',
     'Créer Sortie stock': 'SortieStock',
@@ -1033,6 +1344,7 @@ const viewMap: Record<string, string> = {
     'Gestion caissiers': 'GestionCaissiers',
     Magasiniers: 'GestionMagasiniers',
     'Configuration caisses': 'ConfigurationCaisses',
+    'Écritures Comptables': 'EcrituresComptables',
     // 'Types mouvements': 'TypesMouvements',
     // 'Régularisation': 'Regularisation',
     // 'Comptes Tresorerie': 'CompteTresorerie',
@@ -1042,6 +1354,29 @@ const viewMap: Record<string, string> = {
     'Écritures comptables de production': 'EcrituresComptablesProduction',
     'Paramètres comptables GesPro': 'ParametresComptablesGesPro',
     // 'Import de données': 'Import',
+
+    // Rapports & Analyses
+    'Rapport de trésorerie': 'RapportAnalyses',
+    'Analyse des créances': 'RapportAnalyses',
+    'Rapport de caisse': 'RapportAnalyses',
+    'État des stocks': 'RapportAnalyses',
+    'Mouvements de stock': 'RapportAnalyses',
+    'Valeur du stock': 'RapportAnalyses',
+    'Rapport de production': 'RapportAnalyses',
+    'Analyse des coûts': 'RapportAnalyses',
+    'Rendement production': 'RapportAnalyses',
+};
+
+const viewPropsMap: Record<string, Record<string, any>> = {
+    'Rapport de trésorerie': { reportType: 'tresorerie' },
+    'Analyse des créances': { reportType: 'analyse_creances' },
+    'Rapport de caisse': { reportType: 'rapport_caisse' },
+    'État des stocks': { reportType: 'etat_stocks' },
+    'Mouvements de stock': { reportType: 'mouvements_stock' },
+    'Valeur du stock': { reportType: 'valeur_stock' },
+    'Rapport de production': { reportType: 'rapport_production' },
+    'Analyse des coûts': { reportType: 'analyse_couts' },
+    'Rendement production': { reportType: 'rendement_production' },
 };
 
 // Menu original
@@ -1069,7 +1404,7 @@ const originalMenuItems: MenuItemType[] = [
             },
             {
                 label: 'Configuration système',
-                children: ['Personnaliser interface', 'Pont comptable', 'Annuler pont', 'Mapping champs'],
+                children: ['Personnaliser interface', 'Pont comptable', 'Annuler pont'],
             },
             {
                 label: 'Configurations commerciales',
@@ -1086,20 +1421,7 @@ const originalMenuItems: MenuItemType[] = [
         children: [
             {
                 label: 'Articles',
-                children: [
-                    {
-                        label: 'Créer',
-                        children: ['Créer Familles articles', 'Créer Articles'],
-                    },
-                    {
-                        label: 'Action',
-                        children: ['Action Familles articles', 'Action Articles'],
-                    },
-                    {
-                        label: 'Afficher',
-                        children: ['Afficher Familles articles', 'Afficher Articles'],
-                    },
-                ],
+                children: ['Gérer Familles articles', 'Gérer Articles'],
             },
             {
                 label: 'Mouvements',
@@ -1163,8 +1485,25 @@ const originalMenuItems: MenuItemType[] = [
                 ],
             },
             {
+                label: 'Location',
+                children: [
+                    {
+                        label: 'Créer',
+                        children: ['Créer Location'],
+                    },
+                    {
+                        label: 'Action',
+                        children: ['Action Location'],
+                    },
+                    {
+                        label: 'Afficher',
+                        children: ['Afficher Location'],
+                    },
+                ],
+            },
+            {
                 label: 'Livraisons',
-                children: ['Gestion des Livraisons', 'Conversion bordereau → facture', 'Transporteurs'],
+                children: ['Gestion des Livraisons', 'Conversion bordereau → facture', 'Transporteurs', 'Suivi de livraison'],
             },
             {
                 label: 'Paramètres facturation',
@@ -1264,6 +1603,21 @@ const originalMenuItems: MenuItemType[] = [
 // État d'ouverture des menus (tous fermés par défaut)
 const openMenus = ref(new Set<string>());
 
+// Icônes associées aux grandes rubriques du menu
+const menuIconMap: Record<string, any> = {
+    Paramétrage: Settings2,
+    'Gestion de Stock': Package,
+    'Gestion Commerciale': ShoppingCart,
+    Location: CalendarClock,
+    'Gestion Financière': Wallet,
+    'Gestion Production': Factory,
+    'Rapports & Analyses': BarChart3,
+    Utilitaires: Wrench,
+    'Tableau de Bord': LayoutDashboard,
+};
+
+const getMenuIcon = (label: string): any => menuIconMap[label] ?? FolderTree;
+
 // Fonction pour basculer l'état d'un menu
 const toggleMenu = (menuLabel: string) => {
     if (openMenus.value.has(menuLabel)) {
@@ -1273,6 +1627,18 @@ const toggleMenu = (menuLabel: string) => {
     }
 };
 
+// Depuis le menu réduit, un clic déploie la barre puis ouvre la rubrique
+const gererClicMenu = (menuLabel: string): void => {
+    if (sidebarCollapsed.value) {
+        sidebarCollapsed.value = false;
+        persistSidebarState();
+        openMenus.value.add(menuLabel);
+        return;
+    }
+
+    toggleMenu(menuLabel);
+};
+
 // Menu filtré selon les permissions de l'utilisateur
 const menuItems = computed(() => {
     return filterMenuItems(originalMenuItems);
@@ -1280,15 +1646,27 @@ const menuItems = computed(() => {
 </script>
 
 <style scoped>
-details summary::after {
-    content: '▶';
-    float: right;
-    margin-right: 1rem;
-    transition: transform 0.2s;
+/* Barre de défilement fine du menu latéral */
+.sidebar-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
 }
 
-details[open] summary::after {
-    transform: rotate(90deg);
+.sidebar-scroll::-webkit-scrollbar {
+    width: 6px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background-color: rgba(148, 163, 184, 0.35);
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(148, 163, 184, 0.55);
 }
 
 /* Effets 3D et animations */
@@ -1310,9 +1688,34 @@ details[open] summary::after {
     }
 }
 
+@keyframes wave-hand {
+    0%,
+    60%,
+    100% {
+        transform: rotate(0deg);
+    }
+    70% {
+        transform: rotate(16deg);
+    }
+    80% {
+        transform: rotate(-10deg);
+    }
+    90% {
+        transform: rotate(12deg);
+    }
+}
+
+.animate-wave-hand {
+    animation: wave-hand 2.2s ease-in-out infinite;
+}
+
 /* Amélioration des ombres pour effet 3D */
 .shadow-3xl {
-    box-shadow: 0 35px 60px -12px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.1), inset 0 2px 0 rgba(255, 255, 255, 0.5), inset 0 -2px 0 rgba(0, 0, 0, 0.3);
+    box-shadow:
+        0 35px 60px -12px rgba(0, 0, 0, 0.5),
+        0 0 0 1px rgba(255, 255, 255, 0.1),
+        inset 0 2px 0 rgba(255, 255, 255, 0.5),
+        inset 0 -2px 0 rgba(0, 0, 0, 0.3);
 }
 
 /* Animation de rotation subtile au survol - seulement pour les cartes de fonctionnalités */
@@ -1343,13 +1746,6 @@ details[open] summary::after {
 /* S'assurer que la sidebar est toujours cliquable */
 aside {
     z-index: 50 !important;
-}
-
-/* S'assurer que les éléments details/summary dans la sidebar sont cliquables */
-aside details,
-aside summary {
-    pointer-events: auto !important;
-    z-index: 1;
 }
 
 /* Éviter que les transformations 3D n'affectent la sidebar */

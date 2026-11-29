@@ -108,11 +108,11 @@
         <div class="section-title">📦 Gestion des stocks</div>
         <div class="info-row">
             <span class="info-label">Seuil d'alerte:</span>
-            <span class="info-value">{{ number_format($categorie->seuil_alerte ?? 0, 2) }}</span>
+            <span class="info-value">{{ \App\Support\NumberDisplay::format($categorie->seuil_alerte ?? 0, 2) }}</span>
         </div>
         <div class="info-row">
             <span class="info-label">Stock maximum:</span>
-            <span class="info-value">{{ number_format($categorie->stock_maximum ?? 0, 3) }}</span>
+            <span class="info-value">{{ \App\Support\NumberDisplay::format($categorie->stock_maximum ?? 0, 3) }}</span>
         </div>
         <div class="info-row">
             <span class="info-label">Conditions de stockage:</span>

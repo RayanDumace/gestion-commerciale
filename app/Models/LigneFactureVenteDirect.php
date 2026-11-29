@@ -2,14 +2,22 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\NormalizesSyncColumns;
+use App\Models\Concerns\ResolvesSyncRelationKeys;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class LigneFactureVenteDirect extends Model
 {
+    use HasSyncUuid, NormalizesSyncColumns, ResolvesSyncRelationKeys, SyncsUuidForeignKeys;
+
     protected $fillable = [
         'facture_vente_direct_id',
+        'facture_vente_direct_uuid',
         'article_id',
+        'article_uuid',
         'designation',
         'quantite',
         'unite',
@@ -22,7 +30,7 @@ class LigneFactureVenteDirect extends Model
         'montant_ht',
         'montant_tva',
         'montant_ttc',
-        'total_ligne_ttc'
+        'total_ligne_ttc',
     ];
 
     protected $casts = [
@@ -44,7 +52,7 @@ class LigneFactureVenteDirect extends Model
      */
     public function facture(): BelongsTo
     {
-        return $this->belongsTo(FactureVenteDirect::class, 'facture_vente_direct_id');
+        return $this->syncBelongsTo(FactureVenteDirect::class, 'facture_vente_direct_uuid', 'facture_vente_direct_id');
     }
 
     /**
@@ -52,7 +60,7 @@ class LigneFactureVenteDirect extends Model
      */
     public function article(): BelongsTo
     {
-        return $this->belongsTo(Article::class);
+        return $this->syncBelongsTo(Article::class, 'article_uuid', 'article_id');
     }
 
     /**
@@ -83,5 +91,13 @@ class LigneFactureVenteDirect extends Model
         $tva = $totalHT * ($this->tva / 100);
 
         return $totalHT + $tva;
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'facture_vente_direct_id' => ['uuid' => 'facture_vente_direct_uuid', 'table' => 'facture_vente_directs'],
+            'article_id' => ['uuid' => 'article_uuid', 'table' => 'articles'],
+        ];
     }
 }

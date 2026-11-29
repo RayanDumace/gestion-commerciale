@@ -35,3 +35,9 @@ pnpm-debug.log
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Local tooling and generated artifacts
+/public/error_log
+/.agents/
+/.codex/
+# /AGENTS.md

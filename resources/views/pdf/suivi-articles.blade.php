@@ -27,15 +27,15 @@
     <table class="summary-table">
         <tr>
             <td style="width: 25%;">Stock initial (période)</td>
-            <td class="text-right" style="width: 25%;">{{ number_format($summary['stock_initial'], 3, ',', ' ') }}</td>
+            <td class="text-right" style="width: 25%;">{{ \App\Support\NumberDisplay::format($summary['stock_initial'], 3, ',', ' ') }}</td>
             <td style="width: 25%;">Total sorties</td>
-            <td class="text-right" style="width: 25%;">{{ number_format($summary['total_out'], 3, ',', ' ') }}</td>
+            <td class="text-right" style="width: 25%;">{{ \App\Support\NumberDisplay::format($summary['total_out'], 3, ',', ' ') }}</td>
         </tr>
         <tr>
             <td>Total entrées</td>
-            <td class="text-right">{{ number_format($summary['total_in'], 3, ',', ' ') }}</td>
+            <td class="text-right">{{ \App\Support\NumberDisplay::format($summary['total_in'], 3, ',', ' ') }}</td>
             <td>Stock final (période)</td>
-            <td class="text-right">{{ number_format($summary['stock_final'], 3, ',', ' ') }}</td>
+            <td class="text-right">{{ \App\Support\NumberDisplay::format($summary['stock_final'], 3, ',', ' ') }}</td>
         </tr>
     </table>
 
@@ -52,7 +52,7 @@
             @foreach($chartEvolution as $row)
             <tr>
                 <td>{{ $row['date'] }}</td>
-                <td class="text-right">{{ number_format($row['balance'], 3, ',', ' ') }}</td>
+                <td class="text-right">{{ \App\Support\NumberDisplay::format($row['balance'], 3, ',', ' ') }}</td>
             </tr>
             @endforeach
         </tbody>
@@ -73,8 +73,8 @@
             @foreach($chartEntriesVsExits as $row)
             <tr>
                 <td>{{ $row['date'] }}</td>
-                <td class="text-right">{{ number_format($row['entrees'], 3, ',', ' ') }}</td>
-                <td class="text-right">{{ number_format($row['sorties'], 3, ',', ' ') }}</td>
+                <td class="text-right">{{ \App\Support\NumberDisplay::format($row['entrees'], 3, ',', ' ') }}</td>
+                <td class="text-right">{{ \App\Support\NumberDisplay::format($row['sorties'], 3, ',', ' ') }}</td>
             </tr>
             @endforeach
         </tbody>
@@ -103,7 +103,7 @@
                 <td>{{ $m['type'] }}</td>
                 <td>{{ $m['provenance'] }}</td>
                 <td>{{ $m['destination'] }}</td>
-                <td class="text-right">{{ number_format($m['quantite'], 3, ',', ' ') }}</td>
+                <td class="text-right">{{ \App\Support\NumberDisplay::format($m['quantite'], 3, ',', ' ') }}</td>
                 <td>{{ $m['reference'] }}</td>
                 <td>{{ $m['utilisateur'] }}</td>
             </tr>

@@ -2,14 +2,14 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
 use App\Models\Facture;
 use App\Models\FactureVenteDirect;
-use App\Models\SuiviCreance;
 use App\Models\Paiement;
+use App\Models\SuiviCreance;
+use Carbon\Carbon;
+use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Carbon\Carbon;
 
 class CorrigerDoublonsPaiementCreance extends Command
 {
@@ -61,11 +61,13 @@ class CorrigerDoublonsPaiementCreance extends Command
         if ($errors > 0) {
             return 1;
         }
+
         return 0;
     }
 
     /**
      * Traite un code facture : trouve les doublons de paiements et les supprime.
+     *
      * @return int 0 = rien à faire, 1 = erreur, 2 = corrections appliquées ou à appliquer
      */
     private function traiterCodeFacture(string $codeFacture, bool $dryRun): int
@@ -82,14 +84,16 @@ class CorrigerDoublonsPaiementCreance extends Command
 
         if ($this->option('code')) {
             $this->error("Aucune facture trouvée pour le code : {$codeFacture}");
+
             return 1;
         }
+
         return 0;
     }
 
     private function traiterPaiementsFacture(Facture $facture, string $codeFacture, bool $dryRun, string $source): int
     {
-        $paiements = Paiement::where('facture_id', $facture->id)
+        $paiements = Paiement::where('facture_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('facture_vente_directs', $facture->id))
             ->orderBy('created_at')
             ->get();
 
@@ -97,7 +101,8 @@ class CorrigerDoublonsPaiementCreance extends Command
             $ref = $p->reference ?? '';
             $montant = (string) round((float) $p->montant, 2);
             $date = $p->date_paiement ? Carbon::parse($p->date_paiement)->format('Y-m-d') : '';
-            return $ref . '|' . $montant . '|' . $date;
+
+            return $ref.'|'.$montant.'|'.$date;
         });
 
         $doublons = $groupes->filter(fn ($g) => $g->count() > 1);
@@ -122,7 +127,8 @@ class CorrigerDoublonsPaiementCreance extends Command
         );
 
         if ($dryRun) {
-            $this->line("  [dry-run] Serait supprimé : " . implode(', ', $idsASupprimer));
+            $this->line('  [dry-run] Serait supprimé : '.implode(', ', $idsASupprimer));
+
             return 2;
         }
 
@@ -144,19 +150,21 @@ class CorrigerDoublonsPaiementCreance extends Command
                 'facture_id' => $facture->id,
                 'ids_supprimes' => $idsASupprimer,
             ]);
-            $this->info("  Créance {$codeFacture} : " . count($idsASupprimer) . " doublon(s) supprimé(s), avance recalculée.");
+            $this->info("  Créance {$codeFacture} : ".count($idsASupprimer).' doublon(s) supprimé(s), avance recalculée.');
+
             return 2;
         } catch (\Throwable $e) {
             DB::rollBack();
             Log::error('Creances: erreur correction doublons', ['code' => $codeFacture, 'message' => $e->getMessage()]);
-            $this->error("  Erreur pour {$codeFacture} : " . $e->getMessage());
+            $this->error("  Erreur pour {$codeFacture} : ".$e->getMessage());
+
             return 1;
         }
     }
 
     private function traiterPaiementsFactureVenteDirect(FactureVenteDirect $facture, string $codeFacture, bool $dryRun): int
     {
-        $paiements = Paiement::where('facture_vente_direct_id', $facture->id)
+        $paiements = Paiement::where('facture_vente_direct_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('facture_vente_directs', $facture->id))
             ->orderBy('created_at')
             ->get();
 
@@ -164,7 +172,8 @@ class CorrigerDoublonsPaiementCreance extends Command
             $ref = $p->reference ?? '';
             $montant = (string) round((float) $p->montant, 2);
             $date = $p->date_paiement ? Carbon::parse($p->date_paiement)->format('Y-m-d') : '';
-            return $ref . '|' . $montant . '|' . $date;
+
+            return $ref.'|'.$montant.'|'.$date;
         });
 
         $doublons = $groupes->filter(fn ($g) => $g->count() > 1);
@@ -188,7 +197,8 @@ class CorrigerDoublonsPaiementCreance extends Command
         );
 
         if ($dryRun) {
-            $this->line("  [dry-run] Serait supprimé : " . implode(', ', $idsASupprimer));
+            $this->line('  [dry-run] Serait supprimé : '.implode(', ', $idsASupprimer));
+
             return 2;
         }
 
@@ -197,7 +207,7 @@ class CorrigerDoublonsPaiementCreance extends Command
 
             Paiement::whereIn('id', $idsASupprimer)->delete();
 
-            $suiviCreance = SuiviCreance::where('facture_id', $facture->id)->first();
+            $suiviCreance = SuiviCreance::where('facture_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('facture_vente_directs', $facture->id))->first();
             if ($suiviCreance) {
                 $acompte = (float) ($facture->acompte ?? 0);
                 $totalPaye = $facture->paiements()->sum('montant');
@@ -220,12 +230,14 @@ class CorrigerDoublonsPaiementCreance extends Command
                 'facture_vente_direct_id' => $facture->id,
                 'ids_supprimes' => $idsASupprimer,
             ]);
-            $this->info("  Créance {$codeFacture} : " . count($idsASupprimer) . " doublon(s) supprimé(s), suivi recalculé.");
+            $this->info("  Créance {$codeFacture} : ".count($idsASupprimer).' doublon(s) supprimé(s), suivi recalculé.');
+
             return 2;
         } catch (\Throwable $e) {
             DB::rollBack();
             Log::error('Creances: erreur correction doublons FVD', ['code' => $codeFacture, 'message' => $e->getMessage()]);
-            $this->error("  Erreur pour {$codeFacture} : " . $e->getMessage());
+            $this->error("  Erreur pour {$codeFacture} : ".$e->getMessage());
+
             return 1;
         }
     }

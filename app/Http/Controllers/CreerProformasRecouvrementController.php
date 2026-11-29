@@ -3,28 +3,27 @@
 namespace App\Http\Controllers;
 
 /**
- * Script Controller pour créer des proformas validées en factures 
+ * Script Controller pour créer des proformas validées en factures
  * avec différents niveaux de recouvrement
- * 
+ *
  * Logique de recouvrement :
  * - Délai client normal
  * - Délai client + 30 jours (Relance 1)
- * - Délai client + 60 jours (Relance 2) 
+ * - Délai client + 60 jours (Relance 2)
  * - Délai client + 90 jours (Contentieux)
  */
 
-use Illuminate\Foundation\Application;
-use Illuminate\Http\Request;
-use App\Models\FactureVenteDirect;
+use App\Models\Agence;
+use App\Models\AlerteCreance;
 use App\Models\Client;
 use App\Models\Commercial;
-use App\Models\Vendeur;
-use App\Models\Agence;
+use App\Models\FactureVenteDirect;
 use App\Models\ModePaiement;
 use App\Models\SuiviCreance;
-use App\Models\AlerteCreance;
-use Illuminate\Support\Facades\DB;
+use App\Models\Vendeur;
 use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class CreerProformasRecouvrementController extends Controller
 {
@@ -37,7 +36,7 @@ class CreerProformasRecouvrementController extends Controller
             'jours_max' => 0,
             'couleur' => 'green',
             'niveau' => 0,
-            'description' => 'Échéance non dépassée'
+            'description' => 'Échéance non dépassée',
         ],
         'retard_simple' => [
             'label' => 'Retard simple',
@@ -45,7 +44,7 @@ class CreerProformasRecouvrementController extends Controller
             'jours_max' => 29,
             'couleur' => 'yellow',
             'niveau' => 1,
-            'description' => 'Retard sans action requise'
+            'description' => 'Retard sans action requise',
         ],
         'relance_1' => [
             'label' => 'Relance 1',
@@ -53,7 +52,7 @@ class CreerProformasRecouvrementController extends Controller
             'jours_max' => 59,
             'couleur' => 'orange',
             'niveau' => 2,
-            'description' => 'Première relance automatique'
+            'description' => 'Première relance automatique',
         ],
         'relance_2' => [
             'label' => 'Relance 2',
@@ -61,7 +60,7 @@ class CreerProformasRecouvrementController extends Controller
             'jours_max' => 89,
             'couleur' => 'red',
             'niveau' => 3,
-            'description' => 'Deuxième relance avec mise en demeure'
+            'description' => 'Deuxième relance avec mise en demeure',
         ],
         'contentieux' => [
             'label' => 'Contentieux',
@@ -69,8 +68,8 @@ class CreerProformasRecouvrementController extends Controller
             'jours_max' => 999,
             'couleur' => 'purple',
             'niveau' => 4,
-            'description' => 'Procédure contentieuse engagée'
-        ]
+            'description' => 'Procédure contentieuse engagée',
+        ],
     ];
 
     /**
@@ -84,10 +83,10 @@ class CreerProformasRecouvrementController extends Controller
             $dateDebut = Carbon::now();
             echo "🚀 DÉBUT DE LA CRÉATION DES PROFORMAS DE RECOUVREMENT\n";
             echo "==================================================\n";
-            echo "⏰ Date et heure de début : " . $dateDebut->format('d/m/Y à H:i:s') . "\n";
-            echo "📅 Jour de la semaine : " . $dateDebut->format('l') . "\n";
-            echo "🌍 Fuseau horaire : " . $dateDebut->format('T') . "\n";
-            echo str_repeat("=", 50) . "\n\n";
+            echo '⏰ Date et heure de début : '.$dateDebut->format('d/m/Y à H:i:s')."\n";
+            echo '📅 Jour de la semaine : '.$dateDebut->format('l')."\n";
+            echo '🌍 Fuseau horaire : '.$dateDebut->format('T')."\n";
+            echo str_repeat('=', 50)."\n\n";
 
             // 1. Vérifier et créer les données de base nécessaires
             $this->verifierDonneesBase();
@@ -109,11 +108,11 @@ class CreerProformasRecouvrementController extends Controller
             $dateFin = Carbon::now();
             $duree = $dateDebut->diffInSeconds($dateFin);
 
-            echo "\n" . str_repeat("=", 50) . "\n";
+            echo "\n".str_repeat('=', 50)."\n";
             echo "🏁 FIN DE LA CRÉATION\n";
-            echo str_repeat("=", 50) . "\n";
-            echo "⏰ Date et heure de fin : " . $dateFin->format('d/m/Y à H:i:s') . "\n";
-            echo "⏱️ Durée totale d'exécution : " . $duree . " secondes\n";
+            echo str_repeat('=', 50)."\n";
+            echo '⏰ Date et heure de fin : '.$dateFin->format('d/m/Y à H:i:s')."\n";
+            echo "⏱️ Durée totale d'exécution : ".$duree." secondes\n";
             echo "✅ Création terminée avec succès !\n";
             echo "🔗 Accédez à l'onglet 'Recouvrement' pour voir les résultats.\n";
 
@@ -121,15 +120,15 @@ class CreerProformasRecouvrementController extends Controller
                 'success' => true,
                 'message' => 'Proformas de recouvrement créées avec succès',
                 'factures_creees' => count($factures),
-                'suivis_creances' => count($suiviCreances)
+                'suivis_creances' => count($suiviCreances),
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
-            echo "❌ Erreur : " . $e->getMessage() . "\n";
+            echo '❌ Erreur : '.$e->getMessage()."\n";
 
             return response()->json([
                 'success' => false,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -182,17 +181,17 @@ class CreerProformasRecouvrementController extends Controller
 
         foreach ($clients as $clientData) {
             Client::create([
-                'code' => 'CLI' . str_pad(rand(1000, 9999), 4, '0', STR_PAD_LEFT),
+                'code' => 'CLI'.str_pad(rand(1000, 9999), 4, '0', STR_PAD_LEFT),
                 'nom' => $clientData['nom'],
                 'type' => $clientData['type'],
                 'delai_echeance' => $clientData['delai_echeance'],
-                'telephone' => '6' . rand(70000000, 99999999),
+                'telephone' => '6'.rand(70000000, 99999999),
                 'adresse' => 'Douala, Cameroun',
-                'plafond_credit' => rand(500000, 5000000)
+                'plafond_credit' => rand(500000, 5000000),
             ]);
         }
 
-        echo "✅ " . count($clients) . " clients créés.\n";
+        echo '✅ '.count($clients)." clients créés.\n";
     }
 
     /**
@@ -210,17 +209,17 @@ class CreerProformasRecouvrementController extends Controller
 
         foreach ($commerciaux as $commercial) {
             Commercial::create([
-                'code' => 'COM' . str_pad(rand(100, 999), 3, '0', STR_PAD_LEFT),
+                'code' => 'COM'.str_pad(rand(100, 999), 3, '0', STR_PAD_LEFT),
                 'nom' => $commercial['nom'],
                 'prenom' => $commercial['prenom'],
                 'telephone' => $commercial['telephone'],
-                'email' => strtolower($commercial['prenom'] . '.' . $commercial['nom'] . '@exsafe.com'),
+                'email' => strtolower($commercial['prenom'].'.'.$commercial['nom'].'@exsafe.com'),
                 'poste' => 'Commercial Senior',
-                'statut' => 'actif'
+                'statut' => 'actif',
             ]);
         }
 
-        echo "✅ " . count($commerciaux) . " commerciaux créés.\n";
+        echo '✅ '.count($commerciaux)." commerciaux créés.\n";
     }
 
     /**
@@ -232,11 +231,11 @@ class CreerProformasRecouvrementController extends Controller
 
         // Créer une agence si nécessaire
         $agence = Agence::firstOrCreate([
-            'nom' => 'Agence Douala Centre'
+            'nom' => 'Agence Douala Centre',
         ], [
             'code' => 'DLA001',
             'adresse' => 'Akwa, Douala',
-            'telephone' => '233445566'
+            'telephone' => '233445566',
         ]);
 
         $vendeurs = [
@@ -247,17 +246,18 @@ class CreerProformasRecouvrementController extends Controller
 
         foreach ($vendeurs as $vendeur) {
             Vendeur::create([
-                'code' => 'VEN' . str_pad(rand(100, 999), 3, '0', STR_PAD_LEFT),
+                'code' => 'VEN'.str_pad(rand(100, 999), 3, '0', STR_PAD_LEFT),
                 'nom' => $vendeur['nom'],
                 'prenom' => $vendeur['prenom'],
                 'telephone' => $vendeur['telephone'],
-                'email' => strtolower($vendeur['prenom'] . '.' . $vendeur['nom'] . '@exsafe.com'),
-                'agence_id' => $agence->id,
-                'statut' => 'actif'
+                'email' => strtolower($vendeur['prenom'].'.'.$vendeur['nom'].'@exsafe.com'),
+                'agence_id' => $agence->id, 'agence_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('agences', $agence->id),
+                'agence_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('agences', $agence->id),
+                'statut' => 'actif',
             ]);
         }
 
-        echo "✅ " . count($vendeurs) . " vendeurs créés.\n";
+        echo '✅ '.count($vendeurs)." vendeurs créés.\n";
     }
 
     /**
@@ -278,7 +278,7 @@ class CreerProformasRecouvrementController extends Controller
             ModePaiement::create($mode);
         }
 
-        echo "✅ " . count($modes) . " modes de paiement créés.\n";
+        echo '✅ '.count($modes)." modes de paiement créés.\n";
     }
 
     /**
@@ -298,8 +298,8 @@ class CreerProformasRecouvrementController extends Controller
             'normal' => 1,           // 1 facture dans les délais
             'retard_simple' => 2,    // 2 factures en retard simple
             'relance_1' => 3,        // 3 factures nécessitant relance 1
-            'relance_2' => 2,        // 2 factures nécessitant relance 2  
-            'contentieux' => 2       // 2 factures en contentieux
+            'relance_2' => 2,        // 2 factures nécessitant relance 2
+            'contentieux' => 2,       // 2 factures en contentieux
         ];
 
         $index = 1;
@@ -312,7 +312,8 @@ class CreerProformasRecouvrementController extends Controller
             }
         }
 
-        echo "✅ " . count($factures) . " factures créées avec différents niveaux de recouvrement.\n\n";
+        echo '✅ '.count($factures)." factures créées avec différents niveaux de recouvrement.\n\n";
+
         return $factures;
     }
 
@@ -348,24 +349,24 @@ class CreerProformasRecouvrementController extends Controller
         // AFFICHER TOUTES LES DATES POUR DÉBOGUER
         echo "📋 Facture {$index}: {$client->nom}\n";
         echo "   📅 Niveau: {$niveauConfig['label']} (Niveau {$niveauConfig['niveau']}/4)\n";
-        echo "   ⏰ Date actuelle: " . $dateActuelle->format('d/m/Y') . "\n";
-        echo "   📄 Date facture: " . $dateFacture->format('d/m/Y') . "\n";
-        echo "   🎯 Date échéance: " . $dateEcheance->format('d/m/Y') . "\n";
+        echo '   ⏰ Date actuelle: '.$dateActuelle->format('d/m/Y')."\n";
+        echo '   📄 Date facture: '.$dateFacture->format('d/m/Y')."\n";
+        echo '   🎯 Date échéance: '.$dateEcheance->format('d/m/Y')."\n";
         echo "   📊 Jours de retard: {$joursRetard}\n";
-        echo "   💰 Montant: " . number_format($montant, 0, ',', ' ') . " FCFA\n\n";
+        echo '   💰 Montant: '.number_format($montant, 0, ',', ' ')." FCFA\n\n";
 
         $vendeur = $vendeurs->isNotEmpty() ? $vendeurs->random() : null;
         $commercial = $commerciaux->isNotEmpty() ? $commerciaux->random() : null;
 
         $facture = FactureVenteDirect::create([
-            'code_facture' => 'FACVTD' . $dateFacture->format('YmdHis') . str_pad($index, 3, '0', STR_PAD_LEFT),
+            'code_facture' => 'FACVTD'.$dateFacture->format('YmdHis').str_pad($index, 3, '0', STR_PAD_LEFT),
             'type_facture' => 'proforma_validee',
             'type_document' => 'proforma', // document créance (éligible aux encaissements créance)
-            'client_id' => $client->id,
-            'commercial_id' => $commercial ? $commercial->id : null,
-            'vendeur_id' => $vendeur ? $vendeur->id : null,
+            'client_id' => $client->id, 'client_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('clients', $client->id),
+            'commercial_id' => $commercial ? $commercial->id : null, 'commercial_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('commerciaux', $commercial ? $commercial->id : null),
+            'vendeur_id' => $vendeur ? $vendeur->id : null, 'vendeur_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('vendeurs', $vendeur ? $vendeur->id : null),
             'acheteur' => $client->nom, // Champ requis
-            'vendeur' => $vendeur ? $vendeur->nom . ' ' . $vendeur->prenom : 'Non assigné', // Champ requis
+            'vendeur' => $vendeur ? $vendeur->nom.' '.$vendeur->prenom : 'Non assigné', // Champ requis
             'mode_paiement' => 'ESP', // Champ requis - Espèces par défaut
             'date_facture' => $dateFacture,
             'date_echeance' => $dateEcheance,
@@ -374,7 +375,7 @@ class CreerProformasRecouvrementController extends Controller
             'total_ttc' => $montant * 1.1925,
             'acompte' => 0,
             'statut' => 'validée',
-            'commentaire' => "Facture de test - Niveau: {$niveauConfig['label']}"
+            'commentaire' => "Facture de test - Niveau: {$niveauConfig['label']}",
         ]);
 
         return $facture;
@@ -396,8 +397,8 @@ class CreerProformasRecouvrementController extends Controller
             $niveauConfig = self::NIVEAUX_RECOUVREMENT[$niveau];
 
             $suiviCreance = SuiviCreance::create([
-                'facture_id' => $facture->id,
-                'client_id' => $facture->client_id,
+                'facture_id' => $facture->id, 'facture_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('factures', $facture->id),
+                'client_id' => $facture->client_id, 'client_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('clients', $facture->client_id),
                 'montant_initial' => $facture->total_ttc,
                 'acompte_initial' => $facture->acompte,
                 'montant_restant' => $facture->total_ttc - $facture->acompte,
@@ -406,7 +407,7 @@ class CreerProformasRecouvrementController extends Controller
                 'nombre_relances' => $this->calculerNombreRelances($niveau),
                 'nombre_rappel' => rand(0, 2),
                 'date_derniere_relance' => $niveau !== 'retard_simple' ? Carbon::now()->subDays(rand(1, 15)) : null,
-                'commentaires_suivi' => "Niveau {$niveauConfig['niveau']}: {$niveauConfig['description']}"
+                'commentaires_suivi' => "Niveau {$niveauConfig['niveau']}: {$niveauConfig['description']}",
             ]);
 
             $suiviCreances[] = $suiviCreance;
@@ -414,7 +415,8 @@ class CreerProformasRecouvrementController extends Controller
             echo "  ✓ Suivi créé pour {$facture->code_facture} - Niveau: {$niveauConfig['label']}\n";
         }
 
-        echo "✅ " . count($suiviCreances) . " suivis de créances créés.\n\n";
+        echo '✅ '.count($suiviCreances)." suivis de créances créés.\n\n";
+
         return $suiviCreances;
     }
 
@@ -461,7 +463,7 @@ class CreerProformasRecouvrementController extends Controller
             $dateAlerte = Carbon::now()->subDays(rand(5, 30));
 
             AlerteCreance::create([
-                'creance_id' => $facture->id,
+                'creance_id' => $facture->id, 'creance_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('facture_vente_directs', $facture->id),
                 'type_alerte' => $typeAlerte,
                 'date_alerte' => $dateAlerte,
                 'date_echeance' => $facture->date_echeance,
@@ -469,7 +471,7 @@ class CreerProformasRecouvrementController extends Controller
                 'jours_retard' => $joursRetard,
                 'statut_alerte' => 'envoyee',
                 'mode_envoi' => ['email', 'courrier', 'telephone'][rand(0, 2)],
-                'contenu_message' => $this->genererMessageAlerte($typeAlerte, $facture, $joursRetard)
+                'contenu_message' => $this->genererMessageAlerte($typeAlerte, $facture, $joursRetard),
             ]);
         }
     }
@@ -483,7 +485,7 @@ class CreerProformasRecouvrementController extends Controller
             'rappel' => "Rappel amiable pour la facture {$facture->code_facture} échue depuis {$joursRetard} jours.",
             'relance' => "Première relance pour la facture {$facture->code_facture}. Retard de {$joursRetard} jours.",
             'mise_en_demeure' => "Mise en demeure pour la facture {$facture->code_facture}. Retard de {$joursRetard} jours.",
-            'recouvrement' => "Procédure de recouvrement engagée pour la facture {$facture->code_facture}. Retard de {$joursRetard} jours."
+            'recouvrement' => "Procédure de recouvrement engagée pour la facture {$facture->code_facture}. Retard de {$joursRetard} jours.",
         ];
 
         return $messages[$type] ?? "Alerte pour la facture {$facture->code_facture}";
@@ -527,7 +529,7 @@ class CreerProformasRecouvrementController extends Controller
             'retard_simple' => 0,
             'relance_1' => 1,
             'relance_2' => 2,
-            'contentieux' => rand(3, 6)
+            'contentieux' => rand(3, 6),
         ];
 
         return $relances[$niveau] ?? 0;
@@ -539,7 +541,7 @@ class CreerProformasRecouvrementController extends Controller
     private function afficherResume($suiviCreances)
     {
         echo "📈 RÉSUMÉ DES CRÉANCES CRÉÉES\n";
-        echo str_repeat("=", 50) . "\n";
+        echo str_repeat('=', 50)."\n";
 
         $resume = [];
         $montantTotal = 0;
@@ -550,11 +552,11 @@ class CreerProformasRecouvrementController extends Controller
             $niveau = $this->determinerNiveau($joursRetard);
             $niveauConfig = self::NIVEAUX_RECOUVREMENT[$niveau];
 
-            if (!isset($resume[$niveau])) {
+            if (! isset($resume[$niveau])) {
                 $resume[$niveau] = [
                     'config' => $niveauConfig,
                     'count' => 0,
-                    'montant' => 0
+                    'montant' => 0,
                 ];
             }
 
@@ -574,13 +576,13 @@ class CreerProformasRecouvrementController extends Controller
             );
         }
 
-        echo str_repeat("-", 50) . "\n";
+        echo str_repeat('-', 50)."\n";
         echo sprintf(
             "💰 TOTAL: %d factures - %s FCFA\n",
             count($suiviCreances),
             number_format($montantTotal, 0, ',', ' ')
         );
-        echo str_repeat("=", 50) . "\n";
+        echo str_repeat('=', 50)."\n";
     }
 
     /**
@@ -608,14 +610,4 @@ class CreerProformasRecouvrementController extends Controller
 
         return 'contentieux';
     }
-}
-
-// Si le script est exécuté directement
-if (php_sapi_name() === 'cli') {
-    echo "🚀 Exécution du script de création de proformas en recouvrement...\n\n";
-
-    $controller = new CreerProformasRecouvrementController();
-    $request = new Request();
-
-    $controller->creerProformasRecouvrement($request);
 }

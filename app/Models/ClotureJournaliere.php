@@ -2,11 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ClotureJournaliere extends Model
 {
+    use HasSyncUuid, SyncsUuidForeignKeys;
+
     protected $table = 'clotures_journalieres';
 
     protected $fillable = [
@@ -19,6 +23,10 @@ class ClotureJournaliere extends Model
         'solde_final',
         'nombre_mouvements',
         'statut',
+        'ouverte_le',
+        'fermee_le',
+        'ouvert_par',
+        'ferme_par',
         'valide_par',
         'date_validation',
         'donnees_factures',
@@ -27,7 +35,12 @@ class ClotureJournaliere extends Model
         'mouvements_ids',
         'commentaire',
         'ecarts',
-    ];
+
+        'ferme_par_uuid',
+        'ouvert_par_uuid',
+        'agence_uuid',
+        'caisse_uuid',
+        'valide_par_uuid', ];
 
     protected $casts = [
         'date_cloture' => 'date',
@@ -41,6 +54,8 @@ class ClotureJournaliere extends Model
         'mouvements_ids' => 'array',
         'ecarts' => 'array',
         'date_validation' => 'datetime',
+        'ouverte_le' => 'datetime',
+        'fermee_le' => 'datetime',
     ];
 
     /**
@@ -48,7 +63,7 @@ class ClotureJournaliere extends Model
      */
     public function agence(): BelongsTo
     {
-        return $this->belongsTo(Agence::class);
+        return $this->belongsTo(Agence::class, 'agence_uuid', 'uuid');
     }
 
     /**
@@ -56,7 +71,7 @@ class ClotureJournaliere extends Model
      */
     public function caisse(): BelongsTo
     {
-        return $this->belongsTo(Caisse::class);
+        return $this->belongsTo(Caisse::class, 'caisse_uuid', 'uuid');
     }
 
     /**
@@ -64,7 +79,23 @@ class ClotureJournaliere extends Model
      */
     public function validePar(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'valide_par');
+        return $this->belongsTo(User::class, 'valide_par_uuid', 'uuid');
+    }
+
+    /**
+     * Relation avec l'utilisateur qui a ouvert la fenêtre
+     */
+    public function ouvertPar(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'ouvert_par_uuid', 'uuid');
+    }
+
+    /**
+     * Relation avec l'utilisateur qui a fermé la fenêtre
+     */
+    public function fermePar(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'ferme_par_uuid', 'uuid');
     }
 
     /**
@@ -96,7 +127,7 @@ class ClotureJournaliere extends Model
      */
     public function scopeParCaisse($query, $caisseId)
     {
-        return $query->where('caisse_id', $caisseId);
+        return $query->where('caisse_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('caisses', $caisseId));
     }
 
     /**
@@ -104,6 +135,17 @@ class ClotureJournaliere extends Model
      */
     public function scopeParAgence($query, $agenceId)
     {
-        return $query->where('agence_id', $agenceId);
+        return $query->where('agence_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $agenceId));
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'ferme_par' => ['uuid' => 'ferme_par_uuid', 'table' => 'users'],
+            'ouvert_par' => ['uuid' => 'ouvert_par_uuid', 'table' => 'users'],
+            'agence_id' => ['uuid' => 'agence_uuid', 'table' => 'agences'],
+            'caisse_id' => ['uuid' => 'caisse_uuid', 'table' => 'caisses'],
+            'valide_par' => ['uuid' => 'valide_par_uuid', 'table' => 'users'],
+        ];
     }
 }

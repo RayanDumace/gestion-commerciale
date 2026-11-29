@@ -2,14 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Validation\Rule;
 
 class CompteComptableTresorerie extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory, HasSyncUuid, SoftDeletes;
 
     protected $table = 'comptes_comptables_tresorerie';
 
@@ -21,20 +22,20 @@ class CompteComptableTresorerie extends Model
         'devise',
         'description',
         'actif',
-        'ordre_affichage'
+        'ordre_affichage',
     ];
 
     protected $casts = [
         'actif' => 'boolean',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
-        'deleted_at' => 'datetime'
+        'deleted_at' => 'datetime',
     ];
 
     protected $attributes = [
         'actif' => true,
         'devise' => 'FCFA',
-        'ordre_affichage' => 0
+        'ordre_affichage' => 0,
     ];
 
     // Relations
@@ -94,8 +95,9 @@ class CompteComptableTresorerie extends Model
             'electronique' => 'Électronique',
             'cheque' => 'Chèque',
             'virement' => 'Virement',
-            'autre' => 'Autre'
+            'autre' => 'Autre',
         ];
+
         return $types[$this->type_tresorerie] ?? $this->type_tresorerie;
     }
 
@@ -106,8 +108,9 @@ class CompteComptableTresorerie extends Model
             '512' => '512 - Banques',
             '53' => '53 - Caisse',
             '54' => '54 - Chèques et valeurs à encaisser',
-            '58' => '58 - Virements internes'
+            '58' => '58 - Virements internes',
         ];
+
         return $classes[$this->classe_comptable] ?? $this->classe_comptable;
     }
 
@@ -120,7 +123,7 @@ class CompteComptableTresorerie extends Model
                 'string',
                 'max:10',
                 Rule::unique('comptes_comptables_tresorerie')->ignore($id),
-                'regex:/^[0-9]+$/'
+                'regex:/^[0-9]+$/',
             ],
             'libelle_comptable' => 'required|string|max:100',
             'type_tresorerie' => 'required|in:banque,caisse,electronique,cheque,virement,autre',
@@ -128,7 +131,7 @@ class CompteComptableTresorerie extends Model
             'devise' => 'required|string|max:3',
             'description' => 'nullable|string|max:500',
             'actif' => 'boolean',
-            'ordre_affichage' => 'integer|min:0'
+            'ordre_affichage' => 'integer|min:0',
         ];
     }
 
@@ -141,7 +144,7 @@ class CompteComptableTresorerie extends Model
             'libelle_comptable.required' => 'Le libellé comptable est obligatoire',
             'type_tresorerie.required' => 'Le type de trésorerie est obligatoire',
             'classe_comptable.required' => 'La classe comptable est obligatoire',
-            'devise.required' => 'La devise est obligatoire'
+            'devise.required' => 'La devise est obligatoire',
         ];
     }
 
@@ -154,7 +157,7 @@ class CompteComptableTresorerie extends Model
             ['value' => 'electronique', 'label' => 'Électronique'],
             ['value' => 'cheque', 'label' => 'Chèque'],
             ['value' => 'virement', 'label' => 'Virement'],
-            ['value' => 'autre', 'label' => 'Autre']
+            ['value' => 'autre', 'label' => 'Autre'],
         ];
     }
 
@@ -165,7 +168,7 @@ class CompteComptableTresorerie extends Model
             ['value' => '512', 'label' => '512 - Banques'],
             ['value' => '53', 'label' => '53 - Caisse'],
             ['value' => '54', 'label' => '54 - Chèques et valeurs à encaisser'],
-            ['value' => '58', 'label' => '58 - Virements internes']
+            ['value' => '58', 'label' => '58 - Virements internes'],
         ];
     }
 
@@ -180,7 +183,7 @@ class CompteComptableTresorerie extends Model
                 'devise' => 'FCFA',
                 'description' => 'Compte comptable par défaut pour les banques',
                 'actif' => true,
-                'ordre_affichage' => 1
+                'ordre_affichage' => 1,
             ],
             [
                 'code_comptable' => '530000',
@@ -190,7 +193,7 @@ class CompteComptableTresorerie extends Model
                 'devise' => 'FCFA',
                 'description' => 'Compte comptable par défaut pour la caisse',
                 'actif' => true,
-                'ordre_affichage' => 2
+                'ordre_affichage' => 2,
             ],
             [
                 'code_comptable' => '540000',
@@ -200,7 +203,7 @@ class CompteComptableTresorerie extends Model
                 'devise' => 'FCFA',
                 'description' => 'Compte comptable par défaut pour les chèques',
                 'actif' => true,
-                'ordre_affichage' => 3
+                'ordre_affichage' => 3,
             ],
             [
                 'code_comptable' => '580000',
@@ -210,8 +213,8 @@ class CompteComptableTresorerie extends Model
                 'devise' => 'FCFA',
                 'description' => 'Compte comptable par défaut pour les virements internes',
                 'actif' => true,
-                'ordre_affichage' => 4
-            ]
+                'ordre_affichage' => 4,
+            ],
         ];
     }
 }

@@ -45,8 +45,8 @@
                         </div>
                         <div class="flex justify-between">
                             <span class="font-medium text-gray-600">Statut :</span>
-                            <span :class="isSortieModifiable(sortie) ? 'font-semibold text-green-600' : 'font-semibold text-red-600'">
-                                {{ isSortieModifiable(sortie) ? 'Modifiable' : 'Non modifiable' }}
+                            <span :class="getStatutClass(sortie.statut)" class="font-semibold">
+                                {{ getStatutLabel(sortie.statut) }}
                             </span>
                         </div>
                     </div>
@@ -64,6 +64,26 @@
                     <div v-if="sortie.numero_commande" class="flex justify-between">
                         <span class="font-medium text-gray-600">N° Commande :</span>
                         <span class="font-semibold">{{ sortie.numero_commande }}</span>
+                    </div>
+                    <div v-if="sortie.date_commande" class="flex justify-between">
+                        <span class="font-medium text-gray-600">Date commande :</span>
+                        <span class="font-semibold">{{ formatDate(sortie.date_commande) }}</span>
+                    </div>
+                    <div v-if="sortie.mode_livraison" class="flex justify-between">
+                        <span class="font-medium text-gray-600">Mode de livraison :</span>
+                        <span class="font-semibold">{{ sortie.mode_livraison }}</span>
+                    </div>
+                    <div v-if="sortie.numero_facture" class="flex justify-between">
+                        <span class="font-medium text-gray-600">N° Facture :</span>
+                        <span class="font-semibold">{{ sortie.numero_facture }}</span>
+                    </div>
+                    <div v-if="sortie.date_facture" class="flex justify-between">
+                        <span class="font-medium text-gray-600">Date facture :</span>
+                        <span class="font-semibold">{{ formatDate(sortie.date_facture) }}</span>
+                    </div>
+                    <div v-if="sortie.mode_paiement" class="flex justify-between">
+                        <span class="font-medium text-gray-600">Mode de paiement :</span>
+                        <span class="font-semibold">{{ sortie.mode_paiement }}</span>
                     </div>
                     <div v-if="sortie.entrepot_destination" class="flex justify-between">
                         <span class="font-medium text-gray-600">Entrepôt destination :</span>
@@ -104,11 +124,13 @@
                                 <td class="px-4 py-3 font-semibold">{{ ligne.article?.nom || '-' }}</td>
                                 <td class="px-4 py-3 text-gray-600">{{ ligne.article?.categorie?.libelle || '-' }}</td>
                                 <td class="px-4 py-3 text-right font-semibold whitespace-nowrap text-red-600">
-                                    {{ formatQuantite(ligne.quantite || 0) }} pcs
-                                    <span class="text-xs text-gray-500">({{ Math.floor(parseFloat(ligne.quantite || 0) / 24) }} packs)</span>
+                                    {{ formatQuantite(ligne.quantite || 0) }} {{ conditionnementArticle(ligne.article).libelle }}
+                                    <span v-if="resumeConditionnement(ligne.article, ligne.quantite)" class="text-xs text-gray-500">
+                                        ({{ resumeConditionnement(ligne.article, ligne.quantite) }})
+                                    </span>
                                 </td>
                                 <td class="px-4 py-3 text-right">{{ formatMontant(ligne.prix_vente_ht || ligne.article?.prix_vente_ht) }}</td>
-                                <td class="px-4 py-3 text-right text-blue-600">{{ ligne.remise || 0 }}%</td>
+                                <td class="px-4 py-3 text-right text-blue-600">{{ displayNumber(ligne.remise || 0) }}%</td>
                                 <td class="px-4 py-3 text-right font-semibold">{{ formatMontant(calculerMontantHT(ligne)) }}</td>
                                 <td class="px-4 py-3 text-right text-green-600">{{ ligne.tva || ligne.article?.tva || 0 }}%</td>
                                 <td class="px-4 py-3 text-right font-semibold text-green-600">{{ formatMontant(calculerMontantTTC(ligne)) }}</td>
@@ -216,26 +238,8 @@
             <!-- Actions -->
             <div class="mt-6 flex justify-end gap-3 border-t pt-4">
                 <button @click="emit('update:modelValue', false)" class="rounded bg-gray-300 px-4 py-2 hover:bg-gray-400">Fermer</button>
-                <button
-                    v-if="sortie"
-                    @click="emit('print', sortie)"
-                    class="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700"
-                >
+                <button v-if="sortie" @click="emit('print', sortie)" class="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700">
                     🖨️ Imprimer
-                </button>
-                <button
-                    v-if="sortie && isSortieModifiable(sortie) && !isConsultationMode"
-                    @click="emit('edit', sortie)"
-                    class="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700"
-                >
-                    ✏️ Modifier
-                </button>
-                <button
-                    v-if="sortie && sortie.id && isSortieModifiable(sortie) && !isConsultationMode"
-                    @click="emit('delete', sortie.id)"
-                    class="rounded bg-red-600 px-4 py-2 text-white hover:bg-red-700"
-                >
-                    🗑️ Supprimer
                 </button>
             </div>
         </div>
@@ -243,29 +247,26 @@
 </template>
 
 <script setup lang="ts">
+import { conditionnementArticle } from '@/lib/conditionnement';
+import { displayNumber } from '@/lib/numberDisplay';
+import type { Entrepot, SortieStock } from '@/types/modals';
 import { computed } from 'vue';
-import { getDownloadUrl } from '@/utils/url';
-import type { SortieStock, Entrepot } from '@/types/modals';
 
 interface Props {
     modelValue: boolean;
     sortie: SortieStock | null;
     entrepots?: Entrepot[];
-    isConsultationMode?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
     modelValue: false,
     sortie: null,
     entrepots: () => [],
-    isConsultationMode: false
 });
 
 const emit = defineEmits<{
     'update:modelValue': [value: boolean];
-    'print': [sortie: SortieStock];
-    'edit': [sortie: SortieStock];
-    'delete': [id: number];
+    print: [sortie: SortieStock];
 }>();
 
 // Fonctions utilitaires
@@ -276,34 +277,58 @@ function formatDate(date) {
 }
 
 function formatMontant(montant) {
-    if (!montant && montant !== 0) return '0,00 FCFA';
-    return new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(montant) + ' FCFA';
+    if (!montant && montant !== 0) return '0 FCFA';
+    return new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(montant) + ' FCFA';
 }
 
 function formatQuantite(qte) {
-    if (!qte && qte !== 0) return '0,00';
-    return new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(qte);
+    if (!qte && qte !== 0) return '0';
+    return new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(qte);
+}
+
+function resumeConditionnement(article: Parameters<typeof conditionnementArticle>[0], quantite: number | string | null | undefined): string | null {
+    const conditionnement = conditionnementArticle(article);
+
+    if (conditionnement.multiplicateur <= 1) {
+        return null;
+    }
+
+    return `${Math.floor(Number(quantite || 0) / conditionnement.multiplicateur)} ${conditionnement.conditionnement}`;
 }
 
 function getMotifBadgeClass(motif) {
     const classes = {
-        'Transfert': 'bg-blue-100 text-blue-800',
+        Transfert: 'bg-blue-100 text-blue-800',
         'Sortie pour usage interne': 'bg-green-100 text-green-800',
-        'Correction': 'bg-yellow-100 text-yellow-800',
-        'Dépréciation': 'bg-orange-100 text-orange-800',
-        'Perte': 'bg-red-100 text-red-800'
+        Correction: 'bg-yellow-100 text-yellow-800',
+        Dépréciation: 'bg-orange-100 text-orange-800',
+        Perte: 'bg-red-100 text-red-800',
     };
     return classes[motif] || 'bg-gray-100 text-gray-800';
 }
 
 function getEntrepotName(entrepotId) {
     if (!entrepotId || !props.entrepots) return 'N/A';
-    const entrepot = props.entrepots.find(e => e.id === entrepotId);
+    const entrepot = props.entrepots.find((e) => e.id === entrepotId);
     return entrepot?.libelle || 'N/A';
 }
 
-function isSortieModifiable(sortie) {
-    return sortie && sortie.statut === 'en_attente';
+function getStatutLabel(statut) {
+    const labels = {
+        en_attente: 'En attente',
+        validee: 'Validée',
+        rejetee: 'Rejetée',
+    };
+    return labels[statut] || statut || 'N/A';
+}
+
+function getStatutClass(statut) {
+    const classes = {
+        en_attente: 'text-yellow-600',
+        validee: 'text-green-600',
+        rejetee: 'text-red-600',
+    };
+    return classes[statut] || 'text-gray-600';
 }
 
 function calculerMontantHT(ligne) {
@@ -321,7 +346,7 @@ function calculerMontantTTC(ligne) {
 
 // Computed properties pour les totaux
 const totalQuantiteSortie = computed(() => {
-    if (!props.sortie?.lignes) return '0,00';
+    if (!props.sortie?.lignes) return '0';
     const total = props.sortie.lignes.reduce((sum, ligne) => sum + parseFloat(ligne.quantite || 0), 0);
     return formatQuantite(total);
 });
@@ -340,7 +365,7 @@ const totalRemises = computed(() => {
         const quantite = parseFloat(ligne.quantite || 0);
         const prixUnitaire = parseFloat(ligne.prix_vente_ht || ligne.article?.prix_vente_ht || 0);
         const remise = parseFloat(ligne.remise || 0);
-        return total + (quantite * prixUnitaire * remise / 100);
+        return total + (quantite * prixUnitaire * remise) / 100;
     }, 0);
 });
 
@@ -360,11 +385,13 @@ const totalTVA = computed(() => {
     if (props.sortie?.facture_montant_tva !== undefined && props.sortie?.facture_montant_tva !== null) {
         return props.sortie.facture_montant_tva;
     }
-    return props.sortie?.lignes?.reduce((total, ligne) => {
-        const montantHT = calculerMontantHT(ligne);
-        const tva = parseFloat(ligne.tva || ligne.article?.tva || 0);
-        return total + (montantHT * tva / 100);
-    }, 0) || 0;
+    return (
+        props.sortie?.lignes?.reduce((total, ligne) => {
+            const montantHT = calculerMontantHT(ligne);
+            const tva = parseFloat(ligne.tva || ligne.article?.tva || 0);
+            return total + (montantHT * tva) / 100;
+        }, 0) || 0
+    );
 });
 
 const precompteMontant = computed(() => {
@@ -397,7 +424,7 @@ const detailsTVA = computed(() => {
                 if (!details[taux]) {
                     details[taux] = { montant: 0 };
                 }
-                details[taux].montant += montantHT * taux / 100;
+                details[taux].montant += (montantHT * taux) / 100;
             }
         });
     }

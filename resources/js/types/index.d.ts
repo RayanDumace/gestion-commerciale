@@ -3,6 +3,7 @@ import type { Config } from 'ziggy-js';
 
 export interface Auth {
     user: User;
+    can_view_online_users?: boolean;
 }
 
 export interface BreadcrumbItem {

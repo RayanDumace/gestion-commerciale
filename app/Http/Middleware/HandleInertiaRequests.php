@@ -60,12 +60,16 @@ class HandleInertiaRequests extends Middleware
             'quote' => ['message' => trim($message), 'author' => trim($author)],
             'auth' => [
                 'user' => $user,
+                'is_supervisor' => fn (): bool => $request->user()?->isSupervisor() ?? false,
+                'can_view_online_users' => fn (): bool => $request->user()
+                    ? app(\App\Services\OnlineUsersVisibilityService::class)->canView($request->user())
+                    : false,
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
 
         // Ne charger Ziggy que pour les requêtes non-API
-        if (!$request->is('api/*')) {
+        if (! $request->is('api/*')) {
             $shared['ziggy'] = [
                 ...(new Ziggy)->toArray(),
                 'location' => $request->url(),

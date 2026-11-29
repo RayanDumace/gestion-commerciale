@@ -2,13 +2,17 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\NormalizesSyncColumns;
+use App\Models\Concerns\SyncsUuidForeignKeys;
+use App\Services\UuidForeignKeyResolver;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Paiement extends Model
 {
-    use HasFactory;
+    use HasFactory, HasSyncUuid, NormalizesSyncColumns, SyncsUuidForeignKeys;
 
     protected $fillable = [
         'facture_id', // Pour la nouvelle table factures
@@ -28,8 +32,14 @@ class Paiement extends Model
         'date_paiement',
         'reference',
         'observations',
-        'utilisateur_id'
-    ];
+        'utilisateur_id',
+
+        'facture_uuid',
+        'facture_vente_direct_uuid',
+        'mode_paiement_uuid',
+        'valide_par_uuid',
+        'utilisateur_uuid',
+        'suivi_creance_uuid', ];
 
     protected static function boot(): void
     {
@@ -68,34 +78,34 @@ class Paiement extends Model
     // Relation vers la nouvelle table factures
     public function facture(): BelongsTo
     {
-        return $this->belongsTo(Facture::class, 'facture_id');
+        return $this->belongsTo(Facture::class, 'facture_uuid', 'uuid');
     }
 
     // Ancienne relation vers facture_vente_directs (pour compatibilité)
     public function factureVenteDirect(): BelongsTo
     {
-        return $this->belongsTo(FactureVenteDirect::class, 'facture_vente_direct_id');
+        return $this->belongsTo(FactureVenteDirect::class, 'facture_vente_direct_uuid', 'uuid');
     }
 
     // Créance manuelle : paiements enregistrés via l'écran créance
     public function suiviCreance(): BelongsTo
     {
-        return $this->belongsTo(SuiviCreance::class, 'suivi_creance_id');
+        return $this->belongsTo(SuiviCreance::class, 'suivi_creance_uuid', 'uuid');
     }
 
     public function modePaiement(): BelongsTo
     {
-        return $this->belongsTo(ModePaiement::class);
+        return $this->belongsTo(ModePaiement::class, 'mode_paiement_uuid', 'uuid');
     }
 
     public function utilisateur(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class, 'utilisateur_uuid', 'uuid');
     }
 
     public function valideur(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'valide_par');
+        return $this->belongsTo(User::class, 'valide_par_uuid', 'uuid');
     }
 
     // Méthodes utilitaires
@@ -127,7 +137,7 @@ class Paiement extends Model
 
     public function isValide(): bool
     {
-        return !is_null($this->valide_par) && !is_null($this->date_validation);
+        return ! is_null($this->valide_par) && ! is_null($this->date_validation);
     }
 
     public function valider($utilisateurId): void
@@ -155,16 +165,38 @@ class Paiement extends Model
 
     public function scopeParFacture($query, $factureId)
     {
-        return $query->where('facture_vente_direct_id', $factureId);
+        $column = UuidForeignKeyResolver::columnFor('paiements', 'facture_vente_direct_id');
+        $value = str_ends_with($column, '_uuid')
+            ? UuidForeignKeyResolver::pivotValue('paiements', $column, 'facture_vente_directs', $factureId)
+            : UuidForeignKeyResolver::idForUuid('facture_vente_directs', $factureId);
+
+        return $query->where($column, $value);
     }
 
     public function scopeParModePaiement($query, $modePaiementId)
     {
-        return $query->where('mode_paiement_id', $modePaiementId);
+        $column = UuidForeignKeyResolver::columnFor('paiements', 'mode_paiement_id');
+        $value = str_ends_with($column, '_uuid')
+            ? UuidForeignKeyResolver::pivotValue('paiements', $column, 'mode_paiements', $modePaiementId)
+            : UuidForeignKeyResolver::idForUuid('mode_paiements', $modePaiementId);
+
+        return $query->where($column, $value);
     }
 
     public function scopeParPeriode($query, $dateDebut, $dateFin)
     {
         return $query->whereBetween('date_paiement', [$dateDebut, $dateFin]);
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'facture_id' => ['uuid' => 'facture_uuid', 'table' => 'factures'],
+            'facture_vente_direct_id' => ['uuid' => 'facture_vente_direct_uuid', 'table' => 'facture_vente_directs'],
+            'mode_paiement_id' => ['uuid' => 'mode_paiement_uuid', 'table' => 'mode_paiements'],
+            'valide_par' => ['uuid' => 'valide_par_uuid', 'table' => 'users'],
+            'utilisateur_id' => ['uuid' => 'utilisateur_uuid', 'table' => 'users'],
+            'suivi_creance_id' => ['uuid' => 'suivi_creance_uuid', 'table' => 'suivi_creances'],
+        ];
     }
 }

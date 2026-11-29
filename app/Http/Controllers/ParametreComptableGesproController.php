@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\ParametreComptableGespro;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 
 class ParametreComptableGesproController extends Controller
@@ -42,23 +42,29 @@ class ParametreComptableGesproController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
-        $validator = Validator::make($request->all(), [
+        $data = $this->payload($request);
+
+        if (isset($data['parametres'])) {
+            return $this->sauvegarderParametres($request);
+        }
+
+        $validator = Validator::make($data, [
             'cle' => 'required|string|unique:parametres_comptables_gespro,cle',
             'valeur' => 'required|string',
             'description' => 'nullable|string',
             'categorie' => 'required|string',
-            'actif' => 'boolean'
+            'actif' => 'boolean',
         ]);
 
         if ($validator->fails()) {
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
-        $parametre = ParametreComptableGespro::create($request->all());
+        $parametre = ParametreComptableGespro::create($data);
 
         return response()->json([
             'message' => 'Paramètre créé avec succès',
-            'parametre' => $parametre
+            'parametre' => $parametre,
         ], 201);
     }
 
@@ -67,7 +73,11 @@ class ParametreComptableGesproController extends Controller
      */
     public function show(string $id): JsonResponse
     {
-        $parametre = ParametreComptableGespro::findOrFail($id);
+        $parametre = \App\Services\UuidForeignKeyResolver::findModel(ParametreComptableGespro::class, $id);
+        if (! $parametre) {
+            return response()->json(['message' => 'Paramètre introuvable'], 404);
+        }
+
         return response()->json($parametre);
     }
 
@@ -84,25 +94,30 @@ class ParametreComptableGesproController extends Controller
      */
     public function update(Request $request, string $id): JsonResponse
     {
-        $parametre = ParametreComptableGespro::findOrFail($id);
+        $parametre = \App\Services\UuidForeignKeyResolver::findModel(ParametreComptableGespro::class, $id);
+        if (! $parametre) {
+            return response()->json(['message' => 'Paramètre introuvable'], 404);
+        }
 
-        $validator = Validator::make($request->all(), [
-            'cle' => 'required|string|unique:parametres_comptables_gespro,cle,' . $id,
+        $data = $this->payload($request);
+
+        $validator = Validator::make($data, [
+            'cle' => 'required|string|unique:parametres_comptables_gespro,cle,'.\App\Services\UuidForeignKeyResolver::idForUuid('parametres_comptables_gespro', $id),
             'valeur' => 'required|string',
             'description' => 'nullable|string',
             'categorie' => 'required|string',
-            'actif' => 'boolean'
+            'actif' => 'boolean',
         ]);
 
         if ($validator->fails()) {
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
-        $parametre->update($request->all());
+        $parametre->update($data);
 
         return response()->json([
             'message' => 'Paramètre mis à jour avec succès',
-            'parametre' => $parametre
+            'parametre' => $parametre,
         ]);
     }
 
@@ -112,7 +127,10 @@ class ParametreComptableGesproController extends Controller
     public function destroy(string $id): JsonResponse
     {
         try {
-            $parametre = ParametreComptableGespro::findOrFail($id);
+            $parametre = \App\Services\UuidForeignKeyResolver::findModel(ParametreComptableGespro::class, $id);
+            if (! $parametre) {
+                return response()->json(['message' => 'Paramètre introuvable'], 404);
+            }
             $parametre->delete();
 
             return response()->json(['message' => 'Paramètre supprimé avec succès']);
@@ -126,7 +144,9 @@ class ParametreComptableGesproController extends Controller
      */
     public function sauvegarderParametres(Request $request): JsonResponse
     {
-        $validator = Validator::make($request->all(), [
+        $data = $this->payload($request);
+
+        $validator = Validator::make($data, [
             'parametres' => 'required|array',
             'parametres.*.cle' => 'required|string',
             'parametres.*.valeur' => 'required|string',
@@ -139,14 +159,14 @@ class ParametreComptableGesproController extends Controller
         }
 
         try {
-            foreach ($request->parametres as $parametre) {
+            foreach ($data['parametres'] as $parametre) {
                 ParametreComptableGespro::updateOrCreate(
                     ['cle' => $parametre['cle']],
                     [
                         'valeur' => $parametre['valeur'],
                         'description' => $parametre['description'] ?? null,
                         'categorie' => $parametre['categorie'],
-                        'actif' => true
+                        'actif' => true,
                     ]
                 );
             }
@@ -176,12 +196,66 @@ class ParametreComptableGesproController extends Controller
     public function getComptesProduction(): JsonResponse
     {
         $comptes = ParametreComptableGespro::getComptesProduction();
+
         return response()->json($comptes);
     }
 
     /**
      * Tester la configuration
      */
+    private function payload(Request $request): array
+    {
+        $data = $request->all();
+
+        if (array_is_list($data)) {
+            return ['parametres' => $data];
+        }
+
+        if (isset($data['parametres']) && is_array($data['parametres'])) {
+            return $data;
+        }
+
+        if ($data !== [] && ! array_key_exists('parametres', $data) && ! array_key_exists('cle', $data)) {
+            $parametres = [];
+            foreach ($data as $cle => $valeur) {
+                if (is_string($cle) && is_scalar($valeur)) {
+                    $parametres[] = [
+                        'cle' => $cle,
+                        'valeur' => is_bool($valeur) ? ($valeur ? '1' : '0') : (string) $valeur,
+                        'categorie' => 'general',
+                    ];
+                }
+            }
+
+            return ['parametres' => $parametres];
+        }
+
+        return $data;
+    }
+
+    public function export(): JsonResponse
+    {
+        return response()->json(ParametreComptableGespro::orderBy('categorie')->orderBy('cle')->get());
+    }
+
+    public function tester(Request $request): JsonResponse
+    {
+        $data = $this->payload($request);
+        $parametres = $data['parametres'] ?? [];
+        $invalides = [];
+
+        foreach ($parametres as $parametre) {
+            if (empty($parametre['cle']) || ! array_key_exists('valeur', $parametre)) {
+                $invalides[] = $parametre['cle'] ?? ' parametre sans cle';
+            }
+        }
+
+        return response()->json([
+            'valid' => $invalides === [],
+            'message' => $invalides === [] ? 'Tous les paramètres sont valides' : 'Paramètres invalides: '.implode(', ', $invalides),
+        ]);
+    }
+
     public function testerConfiguration(): JsonResponse
     {
         try {
@@ -197,20 +271,20 @@ class ParametreComptableGesproController extends Controller
             if (empty($comptesManquants)) {
                 return response()->json([
                     'message' => 'Configuration valide',
-                    'statut' => 'success'
+                    'statut' => 'success',
                 ]);
             } else {
                 return response()->json([
                     'message' => 'Configuration incomplète',
                     'statut' => 'warning',
-                    'comptes_manquants' => $comptesManquants
+                    'comptes_manquants' => $comptesManquants,
                 ]);
             }
         } catch (\Exception $e) {
             return response()->json([
                 'message' => 'Erreur lors du test de configuration',
                 'statut' => 'error',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }

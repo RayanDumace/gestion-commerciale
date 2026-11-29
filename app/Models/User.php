@@ -3,17 +3,21 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\ResolvesSyncPivotKeys;
+use App\Services\UuidForeignKeyResolver;
+use App\Traits\Loggable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Foundation\Auth\User as Authenticatable;
-use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use App\Traits\Loggable;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Schema;
 
 class User extends Authenticatable
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
-    use HasFactory, Notifiable, Loggable;
+    use HasFactory, HasSyncUuid, Loggable, Notifiable, ResolvesSyncPivotKeys;
 
     /**
      * The attributes that are mass assignable.
@@ -26,6 +30,7 @@ class User extends Authenticatable
         'password',
         'authenticatable_type',
         'authenticatable_id',
+        'authenticatable_uuid',
         'role',
     ];
 
@@ -57,7 +62,73 @@ class User extends Authenticatable
      */
     public function authenticatable()
     {
-        return $this->morphTo();
+        $columns = self::authenticatableColumns();
+
+        return $this->morphTo('authenticatable', 'authenticatable_type', $columns['key'], $columns['owner_key']);
+    }
+
+    /**
+     * @return array{key: string, owner_key: string}
+     */
+    public static function authenticatableColumns(): array
+    {
+        if (Schema::hasColumn('users', 'authenticatable_uuid')) {
+            return ['key' => 'authenticatable_uuid', 'owner_key' => 'uuid'];
+        }
+
+        return ['key' => 'authenticatable_id', 'owner_key' => 'id'];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function authenticatableAttributes(?string $type, mixed $identifier): array
+    {
+        if (! $type || $identifier === null || $identifier === '') {
+            return ['authenticatable_type' => $type, 'authenticatable_uuid' => null];
+        }
+
+        if (self::authenticatableColumns()['key'] === 'authenticatable_uuid') {
+            $table = UuidForeignKeyResolver::tableForModelType($type);
+
+            return [
+                'authenticatable_type' => $type,
+                'authenticatable_uuid' => UuidForeignKeyResolver::uuidForId($table, $identifier),
+            ];
+        }
+
+        return ['authenticatable_type' => $type, 'authenticatable_id' => $identifier];
+    }
+
+    public static function applyAuthenticatableFilter($query, ?string $type, mixed $identifier): void
+    {
+        if (! $type || $identifier === null || $identifier === '') {
+            return;
+        }
+
+        $columns = self::authenticatableColumns();
+        $value = $identifier;
+
+        if ($columns['key'] === 'authenticatable_uuid' && ! UuidForeignKeyResolver::isUuid($identifier)) {
+            $table = UuidForeignKeyResolver::tableForModelType($type);
+            $value = $table ? UuidForeignKeyResolver::uuidForId($table, $identifier) : $identifier;
+        }
+
+        if ($value !== null) {
+            $query->where('authenticatable_type', $type)->where($columns['key'], $value);
+        }
+    }
+
+    public function authenticatableIdentifier(): mixed
+    {
+        $columns = self::authenticatableColumns();
+        $value = $this->getAttribute($columns['key']);
+
+        if ($value === null && $columns['key'] === 'authenticatable_uuid') {
+            return $this->authenticatable_id;
+        }
+
+        return $value;
     }
 
     /**
@@ -68,6 +139,7 @@ class User extends Authenticatable
         if ($this->authenticatable) {
             return $this->authenticatable->nom_complet ?? $this->authenticatable->nom;
         }
+
         return $this->name;
     }
 
@@ -76,11 +148,11 @@ class User extends Authenticatable
      */
     public function getUserTypeAttribute()
     {
-        if (!$this->authenticatable_type) {
+        if (! $this->authenticatable_type) {
             return 'admin';
         }
 
-        return match($this->authenticatable_type) {
+        return match ($this->authenticatable_type) {
             'App\\Models\\Commercial' => 'commercial',
             'App\\Models\\Vendeur' => 'vendeur',
             'App\\Models\\Caissier' => 'caissier',
@@ -94,9 +166,13 @@ class User extends Authenticatable
      */
     public function roles(): BelongsToMany
     {
-        return $this->belongsToMany(Role::class, 'user_roles')
-            ->withPivot(['assigned_by', 'assigned_at', 'expires_at', 'is_active', 'metadata'])
-            ->withTimestamps();
+        return $this->syncBelongsToMany(
+            Role::class,
+            'user_roles',
+            'user_uuid',
+            'role_uuid',
+            ['assigned_by_uuid', 'assigned_at', 'expires_at', 'is_active', 'metadata']
+        )->withTimestamps();
     }
 
     /**
@@ -104,9 +180,13 @@ class User extends Authenticatable
      */
     public function permissions(): BelongsToMany
     {
-        return $this->belongsToMany(Permission::class, 'user_permissions')
-            ->withPivot(['granted', 'assigned_by', 'assigned_at', 'expires_at'])
-            ->withTimestamps();
+        return $this->syncBelongsToMany(
+            Permission::class,
+            'user_permissions',
+            'user_uuid',
+            'permission_uuid',
+            ['granted', 'assigned_by_uuid', 'assigned_at', 'expires_at']
+        )->withTimestamps();
     }
 
     /**
@@ -114,7 +194,7 @@ class User extends Authenticatable
      */
     public function activityLogs(): HasMany
     {
-        return $this->hasMany(ActivityLog::class);
+        return $this->hasMany(ActivityLog::class, 'user_uuid', 'uuid');
     }
 
     /**
@@ -126,7 +206,7 @@ class User extends Authenticatable
             ->wherePivot('is_active', true)
             ->where(function ($query) {
                 $query->whereNull('user_roles.expires_at')
-                      ->orWhere('user_roles.expires_at', '>', now());
+                    ->orWhere('user_roles.expires_at', '>', now());
             });
     }
 
@@ -154,6 +234,7 @@ class User extends Authenticatable
                 'has_role_super_admin' => $this->hasRole('super_admin'),
                 'authenticatable_type' => $this->authenticatable_type,
             ]);
+
             return true;
         }
 
@@ -206,7 +287,7 @@ class User extends Authenticatable
                     \Log::warning('Erreur lors de la récupération des permissions du rôle', [
                         'user_id' => $this->id,
                         'role_id' => $role->id ?? null,
-                        'error' => $e->getMessage()
+                        'error' => $e->getMessage(),
                     ]);
                     // Continuer avec les autres rôles même en cas d'erreur
                 }
@@ -214,7 +295,7 @@ class User extends Authenticatable
         } catch (\Exception $e) {
             \Log::warning('Erreur lors de la récupération des rôles actifs', [
                 'user_id' => $this->id,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
         }
 
@@ -223,14 +304,14 @@ class User extends Authenticatable
             $directPermissions = $this->permissions()
                 ->wherePivot('granted', true)
                 ->get();
-            
+
             if ($directPermissions && $directPermissions->isNotEmpty()) {
                 $permissions = $permissions->merge($directPermissions);
             }
         } catch (\Exception $e) {
             \Log::warning('Erreur lors de la récupération des permissions directes', [
                 'user_id' => $this->id,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
         }
 
@@ -241,14 +322,22 @@ class User extends Authenticatable
     /**
      * Assigner un rôle à l'utilisateur
      */
-    public function assignRole(Role $role, User $assignedBy = null): void
+    public function assignRole(Role $role, ?User $assignedBy = null): void
     {
+        $pivot = 'user_roles';
+        $roleKey = $this->pivotKeyFor($pivot, 'role_uuid');
+
         $this->roles()->syncWithoutDetaching([
-            $role->id => [
+            $role->{$roleKey} => UuidForeignKeyResolver::pivotAttributes($pivot, [
+                'user_id' => $this->id,
+                'user_uuid' => $this->uuid,
+                'role_id' => $role->id,
+                'role_uuid' => $role->uuid,
                 'assigned_by' => $assignedBy?->id,
+                'assigned_by_uuid' => $assignedBy?->uuid,
                 'assigned_at' => now(),
                 'is_active' => true,
-            ]
+            ]),
         ]);
     }
 
@@ -257,7 +346,7 @@ class User extends Authenticatable
      */
     public function removeRole(Role $role): void
     {
-        $this->roles()->detach($role->id);
+        $this->roles()->detach($role->{$this->pivotKeyFor('user_roles', 'role_uuid')});
     }
 
     /**
@@ -265,7 +354,7 @@ class User extends Authenticatable
      */
     public function isSuperAdmin(): bool
     {
-        return $this->hasRole('super_admin') || !$this->authenticatable_type;
+        return $this->hasRole('super_admin') || ! $this->authenticatable_type;
     }
 
     /**
@@ -281,7 +370,7 @@ class User extends Authenticatable
      */
     public function getAgenceId(): ?int
     {
-        if (!$this->authenticatable) {
+        if (! $this->authenticatable) {
             return null;
         }
 
@@ -329,6 +418,7 @@ class User extends Authenticatable
         }
 
         $agenceId = $this->getAgenceId();
+
         return $agenceId ? [$agenceId] : [];
     }
 }

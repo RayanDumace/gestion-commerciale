@@ -32,6 +32,10 @@ class LogActivity
      */
     private function shouldLog(Request $request): bool
     {
+        if ($request->routeIs('presence.heartbeat', 'online-users.index')) {
+            return false;
+        }
+
         // Ne pas logger les requêtes AJAX pour les filtres/recherches
         if ($request->ajax() && $request->isMethod('GET')) {
             return false;
@@ -64,7 +68,7 @@ class LogActivity
         }
 
         // Logger toutes les actions non-GET
-        if (!$request->isMethod('GET')) {
+        if (! $request->isMethod('GET')) {
             return true;
         }
 
@@ -110,7 +114,7 @@ class LogActivity
             );
         } catch (\Exception $e) {
             // Ne pas faire échouer la requête si le logging échoue
-            \Log::error('Erreur lors du logging d\'activité: ' . $e->getMessage());
+            \Log::error('Erreur lors du logging d\'activité: '.$e->getMessage());
         }
     }
 
@@ -140,7 +144,7 @@ class LogActivity
 
         // Ignorer les segments vides et les préfixes
         $resource = collect($segments)
-            ->reject(fn($segment) => empty($segment) || in_array($segment, ['api', 'admin']))
+            ->reject(fn ($segment) => empty($segment) || in_array($segment, ['api', 'admin']))
             ->first();
 
         return $resource ?? 'unknown';
@@ -179,12 +183,12 @@ class LogActivity
         ];
 
         // Ajouter les données sensibles seulement pour les actions importantes
-        if (!$request->isMethod('GET')) {
+        if (! $request->isMethod('GET')) {
             $data = $request->except(['password', 'password_confirmation', '_token']);
 
             // Limiter la taille des données loggées
             if (strlen(json_encode($data)) > 1000) {
-                $properties['data_size'] = strlen(json_encode($data)) . ' bytes';
+                $properties['data_size'] = strlen(json_encode($data)).' bytes';
                 $properties['data_keys'] = array_keys($data);
             } else {
                 $properties['data'] = $data;

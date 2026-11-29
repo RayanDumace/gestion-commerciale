@@ -6,7 +6,6 @@ use App\Models\MarchandiseProduite;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Validator;
 
 class MarchandiseProduiteController extends Controller
 {
@@ -16,7 +15,7 @@ class MarchandiseProduiteController extends Controller
             $query = MarchandiseProduite::with([
                 'ordreProduction.marchandise',
                 'marchandise',
-                'operateur'
+                'operateur',
             ]);
 
             // Filtres
@@ -28,12 +27,14 @@ class MarchandiseProduiteController extends Controller
                 $query->whereDate('date_production', '<=', $request->date_fin);
             }
 
-            if ($request->has('marchandise_id')) {
-                $query->where('marchandise_id', $request->marchandise_id);
+            if ($request->filled('marchandise_uuid')) {
+                $query->where('marchandise_uuid', $request->marchandise_uuid);
+            } elseif ($request->filled('marchandise_id')) {
+                $query->where('marchandise_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('marchandises', $request->marchandise_id));
             }
 
             if ($request->has('operateur_id')) {
-                $query->where('operateur_id', $request->operateur_id);
+                $query->where('operateur_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('users', \App\Services\UuidForeignKeyResolver::value($request, 'operateur', 'users') ?? $request->input('operateur_id')));
             }
 
             if ($request->has('qualite_reelle')) {
@@ -41,16 +42,21 @@ class MarchandiseProduiteController extends Controller
             }
 
             if ($request->has('numero')) {
-                $query->where('numero', 'like', '%' . $request->numero . '%');
+                $query->where('numero', 'like', '%'.$request->numero.'%');
             }
 
-            if ($request->has('ordre_production_id')) {
-                $query->where('ordre_production_id', $request->ordre_production_id);
+            $ordreUuid = $request->input('ordre_production_uuid') ?: $request->input('ordre_production_id');
+            if ($ordreUuid) {
+                $query->where('ordre_production_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('ordre_production_marchandises', $ordreUuid));
             }
 
             // Tri
-            $sortBy = $request->get('sort_by', 'date_production');
-            $sortOrder = $request->get('sort_order', 'desc');
+            $sortableColumns = \App\Services\UuidForeignKeyResolver::existingColumns('marchandises_produites', [
+                'date_production', 'numero', 'quantite_produite', 'qualite_reelle', 'cout_total', 'created_at',
+            ]);
+            $requestedSort = $request->get('sort_by', 'date_production');
+            $sortBy = in_array($requestedSort, $sortableColumns, true) ? $requestedSort : 'date_production';
+            $sortOrder = strtolower((string) $request->get('sort_order', 'desc')) === 'asc' ? 'asc' : 'desc';
             $query->orderBy($sortBy, $sortOrder);
 
             $productions = $query->get();
@@ -65,7 +71,8 @@ class MarchandiseProduiteController extends Controller
 
             return response()->json($productions);
         } catch (\Exception $e) {
-            Log::error('Erreur lors de la récupération des productions de marchandises: ' . $e->getMessage());
+            Log::error('Erreur lors de la récupération des productions de marchandises: '.$e->getMessage());
+
             return response()->json(['message' => 'Erreur lors de la récupération des productions'], 500);
         }
     }
@@ -73,16 +80,20 @@ class MarchandiseProduiteController extends Controller
     public function show($id)
     {
         try {
-            $production = MarchandiseProduite::with([
+            $production = \App\Services\UuidForeignKeyResolver::findModel(MarchandiseProduite::class, $id, [
                 'ordreProduction.marchandise',
                 'marchandise',
                 'operateur',
-                'ecrituresComptables'
-            ])->findOrFail($id);
+                'ecrituresComptables',
+            ]);
+            if (! $production) {
+                return response()->json(['message' => 'Production introuvable'], 404);
+            }
 
             return response()->json($production);
         } catch (\Exception $e) {
-            Log::error('Erreur lors de la récupération de la production: ' . $e->getMessage());
+            Log::error('Erreur lors de la récupération de la production: '.$e->getMessage());
+
             return response()->json(['message' => 'Production introuvable'], 404);
         }
     }
@@ -91,8 +102,12 @@ class MarchandiseProduiteController extends Controller
     {
         try {
             $validated = $request->validate([
-                'ordre_production_id' => 'required|exists:ordre_production_marchandises,id',
-                'marchandise_id' => 'required|exists:marchandises,id',
+                'ordre_production_id' => 'required_without:ordre_production_uuid|nullable|exists:ordre_production_marchandises,id',
+
+                'ordre_production_uuid' => 'required_without:ordre_production_id|nullable|exists:ordre_production_marchandises,uuid',
+                'marchandise_id' => 'required_without:marchandise_uuid|nullable|exists:marchandises,id',
+
+                'marchandise_uuid' => 'required_without:marchandise_id|nullable|exists:marchandises,uuid',
                 'quantite_prevue' => 'required|numeric|min:0.01',
                 'quantite_produite' => 'required|numeric|min:0.01',
                 'cout_prevue' => 'nullable|numeric|min:0',
@@ -104,18 +119,27 @@ class MarchandiseProduiteController extends Controller
                 'qualite_reelle' => 'nullable|numeric|min:0|max:100',
                 'date_production' => 'required|date',
                 'operateur_id' => 'nullable|exists:users,id',
-                'notes' => 'nullable|string'
+
+                'operateur_uuid' => 'nullable|exists:users,uuid',
+                'notes' => 'nullable|string',
+            ]);
+
+            $validated = \App\Services\UuidForeignKeyResolver::resolve($validated, [
+                'ordre_production' => 'ordre_production_marchandises',
+                'marchandise' => 'marchandises',
+                'operateur' => 'users',
             ]);
 
             $production = new MarchandiseProduite($validated);
             $production->numero = MarchandiseProduite::genererNumero();
             $production->save();
 
-            Log::info('Production de marchandise créée', ['production_id' => $production->id]);
+            Log::info('Production de marchandise créée', ['production_id' => $production->id, 'production_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('productions', $production->id)]);
 
             return response()->json($production, 201);
         } catch (\Exception $e) {
-            Log::error('Erreur lors de la création de la production: ' . $e->getMessage());
+            Log::error('Erreur lors de la création de la production: '.$e->getMessage());
+
             return response()->json(['message' => 'Erreur lors de la création de la production'], 500);
         }
     }
@@ -123,7 +147,10 @@ class MarchandiseProduiteController extends Controller
     public function update(Request $request, $id)
     {
         try {
-            $production = MarchandiseProduite::findOrFail($id);
+            $production = \App\Services\UuidForeignKeyResolver::findModel(MarchandiseProduite::class, $id);
+            if (! $production) {
+                return response()->json(['message' => 'Production introuvable'], 404);
+            }
 
             $validated = $request->validate([
                 'quantite_produite' => 'sometimes|required|numeric|min:0.01',
@@ -131,16 +158,17 @@ class MarchandiseProduiteController extends Controller
                 'cout_total' => 'nullable|numeric|min:0',
                 'temps_reel_heures' => 'nullable|numeric|min:0',
                 'qualite_reelle' => 'nullable|numeric|min:0|max:100',
-                'notes' => 'nullable|string'
+                'notes' => 'nullable|string',
             ]);
 
             $production->update($validated);
 
-            Log::info('Production de marchandise mise à jour', ['production_id' => $production->id]);
+            Log::info('Production de marchandise mise à jour', ['production_id' => $production->id, 'production_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('productions', $production->id)]);
 
             return response()->json($production);
         } catch (\Exception $e) {
-            Log::error('Erreur lors de la mise à jour de la production: ' . $e->getMessage());
+            Log::error('Erreur lors de la mise à jour de la production: '.$e->getMessage());
+
             return response()->json(['message' => 'Erreur lors de la mise à jour de la production'], 500);
         }
     }
@@ -148,14 +176,18 @@ class MarchandiseProduiteController extends Controller
     public function destroy($id)
     {
         try {
-            $production = MarchandiseProduite::findOrFail($id);
+            $production = \App\Services\UuidForeignKeyResolver::findModel(MarchandiseProduite::class, $id);
+            if (! $production) {
+                return response()->json(['message' => 'Production introuvable'], 404);
+            }
             $production->delete();
 
-            Log::info('Production de marchandise supprimée', ['production_id' => $production->id]);
+            Log::info('Production de marchandise supprimée', ['production_id' => $production->id, 'production_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('productions', $production->id)]);
 
             return response()->json(['message' => 'Production supprimée avec succès']);
         } catch (\Exception $e) {
-            Log::error('Erreur lors de la suppression de la production: ' . $e->getMessage());
+            Log::error('Erreur lors de la suppression de la production: '.$e->getMessage());
+
             return response()->json(['message' => 'Erreur lors de la suppression de la production'], 500);
         }
     }
@@ -170,7 +202,9 @@ class MarchandiseProduiteController extends Controller
                 'moyenne_qualite' => MarchandiseProduite::avg('qualite_reelle'),
                 'moyenne_rendement' => MarchandiseProduite::avg(DB::raw('(quantite_produite / quantite_prevue) * 100')),
                 'productions_par_mois' => MarchandiseProduite::selectRaw('
-                    DATE_FORMAT(date_production, "%Y-%m") as mois,
+                    '.(\Illuminate\Support\Facades\DB::connection()->getDriverName() === 'sqlite'
+                        ? "strftime('%Y-%m', date_production) as mois"
+                        : 'DATE_FORMAT(date_production, "%Y-%m") as mois').',
                     COUNT(*) as nombre,
                     SUM(quantite_produite) as quantite_totale,
                     AVG(qualite_reelle) as qualite_moyenne
@@ -180,21 +214,22 @@ class MarchandiseProduiteController extends Controller
                     ->limit(12)
                     ->get(),
                 'top_marchandises' => MarchandiseProduite::selectRaw('
-                    marchandise_id,
+                    '.(\Illuminate\Support\Facades\Schema::hasColumn('marchandises_produites', 'marchandise_uuid') ? 'marchandise_uuid' : 'marchandise_id').',
                     COUNT(*) as nombre_productions,
                     SUM(quantite_produite) as quantite_totale,
                     AVG(qualite_reelle) as qualite_moyenne
                 ')
                     ->with('marchandise')
-                    ->groupBy('marchandise_id')
+                    ->groupBy(\Illuminate\Support\Facades\Schema::hasColumn('marchandises_produites', 'marchandise_uuid') ? 'marchandise_uuid' : 'marchandise_id')
                     ->orderBy('quantite_totale', 'desc')
                     ->limit(10)
-                    ->get()
+                    ->get(),
             ];
 
             return response()->json($stats);
         } catch (\Exception $e) {
-            Log::error('Erreur lors du calcul des statistiques: ' . $e->getMessage());
+            Log::error('Erreur lors du calcul des statistiques: '.$e->getMessage());
+
             return response()->json(['message' => 'Erreur lors du calcul des statistiques'], 500);
         }
     }
@@ -205,7 +240,7 @@ class MarchandiseProduiteController extends Controller
             $query = MarchandiseProduite::with([
                 'ordreProduction.marchandise',
                 'marchandise',
-                'operateur'
+                'operateur',
             ]);
 
             // Appliquer les mêmes filtres que dans index()
@@ -217,12 +252,14 @@ class MarchandiseProduiteController extends Controller
                 $query->whereDate('date_production', '<=', $request->date_fin);
             }
 
-            if ($request->has('marchandise_id')) {
-                $query->where('marchandise_id', $request->marchandise_id);
+            if ($request->filled('marchandise_uuid')) {
+                $query->where('marchandise_uuid', $request->marchandise_uuid);
+            } elseif ($request->filled('marchandise_id')) {
+                $query->where('marchandise_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('marchandises', $request->marchandise_id));
             }
 
             if ($request->has('operateur_id')) {
-                $query->where('operateur_id', $request->operateur_id);
+                $query->where('operateur_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('users', \App\Services\UuidForeignKeyResolver::value($request, 'operateur', 'users') ?? $request->input('operateur_id')));
             }
 
             $productions = $query->get();
@@ -235,18 +272,19 @@ class MarchandiseProduiteController extends Controller
                 return $this->exportPdf($productions);
             }
         } catch (\Exception $e) {
-            Log::error('Erreur lors de l\'export des productions: ' . $e->getMessage());
+            Log::error('Erreur lors de l\'export des productions: '.$e->getMessage());
+
             return response()->json(['message' => 'Erreur lors de l\'export'], 500);
         }
     }
 
     private function exportCsv($productions)
     {
-        $filename = 'productions_marchandises_' . date('Y-m-d_H-i-s') . '.csv';
+        $filename = 'productions_marchandises_'.date('Y-m-d_H-i-s').'.csv';
 
         $headers = [
             'Content-Type' => 'text/csv',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
         ];
 
         $callback = function () use ($productions) {
@@ -270,7 +308,7 @@ class MarchandiseProduiteController extends Controller
                 'Qualité réelle',
                 'Date production',
                 'Opérateur',
-                'Notes'
+                'Notes',
             ]);
 
             // Données
@@ -278,7 +316,7 @@ class MarchandiseProduiteController extends Controller
                 fputcsv($file, [
                     $production->numero,
                     $production->ordreProduction->numero ?? '-',
-                    $production->marchandise->nom ?? '-',
+                    $production->marchandise->libelle ?? $production->marchandise->nom ?? '-',
                     $production->quantite_prevue,
                     $production->quantite_produite,
                     $production->ecart_quantite,
@@ -292,7 +330,7 @@ class MarchandiseProduiteController extends Controller
                     $production->qualite_reelle,
                     $production->date_production,
                     $production->operateur->name ?? '-',
-                    $production->notes
+                    $production->notes,
                 ]);
             }
 

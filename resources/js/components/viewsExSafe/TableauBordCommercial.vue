@@ -1,518 +1,621 @@
 <template>
-    <div class="space-y-6 p-6">
-        <!-- Header Section -->
-        <div class="bg-gradient-to-r from-green-500 to-orange-500 rounded-lg p-6 text-white shadow-lg">
-            <h1 class="text-3xl font-bold mb-2">📊 Tableau de Bord Commercial</h1>
-            <p v-if="commercial" class="text-lg">
-                Bienvenue, <span class="font-semibold">{{ commercial.nom_complet }}</span>
-                <span v-if="commercial.poste" class="ml-2 text-sm opacity-90">• {{ commercial.poste }}</span>
-            </p>
-        </div>
-
-        <!-- Loading State -->
-        <div v-if="loading" class="flex items-center justify-center p-12">
-            <div class="text-center">
-                <div class="inline-block h-12 w-12 animate-spin rounded-full border-4 border-solid border-green-600 border-r-transparent"></div>
-                <p class="mt-4 text-gray-600">Chargement de vos données...</p>
-            </div>
-        </div>
-
-        <!-- Error State -->
-        <div v-else-if="error" class="rounded-lg bg-red-50 border border-red-200 p-6">
-            <div class="flex items-center gap-3 text-red-700">
-                <span class="text-2xl">⚠️</span>
-                <div>
-                    <h3 class="font-semibold">Erreur de chargement</h3>
-                    <p class="text-sm">{{ error }}</p>
-                </div>
-            </div>
-        </div>
-
-        <!-- Dashboard Content -->
-        <div v-else>
-            <!-- Statistiques Cards -->
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                <!-- CA Mensuel -->
-                <div class="bg-white rounded-lg shadow-md p-6 border-l-4 border-green-500">
-                    <div class="flex items-center justify-between">
-                        <div>
-                            <p class="text-sm text-gray-600 font-medium">CA du Mois</p>
-                            <p class="text-2xl font-bold text-gray-900 mt-1">{{ formatMontant(statistiques.ca_mois) }}</p>
-                            <p class="text-xs text-gray-500 mt-1">{{ statistiques.factures_mois }} factures</p>
-                        </div>
-                        <div class="text-4xl text-green-500">💰</div>
-                    </div>
-                </div>
-
-                <!-- CA Annuel -->
-                <div class="bg-white rounded-lg shadow-md p-6 border-l-4 border-blue-500">
-                    <div class="flex items-center justify-between">
-                        <div>
-                            <p class="text-sm text-gray-600 font-medium">CA de l'Année</p>
-                            <p class="text-2xl font-bold text-gray-900 mt-1">{{ formatMontant(statistiques.ca_annuel) }}</p>
-                            <p class="text-xs text-gray-500 mt-1">{{ statistiques.total_factures }} factures</p>
-                        </div>
-                        <div class="text-4xl text-blue-500">📈</div>
-                    </div>
-                </div>
-
-                <!-- Documents -->
-                <div class="bg-white rounded-lg shadow-md p-6 border-l-4 border-orange-500">
-                    <div class="flex items-center justify-between">
-                        <div>
-                            <p class="text-sm text-gray-600 font-medium">Documents Émis</p>
-                            <p class="text-2xl font-bold text-gray-900 mt-1">{{ statistiques.total_documents }}</p>
-                            <p class="text-xs text-gray-500 mt-1">
-                                <span class="text-green-600 font-semibold">{{ statistiques.documents_valides }}</span> validés •
-                                <span class="text-purple-600 font-semibold">{{ statistiques.documents_confirmes }}</span> confirmés •
-                                <span class="text-orange-600 font-semibold">{{ statistiques.documents_en_attente }}</span> en attente
-                            </p>
-                        </div>
-                        <div class="text-4xl text-orange-500">📋</div>
-                    </div>
-                </div>
-
-                <!-- Clients -->
-                <div class="bg-white rounded-lg shadow-md p-6 border-l-4 border-purple-500">
-                    <div class="flex items-center justify-between">
-                        <div>
-                            <p class="text-sm text-gray-600 font-medium">Clients</p>
-                            <p class="text-2xl font-bold text-gray-900 mt-1">{{ statistiques.nombre_clients }}</p>
-                            <p class="text-xs text-gray-500 mt-1">Clients actifs</p>
-                        </div>
-                        <div class="text-4xl text-purple-500">👥</div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Graphiques de performance -->
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <!-- Graphique évolution CA 12 mois -->
-                <div class="bg-white rounded-lg shadow-md p-6">
-                    <h2 class="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
-                        📈 Évolution du CA (12 mois)
-                    </h2>
-                    <div class="relative h-64">
-                        <canvas ref="evolutionCAChart"></canvas>
-                    </div>
-                </div>
-
-                <!-- Graphique répartition documents -->
-                <div class="bg-white rounded-lg shadow-md p-6">
-                    <h2 class="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
-                        📊 Répartition Documents
-                    </h2>
-                    <div class="relative h-64">
-                        <canvas ref="documentsChart"></canvas>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Objectifs et Commissions -->
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <!-- Objectifs -->
-                <div class="bg-white rounded-lg shadow-md p-6">
-                    <h2 class="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
-                        🎯 Objectifs
-                    </h2>
-
-                    <!-- Objectif Mensuel -->
-                    <div class="mb-6">
-                        <div class="flex justify-between items-center mb-2">
-                            <span class="text-sm font-medium text-gray-700">Objectif Mensuel</span>
-                            <span class="text-sm font-semibold text-gray-900">
-                                {{ formatMontant(objectifs.ca_mois) }} / {{ formatMontant(objectifs.objectif_mensuel) }}
-                            </span>
-                        </div>
-                        <div class="w-full bg-gray-200 rounded-full h-3">
-                            <div
-                                class="h-3 rounded-full transition-all duration-500"
-                                :class="getProgressBarColor(objectifs.realisation_mensuelle)"
-                                :style="{ width: Math.min(objectifs.realisation_mensuelle, 100) + '%' }"
-                            ></div>
-                        </div>
-                        <p class="text-sm text-gray-600 mt-1">
-                            <span class="font-semibold" :class="getPercentageColor(objectifs.realisation_mensuelle)">
-                                {{ objectifs.realisation_mensuelle }}%
-                            </span>
-                            réalisé
-                            <span v-if="objectifs.reste_objectif_mensuel > 0" class="ml-2">
-                                • Reste : {{ formatMontant(objectifs.reste_objectif_mensuel) }}
-                            </span>
-                        </p>
-                    </div>
-
-                    <!-- Objectif Annuel -->
-                    <div>
-                        <div class="flex justify-between items-center mb-2">
-                            <span class="text-sm font-medium text-gray-700">Objectif Annuel</span>
-                            <span class="text-sm font-semibold text-gray-900">
-                                {{ formatMontant(objectifs.ca_annuel) }} / {{ formatMontant(objectifs.objectif_annuel) }}
-                            </span>
-                        </div>
-                        <div class="w-full bg-gray-200 rounded-full h-3">
-                            <div
-                                class="h-3 rounded-full transition-all duration-500"
-                                :class="getProgressBarColor(objectifs.realisation_annuelle)"
-                                :style="{ width: Math.min(objectifs.realisation_annuelle, 100) + '%' }"
-                            ></div>
-                        </div>
-                        <p class="text-sm text-gray-600 mt-1">
-                            <span class="font-semibold" :class="getPercentageColor(objectifs.realisation_annuelle)">
-                                {{ objectifs.realisation_annuelle }}%
-                            </span>
-                            réalisé
-                            <span v-if="objectifs.reste_objectif_annuel > 0" class="ml-2">
-                                • Reste : {{ formatMontant(objectifs.reste_objectif_annuel) }}
-                            </span>
-                        </p>
-                    </div>
-                </div>
-
-                <!-- Commissions -->
-                <div class="bg-white rounded-lg shadow-md p-6">
-                    <h2 class="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
-                        💵 Commissions du Mois
-                    </h2>
-
-                    <div class="space-y-4">
-                        <!-- Commission de base -->
-                        <div class="flex justify-between items-center p-3 bg-green-50 rounded-lg">
-                            <div>
-                                <p class="text-sm font-medium text-gray-700">Commission de Base</p>
-                                <p class="text-xs text-gray-500">{{ commissions.taux_commission_base }}% du CA</p>
-                            </div>
-                            <p class="text-xl font-bold text-green-600">
-                                {{ formatMontant(commissions.commission_base) }}
-                            </p>
-                        </div>
-
-                        <!-- Commission supplémentaire -->
-                        <div class="flex justify-between items-center p-3 bg-blue-50 rounded-lg">
-                            <div>
-                                <p class="text-sm font-medium text-gray-700">Commission Supplémentaire</p>
-                                <p class="text-xs text-gray-500">{{ commissions.taux_commission_supplementaire }}% du CA</p>
-                            </div>
-                            <p class="text-xl font-bold text-blue-600">
-                                {{ formatMontant(commissions.commission_supplementaire) }}
-                            </p>
-                        </div>
-
-                        <!-- Total -->
-                        <div class="flex justify-between items-center p-4 bg-gradient-to-r from-green-100 to-blue-100 rounded-lg border-2 border-green-300">
-                            <div>
-                                <p class="text-base font-bold text-gray-800">Commission Totale</p>
-                                <p class="text-xs text-gray-600">Sur CA : {{ formatMontant(commissions.ca_mois) }}</p>
-                            </div>
-                            <p class="text-2xl font-bold text-gray-900">
-                                {{ formatMontant(commissions.commission_totale) }}
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Graphique de Performance -->
-            <div class="bg-white rounded-lg shadow-md p-6">
-                <h2 class="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
-                    📊 Performance des 12 Derniers Mois
-                </h2>
-                <div class="h-64 flex items-end justify-between gap-2">
-                    <div
-                        v-for="(item, index) in graphique"
-                        :key="index"
-                        class="flex-1 flex flex-col items-center group cursor-pointer"
-                    >
-                        <div class="relative w-full">
-                            <!-- Barre CA -->
-                            <div
-                                class="w-full bg-gradient-to-t from-green-400 to-green-600 rounded-t transition-all duration-300 hover:from-green-500 hover:to-green-700"
-                                :style="{ height: getBarHeight(item.ca) + 'px' }"
-                                :title="`CA: ${formatMontant(item.ca)}`"
-                            ></div>
-                        </div>
-                        <!-- Infos au survol -->
-                        <div class="mt-2 text-center">
-                            <p class="text-xs font-medium text-gray-700 transform rotate-0">{{ item.mois }}</p>
-                            <p class="text-xs text-gray-500 opacity-0 group-hover:opacity-100 transition-opacity">
-                                {{ formatMontantCourt(item.ca) }}
-                            </p>
-                            <p class="text-xs text-orange-600 opacity-0 group-hover:opacity-100 transition-opacity">
-                                {{ item.nb_factures }} F • {{ item.nb_proformas }} P
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Graphique Top Clients -->
-            <div class="bg-white rounded-lg shadow-md p-6">
-                <h2 class="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
-                    🏆 Top 10 Clients
-                </h2>
-                <div class="relative h-96">
-                    <canvas ref="topClientsChart"></canvas>
-                </div>
-            </div>
-
-            <!-- Top Clients et Proformas Récents -->
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <!-- Liste Top Clients avec détails -->
-                <div class="bg-white rounded-lg shadow-md p-6">
-                    <h2 class="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
-                        🏆 Détails Top Clients
-                    </h2>
-                    <div class="space-y-2 max-h-96 overflow-y-auto pr-2">
-                        <div
-                            v-for="client in topClients"
-                            :key="client.rang"
-                            class="flex items-center justify-between p-3 hover:bg-gray-50 rounded-lg transition-colors"
-                        >
-                            <div class="flex items-center gap-3">
-                                <span
-                                    class="flex items-center justify-center w-8 h-8 rounded-full font-bold text-white text-sm"
-                                    :class="getMedalClass(client.rang)"
-                                >
-                                    {{ client.rang }}
-                                </span>
-                                <div>
-                                    <p class="font-medium text-gray-800">{{ client.client }}</p>
-                                    <p class="text-xs text-gray-500">{{ client.nombre_ventes }} vente(s)</p>
-                                </div>
-                            </div>
-                            <p class="font-semibold text-green-600">
-                                {{ formatMontantCourt(client.total_ca) }}
-                            </p>
-                        </div>
-                        <div v-if="topClients.length === 0" class="text-center py-8 text-gray-500">
-                            <p>Aucun client pour le moment</p>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Documents Récents -->
-                <div class="bg-white rounded-lg shadow-md p-6">
-                    <h2 class="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
-                        📋 Documents Récents
-                    </h2>
-                    <div class="space-y-2 max-h-96 overflow-y-auto pr-2">
-                        <div
-                            v-for="document in proformas.slice(0, 10)"
-                            :key="document.id"
-                            @click="ouvrirDetailDocument(document)"
-                            class="flex items-center justify-between p-3 hover:bg-gray-50 rounded-lg transition-colors border-l-4 cursor-pointer"
-                            :class="getDocumentStatusBorder(document.statut)"
-                        >
-                            <div class="flex-1">
-                                <div class="flex items-center gap-2">
-                                    <p class="font-medium text-gray-800 text-sm">{{ document.code_facture }}</p>
-                                    <span
-                                        class="text-xs px-2 py-0.5 rounded-full font-semibold"
-                                        :class="getStatusBadge(document.statut)"
-                                    >
-                                        {{ getStatusLabel(document.statut) }}
-                                    </span>
-                                    <span
-                                        class="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-700"
-                                        :title="'Type: ' + document.type_document"
-                                    >
-                                        {{ getTypeDocumentLabel(document.type_document) }}
-                                    </span>
-                                    <span
-                                        v-if="document.provenance_proforma"
-                                        class="text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 font-semibold"
-                                        :title="'Transformé depuis le proforma ' + (document.proforma_code || '')"
-                                    >
-                                        🔄 Depuis Proforma
-                                    </span>
-                                </div>
-                                <p class="text-xs text-gray-600 mt-1">{{ document.client }}</p>
-                                <div class="flex items-center gap-2 mt-1">
-                                    <p class="text-xs text-gray-500">{{ document.date_facture }}</p>
-                                    <span
-                                        v-if="document.provenance_proforma && document.proforma_code"
-                                        class="text-xs text-blue-600 font-medium"
-                                    >
-                                        Depuis {{ document.proforma_code }}
-                                    </span>
-                                    <span
-                                        class="text-xs font-semibold"
-                                        :class="document.converti === 'Oui' ? 'text-green-600' : 'text-gray-500'"
-                                    >
-                                        {{ document.converti === 'Oui' ? '✓ Converti' : '○ Non converti' }}
-                                    </span>
-                                </div>
-                            </div>
-                            <p class="font-semibold text-gray-900 ml-4">
-                                {{ formatMontantCourt(document.total_ttc) }}
-                            </p>
-                        </div>
-                        <div v-if="proformas.length === 0" class="text-center py-8 text-gray-500">
-                            <p>Aucun document pour le moment</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Modal Détail du Document -->
-        <div
-            v-if="documentSelectionne"
-            class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"
-            @click.self="fermerDetailDocument"
+    <div class="min-h-screen space-y-6 bg-gradient-to-br from-slate-50 via-white to-emerald-50/70 p-4 sm:p-6 lg:p-8">
+        <!-- En-tête -->
+        <header
+            class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950 p-6 text-white shadow-xl sm:p-8"
         >
-            <div class="bg-white rounded-lg shadow-2xl max-w-4xl w-full mx-4 max-h-[90vh] overflow-y-auto">
-                <!-- Header du Modal -->
-                <div class="sticky top-0 bg-gradient-to-r from-green-500 to-orange-500 text-white p-6 flex justify-between items-center">
+            <div class="pointer-events-none absolute -top-24 -right-16 h-72 w-72 rounded-full bg-emerald-400/10 blur-3xl"></div>
+            <div class="pointer-events-none absolute right-24 -bottom-32 h-72 w-72 rounded-full bg-amber-400/10 blur-3xl"></div>
+
+            <div class="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+                <div class="flex items-center gap-4">
+                    <div
+                        class="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 text-2xl font-bold shadow-lg ring-1 ring-white/20"
+                    >
+                        {{ commercial?.initiales || 'CO' }}
+                    </div>
                     <div>
-                        <h2 class="text-2xl font-bold">{{ documentDetail ? getTypeDocumentLabel(documentDetail.type_document) : (documentSelectionne ? getTypeDocumentLabel(documentSelectionne.type_document) : 'Document') }}</h2>
-                        <p class="text-sm opacity-90 mt-1">{{ documentDetail ? documentDetail.code_facture : (documentSelectionne ? documentSelectionne.code_facture : '') }}</p>
+                        <p class="text-xs font-semibold tracking-[0.2em] text-emerald-300 uppercase">Espace commercial</p>
+                        <h1 class="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
+                            Bonjour, {{ commercial?.prenom || commercial?.nom_complet || 'commercial' }}
+                        </h1>
+                        <p class="mt-2 text-sm text-slate-300">Voici votre activité commerciale en temps réel, basée sur les factures validées.</p>
+                        <div class="mt-4 flex flex-wrap gap-2 text-xs">
+                            <span class="rounded-full bg-white/10 px-3 py-1 ring-1 ring-white/10">
+                                {{ commercial?.poste || 'Commercial' }}
+                            </span>
+                            <span v-if="commercial?.zone_geographique" class="rounded-full bg-white/10 px-3 py-1 ring-1 ring-white/10">
+                                {{ commercial.zone_geographique }}
+                            </span>
+                            <span
+                                v-if="commercial?.anciennete !== null && commercial?.anciennete !== undefined"
+                                class="rounded-full bg-white/10 px-3 py-1 ring-1 ring-white/10"
+                            >
+                                {{ commercial.anciennete }} an(s) d'ancienneté
+                            </span>
+                            <span
+                                class="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/15 px-3 py-1 text-emerald-200 ring-1 ring-emerald-300/20"
+                            >
+                                <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-300"></span>
+                                {{ commercial?.statut_label || 'Actif' }}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex flex-col items-start gap-3 sm:items-end">
+                    <div class="rounded-xl bg-white/5 px-4 py-3 text-sm ring-1 ring-white/10">
+                        <p class="text-xs text-slate-400">Période d'analyse</p>
+                        <p class="mt-1 font-semibold">{{ periodeLibelle }}</p>
                     </div>
                     <button
-                        @click="fermerDetailDocument"
-                        class="text-white hover:bg-white hover:bg-opacity-20 rounded-full p-2 transition-colors"
+                        type="button"
+                        class="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 shadow-lg transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+                        :disabled="chargement"
+                        @click="chargerDonnees"
                     >
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-                        </svg>
+                        <RefreshCw class="h-4 w-4" :class="chargement ? 'animate-spin' : ''" />
+                        {{ chargement ? 'Actualisation...' : 'Actualiser' }}
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Chargement -->
+        <div v-if="chargement" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div v-for="index in 4" :key="index" class="animate-pulse rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-100">
+                <div class="h-3 w-24 rounded bg-slate-200"></div>
+                <div class="mt-4 h-8 w-40 rounded bg-slate-200"></div>
+                <div class="mt-4 h-3 w-32 rounded bg-slate-100"></div>
+            </div>
+        </div>
+
+        <!-- Erreur -->
+        <div v-else-if="erreur" class="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-rose-800 shadow-sm">
+            <div class="flex items-start gap-3">
+                <AlertCircle class="mt-0.5 h-5 w-5 shrink-0" />
+                <div>
+                    <h2 class="font-semibold">Impossible de charger votre tableau de bord</h2>
+                    <p class="mt-1 text-sm">{{ erreur }}</p>
+                    <button
+                        type="button"
+                        class="mt-4 rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700"
+                        @click="chargerDonnees"
+                    >
+                        Réessayer
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <template v-else>
+            <!-- Indicateurs clés -->
+            <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <article
+                    v-for="indicateur in indicateurs"
+                    :key="indicateur.libelle"
+                    class="group rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-100 transition hover:-translate-y-0.5 hover:shadow-lg"
+                >
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <p class="text-sm font-medium text-slate-500">{{ indicateur.libelle }}</p>
+                            <p class="mt-2 text-2xl font-bold tracking-tight text-slate-900">{{ indicateur.valeur }}</p>
+                        </div>
+                        <div :class="indicateur.fond" class="rounded-xl p-2.5">
+                            <component :is="indicateur.icone" class="h-5 w-5" :class="indicateur.couleur" />
+                        </div>
+                    </div>
+                    <p class="mt-3 text-xs text-slate-500">{{ indicateur.detail }}</p>
+                </article>
+            </section>
+
+            <!-- Objectifs, classement et répartition -->
+            <section class="grid grid-cols-1 gap-6 xl:grid-cols-3">
+                <article class="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-100 xl:col-span-1">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-semibold tracking-wider text-slate-400 uppercase">Objectifs</p>
+                            <h2 class="mt-1 text-lg font-bold text-slate-900">Votre progression</h2>
+                        </div>
+                        <span v-if="objectifs.palier?.label" class="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+                            {{ objectifs.palier.label }}
+                        </span>
+                    </div>
+
+                    <div class="mt-5 space-y-5">
+                        <div>
+                            <div class="flex items-center justify-between text-sm">
+                                <span class="font-medium text-slate-700">Objectif mensuel</span>
+                                <span class="font-semibold text-slate-900">{{ formatNombre(objectifs.realisation_mensuelle, 1) }} %</span>
+                            </div>
+                            <div class="mt-2 h-2.5 overflow-hidden rounded-full bg-slate-100">
+                                <div
+                                    class="h-full rounded-full transition-all duration-700"
+                                    :class="couleurProgression(objectifs.realisation_mensuelle)"
+                                    :style="{ width: largeurProgression(objectifs.realisation_mensuelle) }"
+                                ></div>
+                            </div>
+                            <p class="mt-2 text-xs text-slate-500">
+                                {{ formatMontant(objectifs.ca_mois) }} / {{ formatMontant(objectifs.objectif_mensuel) }}
+                                <span v-if="objectifs.reste_objectif_mensuel > 0" class="text-amber-600">
+                                    · reste {{ formatMontant(objectifs.reste_objectif_mensuel) }}
+                                </span>
+                            </p>
+                        </div>
+
+                        <div>
+                            <div class="flex items-center justify-between text-sm">
+                                <span class="font-medium text-slate-700">Objectif annuel</span>
+                                <span class="font-semibold text-slate-900">{{ formatNombre(objectifs.realisation_annuelle, 1) }} %</span>
+                            </div>
+                            <div class="mt-2 h-2.5 overflow-hidden rounded-full bg-slate-100">
+                                <div
+                                    class="h-full rounded-full transition-all duration-700"
+                                    :class="couleurProgression(objectifs.realisation_annuelle)"
+                                    :style="{ width: largeurProgression(objectifs.realisation_annuelle) }"
+                                ></div>
+                            </div>
+                            <p class="mt-2 text-xs text-slate-500">
+                                {{ formatMontant(objectifs.ca_annuel) }} / {{ formatMontant(objectifs.objectif_annuel) }}
+                                <span v-if="objectifs.reste_objectif_annuel > 0" class="text-amber-600">
+                                    · reste {{ formatMontant(objectifs.reste_objectif_annuel) }}
+                                </span>
+                            </p>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-100">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-semibold tracking-wider text-slate-400 uppercase">Classement</p>
+                            <h2 class="mt-1 text-lg font-bold text-slate-900">Parmi les commerciaux</h2>
+                        </div>
+                        <Trophy class="h-5 w-5 text-amber-500" />
+                    </div>
+
+                    <div
+                        v-if="classement.rang"
+                        class="mt-5 flex items-center justify-between rounded-xl bg-gradient-to-r from-slate-900 to-emerald-900 p-4 text-white"
+                    >
+                        <div>
+                            <p class="text-xs text-slate-300">Votre rang ce mois</p>
+                            <p class="mt-1 text-3xl font-bold">#{{ classement.rang }}</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-xs text-slate-300">sur {{ classement.total }}</p>
+                            <p class="mt-1 text-sm font-semibold text-emerald-300">{{ formatMontant(classement.moi?.ca_total) }} de CA</p>
+                        </div>
+                    </div>
+                    <p v-else class="mt-5 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Classement indisponible.</p>
+
+                    <div class="mt-4 space-y-2">
+                        <div
+                            v-for="(ligne, index) in classement.top || []"
+                            :key="ligne.id || index"
+                            class="flex items-center justify-between rounded-lg px-3 py-2 text-sm"
+                            :class="ligne.id === commercial?.id ? 'bg-emerald-50 ring-1 ring-emerald-200' : 'hover:bg-slate-50'"
+                        >
+                            <div class="flex min-w-0 items-center gap-2">
+                                <span
+                                    class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
+                                    :class="medaille(index + 1)"
+                                >
+                                    {{ index + 1 }}
+                                </span>
+                                <span class="truncate font-medium text-slate-700">{{ ligne.nom }}</span>
+                            </div>
+                            <span class="ml-3 shrink-0 text-xs font-semibold text-slate-600">{{ formatMontant(ligne.ca_total, true) }}</span>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-100">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-semibold tracking-wider text-slate-400 uppercase">Facturation</p>
+                            <h2 class="mt-1 text-lg font-bold text-slate-900">Origine du CA</h2>
+                        </div>
+                        <BarChart3 class="h-5 w-5 text-blue-600" />
+                    </div>
+                    <div v-if="sources.length" class="relative mt-4 h-56">
+                        <canvas ref="sourcesChart"></canvas>
+                    </div>
+                    <div v-else class="mt-6 rounded-xl bg-slate-50 p-6 text-center text-sm text-slate-500">Aucune facture validée ce mois.</div>
+                    <div class="mt-3 grid grid-cols-2 gap-3">
+                        <div v-for="source in sources" :key="source.source" class="rounded-lg bg-slate-50 p-3">
+                            <p class="truncate text-xs text-slate-500">{{ source.libelle }}</p>
+                            <p class="mt-1 text-sm font-bold text-slate-800">{{ formatMontant(source.ca_ttc, true) }}</p>
+                            <p class="text-[11px] text-slate-500">
+                                {{ source.nombre_factures }} facture(s) · {{ formatNombre(source.part_du_ca, 1) }} %
+                            </p>
+                        </div>
+                    </div>
+                </article>
+            </section>
+
+            <!-- Graphiques -->
+            <section class="grid grid-cols-1 gap-6 xl:grid-cols-3">
+                <article class="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-100 xl:col-span-2">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <p class="text-xs font-semibold tracking-wider text-slate-400 uppercase">Tendance</p>
+                            <h2 class="mt-1 text-lg font-bold text-slate-900">Évolution du CA facturé</h2>
+                        </div>
+                        <div class="flex gap-2 text-xs text-slate-500">
+                            <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-blue-600"></span> CA TTC</span>
+                            <span class="inline-flex items-center gap-1.5"
+                                ><span class="h-2 w-2 rounded-full bg-emerald-600"></span> Encaissements</span
+                            >
+                        </div>
+                    </div>
+                    <div class="mt-4 h-80"><canvas ref="evolutionChart"></canvas></div>
+                </article>
+
+                <article class="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-100">
+                    <p class="text-xs font-semibold tracking-wider text-slate-400 uppercase">Meilleurs clients</p>
+                    <h2 class="mt-1 text-lg font-bold text-slate-900">Top 8 du CA annuel</h2>
+                    <div v-if="topClients.length" class="mt-4 h-80"><canvas ref="clientsChart"></canvas></div>
+                    <div v-else class="mt-8 rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">Aucun client facturé pour l'instant.</div>
+                </article>
+            </section>
+
+            <!-- Encaissement et pipeline -->
+            <section class="grid grid-cols-1 gap-6 xl:grid-cols-2">
+                <article class="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-100">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-semibold tracking-wider text-slate-400 uppercase">Trésorerie</p>
+                            <h2 class="mt-1 text-lg font-bold text-slate-900">Encaissement du mois</h2>
+                        </div>
+                        <Wallet class="h-5 w-5 text-emerald-600" />
+                    </div>
+                    <div class="mt-5 rounded-xl bg-gradient-to-r from-emerald-50 to-teal-50 p-4 ring-1 ring-emerald-100">
+                        <p class="text-xs text-emerald-800">Taux d'encaissement</p>
+                        <p class="mt-1 text-3xl font-bold text-emerald-700">{{ formatNombre(encaissement.taux_encaissement, 1) }} %</p>
+                        <div class="mt-3 h-2 overflow-hidden rounded-full bg-white">
+                            <div
+                                class="h-full rounded-full bg-emerald-500"
+                                :style="{ width: largeurProgression(encaissement.taux_encaissement) }"
+                            ></div>
+                        </div>
+                        <p class="mt-2 text-xs text-emerald-800">
+                            {{ formatMontant(encaissement.encaisse) }} encaissés sur {{ formatMontant(statistiques.ca_mois) }} facturés
+                        </p>
+                    </div>
+                    <div class="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+                        <div v-for="element in encaissementDetails" :key="element.libelle" class="rounded-lg bg-slate-50 p-3">
+                            <p class="text-xs text-slate-500">{{ element.libelle }}</p>
+                            <p class="mt-1 font-semibold text-slate-800">{{ formatMontant(element.valeur, true) }}</p>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-100">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-semibold tracking-wider text-slate-400 uppercase">À converter</p>
+                            <h2 class="mt-1 text-lg font-bold text-slate-900">Pipeline commercial</h2>
+                        </div>
+                        <ClipboardList class="h-5 w-5 text-indigo-600" />
+                    </div>
+                    <div class="mt-4 grid grid-cols-2 gap-3">
+                        <div class="rounded-xl bg-indigo-50 p-4 ring-1 ring-indigo-100">
+                            <p class="text-xs text-indigo-700">Proformas validés</p>
+                            <p class="mt-1 text-2xl font-bold text-indigo-800">{{ pipeline.proformas?.length || 0 }}</p>
+                            <p class="text-xs text-indigo-600">{{ formatMontant(pipeline.ca_proformas) }}</p>
+                        </div>
+                        <div class="rounded-xl bg-amber-50 p-4 ring-1 ring-amber-100">
+                            <p class="text-xs text-amber-700">Bons de commande</p>
+                            <p class="mt-1 text-2xl font-bold text-amber-800">{{ pipeline.bons_commandes?.length || 0 }}</p>
+                            <p class="text-xs text-amber-600">{{ formatMontant(pipeline.ca_bons_commandes) }}</p>
+                        </div>
+                    </div>
+                    <label class="relative mt-4 block">
+                        <span class="sr-only">Rechercher dans le pipeline</span>
+                        <Search class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        <input
+                            v-model="recherchePipeline"
+                            type="search"
+                            placeholder="Rechercher une référence ou un client..."
+                            class="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pr-3 pl-9 text-sm text-slate-700 transition outline-none placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-100"
+                        />
+                    </label>
+                    <div class="mt-3 max-h-64 space-y-2 overflow-y-auto pr-1">
+                        <div
+                            v-for="document in pipelineVisibles"
+                            :key="document.type_document + '-' + document.id"
+                            class="flex items-center justify-between rounded-lg border border-slate-100 px-3 py-2 text-sm"
+                        >
+                            <div class="min-w-0">
+                                <p class="truncate font-medium text-slate-700">{{ document.code_facture }}</p>
+                                <p class="truncate text-xs text-slate-500">{{ document.client }} · {{ formatDate(document.date_facture) }}</p>
+                            </div>
+                            <span class="ml-3 shrink-0 text-xs font-semibold text-slate-700">{{ formatMontant(document.total_ttc, true) }}</span>
+                        </div>
+                        <p v-if="!pipelineFiltre.length" class="rounded-lg bg-slate-50 p-6 text-center text-sm text-slate-500">
+                            {{ recherchePipeline ? 'Aucun document ne correspond à cette recherche.' : 'Aucun document en attente de facturation.' }}
+                        </p>
+                    </div>
+                    <div v-if="pipelinePages > 1" class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                        <p class="text-xs text-slate-500">{{ pipelineFiltre.length }} résultat(s) · page {{ pagePipeline }} / {{ pipelinePages }}</p>
+                        <div class="flex items-center gap-1">
+                            <button
+                                type="button"
+                                class="rounded-lg p-1.5 text-slate-600 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                                :disabled="pagePipeline <= 1"
+                                aria-label="Page précédente du pipeline"
+                                @click="allerPagePipeline(pagePipeline - 1)"
+                            >
+                                <ChevronLeft class="h-4 w-4" />
+                            </button>
+                            <button
+                                v-for="page in pagesPipeline"
+                                :key="page"
+                                type="button"
+                                class="min-w-8 rounded-lg px-2 py-1.5 text-xs font-semibold transition"
+                                :class="page === pagePipeline ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'"
+                                @click="allerPagePipeline(page)"
+                            >
+                                {{ page }}
+                            </button>
+                            <button
+                                type="button"
+                                class="rounded-lg p-1.5 text-slate-600 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                                :disabled="pagePipeline >= pipelinePages"
+                                aria-label="Page suivante du pipeline"
+                                @click="allerPagePipeline(pagePipeline + 1)"
+                            >
+                                <ChevronRight class="h-4 w-4" />
+                            </button>
+                        </div>
+                    </div>
+                </article>
+            </section>
+
+            <!-- Documents récents -->
+            <section class="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-100">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-6">
+                    <div>
+                        <p class="text-xs font-semibold tracking-wider text-slate-400 uppercase">Activité</p>
+                        <h2 class="mt-1 text-lg font-bold text-slate-900">Documents récents</h2>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <label class="relative block w-full sm:w-72">
+                            <span class="sr-only">Rechercher dans les documents</span>
+                            <Search class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                            <input
+                                v-model="rechercheDocuments"
+                                type="search"
+                                placeholder="Référence, client, type..."
+                                class="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pr-3 pl-9 text-sm text-slate-700 transition outline-none placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100"
+                            />
+                        </label>
+                        <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
+                            {{ documentsFiltres.length }} / {{ documents.length }}
+                        </span>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-[760px] text-left text-sm">
+                        <thead class="bg-slate-50 text-xs tracking-wider text-slate-500 uppercase">
+                            <tr>
+                                <th class="px-6 py-3">Référence</th>
+                                <th class="px-6 py-3">Client</th>
+                                <th class="px-6 py-3">Type</th>
+                                <th class="px-6 py-3">Date</th>
+                                <th class="px-6 py-3">Statut</th>
+                                <th class="px-6 py-3 text-right">Montant</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            <tr
+                                v-for="document in documentsVisibles"
+                                :key="document.type_document + '-' + document.id"
+                                class="cursor-pointer transition hover:bg-emerald-50/50"
+                                @click="ouvrirDetailDocument(document)"
+                            >
+                                <td class="px-6 py-3 font-semibold text-slate-800">{{ document.code_facture }}</td>
+                                <td class="px-6 py-3 text-slate-600">{{ document.client }}</td>
+                                <td class="px-6 py-3">
+                                    <span class="rounded-full px-2.5 py-1 text-xs font-semibold" :class="typeBadge(document.type_document)">
+                                        {{ typeLabel(document.type_document) }}
+                                    </span>
+                                </td>
+                                <td class="px-6 py-3 text-slate-500">{{ formatDate(document.date_facture) }}</td>
+                                <td class="px-6 py-3">
+                                    <span class="rounded-full px-2.5 py-1 text-xs font-semibold" :class="statutBadge(document.statut)">
+                                        {{ document.statut_label || statutLabel(document.statut) }}
+                                    </span>
+                                </td>
+                                <td class="px-6 py-3 text-right font-semibold text-slate-800">{{ formatMontant(document.total_ttc) }}</td>
+                            </tr>
+                            <tr v-if="!documentsFiltres.length">
+                                <td colspan="6" class="px-6 py-10 text-center text-sm text-slate-500">
+                                    {{ rechercheDocuments ? 'Aucun document ne correspond à cette recherche.' : 'Aucun document récent.' }}
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div v-if="documentsPages > 1" class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-6 py-4">
+                    <p class="text-xs text-slate-500">{{ documentsFiltres.length }} résultat(s) · page {{ pageDocuments }} / {{ documentsPages }}</p>
+                    <div class="flex items-center gap-1">
+                        <button
+                            type="button"
+                            class="rounded-lg p-1.5 text-slate-600 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                            :disabled="pageDocuments <= 1"
+                            aria-label="Page précédente des documents"
+                            @click="allerPageDocuments(pageDocuments - 1)"
+                        >
+                            <ChevronLeft class="h-4 w-4" />
+                        </button>
+                        <button
+                            v-for="page in pagesDocuments"
+                            :key="page"
+                            type="button"
+                            class="min-w-8 rounded-lg px-2 py-1.5 text-xs font-semibold transition"
+                            :class="page === pageDocuments ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-100'"
+                            @click="allerPageDocuments(page)"
+                        >
+                            {{ page }}
+                        </button>
+                        <button
+                            type="button"
+                            class="rounded-lg p-1.5 text-slate-600 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                            :disabled="pageDocuments >= documentsPages"
+                            aria-label="Page suivante des documents"
+                            @click="allerPageDocuments(pageDocuments + 1)"
+                        >
+                            <ChevronRight class="h-4 w-4" />
+                        </button>
+                    </div>
+                </div>
+            </section>
+        </template>
+
+        <!-- Modal de détail -->
+        <div
+            v-if="documentSelectionne"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+            @click.self="fermerDetailDocument"
+        >
+            <div class="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
+                <div class="sticky top-0 z-10 flex items-start justify-between gap-4 bg-gradient-to-r from-slate-900 to-emerald-900 p-6 text-white">
+                    <div>
+                        <p class="text-xs tracking-widest text-emerald-300 uppercase">
+                            {{ typeLabel(documentDetail?.type_document || documentSelectionne.type_document) }}
+                        </p>
+                        <h2 class="mt-1 text-xl font-bold">{{ documentDetail?.code_facture || documentSelectionne.code_facture }}</h2>
+                        <p class="mt-1 text-sm text-slate-300">{{ documentSelectionne.client }}</p>
+                    </div>
+                    <button type="button" class="rounded-lg p-2 text-white transition hover:bg-white/10" @click="fermerDetailDocument">
+                        <X class="h-5 w-5" />
                     </button>
                 </div>
 
-                <!-- Contenu du Modal -->
                 <div class="p-6">
-                    <!-- Chargement des détails -->
-                    <div v-if="chargementDetail" class="text-center py-12">
-                        <div class="inline-block h-12 w-12 animate-spin rounded-full border-4 border-solid border-green-600 border-r-transparent"></div>
-                        <p class="mt-4 text-gray-600">Chargement des détails...</p>
+                    <div v-if="chargementDetail" class="flex flex-col items-center justify-center py-16 text-slate-500">
+                        <LoaderCircle class="h-8 w-8 animate-spin text-emerald-600" />
+                        <p class="mt-3 text-sm">Chargement des détails...</p>
                     </div>
 
-                    <!-- Détails du document -->
-                    <div v-else-if="documentDetail" class="space-y-6">
-                        <!-- Informations Principales -->
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div class="bg-gray-50 rounded-lg p-4">
-                                <h3 class="text-sm font-semibold text-gray-700 mb-3">Informations Générales</h3>
-                                <div class="space-y-2 text-sm">
-                                    <div class="flex justify-between">
-                                        <span class="text-gray-600">Code :</span>
-                                        <span class="font-semibold">{{ documentDetail.code_facture }}</span>
+                    <template v-else-if="documentDetail">
+                        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                            <div class="rounded-xl bg-slate-50 p-4">
+                                <h3 class="text-xs font-bold tracking-wider text-slate-500 uppercase">Informations</h3>
+                                <dl class="mt-3 space-y-2 text-sm">
+                                    <div class="flex justify-between gap-4">
+                                        <dt class="text-slate-500">Référence</dt>
+                                        <dd class="font-semibold text-slate-800">{{ documentDetail.code_facture }}</dd>
                                     </div>
-                                    <div class="flex justify-between">
-                                        <span class="text-gray-600">Type :</span>
-                                        <span class="font-semibold">{{ getTypeDocumentLabel(documentDetail.type_document) }}</span>
+                                    <div class="flex justify-between gap-4">
+                                        <dt class="text-slate-500">Date</dt>
+                                        <dd class="font-semibold text-slate-800">{{ documentDetail.date_facture }}</dd>
                                     </div>
-                                    <div class="flex justify-between">
-                                        <span class="text-gray-600">Date :</span>
-                                        <span class="font-semibold">{{ documentDetail.date_facture }}</span>
+                                    <div class="flex justify-between gap-4">
+                                        <dt class="text-slate-500">Statut</dt>
+                                        <dd class="font-semibold text-slate-800">
+                                            {{ documentDetail.statut_label || statutLabel(documentDetail.statut) }}
+                                        </dd>
                                     </div>
-                                    <div class="flex justify-between">
-                                        <span class="text-gray-600">Statut :</span>
-                                        <span
-                                            class="px-2 py-1 rounded-full text-xs font-semibold"
-                                            :class="getStatusBadge(documentDetail.statut)"
-                                        >
-                                            {{ getStatusLabel(documentDetail.statut) }}
-                                        </span>
+                                    <div class="flex justify-between gap-4">
+                                        <dt class="text-slate-500">Source</dt>
+                                        <dd class="font-semibold text-slate-800">
+                                            {{ documentDetail.source_label || typeLabel(documentDetail.type_document) }}
+                                        </dd>
                                     </div>
-                                    <div class="flex justify-between">
-                                        <span class="text-gray-600">Converti :</span>
-                                        <span :class="documentDetail.converti ? 'text-green-600 font-semibold' : 'text-gray-500'">
-                                            {{ documentDetail.converti ? '✓ Oui' : '○ Non' }}
-                                        </span>
-                                    </div>
-                                </div>
+                                </dl>
                             </div>
-
-                            <div class="bg-gray-50 rounded-lg p-4">
-                                <h3 class="text-sm font-semibold text-gray-700 mb-3">Client & Acheteur</h3>
-                                <div class="space-y-2 text-sm">
-                                    <div class="flex justify-between">
-                                        <span class="text-gray-600">Client (Entreprise) :</span>
-                                        <span class="font-semibold">{{ documentDetail.client?.nom || documentDetail.client_detail || 'N/A' }}</span>
+                            <div class="rounded-xl bg-slate-50 p-4">
+                                <h3 class="text-xs font-bold tracking-wider text-slate-500 uppercase">Client & agence</h3>
+                                <dl class="mt-3 space-y-2 text-sm">
+                                    <div class="flex justify-between gap-4">
+                                        <dt class="text-slate-500">Client</dt>
+                                        <dd class="text-right font-semibold text-slate-800">
+                                            {{ documentDetail.client?.nom || documentDetail.client_detail || documentDetail.acheteur || 'N/A' }}
+                                        </dd>
                                     </div>
-                                    <div class="flex justify-between">
-                                        <span class="text-gray-600">Acheteur (Personne) :</span>
-                                        <span class="font-semibold">{{ documentDetail.acheteur || 'N/A' }}</span>
+                                    <div class="flex justify-between gap-4">
+                                        <dt class="text-slate-500">Acheteur</dt>
+                                        <dd class="font-semibold text-slate-800">{{ documentDetail.acheteur || 'N/A' }}</dd>
                                     </div>
-                                    <div v-if="documentDetail.agence" class="flex justify-between">
-                                        <span class="text-gray-600">Agence :</span>
-                                        <span class="font-semibold">{{ documentDetail.agence.libelle || documentDetail.agence.nom }}</span>
+                                    <div class="flex justify-between gap-4">
+                                        <dt class="text-slate-500">Agence</dt>
+                                        <dd class="font-semibold text-slate-800">{{ documentDetail.agence?.libelle || 'N/A' }}</dd>
                                     </div>
-                                    <div v-if="documentDetail.commercial" class="flex justify-between">
-                                        <span class="text-gray-600">Commercial :</span>
-                                        <span class="font-semibold">{{ documentDetail.commercial.nom }} {{ documentDetail.commercial.prenom }}</span>
-                                    </div>
-                                </div>
+                                </dl>
                             </div>
                         </div>
 
-                        <!-- Montants -->
-                        <div class="bg-gradient-to-r from-green-50 to-blue-50 rounded-lg p-4 border-2 border-green-200">
-                            <h3 class="text-sm font-semibold text-gray-700 mb-3">Montants</h3>
-                            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-                                <div>
-                                    <p class="text-gray-600">Montant HT</p>
-                                    <p class="text-lg font-bold text-gray-900">{{ formatMontant(documentDetail.montant_ht || documentDetail.total_ht) }}</p>
-                                </div>
-                                <div>
-                                    <p class="text-gray-600">TVA</p>
-                                    <p class="text-lg font-bold text-blue-600">{{ formatMontant(documentDetail.montant_tva) }}</p>
-                                </div>
-                                <div>
-                                    <p class="text-gray-600">Précompte</p>
-                                    <p class="text-lg font-bold text-orange-600">{{ formatMontant(documentDetail.montant_precompte) }}</p>
-                                </div>
-                                <div class="col-span-2 md:col-span-1">
-                                    <p class="text-gray-600">Total TTC</p>
-                                    <p class="text-2xl font-bold text-green-600">{{ formatMontant(documentDetail.montant_ttc || documentDetail.total_ttc) }}</p>
-                                </div>
+                        <div
+                            class="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-gradient-to-r from-emerald-50 to-blue-50 p-4 ring-1 ring-emerald-100 md:grid-cols-4"
+                        >
+                            <div>
+                                <p class="text-xs text-slate-500">Montant HT</p>
+                                <p class="mt-1 font-bold text-slate-800">{{ formatMontant(documentDetail.montant_ht || documentDetail.total_ht) }}</p>
+                            </div>
+                            <div>
+                                <p class="text-xs text-slate-500">TVA</p>
+                                <p class="mt-1 font-bold text-blue-700">{{ formatMontant(documentDetail.montant_tva) }}</p>
+                            </div>
+                            <div>
+                                <p class="text-xs text-slate-500">Précompte</p>
+                                <p class="mt-1 font-bold text-amber-700">{{ formatMontant(documentDetail.montant_precompte) }}</p>
+                            </div>
+                            <div>
+                                <p class="text-xs text-slate-500">Total TTC</p>
+                                <p class="mt-1 text-lg font-bold text-emerald-700">
+                                    {{ formatMontant(documentDetail.montant_ttc || documentDetail.total_ttc) }}
+                                </p>
                             </div>
                         </div>
 
-                        <!-- Lignes du Document -->
-                        <div v-if="documentDetail.lignes && documentDetail.lignes.length > 0" class="bg-gray-50 rounded-lg p-4">
-                            <h3 class="text-sm font-semibold text-gray-700 mb-3">Articles ({{ documentDetail.lignes.length }})</h3>
-                            <div class="overflow-x-auto">
-                                <table class="w-full text-sm">
-                                    <thead class="bg-gray-200">
-                                        <tr>
-                                            <th class="px-3 py-2 text-left">Article</th>
-                                            <th class="px-3 py-2 text-right">Qté</th>
-                                            <th class="px-3 py-2 text-right">P.U. HT</th>
-                                            <th class="px-3 py-2 text-right">Total HT</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <tr v-for="ligne in documentDetail.lignes" :key="ligne.id" class="border-b">
-                                            <td class="px-3 py-2">{{ ligne.designation || ligne.article?.designation }}</td>
-                                            <td class="px-3 py-2 text-right">{{ ligne.quantite }}</td>
-                                            <td class="px-3 py-2 text-right">{{ formatMontantCourt(ligne.prix_vente_ht) }}</td>
-                                            <td class="px-3 py-2 text-right font-semibold">{{ formatMontantCourt(ligne.quantite * ligne.prix_vente_ht) }}</td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
+                        <div v-if="documentDetail.lignes?.length" class="mt-4 overflow-hidden rounded-xl border border-slate-100">
+                            <table class="w-full text-sm">
+                                <thead class="bg-slate-50 text-xs text-slate-500 uppercase">
+                                    <tr>
+                                        <th class="px-4 py-2 text-left">Article</th>
+                                        <th class="px-4 py-2 text-right">Qté</th>
+                                        <th class="px-4 py-2 text-right">P.U. HT</th>
+                                        <th class="px-4 py-2 text-right">Total HT</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    <tr v-for="ligne in documentDetail.lignes" :key="ligne.id">
+                                        <td class="px-4 py-2 text-slate-700">{{ ligne.designation }}</td>
+                                        <td class="px-4 py-2 text-right text-slate-600">{{ formatNombre(ligne.quantite, 2) }}</td>
+                                        <td class="px-4 py-2 text-right text-slate-600">{{ formatMontant(ligne.prix_vente_ht, true) }}</td>
+                                        <td class="px-4 py-2 text-right font-semibold text-slate-800">
+                                            {{ formatMontant(ligne.total_ligne_ht, true) }}
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
                         </div>
 
-                        <!-- Actions -->
-                        <div class="flex gap-3 pt-4 border-t">
+                        <p v-if="erreurExport" class="mt-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{{ erreurExport }}</p>
+
+                        <div class="mt-6 flex flex-wrap justify-end gap-3 border-t border-slate-100 pt-5">
                             <button
-                                @click="exporterPDF(documentDetail)"
-                                class="flex-1 bg-gradient-to-r from-red-500 to-red-600 text-white px-6 py-3 rounded-lg font-semibold hover:from-red-600 hover:to-red-700 transition-all shadow-md flex items-center justify-center gap-2"
-                            >
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path>
-                                </svg>
-                                Exporter en PDF
-                            </button>
-                            <button
+                                type="button"
+                                class="rounded-xl bg-slate-100 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-200"
                                 @click="fermerDetailDocument"
-                                class="px-6 py-3 bg-gray-200 text-gray-700 rounded-lg font-semibold hover:bg-gray-300 transition-colors"
                             >
                                 Fermer
                             </button>
+                            <button
+                                type="button"
+                                class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow hover:bg-emerald-700"
+                                @click="exporterPDF(documentDetail)"
+                            >
+                                <Download class="h-4 w-4" />
+                                Télécharger le PDF
+                            </button>
                         </div>
-                    </div>
+                    </template>
+
+                    <div v-else class="py-12 text-center text-sm text-slate-500">Détails indisponibles pour ce document.</div>
                 </div>
             </div>
         </div>
@@ -520,500 +623,391 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue';
-import { Chart, registerables } from 'chart.js';
-
-// Enregistrer tous les composants Chart.js
-Chart.register(...registerables);
+import {
+    creerGraphiqueBarres,
+    creerGraphiqueEvolution,
+    creerGraphiqueRepartition,
+    detruireGraphiques,
+    formatMontant,
+    formatNombre,
+} from '@/composables/useChiffreAffaireAnalyse';
 import axiosInstance from '@/lib/axios';
 import { getDownloadUrl } from '@/utils/url';
+import {
+    AlertCircle,
+    BarChart3,
+    ChevronLeft,
+    ChevronRight,
+    ClipboardList,
+    Download,
+    LoaderCircle,
+    RefreshCw,
+    Search,
+    Target,
+    TrendingUp,
+    Trophy,
+    Wallet,
+    X,
+} from 'lucide-vue-next';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
-// État de chargement
-const loading = ref(true);
-const error = ref(null);
-
-// Données du tableau de bord
+const chargement = ref(true);
+const erreur = ref('');
+const erreurExport = ref('');
 const commercial = ref(null);
-const statistiques = ref({
-    total_documents: 0,
-    documents_mois: 0,
-    documents_valides: 0,
-    documents_confirmes: 0,
-    documents_en_attente: 0,
-    ca_mois: 0,
-    ca_annuel: 0,
-    nombre_clients: 0,
-    taux_conversion: 0,
-    documents_convertis: 0,
-});
+const statistiques = ref({});
 const proformas = ref([]);
 const factures = ref([]);
-const commissions = ref({
-    taux_commission_base: 0,
-    taux_commission_supplementaire: 0,
-    taux_commission_totale: 0,
-    ca_mois: 0,
-    commission_base: 0,
-    commission_supplementaire: 0,
-    commission_totale: 0,
-});
-const objectifs = ref({
-    objectif_mensuel: 0,
-    objectif_annuel: 0,
-    ca_mois: 0,
-    ca_annuel: 0,
-    realisation_mensuelle: 0,
-    realisation_annuelle: 0,
-    reste_objectif_mensuel: 0,
-    reste_objectif_annuel: 0,
-});
+const commissions = ref({});
+const objectifs = ref({});
 const topClients = ref([]);
 const graphique = ref([]);
+const classement = ref({});
+const pipeline = ref({});
+const sources = ref([]);
+const encaissement = ref({});
+const periode = ref({});
 
-// Références pour les graphiques Chart.js
-const evolutionCAChart = ref(null);
-const documentsChart = ref(null);
-const topClientsChart = ref(null);
+const evolutionChart = ref(null);
+const clientsChart = ref(null);
+const sourcesChart = ref(null);
+let graphiques = [];
 
-// Modal détails document
 const documentSelectionne = ref(null);
 const documentDetail = ref(null);
 const chargementDetail = ref(false);
 
-// Charger les données du tableau de bord
+const documents = computed(() => proformas.value || []);
+
+const TAILLE_PAGE = 10;
+
+const recherchePipeline = ref('');
+const rechercheDocuments = ref('');
+const pagePipeline = ref(1);
+const pageDocuments = ref(1);
+
+const normaliserRecherche = (valeur) =>
+    String(valeur ?? '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLocaleLowerCase('fr-FR');
+
+const correspondARecherche = (document, recherche) => {
+    const terme = normaliserRecherche(recherche.value).trim();
+
+    if (!terme) {
+        return true;
+    }
+
+    return [document.code_facture, document.client, document.type_document, document.statut_label, document.date_facture].some((valeur) =>
+        normaliserRecherche(valeur).includes(terme),
+    );
+};
+
+const pipelineFiltre = computed(() => (pipeline.value.tous || []).filter((document) => correspondARecherche(document, recherchePipeline)));
+const documentsFiltres = computed(() => documents.value.filter((document) => correspondARecherche(document, rechercheDocuments)));
+
+const nombrePages = (total) => Math.max(1, Math.ceil(total / TAILLE_PAGE));
+const pipelinePages = computed(() => nombrePages(pipelineFiltre.value.length));
+const documentsPages = computed(() => nombrePages(documentsFiltres.value.length));
+
+const extrairePage = (liste, page) => liste.slice((page.value - 1) * TAILLE_PAGE, page.value * TAILLE_PAGE);
+const pipelineVisibles = computed(() => extrairePage(pipelineFiltre.value, pagePipeline));
+const documentsVisibles = computed(() => extrairePage(documentsFiltres.value, pageDocuments));
+
+const pagesAffichees = (total, courante) => {
+    const debut = Math.max(1, Math.min(courante - 2, total - 4));
+    const fin = Math.min(total, Math.max(debut + 4, courante + 2));
+    const pages = [];
+
+    for (let page = Math.max(1, debut); page <= fin; page += 1) {
+        pages.push(page);
+    }
+
+    return pages;
+};
+
+const pagesPipeline = computed(() => pagesAffichees(pipelinePages.value, pagePipeline.value));
+const pagesDocuments = computed(() => pagesAffichees(documentsPages.value, pageDocuments.value));
+
+const allerPagePipeline = (page) => {
+    pagePipeline.value = Math.min(Math.max(page, 1), pipelinePages.value);
+};
+
+const allerPageDocuments = (page) => {
+    pageDocuments.value = Math.min(Math.max(page, 1), documentsPages.value);
+};
+
+watch(recherchePipeline, () => {
+    pagePipeline.value = 1;
+});
+watch(rechercheDocuments, () => {
+    pageDocuments.value = 1;
+});
+watch(pipelinePages, (total) => {
+    if (pagePipeline.value > total) {
+        pagePipeline.value = total;
+    }
+});
+watch(documentsPages, (total) => {
+    if (pageDocuments.value > total) {
+        pageDocuments.value = total;
+    }
+});
+
+const periodeLibelle = computed(() => {
+    const mois = periode.value?.mois;
+    if (!mois?.debut || !mois?.fin) {
+        return 'Mois en cours';
+    }
+    return `${formatDate(mois.debut)} — ${formatDate(mois.fin)}`;
+});
+
+const indicateurs = computed(() => [
+    {
+        libelle: 'CA facturé du mois',
+        valeur: formatMontant(statistiques.value.ca_mois),
+        detail: `${statistiques.value.factures_mois || 0} facture(s) validée(s) · vente directe + BL convertis`,
+        icone: TrendingUp,
+        couleur: 'text-emerald-600',
+        fond: 'bg-emerald-50',
+    },
+    {
+        libelle: 'Réalisation mensuelle',
+        valeur: `${formatNombre(objectifs.value.realisation_mensuelle, 1)} %`,
+        detail: `Objectif : ${formatMontant(objectifs.value.objectif_mensuel)}`,
+        icone: Target,
+        couleur: 'text-blue-600',
+        fond: 'bg-blue-50',
+    },
+    {
+        libelle: 'Commission estimée',
+        valeur: formatMontant(commissions.value.commission_totale),
+        detail: `Taux global ${formatNombre(commissions.value.taux_commission_totale, 2)} % sur ${formatMontant(commissions.value.ca_mois)}`,
+        icone: Wallet,
+        couleur: 'text-amber-600',
+        fond: 'bg-amber-50',
+    },
+    {
+        libelle: 'Créances du mois',
+        valeur: formatMontant(encaissement.value.en_creance),
+        detail: `${encaissement.value.factures_soldees || 0} facture(s) soldée(s) ·${' '}${formatNombre(encaissement.value.taux_encaissement, 1)} % encaissés`,
+        icone: BarChart3,
+        couleur: 'text-rose-600',
+        fond: 'bg-rose-50',
+    },
+]);
+
+const encaissementDetails = computed(() => [
+    { libelle: 'Acomptes', valeur: encaissement.value.acompte || 0 },
+    { libelle: 'Avances', valeur: encaissement.value.avance || 0 },
+    { libelle: 'Paiements', valeur: encaissement.value.paiements || 0 },
+    { libelle: 'Avoirs', valeur: encaissement.value.avoirs || 0 },
+    { libelle: 'Encaissé', valeur: encaissement.value.encaisse || 0 },
+    { libelle: 'En créance', valeur: encaissement.value.en_creance || 0 },
+]);
+
 const chargerDonnees = async () => {
-    loading.value = true;
-    error.value = null;
+    chargement.value = true;
+    erreur.value = '';
 
     try {
-        const response = await axiosInstance.get('/api/dashboard-commercial');
+        const reponse = await axiosInstance.get('/api/dashboard-commercial');
+        const donnees = reponse.data;
 
-        commercial.value = response.data.commercial;
-        statistiques.value = response.data.statistiques;
-        proformas.value = response.data.proformas;
-        factures.value = response.data.factures;
-        commissions.value = response.data.commissions;
-        objectifs.value = response.data.objectifs;
-        topClients.value = response.data.topClients;
-        graphique.value = response.data.graphique;
+        commercial.value = donnees.commercial || null;
+        statistiques.value = donnees.statistiques || {};
+        proformas.value = donnees.documents_recents || donnees.proformas || [];
+        factures.value = donnees.factures || [];
+        commissions.value = donnees.commissions || {};
+        objectifs.value = donnees.objectifs || {};
+        topClients.value = donnees.topClients || [];
+        graphique.value = donnees.graphique || [];
+        classement.value = donnees.classement || {};
+        pipeline.value = donnees.pipeline || {};
+        sources.value = donnees.sources || [];
+        encaissement.value = donnees.encaissement || {};
+        periode.value = donnees.periode || {};
 
-        loading.value = false;
-
-        // Créer les graphiques après le chargement
-        setTimeout(() => {
-            creerGraphiqueEvolutionCA();
-            creerGraphiqueDocuments();
-            creerGraphiqueTopClients();
-        }, 100);
-    } catch (err) {
-        console.error('Erreur lors du chargement des données:', err);
-        error.value = err.response?.data?.error || 'Impossible de charger les données du tableau de bord';
-        loading.value = false;
+        pagePipeline.value = 1;
+        pageDocuments.value = 1;
+        chargement.value = false;
+        await nextTick();
+        dessinerGraphiques();
+    } catch (e) {
+        console.error('Erreur lors du chargement du tableau de bord :', e);
+        erreur.value = e.response?.data?.error || 'Impossible de charger vos performances.';
+    } finally {
+        chargement.value = false;
     }
 };
 
-// Formater un montant en FCFA
-const formatMontant = (montant) => {
-    return new Intl.NumberFormat('fr-FR', {
-        style: 'decimal',
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0,
-    }).format(montant || 0) + ' FCFA';
+const dessinerGraphiques = () => {
+    detruireGraphiques(graphiques);
+    graphiques = [];
+
+    const points = (graphique.value || []).map((point) => ({
+        libelle: point.libelle || point.mois,
+        ca_ttc: point.ca_ttc ?? point.ca,
+        encaissements: point.encaissements || 0,
+        creances: point.creances || 0,
+    }));
+    const clients = (topClients.value || []).map((client) => ({
+        libelle: client.client,
+        ca_ttc: client.total_ca || client.ca_total || 0,
+    }));
+
+    graphiques.push(
+        creerGraphiqueEvolution(evolutionChart.value, points),
+        creerGraphiqueBarres(clientsChart.value, clients),
+        creerGraphiqueRepartition(sourcesChart.value, sources.value),
+    );
 };
 
-// Formater un montant de manière courte (K pour milliers, M pour millions)
-const formatMontantCourt = (montant) => {
-    if (!montant) return '0 FCFA';
+const largeurProgression = (valeur) => `${Math.min(Math.max(Number(valeur) || 0, 0), 100)}%`;
 
-    if (montant >= 1000000) {
-        return (montant / 1000000).toFixed(1) + 'M FCFA';
-    } else if (montant >= 1000) {
-        return (montant / 1000).toFixed(0) + 'K FCFA';
-    }
-    return montant.toFixed(0) + ' FCFA';
+const couleurProgression = (valeur) => {
+    const pourcentage = Number(valeur) || 0;
+    if (pourcentage >= 100) return 'bg-emerald-500';
+    if (pourcentage >= 75) return 'bg-blue-500';
+    if (pourcentage >= 50) return 'bg-amber-500';
+    return 'bg-rose-500';
 };
 
-// Obtenir la couleur de la barre de progression
-const getProgressBarColor = (percentage) => {
-    if (percentage >= 100) return 'bg-green-500';
-    if (percentage >= 75) return 'bg-blue-500';
-    if (percentage >= 50) return 'bg-yellow-500';
-    return 'bg-orange-500';
-};
-
-// Obtenir la couleur du pourcentage
-const getPercentageColor = (percentage) => {
-    if (percentage >= 100) return 'text-green-600';
-    if (percentage >= 75) return 'text-blue-600';
-    if (percentage >= 50) return 'text-yellow-600';
-    return 'text-orange-600';
-};
-
-// Obtenir la classe de médaille pour le classement
-const getMedalClass = (rang) => {
-    if (rang === 1) return 'bg-yellow-500';
-    if (rang === 2) return 'bg-gray-400';
+const medaille = (rang) => {
+    if (rang === 1) return 'bg-amber-500';
+    if (rang === 2) return 'bg-slate-400';
     if (rang === 3) return 'bg-orange-600';
-    return 'bg-blue-500';
+    return 'bg-indigo-500';
 };
 
-// Obtenir la bordure selon le statut du document
-const getDocumentStatusBorder = (statut) => {
-    if (statut === 'validée') return 'border-green-500';
-    if (statut === 'en_attente') return 'border-orange-400';
-    if (statut === 'annulée') return 'border-red-400';
-    return 'border-gray-300';
+const formatDate = (date) => {
+    if (!date) return '—';
+    const dateObjet = new Date(date);
+    if (Number.isNaN(dateObjet.getTime())) return date;
+    return dateObjet.toLocaleDateString('fr-FR');
 };
 
-// Obtenir le label du type de document
-const getTypeDocumentLabel = (typeDocument) => {
-    const labels = {
-        'proforma': '📄 Proforma',
-        'facture': '💰 Facture',
-        'bon_livraison': '📦 BL',
-        'bon_commande': '📋 Bon de Commande',
-        'avoir': '↩️ Avoir',
-    };
-    return labels[typeDocument] || typeDocument;
-};
+const typeLabel = (type) =>
+    ({
+        proforma: 'Proforma',
+        facture: 'Facture directe',
+        facture_convertie: 'Facture BL',
+        bon_commande: 'Bon de commande',
+        bon_livraison: 'Bon de livraison',
+    })[type] ||
+    type ||
+    'Document';
 
-// Obtenir le label formaté du statut
-const getStatusLabel = (statut) => {
-    const labels = {
-        'en_attente': 'En attente',
-        'confirme': 'Confirmé',
-        'valide': 'Validé',
-        'validee': 'Validé',
-        'validée': 'Validé',
-        'annule': 'Annulé',
-        'annulee': 'Annulé',
-        'annulée': 'Annulé',
-        'brouillon': 'Brouillon',
-    };
-    return labels[statut] || statut;
-};
+const typeBadge = (type) =>
+    ({
+        proforma: 'bg-indigo-50 text-indigo-700',
+        facture: 'bg-emerald-50 text-emerald-700',
+        facture_convertie: 'bg-teal-50 text-teal-700',
+        bon_commande: 'bg-amber-50 text-amber-700',
+        bon_livraison: 'bg-slate-100 text-slate-600',
+    })[type] || 'bg-slate-100 text-slate-600';
 
-// Obtenir le badge de statut
-const getStatusBadge = (statut) => {
-    const badges = {
-        'en_attente': 'bg-yellow-100 text-yellow-800',
-        'confirme': 'bg-purple-100 text-purple-800',
-        'valide': 'bg-green-100 text-green-800',
-        'validee': 'bg-green-100 text-green-800',
-        'validée': 'bg-green-100 text-green-800',
-        'annule': 'bg-red-100 text-red-800',
-        'annulee': 'bg-red-100 text-red-800',
-        'annulée': 'bg-red-100 text-red-800',
-        'brouillon': 'bg-gray-100 text-gray-800',
-    };
-    return badges[statut] || 'bg-gray-100 text-gray-800';
-};
+const statutLabel = (statut) =>
+    ({
+        validee: 'Validé',
+        valide: 'Validé',
+        validée: 'Validé',
+        confirme: 'Confirmé',
+        confirmee: 'Confirmé',
+        confirmée: 'Confirmé',
+        en_attente: 'En attente',
+        brouillon: 'Brouillon',
+        annule: 'Annulé',
+        annulee: 'Annulé',
+        annulée: 'Annulé',
+    })[statut] ||
+    statut ||
+    '—';
 
-// Calculer la hauteur des barres du graphique
-const getBarHeight = (ca) => {
-    if (!graphique.value || graphique.value.length === 0) return 0;
+const statutBadge = (statut) =>
+    ({
+        validee: 'bg-emerald-50 text-emerald-700',
+        valide: 'bg-emerald-50 text-emerald-700',
+        validée: 'bg-emerald-50 text-emerald-700',
+        confirme: 'bg-indigo-50 text-indigo-700',
+        confirmee: 'bg-indigo-50 text-indigo-700',
+        confirmée: 'bg-indigo-50 text-indigo-700',
+        en_attente: 'bg-amber-50 text-amber-700',
+        brouillon: 'bg-slate-100 text-slate-600',
+        annule: 'bg-rose-50 text-rose-700',
+        annulee: 'bg-rose-50 text-rose-700',
+        annulée: 'bg-rose-50 text-rose-700',
+    })[statut] || 'bg-slate-100 text-slate-600';
 
-    const maxCA = Math.max(...graphique.value.map(item => item.ca || 0));
-    if (maxCA === 0) return 0;
-
-    const maxHeight = 200; // hauteur maximale en pixels
-    return (ca / maxCA) * maxHeight;
-};
-
-// Ouvrir le détail d'un document
 const ouvrirDetailDocument = async (document) => {
     documentSelectionne.value = document;
-    chargementDetail.value = true;
     documentDetail.value = null;
+    erreurExport.value = '';
+    chargementDetail.value = true;
 
     try {
-        // Charger les détails complets du document depuis l'API du dashboard commercial
-        // Inclure le type de document pour faciliter la recherche
         const typeParam = document.type_document ? `?type=${document.type_document}` : '';
-        const response = await axiosInstance.get(`/api/dashboard-commercial/document/${document.id}${typeParam}`);
-        documentDetail.value = response.data;
-    } catch (err) {
-        console.error('Erreur lors du chargement des détails:', err);
-        // En cas d'erreur, utiliser les données déjà disponibles
+        const reponse = await axiosInstance.get(`/api/dashboard-commercial/document/${document.id}${typeParam}`);
+        documentDetail.value = reponse.data;
+    } catch (e) {
+        console.error('Erreur lors du chargement du document :', e);
         documentDetail.value = document;
     } finally {
         chargementDetail.value = false;
     }
 };
 
-// Fermer le modal
 const fermerDetailDocument = () => {
     documentSelectionne.value = null;
     documentDetail.value = null;
+    erreurExport.value = '';
 };
 
-// Exporter le document en PDF
-const exporterPDF = async (doc) => {
+const routePdf = (type, id) =>
+    ({
+        proforma: `/proforma/${id}/imprimer`,
+        bon_commande: `/api/bons-commande/${id}/pdf`,
+        facture: `/api/factures-vente-direct/${id}/pdf`,
+        facture_convertie: `/api/new-factures/${id}/pdf`,
+        conversion_bordereau: `/api/new-factures/${id}/pdf`,
+    })[type];
+
+const exporterPDF = async (document) => {
+    erreurExport.value = '';
+
+    if (!document?.id) {
+        erreurExport.value = 'Document invalide.';
+        return;
+    }
+
+    const type = document.type_document || 'facture';
+    const chemin =
+        routePdf(type, document.id) ||
+        (type.startsWith('facture') ? `/api/new-factures/${document.id}/pdf` : `/api/factures-vente-direct/${document.id}/pdf`);
+    const url = getDownloadUrl(chemin);
+
     try {
-        if (!doc || !doc.id) {
-            alert('❌ Document invalide');
-            return;
-        }
-
-        // Déterminer la route selon le type de document
-        let pdfUrl = '';
-        let filename = '';
-        const typeDoc = doc.type_document || doc.type;
-        const codeDoc = doc.code_facture || doc.code_proforma || doc.code_bon_commande || 'document';
-
-        switch (typeDoc) {
-            case 'proforma':
-                pdfUrl = getDownloadUrl(`/proforma/${doc.id}/imprimer`);
-                filename = `${codeDoc}.pdf`;
-                break;
-            case 'bon_commande':
-                pdfUrl = getDownloadUrl(`/api/bons-commande/${doc.id}/pdf`);
-                filename = `${codeDoc}.pdf`;
-                break;
-            case 'facture':
-            case 'facture_vente_direct':
-                pdfUrl = getDownloadUrl(`/api/factures-vente-direct/${doc.id}/pdf`);
-                filename = `${codeDoc}.pdf`;
-                break;
-            case 'avoir':
-                pdfUrl = getDownloadUrl(`/api/avoirs/${doc.id}/pdf`);
-                filename = `${codeDoc}.pdf`;
-                break;
-            case 'bon_livraison':
-            case 'bordereau_livraison':
-                pdfUrl = getDownloadUrl(`/api/bordereaux/${doc.id}/pdf`);
-                filename = `${codeDoc}.pdf`;
-                break;
-            default:
-                // Par défaut, essayer facture vente directe
-                pdfUrl = getDownloadUrl(`/api/factures-vente-direct/${doc.id}/pdf`);
-                filename = `${codeDoc}.pdf`;
-        }
-
-        // Faire une requête pour vérifier le type de contenu avant d'ouvrir
-        const response = await fetch(pdfUrl, {
+        const reponse = await fetch(url, {
             method: 'GET',
-            headers: {
-                'Accept': 'application/pdf, application/json'
-            }
+            headers: { Accept: 'application/pdf, application/json' },
         });
+        const typeContenu = reponse.headers.get('content-type') || '';
 
-        // Vérifier le type de contenu
-        const contentType = response.headers.get('content-type') || '';
-
-        if (!response.ok || contentType.includes('application/json')) {
-            // C'est une erreur JSON
-            const errorData = await response.json().catch(() => ({}));
-            throw new Error(errorData.error || errorData.message || `Erreur serveur (${response.status})`);
+        if (!reponse.ok || typeContenu.includes('application/json')) {
+            const donneesErreur = await reponse.json().catch(() => ({}));
+            throw new Error(donneesErreur.error || donneesErreur.message || `Erreur serveur (${reponse.status})`);
         }
-
-        if (contentType.includes('application/pdf')) {
-            // C'est un PDF valide, l'ouvrir
-            window.open(pdfUrl, '_blank');
-        } else {
-            // Type de contenu inattendu
-            throw new Error('Réponse serveur inattendue');
+        if (!typeContenu.includes('application/pdf')) {
+            throw new Error('Réponse serveur inattendue.');
         }
-    } catch (err) {
-        console.error('Erreur lors de l\'export PDF:', err);
-        alert(`❌ Erreur lors de l'export PDF: ${err.message || 'Erreur serveur'}\n\nVérifiez les logs du serveur pour plus de détails.`);
+        window.open(url, '_blank');
+    } catch (e) {
+        console.error("Erreur lors de l'export PDF :", e);
+        erreurExport.value = e.message || 'Impossible de générer le PDF.';
     }
 };
 
-// Créer le graphique d'évolution du CA sur 12 mois
-function creerGraphiqueEvolutionCA() {
-    if (!evolutionCAChart.value) return;
-
-    const ctx = evolutionCAChart.value.getContext('2d');
-    if (!ctx) return;
-
-    const donnees = graphique.value || [];
-
-    new Chart(ctx, {
-        type: 'line',
-        data: {
-            labels: donnees.map(item => item.mois),
-            datasets: [
-                {
-                    label: 'Factures',
-                    data: donnees.map(item => item.ca),
-                    borderColor: '#22c55e',
-                    backgroundColor: 'rgba(34, 197, 94, 0.1)',
-                    tension: 0.4,
-                    fill: true,
-                    pointRadius: 4,
-                    pointHoverRadius: 6
-                }
-            ]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: {
-                    display: false
-                },
-                tooltip: {
-                    callbacks: {
-                        label: function(context) {
-                            return 'CA: ' + formatMontant(context.parsed.y) + ' FCFA';
-                        }
-                    }
-                }
-            },
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    ticks: {
-                        callback: function(value) {
-                            return formatMontantCourt(value);
-                        }
-                    }
-                }
-            }
-        }
-    });
-}
-
-// Créer le graphique de répartition des documents
-function creerGraphiqueDocuments() {
-    if (!documentsChart.value) return;
-
-    const ctx = documentsChart.value.getContext('2d');
-    if (!ctx) return;
-
-    new Chart(ctx, {
-        type: 'doughnut',
-        data: {
-            labels: ['Validés', 'En Attente', 'Brouillons'],
-            datasets: [{
-                data: [
-                    statistiques.value.documents_valides || 0,
-                    statistiques.value.documents_en_attente || 0,
-                    (statistiques.value.total_documents || 0) - (statistiques.value.documents_valides || 0) - (statistiques.value.documents_en_attente || 0)
-                ],
-                backgroundColor: [
-                    '#22c55e', // green
-                    '#fbbf24', // yellow
-                    '#fb923c'  // orange
-                ],
-                borderWidth: 2,
-                borderColor: '#ffffff'
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: {
-                    position: 'bottom',
-                    labels: {
-                        padding: 15,
-                        font: {
-                            size: 12
-                        }
-                    }
-                },
-                tooltip: {
-                    callbacks: {
-                        label: function(context) {
-                            const label = context.label || '';
-                            const value = context.parsed || 0;
-                            const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                            const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
-                            return `${label}: ${value} (${percentage}%)`;
-                        }
-                    }
-                }
-            }
-        }
-    });
-}
-
-// Créer le graphique du top clients
-function creerGraphiqueTopClients() {
-    if (!topClientsChart.value) return;
-
-    const ctx = topClientsChart.value.getContext('2d');
-    if (!ctx) return;
-
-    const clients = topClients.value.slice(0, 10);
-
-    new Chart(ctx, {
-        type: 'bar',
-        data: {
-            labels: clients.map(c => c.client.length > 20 ? c.client.substring(0, 20) + '...' : c.client),
-            datasets: [{
-                label: 'CA (FCFA)',
-                data: clients.map(c => c.total_ca),
-                backgroundColor: [
-                    '#fbbf24', // gold
-                    '#d1d5db', // silver
-                    '#ea580c', // bronze
-                    '#8b5cf6', // purple
-                    '#3b82f6', // blue
-                    '#06b6d4', // cyan
-                    '#10b981', // emerald
-                    '#84cc16', // lime
-                    '#f59e0b', // amber
-                    '#ec4899'  // pink
-                ],
-                borderRadius: 6
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            indexAxis: 'y',
-            plugins: {
-                legend: {
-                    display: false
-                },
-                tooltip: {
-                    callbacks: {
-                        label: function(context) {
-                            return 'CA: ' + formatMontant(context.parsed.x) + ' FCFA';
-                        }
-                    }
-                }
-            },
-            scales: {
-                x: {
-                    beginAtZero: true,
-                    ticks: {
-                        callback: function(value) {
-                            return formatMontantCourt(value);
-                        }
-                    }
-                }
-            }
-        }
-    });
-}
-
-// Charger les données au montage du composant
-onMounted(() => {
-    chargerDonnees();
-});
+onMounted(chargerDonnees);
+onBeforeUnmount(() => detruireGraphiques(graphiques));
 </script>
-
-<style scoped>
-/* Style de la barre de défilement */
-.overflow-y-auto::-webkit-scrollbar {
-    width: 8px;
-}
-
-.overflow-y-auto::-webkit-scrollbar-track {
-    background: #f1f5f9;
-    border-radius: 4px;
-}
-
-.overflow-y-auto::-webkit-scrollbar-thumb {
-    background: #94a3b8;
-    border-radius: 4px;
-}
-
-.overflow-y-auto::-webkit-scrollbar-thumb:hover {
-    background: #64748b;
-}
-</style>

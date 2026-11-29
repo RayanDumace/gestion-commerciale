@@ -19,6 +19,7 @@ return [
         'jobs',
         'job_batches',
         'sessions',
+        'user_presences',
         'password_reset_tokens',
         'personal_access_tokens',
         'password_resets', // compatibilité anciennes versions
@@ -44,6 +45,27 @@ return [
     |--------------------------------------------------------------------------
     */
     'max_file_size_kb' => 10_240,
+
+    /*
+    |--------------------------------------------------------------------------
+    | Transporteur appliqué aux bordereaux sans transporteur
+    |--------------------------------------------------------------------------
+    |
+    | Règle métier explicite : les bordereaux encore sans transporteur après
+    | import sont affectés à ce transporteur. L'UUID est prioritaire sur l'ID.
+    |
+    */
+    'default_transporteur_uuid' => env('IMPORT_DEFAULT_TRANSPORTEUR_UUID'),
+    'default_transporteur_id' => env('IMPORT_DEFAULT_TRANSPORTEUR_ID'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Commercial appliqué aux documents importés sans commercial
+    |--------------------------------------------------------------------------
+    |
+    | Même règle que le transporteur défaut : l'UUID est prioritaire sur l'ID.
+    |
+    */
+    'default_commercial_uuid' => env('IMPORT_DEFAULT_COMMERCIAL_UUID'),
+    'default_commercial_id' => env('IMPORT_DEFAULT_COMMERCIAL_ID'),
 ];
-
-

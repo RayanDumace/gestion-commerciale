@@ -2,23 +2,23 @@
 
 namespace App\Traits;
 
+use App\Services\UuidForeignKeyResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 
 trait FiltersByAgency
 {
     /**
      * Appliquer le filtre par agence selon le rôle de l'utilisateur
-     * 
-     * @param Builder $query
-     * @param string $agenceColumn Le nom de la colonne agence_id dans la table (par défaut 'agence_id')
-     * @return Builder
+     *
+     * @param  string  $agenceColumn  Le nom de la colonne agence_id dans la table (par défaut 'agence_id')
      */
     public function scopeFilterByAgency(Builder $query, string $agenceColumn = 'agence_id'): Builder
     {
         $user = Auth::user();
 
-        if (!$user) {
+        if (! $user) {
             // Si pas d'utilisateur authentifié, ne rien retourner
             return $query->whereRaw('1 = 0');
         }
@@ -30,33 +30,50 @@ trait FiltersByAgency
 
         // Utilisateur simple : voir uniquement son agence
         $agenceId = $user->getAgenceId();
-        
-        if ($agenceId) {
-            // Si la colonne est 'entrepot_id', utiliser entrepot_id, sinon agence_id
-            // Note: entrepot_id et agence_id sont souvent la même chose dans ce système
-            if ($agenceColumn === 'entrepot_id') {
-                return $query->where('entrepot_id', $agenceId);
-            }
-            return $query->where($agenceColumn, $agenceId);
+
+        if (! $agenceId) {
+            // Si l'utilisateur n'a pas d'agence, ne rien retourner
+            return $query->whereRaw('1 = 0');
         }
 
-        // Si l'utilisateur n'a pas d'agence, ne rien retourner
-        return $query->whereRaw('1 = 0');
+        // Les clés entières ont été supprimées sur les tables synchronisées :
+        // utiliser la colonne UUID lorsque le schéma courant la contient.
+        $table = $query->getModel()->getTable();
+        $uuidColumn = match ($agenceColumn) {
+            'entrepot_id' => 'entrepot_uuid',
+            'agence_id' => 'agence_uuid',
+            default => null,
+        };
+
+        if ($uuidColumn !== null && Schema::hasColumn($table, $uuidColumn)) {
+            return $query->where($uuidColumn, UuidForeignKeyResolver::uuidForId('agences', $agenceId));
+        }
+
+        return $query->where($agenceColumn, $agenceId);
     }
 
     /**
      * Appliquer le filtre par agence avec possibilité de forcer un filtre spécifique
      * Utile quand on veut permettre un filtre manuel en plus du filtre automatique
-     * 
-     * @param Builder $query
-     * @param int|null $forcedAgencyId Si fourni, utilise cet ID au lieu du filtre automatique
-     * @param string $agenceColumn Le nom de la colonne agence_id dans la table
-     * @return Builder
+     *
+     * @param  int|null  $forcedAgencyId  Si fourni, utilise cet ID au lieu du filtre automatique
+     * @param  string  $agenceColumn  Le nom de la colonne agence_id dans la table
      */
     public function scopeFilterByAgencyOrForced(Builder $query, ?int $forcedAgencyId = null, string $agenceColumn = 'agence_id'): Builder
     {
         // Si un filtre forcé est fourni, l'utiliser
         if ($forcedAgencyId !== null) {
+            $table = $query->getModel()->getTable();
+            $uuidColumn = match ($agenceColumn) {
+                'entrepot_id' => 'entrepot_uuid',
+                'agence_id' => 'agence_uuid',
+                default => null,
+            };
+
+            if ($uuidColumn !== null && Schema::hasColumn($table, $uuidColumn)) {
+                return $query->where($uuidColumn, UuidForeignKeyResolver::uuidForId('agences', $forcedAgencyId));
+            }
+
             return $query->where($agenceColumn, $forcedAgencyId);
         }
 
@@ -64,4 +81,3 @@ trait FiltersByAgency
         return $this->scopeFilterByAgency($query, $agenceColumn);
     }
 }
-

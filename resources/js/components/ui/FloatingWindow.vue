@@ -1,71 +1,108 @@
 <template>
-    <div class="fixed bg-white rounded-lg border border-green-300 transition-all duration-300 ease-in-out floating-window"
-        :class="[
-            maximized ? 'w-screen h-screen top-0 left-0 m-0' : 'max-w-[90vw]',
-            isActive ? 'shadow-2xl' : 'shadow-md'
-        ]" v-if="!minimized"
-        :style="!maximized ? { top: y + 'px', left: x + 'px', zIndex: isActive ? 1000 : 100 } : { zIndex: isActive ? 1000 : 100 }"
-        @mousedown="bringToFront" ref="windowEl">
-        <div class="flex justify-between items-center bg-green-600 text-white px-4 py-2 rounded-t-lg cursor-move select-none"
-            @mousedown.stop.prevent="startDrag">
+    <div
+        v-show="!minimized"
+        class="floating-window fixed flex flex-col rounded-lg border border-green-300 bg-white transition-shadow duration-200 ease-out"
+        :class="[maximized ? 'top-0 left-0 m-0 h-screen w-screen' : 'max-w-[90vw]', isActive ? 'shadow-2xl' : 'shadow-md', dragging ? 'dragging' : '']"
+        :style="windowStyle"
+        ref="windowEl"
+        @pointerdown.capture="markMutationSource"
+        @focusin.capture="markMutationSource"
+        @mousedown="bringToFront"
+    >
+        <div
+            class="flex cursor-move items-center justify-between rounded-t-lg bg-green-600 px-4 py-2 text-white select-none"
+            @mousedown.stop.prevent="startDrag"
+        >
             <span>{{ title }}</span>
             <div class="space-x-2">
-                <button @click.stop="$emit('minimize')"
-                    class="text-sm bg-orange-400 hover:bg-orange-500 rounded px-2">_</button>
-                <button @click.stop="$emit('toggle-maximize')"
-                    class="text-sm bg-blue-400 hover:bg-blue-500 rounded px-2">
+                <button @click.stop="$emit('minimize')" class="rounded bg-orange-400 px-2 text-sm hover:bg-orange-500">_</button>
+                <button @click.stop="$emit('toggle-maximize')" class="rounded bg-blue-400 px-2 text-sm hover:bg-blue-500">
                     {{ maximized ? '🗗' : '🗖' }}
                 </button>
-                <button @click.stop="$emit('close')" class="text-sm bg-red-500 hover:bg-red-600 rounded px-2">×</button>
+                <button @click.stop="refreshWindow" class="rounded bg-teal-500 px-2 text-sm hover:bg-teal-600" title="Rafraîchir la fenêtre">
+                    ⟳
+                </button>
+                <button @click.stop="$emit('close')" class="rounded bg-red-500 px-2 text-sm hover:bg-red-600">×</button>
             </div>
         </div>
 
-        <div class="p-4 resize overflow-auto max-h-[70vh]" :class="maximized ? '' : 'min-h-[200px] min-w-[300px]'">
-            <component v-if="component" :is="component" v-bind="childProps" @fermer="$emit('close')"
-                @updated="$emit('updated')" />
+        <div
+            class="resize overflow-auto p-4"
+            :class="maximized ? 'max-h-[calc(100vh-3rem)] min-h-0 flex-1' : 'h-[min(72vh,760px)] max-h-[72vh] min-h-[240px] w-[min(1100px,calc(100vw-4rem))] min-w-[320px]'"
+        >
+            <component
+                v-if="component"
+                :key="refreshKey"
+                :is="component"
+                v-bind="childProps"
+                @fermer="$emit('close')"
+                @updated="$emit('updated')"
+            />
             <div v-else class="text-red-500">Vue "{{ viewName }}" introuvable.</div>
         </div>
     </div>
     <transition name="fade">
-        <div v-if="minimized && !iconHidden"
-            class="fixed bg-green-100 border border-green-400 rounded px-2 py-1 shadow cursor-pointer z-[60] hover:bg-green-200 transition transform hover:scale-105 text-sm"
-            :style="{ left: minimizedLeft + 'px', bottom: minimizedBottom + 'px' }" @click="$emit('restore')"
-            :title="'Restaurer ' + title">
-            <span class="inline-block mr-1">🗂️</span> {{ title }}
+        <div
+            v-if="minimized && !iconHidden"
+            class="fixed z-[60] cursor-pointer rounded border border-green-400 bg-green-100 px-2 py-1 text-sm shadow transition transform hover:scale-105 hover:bg-green-200"
+            :style="{ left: minimizedLeft + 'px', bottom: minimizedBottom + 'px' }"
+            @click="$emit('restore')"
+            :title="'Restaurer ' + title"
+        >
+            <span class="mr-1 inline-block">🗂️</span> {{ title }}
         </div>
     </transition>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
-import { loadView } from '@/components/views/viewLoader' // Assurez-vous que ce chemin est correct
-
-const childProps = computed(() => ({
-    ...(props.props ?? {}),
-    title: props.title
-}))
+import { loadView } from '@/components/views/viewLoader';
+import { DataRefreshWindowKey } from '@/composables/useDataRefresh';
+import { OpenWindowKey } from '@/composables/useOpenWindow';
+import { setMutationSource } from '@/lib/dataSync';
+import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
 
 const props = defineProps<{
-    title: string
-    viewName: string
-    minimized?: boolean
-    maximized?: boolean
-    index?: number
-    x?: number
-    y?: number
-    isActive?: boolean
-    otherWindowsPositions?: { x: number; y: number }[]
+    /** Identifiant unique de la fenêtre (permet d'ignorer ses propres mutations). */
+    windowId: string;
+    title: string;
+    viewName: string;
+    minimized?: boolean;
+    maximized?: boolean;
+    index?: number;
+    x?: number;
+    y?: number;
+    isActive?: boolean;
 
-    // Déclaration explicite de la prop 'props' pour les attributs du composant enfant
-    props?: Record<string, any>
-    // user?: object           // 👈 AJOUTE ICI
-
-}>()
-
+    /** Attributs transmis au composant enfant. */
+    props?: Record<string, any>;
+}>();
 
 // Déclaration des événements que ce composant peut émettre
-const emit = defineEmits(['close', 'minimize', 'restore', 'toggle-maximize', 'bringToFront', 'updatePosition', 'updated'])
+const emit = defineEmits(['close', 'minimize', 'restore', 'toggle-maximize', 'bringToFront', 'updatePosition', 'updated', 'refresh', 'open-window']);
 
+/** Incrémenté à chaque rechargement : force le remontage de la vue de la fenêtre. */
+const refreshKey = ref(0);
+
+function refreshWindow(): void {
+    refreshKey.value += 1;
+    emit('refresh');
+}
+
+// Contexte fourni aux vues : identité de la fenêtre + état minimisé.
+provide(DataRefreshWindowKey, {
+    windowId: props.windowId,
+    minimized: computed(() => Boolean(props.minimized)),
+});
+
+provide(OpenWindowKey, (payload) => {
+    emit('open-window', payload);
+});
+
+function markMutationSource(): void {
+    setMutationSource(props.windowId);
+}
+
+// Le composant est mis en cache par viewLoader : son identité reste stable d'un rendu à l'autre.
 const component = computed(() => {
     try {
         return loadView(props.viewName);
@@ -73,92 +110,155 @@ const component = computed(() => {
         console.error(`Erreur lors du chargement de la vue "${props.viewName}":`, error);
         return null;
     }
-})
+});
 
-const x = ref(props.x ?? 100)
-const y = ref(props.y ?? 100)
-const dragging = ref(false)
-const iconHidden = ref(false)
-const windowEl = ref<HTMLElement>()
+const childProps = computed(() => ({
+    ...(props.props ?? {}),
+    title: props.title,
+}));
 
-const columns = 8
-const iconWidth = 130
-const iconHeight = 50
+const x = ref(props.x ?? 100);
+const y = ref(props.y ?? 100);
+const dragging = ref(false);
+const iconHidden = ref(false);
+const windowEl = ref<HTMLElement>();
 
-const minimizedLeft = computed(() => 12 + ((props.index ?? 0) % columns) * iconWidth)
-const minimizedBottom = computed(() => 12 + Math.floor((props.index ?? 0) / columns) * iconHeight)
+let dragStartX = 0;
+let dragStartY = 0;
+let dragOriginX = 0;
+let dragOriginY = 0;
+
+const columns = 8;
+const iconWidth = 130;
+const iconHeight = 50;
+
+const minimizedLeft = computed(() => 12 + ((props.index ?? 0) % columns) * iconWidth);
+const minimizedBottom = computed(() => 12 + Math.floor((props.index ?? 0) / columns) * iconHeight);
+
+const windowStyle = computed(() => {
+    const style: Record<string, string | number> = {
+        zIndex: props.isActive ? 1000 : 100 + (props.index ?? 0),
+    };
+
+    if (!props.maximized) {
+        style.top = `${y.value}px`;
+        style.left = `${x.value}px`;
+    }
+
+    return style;
+});
+
+watch(
+    () => [props.x, props.y],
+    ([nextX, nextY]) => {
+        if (dragging.value) {
+            return;
+        }
+
+        if (typeof nextX === 'number') {
+            x.value = nextX;
+        }
+
+        if (typeof nextY === 'number') {
+            y.value = nextY;
+        }
+    },
+);
+
+function bringToFront() {
+    emit('bringToFront');
+}
 
 function startDrag(e: MouseEvent) {
-    if (props.maximized) return
-    dragging.value = true
-    window.addEventListener('mousemove', handleMouseMove)
-    window.addEventListener('mouseup', stopDrag)
+    if (props.maximized) {
+        return;
+    }
+
+    emit('bringToFront');
+
+    dragging.value = true;
+    dragStartX = e.clientX;
+    dragStartY = e.clientY;
+    dragOriginX = x.value;
+    dragOriginY = y.value;
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', stopDrag);
 }
 
 function handleMouseMove(e: MouseEvent) {
-    if (!dragging.value || props.maximized) return
-    x.value += e.movementX
-    y.value += e.movementY
-    emit('updatePosition', { x: x.value, y: y.value }) // Émettre la position mise à jour
+    if (!dragging.value) {
+        return;
+    }
+
+    const nextX = dragOriginX + (e.clientX - dragStartX);
+    const nextY = dragOriginY + (e.clientY - dragStartY);
+
+    // Garde la barre de titre accessible même si la souris sort de l'écran.
+    x.value = Math.min(Math.max(nextX, 0), Math.max(0, window.innerWidth - 240));
+    y.value = Math.min(Math.max(nextY, 0), Math.max(0, window.innerHeight - 60));
 }
 
 function stopDrag() {
-    dragging.value = false
-    window.removeEventListener('mousemove', handleMouseMove)
-    window.removeEventListener('mouseup', stopDrag)
+    if (!dragging.value) {
+        return;
+    }
+
+    dragging.value = false;
+    window.removeEventListener('mousemove', handleMouseMove);
+    window.removeEventListener('mouseup', stopDrag);
+
+    // La position n'est remontée au parent qu'une seule fois, au relâchement.
+    emit('updatePosition', { x: x.value, y: y.value });
 }
 
 function checkIfIconHidden() {
-    const right = minimizedLeft.value + iconWidth
-    const bottom = minimizedBottom.value + iconHeight
-    iconHidden.value = right > window.innerWidth || bottom > window.innerHeight
-}
-
-function bringToFront() {
-    emit('bringToFront')
-    // S'assurer que cette fenêtre est au premier plan
-    if (windowEl.value) {
-        windowEl.value.style.zIndex = '1000'
-    }
+    const right = minimizedLeft.value + iconWidth;
+    const bottom = minimizedBottom.value + iconHeight;
+    iconHidden.value = right > window.innerWidth || bottom > window.innerHeight;
 }
 
 onMounted(() => {
-    checkIfIconHidden()
-    // Initialiser la position si elle n'est pas déjà définie
+    checkIfIconHidden();
+
     if (props.x === undefined || props.y === undefined) {
-        // Fallback to initial position or calculate based on screen size
-        const screenWidth = window.innerWidth
-        const screenHeight = window.innerHeight
-        x.value = (screenWidth / 2) - 200; // Centrer approximativement
-        y.value = (screenHeight / 2) - 150; // Centrer approximativement
+        const screenWidth = window.innerWidth;
+        const screenHeight = window.innerHeight;
+        x.value = screenWidth / 2 - 200;
+        y.value = screenHeight / 2 - 150;
         emit('updatePosition', { x: x.value, y: y.value });
     }
-})
+});
 
 onBeforeUnmount(() => {
-    stopDrag()
+    stopDrag();
+
     // Nettoyer les formulaires avant la destruction du composant
     // Cela évite les erreurs "Form submission canceled because the form is not connected"
     if (windowEl.value) {
-        const forms = windowEl.value.querySelectorAll('form')
+        const forms = windowEl.value.querySelectorAll('form');
         forms.forEach((form: HTMLFormElement) => {
-            // Désactiver les formulaires pour empêcher les soumissions après la destruction
             if (form.isConnected) {
-                form.style.pointerEvents = 'none'
+                form.style.pointerEvents = 'none';
             }
-        })
+        });
     }
-})
+});
 
 watch([minimizedLeft, minimizedBottom], () => {
-    checkIfIconHidden()
-})
+    checkIfIconHidden();
+});
 </script>
 
 <style scoped>
 .resize {
     resize: both;
-    overflow: auto;
+}
+
+/* Pendant le déplacement : aucune transition, pour un glisser parfaitement synchrone avec la souris. */
+.floating-window.dragging {
+    transition: none;
+    will-change: left, top;
 }
 
 /* Styles de transition pour les icônes minimisées */

@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use App\Models\Concerns\HasSyncUuid;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Schema;
 
 class ParametreSociete extends Model
 {
+    use HasSyncUuid;
+
     protected $table = 'parametre_societes';
 
     protected $fillable = [
@@ -45,6 +48,7 @@ class ParametreSociete extends Model
         'modele_facture_type',
         'modele_facture_complet',
         'afficher_agences_construction',
+        'presence_visible_roles',
         'is_active',
         'logo_path',
     ];
@@ -52,6 +56,7 @@ class ParametreSociete extends Model
     protected $casts = [
         'tva' => 'decimal:2',
         'afficher_agences_construction' => 'boolean',
+        'presence_visible_roles' => 'array',
         'is_active' => 'boolean',
     ];
 
@@ -62,7 +67,7 @@ class ParametreSociete extends Model
     protected static function booted(): void
     {
         static::addGlobalScope('active_company_first', function (Builder $builder) {
-            if (Schema::hasColumn((new self())->getTable(), 'is_active')) {
+            if (Schema::hasColumn((new self)->getTable(), 'is_active')) {
                 $builder->orderByDesc('is_active');
             }
         });
@@ -82,7 +87,7 @@ class ParametreSociete extends Model
      */
     public function getNomCompletAttribute()
     {
-        return $this->nom . ' (' . $this->nom_court . ')';
+        return $this->nom.' ('.$this->nom_court.')';
     }
 
     /**
@@ -94,7 +99,7 @@ class ParametreSociete extends Model
             'XAF' => 'Franc CFA',
             'EUR' => 'Euro',
             'USD' => 'Dollar US',
-            'GBP' => 'Livre Sterling'
+            'GBP' => 'Livre Sterling',
         ];
 
         if ($this->devise === 'CUSTOM' && $this->devise_custom) {
@@ -121,16 +126,35 @@ class ParametreSociete extends Model
      */
     public function getTvaFormattedAttribute()
     {
-        return number_format((float) $this->tva, 2) . '%';
+        return number_format((float) $this->tva, 2).'%';
     }
 
     public function getLogoUrlAttribute(): ?string
     {
-        if (!$this->logo_path) {
+        if (! $this->logo_path) {
             return null;
         }
 
         return asset($this->logo_path);
+    }
+
+    /**
+     * Déterminer si l'utilisateur peut voir la liste des personnes connectées
+     * à partir des rôles autorisés sur cette société.
+     */
+    public function allowsOnlineUsersVisibilityFor(User $user): bool
+    {
+        if ($user->isSuperAdmin()) {
+            return true;
+        }
+
+        $roles = $this->presence_visible_roles ?? [];
+
+        if ($roles === []) {
+            return false;
+        }
+
+        return $user->activeRoles()->whereIn('name', $roles)->exists();
     }
 
     /**
@@ -146,6 +170,6 @@ class ParametreSociete extends Model
      */
     public static function getConfigured()
     {
-        return self::active()->first() ?? self::first() ?? new self();
+        return self::active()->first() ?? self::first() ?? new self;
     }
 }

@@ -20,6 +20,7 @@ const props = defineProps<{
     dbError?: string | null;
     dbConfig?: DatabaseConfig | null;
     isOnline?: boolean;
+    entrepriseNom?: string | null;
 }>();
 
 const form = useForm({
@@ -453,6 +454,20 @@ const isMysqlConfig = computed(() => dbConfigForm.type === 'mysql');
                     <div class="mb-10">
                         <div class="mb-4 flex items-center justify-between">
                             <div>
+                                <div
+                                    v-if="props.entrepriseNom"
+                                    class="mb-3 inline-flex max-w-full items-center gap-2 rounded-full bg-green-50 px-4 py-1.5 text-sm font-semibold text-green-700"
+                                >
+                                    <svg class="h-4 w-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path
+                                            stroke-linecap="round"
+                                            stroke-linejoin="round"
+                                            stroke-width="2"
+                                            d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"
+                                        />
+                                    </svg>
+                                    <span class="truncate" :title="props.entrepriseNom">{{ props.entrepriseNom }}</span>
+                                </div>
                                 <h2 class="mb-3 text-4xl font-extrabold text-gray-900 lg:text-5xl">Bon retour !</h2>
                                 <p class="text-lg text-gray-600">Connectez-vous à votre compte pour continuer</p>
                             </div>

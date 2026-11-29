@@ -2,11 +2,17 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\NormalizesSyncColumns;
+use App\Models\Concerns\ResolvesSyncRelationKeys;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ConversionBordereauFacture extends Model
 {
+    use HasSyncUuid, NormalizesSyncColumns, ResolvesSyncRelationKeys, SyncsUuidForeignKeys;
+
     protected $table = 'conversions_bordereau_factures';
 
     protected $fillable = [
@@ -24,16 +30,21 @@ class ConversionBordereauFacture extends Model
         'remise',
         'conditions_paiement',
         'observations',
-        'statut'
-    ];
+        'statut',
+
+        'facture_uuid',
+        'bordereau_uuid',
+        'vendeur_uuid',
+        'mode_paiement_uuid',
+        'agence_uuid', ];
 
     protected $casts = [
         'date_conversion' => 'date',
         'date_facture' => 'date',
         'date_echeance' => 'date',
-        'montant_ht' => 'decimal:2',
-        'montant_tva' => 'decimal:2',
-        'montant_ttc' => 'decimal:2',
+        'montant_ht' => \App\Casts\FcfaAmount::class,
+        'montant_tva' => \App\Casts\FcfaAmount::class,
+        'montant_ttc' => \App\Casts\FcfaAmount::class,
         'remise' => 'decimal:2',
     ];
 
@@ -42,7 +53,11 @@ class ConversionBordereauFacture extends Model
      */
     public function bordereau(): BelongsTo
     {
-        return $this->belongsTo(BordereauLivraison::class);
+        return $this->syncBelongsTo(
+            BordereauLivraison::class,
+            'bordereau_uuid',
+            'bordereau_id',
+        );
     }
 
     /**
@@ -50,7 +65,11 @@ class ConversionBordereauFacture extends Model
      */
     public function facture(): BelongsTo
     {
-        return $this->belongsTo(Facture::class);
+        return $this->syncBelongsTo(
+            Facture::class,
+            'facture_uuid',
+            'facture_id',
+        );
     }
 
     /**
@@ -58,7 +77,11 @@ class ConversionBordereauFacture extends Model
      */
     public function vendeur(): BelongsTo
     {
-        return $this->belongsTo(Vendeur::class);
+        return $this->syncBelongsTo(
+            Vendeur::class,
+            'vendeur_uuid',
+            'vendeur_id',
+        );
     }
 
     /**
@@ -66,7 +89,11 @@ class ConversionBordereauFacture extends Model
      */
     public function modePaiement(): BelongsTo
     {
-        return $this->belongsTo(ModePaiement::class);
+        return $this->syncBelongsTo(
+            ModePaiement::class,
+            'mode_paiement_uuid',
+            'mode_paiement_id',
+        );
     }
 
     /**
@@ -74,6 +101,21 @@ class ConversionBordereauFacture extends Model
      */
     public function agence(): BelongsTo
     {
-        return $this->belongsTo(Agence::class);
+        return $this->syncBelongsTo(
+            Agence::class,
+            'agence_uuid',
+            'agence_id',
+        );
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'facture_id' => ['uuid' => 'facture_uuid', 'table' => 'factures'],
+            'bordereau_id' => ['uuid' => 'bordereau_uuid', 'table' => 'bordereaux_livraison'],
+            'vendeur_id' => ['uuid' => 'vendeur_uuid', 'table' => 'vendeurs'],
+            'mode_paiement_id' => ['uuid' => 'mode_paiement_uuid', 'table' => 'mode_paiements'],
+            'agence_id' => ['uuid' => 'agence_uuid', 'table' => 'agences'],
+        ];
     }
 }

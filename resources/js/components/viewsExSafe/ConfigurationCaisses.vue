@@ -134,24 +134,22 @@
                                         {{ caisse.type }}
                                     </span>
                                 </td>
-                                <td class="px-6 py-4 text-sm whitespace-nowrap text-right">
+                                <td class="px-6 py-4 text-right text-sm whitespace-nowrap">
                                     <span class="font-medium text-gray-700">{{ formatMontant(caisse.solde_initial || 0) }}</span>
                                 </td>
-                                <td class="px-6 py-4 text-sm whitespace-nowrap text-right">
+                                <td class="px-6 py-4 text-right text-sm whitespace-nowrap">
                                     <span :class="(caisse.solde_mouvements || 0) >= 0 ? 'font-medium text-blue-600' : 'font-medium text-red-600'">
                                         {{ (caisse.solde_mouvements || 0) >= 0 ? '+' : '' }}{{ caisse.solde_mouvements_formate || formatMontant(0) }}
                                     </span>
-                                    <div class="text-xs text-gray-500 mt-0.5">
+                                    <div class="mt-0.5 text-xs text-gray-500">
                                         ({{ (caisse.solde_mouvements || 0) >= 0 ? 'Entrées' : 'Sorties' }})
                                     </div>
                                 </td>
-                                <td class="px-6 py-4 text-sm whitespace-nowrap text-right">
-                                    <span class="font-semibold text-green-600">{{ caisse.solde }}</span>
-                                    <div class="text-xs text-gray-500 mt-0.5">
-                                        = Initial + Mouvements
-                                    </div>
+                                <td class="px-6 py-4 text-right text-sm whitespace-nowrap">
+                                    <span class="font-semibold text-green-600">{{ displayNumber(caisse.solde) }}</span>
+                                    <div class="mt-0.5 text-xs text-gray-500">= Initial + Mouvements</div>
                                 </td>
-                                <td class="px-6 py-4 text-sm whitespace-nowrap text-right text-gray-900">{{ caisse.limite }}</td>
+                                <td class="px-6 py-4 text-right text-sm whitespace-nowrap text-gray-900">{{ caisse.limite }}</td>
                                 <td class="px-6 py-4 whitespace-nowrap">
                                     <span :class="getStatutClass(caisse.statut)" class="rounded-full px-2 py-1 text-xs font-medium">
                                         {{ caisse.statut }}
@@ -202,7 +200,7 @@
                         </div>
                         <div class="mb-2 text-sm text-gray-600">{{ piece.description }}</div>
                         <div class="flex items-center justify-between">
-                            <span class="text-sm font-medium">Quantité: {{ piece.quantite }}</span>
+                            <span class="text-sm font-medium">Quantité: {{ displayNumber(piece.quantite) }}</span>
                             <span class="text-sm font-bold text-green-600">{{ piece.valeur_totale }} FCFA</span>
                         </div>
                         <div class="mt-3 flex justify-end space-x-2">
@@ -451,36 +449,25 @@
 
                                 <div>
                                     <label class="mb-2 block text-sm font-medium text-gray-700">
-                                        <span class="flex items-center">👤 Caissier responsable</span>
+                                        <span class="flex items-center">👤 Caissiers attribués</span>
                                     </label>
-                                    <select
-                                        v-model="formCaisse.caissier_id"
-                                        class="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 transition focus:border-transparent focus:ring-2 focus:ring-blue-500 disabled:cursor-not-allowed disabled:bg-gray-100"
-                                        :disabled="!formCaisse.agence_id"
-                                    >
-                                        <option value="">
-                                            {{
-                                                formCaisse.agence_id
-                                                    ? caissiers.length > 0
-                                                        ? 'Aucun caissier assigné'
-                                                        : 'Aucun caissier disponible'
-                                                    : "Sélectionnez d'abord une agence"
-                                            }}
-                                        </option>
-                                        <option v-for="caissier in caissiers" :key="caissier.id" :value="caissier.id">
-                                            {{ caissier.nom }}
-                                        </option>
-                                    </select>
-                                    <p v-if="!formCaisse.agence_id" class="mt-1 flex items-center text-xs text-amber-600">
-                                        <svg class="mr-1 h-4 w-4" fill="currentColor" viewBox="0 0 20 20">
-                                            <path
-                                                fill-rule="evenodd"
-                                                d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
-                                                clip-rule="evenodd"
+                                    <div class="max-h-44 overflow-y-auto rounded-lg border border-gray-300 bg-white p-3">
+                                        <div v-if="caissiers.length === 0" class="text-sm text-gray-500">Aucun caissier disponible.</div>
+                                        <label
+                                            v-for="caissier in caissiers"
+                                            :key="caissier.id"
+                                            class="flex cursor-pointer items-center gap-2 py-1 text-sm text-gray-700"
+                                        >
+                                            <input
+                                                type="checkbox"
+                                                class="h-4 w-4 rounded border-gray-300 text-blue-600"
+                                                :checked="formCaisse.caissier_ids.includes(Number(caissier.id))"
+                                                @change="toggleCaissierCaisse(Number(caissier.id))"
                                             />
-                                        </svg>
-                                        Veuillez d'abord sélectionner une agence
-                                    </p>
+                                            <span>{{ caissier.nom }}</span>
+                                        </label>
+                                    </div>
+                                    <p class="mt-1 text-xs text-gray-500">Une caisse peut être attribuée à plusieurs caissiers.</p>
                                 </div>
                             </div>
                         </div>
@@ -816,7 +803,7 @@
                             <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
                                 <div>
                                     <div class="text-sm font-medium text-green-600">Solde actuel</div>
-                                    <div class="text-xl font-bold text-green-700">{{ caisseDetails.solde }}</div>
+                                    <div class="text-xl font-bold text-green-700">{{ displayNumber(caisseDetails.solde) }}</div>
                                 </div>
                                 <div>
                                     <div class="text-sm font-medium text-green-600">Limite journalière</div>
@@ -941,7 +928,7 @@
                                                 {{ mouvement.impact_formate }}
                                             </td>
                                             <td class="px-3 py-2 text-right text-xs font-bold whitespace-nowrap text-gray-800">
-                                                {{ mouvement.solde_cumule_formate }}
+                                                {{ displayNumber(mouvement.solde_cumule_formate) }}
                                             </td>
                                         </tr>
                                     </tbody>
@@ -1021,6 +1008,7 @@
 
 <script setup lang="ts">
 import axiosInstance from '@/lib/axios';
+import { displayNumber } from '@/lib/numberDisplay';
 import { onMounted, reactive, ref, watch } from 'vue';
 
 // État réactif
@@ -1047,6 +1035,7 @@ const filtres = reactive({
     statut: '',
     type: '',
     agence_id: '',
+    agence_uuid: null,
 });
 
 // Statistiques
@@ -1085,7 +1074,8 @@ const formCaisse = reactive({
     nom_caisse: '',
     description: '',
     agence_id: '',
-    caissier_id: '',
+    agence_uuid: null,
+    caissier_ids: [] as number[],
     type: 'principale',
     statut: 'active',
     solde_initial: 0,
@@ -1140,7 +1130,12 @@ const ouvrirModalCaisse = (caisse = null) => {
             nom_caisse: caisse.nom,
             description: caisse.description,
             agence_id: caisse.agence_id,
-            caissier_id: caisse.caissier_id,
+            agence_uuid: caisse.agence_uuid ?? null,
+            caissier_ids: Array.isArray(caisse.caissier_ids)
+                ? caisse.caissier_ids.map((id: any) => Number(id))
+                : caisse.caissier_id
+                  ? [Number(caisse.caissier_id)]
+                  : [],
             type: caisse.type,
             statut: caisse.statut,
             solde_initial: caisse.solde_initial,
@@ -1154,7 +1149,8 @@ const ouvrirModalCaisse = (caisse = null) => {
             nom_caisse: '',
             description: '',
             agence_id: '',
-            caissier_id: '',
+            agence_uuid: null,
+            caissier_ids: [],
             type: 'principale',
             statut: 'active',
             solde_initial: 0,
@@ -1241,13 +1237,11 @@ const formatMontant = (montant: number | string) => {
 const gererPieces = (caisse: any) => {
     afficherNotification('💰 Gestion des pièces en développement...', 'info');
     // TODO: Implémenter la gestion des pièces
-    console.log('Gérer pièces:', caisse);
 };
 
 const configurerSecurite = (caisse: any) => {
     afficherNotification('🔐 Configuration sécurité en développement...', 'info');
     // TODO: Implémenter la configuration de sécurité
-    console.log('Configurer sécurité:', caisse);
 };
 
 const supprimerCaisse = (caisse: any) => {
@@ -1275,17 +1269,11 @@ const annulerSuppression = () => {
     caisseASupprimer.value = null;
 };
 
-const ouvrirModalPiece = () => {
-    console.log('Ouvrir modal pièce');
-};
+const ouvrirModalPiece = () => {};
 
-const editerPiece = (piece: any) => {
-    console.log('Éditer pièce:', piece);
-};
+const editerPiece = (piece: any) => {};
 
-const ajusterQuantite = (piece: any) => {
-    console.log('Ajuster quantité:', piece);
-};
+const ajusterQuantite = (piece: any) => {};
 
 const sauvegarderSecurite = async () => {
     try {
@@ -1321,15 +1309,24 @@ const afficherNotification = (message: string, type: 'success' | 'error' | 'warn
     }, 3000);
 };
 
-const chargerCaissiers = async (agenceId: string | null = null) => {
+const chargerCaissiers = async (_agenceId: string | null = null) => {
     try {
-        const url = agenceId ? `/caisses/caissiers?agence_id=${agenceId}` : '/caisses/caissiers';
-        const response = await axiosInstance.get(url);
-        caissiers.value = response.data;
+        const response = await axiosInstance.get('/caisses/caissiers');
+        caissiers.value = Array.isArray(response.data) ? response.data : [];
     } catch (error) {
         console.error('Erreur lors du chargement des caissiers:', error);
         caissiers.value = [];
     }
+};
+
+const toggleCaissierCaisse = (caissierId: number) => {
+    const ids = new Set((formCaisse.caissier_ids || []).map((id: any) => Number(id)));
+    if (ids.has(caissierId)) {
+        ids.delete(caissierId);
+    } else {
+        ids.add(caissierId);
+    }
+    formCaisse.caissier_ids = Array.from(ids);
 };
 
 const chargerDonnees = async () => {
@@ -1360,21 +1357,11 @@ const chargerDonnees = async () => {
     }
 };
 
-// Watcher pour recharger les caissiers quand l'agence change
+// Charger les caissiers (toutes agences) pour l'attribution multi-agences.
 watch(
     () => formCaisse.agence_id,
-    async (newAgenceId, oldAgenceId) => {
-        if (newAgenceId !== oldAgenceId) {
-            // Réinitialiser le caissier sélectionné
-            formCaisse.caissier_id = '';
-
-            // Recharger les caissiers de l'agence sélectionnée
-            if (newAgenceId) {
-                await chargerCaissiers(newAgenceId);
-            } else {
-                caissiers.value = [];
-            }
-        }
+    async () => {
+        await chargerCaissiers();
     },
 );
 

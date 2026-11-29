@@ -2,23 +2,21 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\BonCommande;
-use App\Models\LigneBonCommande;
-use App\Models\Article;
-use App\Models\Client;
 use App\Models\Agence;
+use App\Models\Article;
+use App\Models\BonCommande;
+use App\Models\Client;
 use App\Models\Commercial;
-use App\Models\Vendeur;
+use App\Models\LigneBonCommande;
 use App\Models\ModePaiement;
-use App\Models\StockParEntrepot;
 use App\Models\ParametreSociete;
+use App\Models\StockParEntrepot;
+use App\Models\Vendeur;
 use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\Auth;
-use Inertia\Inertia;
 
 class BonCommandeController extends Controller
 {
@@ -29,33 +27,36 @@ class BonCommandeController extends Controller
     {
         try {
             $query = BonCommande::with([
-                'client', 
-                'commercial', 
-                'agence', 
-                'vendeur', 
-                'lignes.article', 
+                'client',
+                'commercial',
+                'agence',
+                'vendeur',
                 'bordereauxLivraison',
                 'proforma', // Charger la relation proforma pour obtenir le document de référence
-                'creePar' => function($query) {
+                'creePar' => function ($query) {
                     $query->with('authenticatable');
                 },
-                'confirmePar' => function($query) {
+                'confirmePar' => function ($query) {
                     $query->with('authenticatable');
                 },
-                'validePar' => function($query) {
+                'validePar' => function ($query) {
                     $query->with('authenticatable');
                 },
-                'annulePar' => function($query) {
+                'annulePar' => function ($query) {
                     $query->with('authenticatable');
-                }
+                },
             ])
                 ->filterByAgency() // Filtre automatique par agence selon le rôle
                 ->orderBy('created_at', 'desc');
-            
+
             // Exclure les agences en construction
             $validAgencyIds = \App\Models\Agence::getValidAgencyIds();
-            if (!empty($validAgencyIds)) {
-                $query->whereIn('agence_id', $validAgencyIds);
+            if (! empty($validAgencyIds)) {
+                $colonneAgence = \App\Services\UuidForeignKeyResolver::columnFor('bons_commande', 'agence_id');
+                $valeursAgence = str_ends_with($colonneAgence, '_uuid')
+                    ? \App\Services\UuidForeignKeyResolver::keyValues('agences', $validAgencyIds)
+                    : \App\Services\UuidForeignKeyResolver::ids('agences', $validAgencyIds);
+                $query->whereIn($colonneAgence, $valeursAgence);
             } else {
                 // Si aucune agence valide, ne rien retourner
                 $query->whereRaw('1 = 0');
@@ -63,24 +64,34 @@ class BonCommandeController extends Controller
 
             // Filtres
             if ($request->filled('code_bon_commande')) {
-                $query->where('code_bon_commande', 'like', '%' . $request->code_bon_commande . '%');
+                $query->where('code_bon_commande', 'like', '%'.$request->code_bon_commande.'%');
             }
 
             if ($request->filled('client')) {
                 $query->where(function ($q) use ($request) {
-                    $q->where('acheteur', 'like', '%' . $request->client . '%')
+                    $q->where('acheteur', 'like', '%'.$request->client.'%')
                         ->orWhereHas('client', function ($clientQuery) use ($request) {
-                            $clientQuery->where('nom', 'like', '%' . $request->client . '%');
+                            $clientQuery->where('nom', 'like', '%'.$request->client.'%');
                         });
                 });
             }
 
+            if ($request->filled('reference_externe')) {
+                $query->where('reference_externe', 'like', '%'.$request->reference_externe.'%');
+            }
+
             // Si l'utilisateur est superviseur/super admin, permettre un filtre manuel par agence
             $user = auth()->user();
-            if ($user && $user->canViewAllAgencies() && $request->filled('agence_id')) {
+            $agenceIdentifier = $request->input('agence_id') ?? $request->input('agence_uuid');
+            if ($user && $user->canViewAllAgencies() && $agenceIdentifier) {
                 // Vérifier que l'agence n'est pas en construction (si l'option n'est pas activée)
-                if (in_array($request->agence_id, $validAgencyIds)) {
-                    $query->where('agence_id', $request->agence_id);
+                $agenceId = \App\Services\UuidForeignKeyResolver::idForUuid('agences', $agenceIdentifier);
+                if (in_array($agenceId, $validAgencyIds)) {
+                    $colonneAgence = \App\Services\UuidForeignKeyResolver::columnFor('bons_commande', 'agence_id');
+                    $valeurAgence = str_ends_with($colonneAgence, '_uuid')
+                        ? \App\Services\UuidForeignKeyResolver::keyValue('agences', $agenceIdentifier)
+                        : \App\Services\UuidForeignKeyResolver::idForUuid('agences', $agenceIdentifier);
+                    $query->where($colonneAgence, $valeurAgence);
                 }
             }
 
@@ -120,16 +131,18 @@ class BonCommandeController extends Controller
                 $bc->bordereau_livre = $bordereauLivre ? [
                     'id' => $bordereauLivre->id,
                     'numero_bordereau' => $bordereauLivre->numero_bordereau,
-                    'date_livraison' => $bordereauLivre->date_livraison_prevue
+                    'date_livraison' => $bordereauLivre->date_livraison_prevue,
                 ] : null;
+
                 return $bc;
             });
 
             return response()->json($bonsCommande);
         } catch (\Exception $e) {
             Log::error('Erreur lors du chargement des bons de commande', [
-                'erreur' => $e->getMessage()
+                'erreur' => $e->getMessage(),
             ]);
+
             return response()->json(['error' => 'Erreur lors du chargement des bons de commande'], 500);
         }
     }
@@ -147,15 +160,16 @@ class BonCommandeController extends Controller
                 'vendeur',
                 'modePaiement',
                 'lignes.article',
-                'facture'
+                'facture',
             ])->findOrFail($id);
 
             return response()->json($bonCommande);
         } catch (\Exception $e) {
             Log::error('Erreur lors du chargement du bon de commande', [
                 'bon_commande_id' => $id,
-                'erreur' => $e->getMessage()
+                'erreur' => $e->getMessage(),
             ]);
+
             return response()->json(['error' => 'Bon de commande introuvable'], 404);
         }
     }
@@ -165,7 +179,7 @@ class BonCommandeController extends Controller
      */
     public function update(Request $request, BonCommande $bonCommande)
     {
-        if (!in_array($bonCommande->statut, ['brouillon', 'en_attente'], true)) {
+        if (! in_array($bonCommande->statut, ['brouillon', 'en_attente'], true)) {
             return response()->json(['error' => 'Seul un bon de commande en brouillon ou en attente peut être modifié.'], 422);
         }
 
@@ -223,12 +237,12 @@ class BonCommandeController extends Controller
                 }
                 $montantTVA = $montantHT * ($tva / 100);
                 $montantPrecompte = $montantHT * ($precompte / 100);
-                $vendeur = !empty($validated['vendeur_id']) ? Vendeur::find($validated['vendeur_id']) : null;
+                $vendeur = ! empty($validated['vendeur_id']) ? Vendeur::find($validated['vendeur_id']) : null;
 
                 $bonCommande->update([
                     ...collect($validated)->except('articles')->all(),
                     'client_detail' => $validated['client_id'] ? null : ($validated['client_detail'] ?? null),
-                    'vendeur' => $vendeur ? trim($vendeur->prenom . ' ' . $vendeur->nom) : null,
+                    'vendeur' => $vendeur ? trim($vendeur->prenom.' '.$vendeur->nom) : null,
                     'total_ht' => $montantHT,
                     'montant_ht' => $montantHT,
                     'montant_tva' => $montantTVA,
@@ -318,7 +332,7 @@ class BonCommandeController extends Controller
 
             // Récupérer le vendeur
             $vendeur = $validated['vendeur_id'] ? Vendeur::find($validated['vendeur_id']) : null;
-            $nomVendeur = $vendeur ? $vendeur->prenom . ' ' . $vendeur->nom : 'Non spécifié';
+            $nomVendeur = $vendeur ? $vendeur->prenom.' '.$vendeur->nom : 'Non spécifié';
 
             // Vérifier le mode de facturation (HT ou TTC)
             $facturationTTC = \App\Models\ParametreFacturation::isFacturationTTC();
@@ -336,7 +350,7 @@ class BonCommandeController extends Controller
                 $prixSaisi = $articleData['prix_vente_ht']; // Peut être HT ou TTC selon le paramètre
                 $prixPour = $articleData['prix_pour'] ?? 'pack';
                 $multiplicateur = floatval($articleData['multiplicateur'] ?? 1);
-                
+
                 if ($facturationTTC) {
                     // Mode TTC : le prix saisi est TTC (inclut HT + TVA + Précompte)
                     $montantTTCBrut = $quantite * $prixSaisi;
@@ -346,7 +360,7 @@ class BonCommandeController extends Controller
                     $tauxTVA = $tvaGlobal / 100; // Utiliser la TVA globale
                     $tauxPrecompte = $precompteGlobal / 100;
                     $tauxTotal = 1 + $tauxTVA + $tauxPrecompte;
-                    
+
                     if ($tauxTotal > 1) {
                         $montantLigneHT = $montantTTCBrut / $tauxTotal;
                     } else {
@@ -358,7 +372,7 @@ class BonCommandeController extends Controller
                     $montantLigneHT = $quantite * $prixSaisi;
                     $prixVenteHT = $prixSaisi; // Prix unitaire HT (saisi tel quel)
                 }
-                
+
                 $totalHT += $montantLigneHT;
             }
 
@@ -370,24 +384,24 @@ class BonCommandeController extends Controller
                     $prixSaisi = $articleData['prix_vente_ht']; // TTC
                     $totalTTCBrut += $quantite * $prixSaisi;
                 }
-                
+
                 // Appliquer remise et escompte sur le TTC
                 $remiseGlobale = $totalTTCBrut * (($validated['remise'] ?? 0) / 100);
                 $totalApresRemiseTTC = $totalTTCBrut - $remiseGlobale;
                 $escompteGlobal = $totalApresRemiseTTC * (($validated['escompte'] ?? 0) / 100);
                 $montantTTC = $totalApresRemiseTTC + $escompteGlobal;
-                
+
                 // Calculer le HT à partir du TTC net
                 $tauxTVA = ($validated['tva'] ?? 0) / 100;
                 $tauxPrecompte = ($validated['precompte'] ?? 0) / 100;
                 $tauxTotal = 1 + $tauxTVA + $tauxPrecompte;
-                
+
                 if ($tauxTotal > 1) {
                     $montantHT = $montantTTC / $tauxTotal;
                 } else {
                     $montantHT = $montantTTC;
                 }
-                
+
                 // Calculer TVA et précompte sur le HT (pour affichage)
                 $montantTVA = $montantHT * $tauxTVA;
                 $totalPrecompte = $montantHT * $tauxPrecompte;
@@ -399,7 +413,7 @@ class BonCommandeController extends Controller
                 $totalApresRemise = $totalHT - $remiseGlobale;
                 $escompteGlobal = $totalApresRemise * (($validated['escompte'] ?? 0) / 100);
                 $montantHT = $totalApresRemise - $escompteGlobal;
-                
+
                 // Calculer TVA et précompte globaux (précompte AJOUTÉ)
                 $montantTVA = $montantHT * (($validated['tva'] ?? 0) / 100);
                 $totalPrecompte = $montantHT * (($validated['precompte'] ?? 0) / 100);
@@ -432,7 +446,7 @@ class BonCommandeController extends Controller
                 'date_bon_commande' => now(),
                 'date_livraison_souhaitee' => $validated['date_livraison_souhaitee'] ?? null,
                 'commentaire' => $validated['commentaire'],
-                'statut' => 'brouillon'
+                'statut' => 'brouillon',
             ];
 
             // Ajouter created_by seulement si le champ existe dans la table
@@ -448,7 +462,7 @@ class BonCommandeController extends Controller
                 $prixSaisi = $articleData['prix_vente_ht']; // Peut être HT ou TTC selon le paramètre
                 $prixPour = $articleData['prix_pour'] ?? 'pack';
                 $multiplicateur = floatval($articleData['multiplicateur'] ?? 1);
-                
+
                 if ($facturationTTC) {
                     // Mode TTC : le prix saisi est TTC (inclut HT + TVA + Précompte)
                     $montantTTCBrut = $quantite * $prixSaisi;
@@ -458,7 +472,7 @@ class BonCommandeController extends Controller
                     $tauxTVA = $tvaGlobal / 100; // Utiliser la TVA globale
                     $tauxPrecompte = $precompteGlobal / 100;
                     $tauxTotal = 1 + $tauxTVA + $tauxPrecompte;
-                    
+
                     if ($tauxTotal > 1) {
                         $totalLigneHT = $montantTTCBrut / $tauxTotal;
                     } else {
@@ -475,7 +489,7 @@ class BonCommandeController extends Controller
                 // Si prix_pour = 'pack', alors la quantité est en packs (type_unite = 'pack')
                 // Si prix_pour = 'piece', alors la quantité est en pièces (type_unite = 'piece')
                 $typeUnite = $prixPour === 'pack' ? 'pack' : 'piece';
-                
+
                 LigneBonCommande::create([
                     'bon_commande_id' => $bonCommande->id,
                     'article_id' => $articleData['article_id'] ?? null,
@@ -490,14 +504,15 @@ class BonCommandeController extends Controller
                     'remise' => 0, // Remise globale uniquement
                     'taux_tva' => 0, // TVA globale uniquement
                     'total_ligne_ht' => $totalLigneHT,
-                    'total_ligne_ttc' => $totalLigneHT // Le TTC sera calculé globalement
+                    'total_ligne_ttc' => $totalLigneHT, // Le TTC sera calculé globalement
                 ]);
             }
 
             DB::commit();
-            
+
             // Vérifier que created_by est bien enregistré
-            $createdByFromDb = DB::table('bons_commande')->where('id', $bonCommande->id)->value('created_by');
+            $createdByFromDb = DB::table('bons_commande')->where('id', $bonCommande->id)
+                ->value(\App\Services\UuidForeignKeyResolver::columnFor('bons_commande', 'created_by'));
             Log::info('Bon de commande créé avec succès', [
                 'id' => $bonCommande->id,
                 'code_bon_commande' => $bonCommande->code_bon_commande,
@@ -515,7 +530,7 @@ class BonCommandeController extends Controller
                 description: "Bon de commande créé ({$bonCommande->code_bon_commande})",
                 properties: ['code_bon_commande' => $bonCommande->code_bon_commande]
             );
-            
+
             // Recharger le bon de commande avec toutes les relations nécessaires pour l'affichage
             $bonCommande->refresh();
             $bonCommande->load([
@@ -524,17 +539,17 @@ class BonCommandeController extends Controller
                 'agence',
                 'commercial',
                 'proforma', // Charger la relation proforma pour obtenir le document de référence
-                'creePar' => function($query) {
+                'creePar' => function ($query) {
                     $query->with('authenticatable');
                 },
-                'validePar' => function($query) {
+                'validePar' => function ($query) {
                     $query->with('authenticatable');
                 },
-                'annulePar' => function($query) {
+                'annulePar' => function ($query) {
                     $query->with('authenticatable');
-                }
+                },
             ]);
-            
+
             Log::info('Bon de commande après rechargement avec relations', [
                 'bon_commande_id' => $bonCommande->id,
                 'proforma_id' => $bonCommande->proforma_id,
@@ -547,19 +562,20 @@ class BonCommandeController extends Controller
 
             return response()->json([
                 'message' => 'Bon de commande créé avec succès',
-                'bon_commande' => $bonCommande
+                'bon_commande' => $bonCommande,
             ], 201);
 
         } catch (\Illuminate\Validation\ValidationException $e) {
             DB::rollBack();
             Log::error('Erreur de validation lors de la création du bon de commande', [
                 'erreurs' => $e->errors(),
-                'donnees' => $request->all()
+                'donnees' => $request->all(),
             ]);
+
             return response()->json([
                 'error' => 'Erreur de validation',
                 'message' => 'Les données fournies ne sont pas valides',
-                'errors' => $e->errors()
+                'errors' => $e->errors(),
             ], 422);
         } catch (\Exception $e) {
             DB::rollBack();
@@ -568,11 +584,12 @@ class BonCommandeController extends Controller
                 'trace' => $e->getTraceAsString(),
                 'fichier' => $e->getFile(),
                 'ligne' => $e->getLine(),
-                'donnees' => $request->all()
+                'donnees' => $request->all(),
             ]);
+
             return response()->json([
                 'error' => 'Erreur lors de la création du bon de commande',
-                'message' => $e->getMessage()
+                'message' => $e->getMessage(),
             ], 500);
         }
     }
@@ -584,13 +601,13 @@ class BonCommandeController extends Controller
     {
         try {
             $bonCommande = BonCommande::findOrFail($id);
-            
-            if (!in_array($bonCommande->statut, ['brouillon', 'en_attente'])) {
+
+            if (! in_array($bonCommande->statut, ['brouillon', 'en_attente'])) {
                 return response()->json(['error' => 'Seul un bon de commande en brouillon ou en attente peut être confirmé'], 400);
             }
 
             // Vérifier l'authentification
-            if (!Auth::check()) {
+            if (! Auth::check()) {
                 return response()->json(['error' => 'Utilisateur non authentifié'], 401);
             }
 
@@ -605,18 +622,18 @@ class BonCommandeController extends Controller
                 'agence',
                 'commercial',
                 'proforma', // Charger la relation proforma pour obtenir le document de référence
-                'creePar' => function($query) {
+                'creePar' => function ($query) {
                     $query->with('authenticatable');
                 },
-                'confirmePar' => function($query) {
+                'confirmePar' => function ($query) {
                     $query->with('authenticatable');
                 },
-                'validePar' => function($query) {
+                'validePar' => function ($query) {
                     $query->with('authenticatable');
                 },
-                'annulePar' => function($query) {
+                'annulePar' => function ($query) {
                     $query->with('authenticatable');
-                }
+                },
             ]);
 
             \App\Models\ActivityLog::log(
@@ -637,14 +654,15 @@ class BonCommandeController extends Controller
 
             return response()->json([
                 'message' => 'Bon de commande confirmé avec succès',
-                'bon_commande' => $bonCommande
+                'bon_commande' => $bonCommande,
             ]);
 
         } catch (\Exception $e) {
             Log::error('Erreur lors de la confirmation du bon de commande', [
                 'bon_commande_id' => $id,
-                'erreur' => $e->getMessage()
+                'erreur' => $e->getMessage(),
             ]);
+
             return response()->json(['error' => $e->getMessage()], 500);
         }
     }
@@ -657,10 +675,10 @@ class BonCommandeController extends Controller
     {
         try {
             $bonCommande = BonCommande::with('lignes')->findOrFail($id);
-            
+
             if ($bonCommande->statut !== 'confirme') {
                 return response()->json([
-                    'error' => 'Seul un bon de commande confirmé peut être validé'
+                    'error' => 'Seul un bon de commande confirmé peut être validé',
                 ], 400);
             }
 
@@ -676,7 +694,8 @@ class BonCommandeController extends Controller
             );
 
             // Vérifier que valide_par est bien enregistré
-            $valideParFromDb = DB::table('bons_commande')->where('id', $bonCommande->id)->value('valide_par');
+            $valideParFromDb = DB::table('bons_commande')->where('id', $bonCommande->id)
+                ->value(\App\Services\UuidForeignKeyResolver::columnFor('bons_commande', 'valide_par'));
             Log::info('Bon de commande validé', [
                 'bon_commande_id' => $id,
                 'code_bon_commande' => $bonCommande->code_bon_commande,
@@ -685,7 +704,7 @@ class BonCommandeController extends Controller
                 'auth_id' => Auth::id(),
                 'has_column' => Schema::hasColumn('bons_commande', 'valide_par'),
             ]);
-            
+
             // Recharger le bon de commande avec toutes les relations nécessaires pour l'affichage
             $bonCommande->refresh();
             $bonCommande->load([
@@ -694,17 +713,17 @@ class BonCommandeController extends Controller
                 'agence',
                 'commercial',
                 'proforma', // Charger la relation proforma pour obtenir le document de référence
-                'creePar' => function($query) {
+                'creePar' => function ($query) {
                     $query->with('authenticatable');
                 },
-                'validePar' => function($query) {
+                'validePar' => function ($query) {
                     $query->with('authenticatable');
                 },
-                'annulePar' => function($query) {
+                'annulePar' => function ($query) {
                     $query->with('authenticatable');
-                }
+                },
             ]);
-            
+
             Log::info('Bon de commande après validation et rechargement', [
                 'bon_commande_id' => $bonCommande->id,
                 'code_bon_commande' => $bonCommande->code_bon_commande,
@@ -719,18 +738,19 @@ class BonCommandeController extends Controller
 
             return response()->json([
                 'message' => 'Bon de commande validé avec succès',
-                'bon_commande' => $bonCommande
+                'bon_commande' => $bonCommande,
             ]);
 
         } catch (\Exception $e) {
             Log::error('Erreur lors de la validation du bon de commande', [
                 'bon_commande_id' => $id,
                 'erreur' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
+
             return response()->json([
                 'error' => 'Erreur lors de la validation du bon de commande',
-                'message' => $e->getMessage()
+                'message' => $e->getMessage(),
             ], 500);
         }
     }
@@ -743,16 +763,16 @@ class BonCommandeController extends Controller
     {
         try {
             $bonCommande = BonCommande::findOrFail($id);
-            
+
             // Seul un BC en brouillon ou en_attente peut être annulé
-            if (!in_array($bonCommande->statut, ['brouillon', 'en_attente'])) {
+            if (! in_array($bonCommande->statut, ['brouillon', 'en_attente'])) {
                 return response()->json([
-                    'error' => 'Seul un bon de commande en brouillon ou en attente peut être annulé. Les BC confirmés doivent passer par un processus de gestion de stock.'
+                    'error' => 'Seul un bon de commande en brouillon ou en attente peut être annulé. Les BC confirmés doivent passer par un processus de gestion de stock.',
                 ], 400);
             }
-            
+
             $validated = $request->validate([
-                'motif' => 'required|string'
+                'motif' => 'required|string',
             ]);
 
             $bonCommande->annuler($validated['motif']);
@@ -767,7 +787,8 @@ class BonCommandeController extends Controller
             );
 
             // Vérifier que annule_par est bien enregistré
-            $annuleParFromDb = DB::table('bons_commande')->where('id', $bonCommande->id)->value('annule_par');
+            $annuleParFromDb = DB::table('bons_commande')->where('id', $bonCommande->id)
+                ->value(\App\Services\UuidForeignKeyResolver::columnFor('bons_commande', 'annule_par'));
             Log::info('Bon de commande annulé', [
                 'bon_commande_id' => $id,
                 'code_bon_commande' => $bonCommande->code_bon_commande,
@@ -776,7 +797,7 @@ class BonCommandeController extends Controller
                 'auth_id' => Auth::id(),
                 'has_column' => Schema::hasColumn('bons_commande', 'annule_par'),
             ]);
-            
+
             // Recharger le bon de commande avec toutes les relations nécessaires pour l'affichage
             $bonCommande->refresh();
             $bonCommande->load([
@@ -785,17 +806,17 @@ class BonCommandeController extends Controller
                 'agence',
                 'commercial',
                 'proforma', // Charger la relation proforma pour obtenir le document de référence
-                'creePar' => function($query) {
+                'creePar' => function ($query) {
                     $query->with('authenticatable');
                 },
-                'validePar' => function($query) {
+                'validePar' => function ($query) {
                     $query->with('authenticatable');
                 },
-                'annulePar' => function($query) {
+                'annulePar' => function ($query) {
                     $query->with('authenticatable');
-                }
+                },
             ]);
-            
+
             Log::info('Bon de commande après annulation et rechargement', [
                 'bon_commande_id' => $bonCommande->id,
                 'code_bon_commande' => $bonCommande->code_bon_commande,
@@ -810,14 +831,15 @@ class BonCommandeController extends Controller
 
             return response()->json([
                 'message' => 'Bon de commande annulé avec succès',
-                'bon_commande' => $bonCommande
+                'bon_commande' => $bonCommande,
             ]);
 
         } catch (\Exception $e) {
             Log::error('Erreur lors de l\'annulation du bon de commande', [
                 'bon_commande_id' => $id,
-                'erreur' => $e->getMessage()
+                'erreur' => $e->getMessage(),
             ]);
+
             return response()->json(['error' => 'Erreur lors de l\'annulation du bon de commande'], 500);
         }
     }
@@ -831,7 +853,11 @@ class BonCommandeController extends Controller
             $query = BonCommande::query();
 
             if ($request->filled('agence_id')) {
-                $query->where('agence_id', $request->agence_id);
+                $colonneAgence = \App\Services\UuidForeignKeyResolver::columnFor('bons_commande', 'agence_id');
+                $valeurAgence = str_ends_with($colonneAgence, '_uuid')
+                    ? \App\Services\UuidForeignKeyResolver::keyValue('agences', $request->agence_id)
+                    : \App\Services\UuidForeignKeyResolver::idForUuid('agences', $request->agence_id);
+                $query->where($colonneAgence, $valeurAgence);
             }
 
             if ($request->filled('date_debut')) {
@@ -857,8 +883,9 @@ class BonCommandeController extends Controller
 
         } catch (\Exception $e) {
             Log::error('Erreur lors du calcul des statistiques', [
-                'erreur' => $e->getMessage()
+                'erreur' => $e->getMessage(),
             ]);
+
             return response()->json(['error' => 'Erreur lors du calcul des statistiques'], 500);
         }
     }
@@ -869,21 +896,25 @@ class BonCommandeController extends Controller
     public function getArticlesParAgence(Request $request)
     {
         try {
-            $agenceId = $request->input('agence_id');
-            
-            if (!$agenceId) {
+            $agenceIdentifier = $request->input('agence_id') ?? $request->input('agence_uuid');
+
+            if (! $agenceIdentifier) {
                 return response()->json(['error' => 'L\'ID de l\'agence est requis'], 400);
             }
-            
-            // Convertir l'ID en integer pour éviter les problèmes de type
-            $agenceId = (int) $agenceId;
-            
+
+            $agenceId = \App\Services\UuidForeignKeyResolver::idForUuid('agences', $agenceIdentifier);
+
             // Récupérer les stocks avec les articles pour l'agence spécifiée
+            $colonneEntrepot = \App\Services\UuidForeignKeyResolver::columnFor('stocks_par_agence', 'entrepot_id');
+            $valeurEntrepot = str_ends_with($colonneEntrepot, '_uuid')
+                ? \App\Services\UuidForeignKeyResolver::keyValue('agences', $agenceIdentifier)
+                : \App\Services\UuidForeignKeyResolver::idForUuid('agences', $agenceIdentifier);
+
             $stocks = StockParEntrepot::with(['article.categorie', 'entrepot'])
-                ->where('entrepot_id', $agenceId)
+                ->where($colonneEntrepot, $valeurEntrepot)
                 ->where('stock_actuel', '>', 0) // Seulement les articles en stock
                 ->get();
-            
+
             // Transformer les stocks en articles avec toutes les informations nécessaires
             $articles = $stocks->filter(function ($stock) {
                 return $stock->article !== null; // Filtrer les stocks sans article
@@ -905,23 +936,24 @@ class BonCommandeController extends Controller
                     'taux_tva' => 19.25, // Taux de TVA par défaut
                 ];
             })->sortBy('nom')->values()->all();
-            
+
             Log::info('Articles chargés pour l\'agence', [
                 'agence_id' => $agenceId,
-                'nombre_articles' => count($articles)
+                'nombre_articles' => count($articles),
             ]);
-            
+
             return response()->json($articles);
-            
+
         } catch (\Exception $e) {
             Log::error('Erreur lors du chargement des articles par agence', [
                 'agence_id' => $request->input('agence_id'),
                 'erreur' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
+
             return response()->json([
                 'error' => 'Erreur lors du chargement des articles',
-                'message' => $e->getMessage()
+                'message' => $e->getMessage(),
             ], 500);
         }
     }
@@ -937,45 +969,47 @@ class BonCommandeController extends Controller
             if (Schema::hasColumn('clients', 'actif')) {
                 $clients = $clients->where('actif', true);
             }
-            
+
             $commerciaux = Commercial::select(['id', 'nom', 'prenom']);
             if (Schema::hasColumn('commerciaux', 'actif')) {
                 $commerciaux = $commerciaux->where('actif', true);
             }
-            
+
             $vendeurs = Vendeur::select(['id', 'nom', 'prenom']);
             if (Schema::hasColumn('vendeurs', 'actif')) {
                 $vendeurs = $vendeurs->where('actif', true);
             }
-            
+
             $modesPaiement = ModePaiement::select(['id', 'libelle']);
             if (Schema::hasColumn('mode_paiements', 'actif')) {
                 $modesPaiement = $modesPaiement->where('actif', true);
             }
-            
+
             $articles = Article::select(['id', 'code', 'nom', 'prix_detailant as prix_vente_ht', 'unite']);
             if (Schema::hasColumn('articles', 'actif')) {
                 $articles = $articles->where('actif', true);
             }
-            
+
             $articlesData = $articles->get()->map(function ($article) {
                 $article->taux_tva = 19.25; // TVA par défaut
+
                 return $article;
             });
-            
+
             return response()->json([
                 'clients' => $clients->get(),
                 'agences' => Agence::where('type_agence', 'agence')->excludeConstruction()->get(['id', 'libelle', 'ville_id', 'type_agence']),
                 'commerciaux' => $commerciaux->get(),
                 'vendeurs' => $vendeurs->get(),
                 'modes_paiement' => $modesPaiement->get(),
-                'articles' => $articlesData
+                'articles' => $articlesData,
             ]);
         } catch (\Exception $e) {
             Log::error('Erreur lors du chargement des données', [
                 'erreur' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
+
             return response()->json(['error' => 'Erreur lors du chargement des données'], 500);
         }
     }
@@ -987,7 +1021,7 @@ class BonCommandeController extends Controller
     {
         try {
             // Vérifier l'authentification
-            if (!auth()->check()) {
+            if (! auth()->check()) {
                 return response()->json(['error' => 'Non authentifié'], 401);
             }
 
@@ -998,7 +1032,7 @@ class BonCommandeController extends Controller
                 'commercial',
                 'vendeur',
                 'modePaiement',
-                'lignes.article.categorie'
+                'lignes.article.categorie',
             ])->findOrFail($id);
 
             // Créer le log pour avoir un code document unique
@@ -1009,13 +1043,13 @@ class BonCommandeController extends Controller
                 properties: [
                     'bon_commande_id' => $bonCommande->id,
                     'code_bon_commande' => $bonCommande->code_bon_commande,
-                    'exported_at' => now()->toISOString()
+                    'exported_at' => now()->toISOString(),
                 ]
             );
 
             // Générer le code avec l'ID du log créé
             $codeDocument = $log->code;
-            
+
             // Mettre à jour le log avec le code_document dans les properties
             $properties = $log->properties ?? [];
             $properties['code_document'] = $codeDocument;
@@ -1023,18 +1057,19 @@ class BonCommandeController extends Controller
 
             // Récupérer les informations de l'entreprise
             $entreprise = ParametreSociete::first();
-            
-            if (!$entreprise) {
+
+            if (! $entreprise) {
                 Log::error('ParametreSociete non trouvé pour PDF bon de commande', [
                     'bon_commande_id' => $id,
                 ]);
+
                 return response()->json([
-                    'error' => 'Configuration entreprise manquante'
+                    'error' => 'Configuration entreprise manquante',
                 ], 500);
             }
 
             // Vérifier que le bon de commande a des lignes
-            if (!$bonCommande->lignes || $bonCommande->lignes->isEmpty()) {
+            if (! $bonCommande->lignes || $bonCommande->lignes->isEmpty()) {
                 Log::warning('Bon de commande sans lignes pour PDF', [
                     'bon_commande_id' => $id,
                     'code_bon_commande' => $bonCommande->code_bon_commande,
@@ -1045,12 +1080,12 @@ class BonCommandeController extends Controller
             $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.bon-commande-detail', [
                 'bonCommande' => $bonCommande,
                 'entreprise' => $entreprise,
-                'code_document' => $codeDocument
+                'code_document' => $codeDocument,
             ]);
 
             // Configuration du PDF
             $pdf->setPaper('a4', 'portrait');
-            
+
             // Configurer les marges directement via DomPDF (comme pour la liste de clients)
             $pdf->setOption('margin-top', '10mm');
             $pdf->setOption('margin-bottom', '10mm');
@@ -1058,7 +1093,7 @@ class BonCommandeController extends Controller
             $pdf->setOption('margin-right', '8mm');
 
             // Nom du fichier avec code document
-            $filename = 'bon_commande_' . $codeDocument . '.pdf';
+            $filename = 'bon_commande_'.$codeDocument.'.pdf';
 
             // Télécharger le PDF
             return $pdf->download($filename);
@@ -1068,9 +1103,9 @@ class BonCommandeController extends Controller
                 'bon_commande_id' => $id,
                 'user_id' => auth()->id(),
             ]);
-            
+
             return response()->json([
-                'error' => 'Bon de commande non trouvé'
+                'error' => 'Bon de commande non trouvé',
             ], 404);
         } catch (\Exception $e) {
             Log::error('Erreur génération PDF bon de commande', [
@@ -1079,13 +1114,13 @@ class BonCommandeController extends Controller
                 'error' => $e->getMessage(),
                 'file' => $e->getFile(),
                 'line' => $e->getLine(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
-            
+
             // Retourner une réponse JSON avec le code d'erreur approprié
             return response()->json([
                 'error' => 'Erreur lors de la génération du PDF',
-                'message' => $e->getMessage()
+                'message' => $e->getMessage(),
             ], 500);
         }
     }
@@ -1096,7 +1131,7 @@ class BonCommandeController extends Controller
     public function pdfListe(Request $request)
     {
         try {
-            if (!auth()->check()) {
+            if (! auth()->check()) {
                 return response()->json(['error' => 'Non authentifié'], 401);
             }
 
@@ -1105,20 +1140,24 @@ class BonCommandeController extends Controller
 
             // Appliquer les filtres
             if ($request->filled('code_bon_commande')) {
-                $query->where('code_bon_commande', 'like', '%' . $request->code_bon_commande . '%');
+                $query->where('code_bon_commande', 'like', '%'.$request->code_bon_commande.'%');
             }
 
             if ($request->filled('client')) {
                 $query->where(function ($q) use ($request) {
-                    $q->where('acheteur', 'like', '%' . $request->client . '%')
+                    $q->where('acheteur', 'like', '%'.$request->client.'%')
                         ->orWhereHas('client', function ($clientQuery) use ($request) {
-                            $clientQuery->where('nom', 'like', '%' . $request->client . '%');
+                            $clientQuery->where('nom', 'like', '%'.$request->client.'%');
                         });
                 });
             }
 
             if ($request->filled('agence_id')) {
-                $query->where('agence_id', $request->agence_id);
+                $colonneAgence = \App\Services\UuidForeignKeyResolver::columnFor('bons_commande', 'agence_id');
+                $valeurAgence = str_ends_with($colonneAgence, '_uuid')
+                    ? \App\Services\UuidForeignKeyResolver::keyValue('agences', $request->agence_id)
+                    : \App\Services\UuidForeignKeyResolver::idForUuid('agences', $request->agence_id);
+                $query->where($colonneAgence, $valeurAgence);
             }
 
             if ($request->filled('statut') && $request->statut !== '') {
@@ -1126,7 +1165,7 @@ class BonCommandeController extends Controller
             }
 
             if ($request->filled('reference_externe')) {
-                $query->where('reference_externe', 'like', '%' . $request->reference_externe . '%');
+                $query->where('reference_externe', 'like', '%'.$request->reference_externe.'%');
             }
 
             if ($request->filled('date_debut')) {
@@ -1158,30 +1197,30 @@ class BonCommandeController extends Controller
                 'filtres' => $request->all(),
                 'note' => $note,
                 'entreprise' => $entreprise,
-                'date_generation' => now()
+                'date_generation' => now(),
             ]);
 
             $pdf->setPaper('a4', 'landscape');
-            
+
             // Configurer les marges directement via DomPDF (comme pour la liste de clients)
             $pdf->setOption('margin-top', '10mm');
             $pdf->setOption('margin-bottom', '10mm');
             $pdf->setOption('margin-left', '8mm');
             $pdf->setOption('margin-right', '8mm');
-            
-            $filename = 'liste_bons_commande_' . date('Y-m-d_His') . '.pdf';
+
+            $filename = 'liste_bons_commande_'.date('Y-m-d_His').'.pdf';
 
             return $pdf->download($filename);
 
         } catch (\Exception $e) {
             Log::error('Erreur lors de la génération du PDF liste BC', [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
 
             return response()->json([
                 'error' => 'Erreur lors de la génération du PDF',
-                'message' => $e->getMessage()
+                'message' => $e->getMessage(),
             ], 500);
         }
     }
@@ -1193,18 +1232,18 @@ class BonCommandeController extends Controller
     {
         try {
             $bonCommande = BonCommande::findOrFail($id);
-            
+
             return response()->json([
-                'commentaire_impression' => $bonCommande->commentaire_impression
+                'commentaire_impression' => $bonCommande->commentaire_impression,
             ]);
         } catch (\Exception $e) {
             Log::error('Erreur lors de la récupération du commentaire', [
                 'id' => $id,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
-            
+
             return response()->json([
-                'error' => 'Erreur lors de la récupération du commentaire'
+                'error' => 'Erreur lors de la récupération du commentaire',
             ], 500);
         }
     }
@@ -1216,9 +1255,9 @@ class BonCommandeController extends Controller
     {
         try {
             $bonCommande = BonCommande::findOrFail($id);
-            
+
             $bonCommande->update([
-                'commentaire_impression' => $request->commentaire_impression
+                'commentaire_impression' => $request->commentaire_impression,
             ]);
 
             \App\Models\ActivityLog::log(
@@ -1228,21 +1267,20 @@ class BonCommandeController extends Controller
                 description: "Bon de commande modifié ({$bonCommande->code_bon_commande})",
                 properties: ['code_bon_commande' => $bonCommande->code_bon_commande]
             );
-            
+
             return response()->json([
                 'message' => 'Commentaire sauvegardé avec succès',
-                'bonCommande' => $bonCommande
+                'bonCommande' => $bonCommande,
             ]);
         } catch (\Exception $e) {
             Log::error('Erreur lors de la mise à jour du commentaire', [
                 'id' => $id,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
-            
+
             return response()->json([
-                'error' => 'Erreur lors de la sauvegarde du commentaire'
+                'error' => 'Erreur lors de la sauvegarde du commentaire',
             ], 500);
         }
     }
 }
-

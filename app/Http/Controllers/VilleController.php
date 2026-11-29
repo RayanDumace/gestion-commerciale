@@ -3,11 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Ville;
+use App\Services\UuidForeignKeyResolver;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Carbon\Carbon;
+use Illuminate\Support\Facades\Validator;
 
 class VilleController extends Controller
 {
@@ -47,7 +47,8 @@ class VilleController extends Controller
 
             return response()->json($villes);
         } catch (\Exception $e) {
-            Log::error('Erreur lors du chargement des villes: ' . $e->getMessage());
+            Log::error('Erreur lors du chargement des villes: '.$e->getMessage());
+
             return response()->json(['error' => 'Erreur lors du chargement des villes'], 500);
         }
     }
@@ -55,12 +56,16 @@ class VilleController extends Controller
     /**
      * Afficher une ville spécifique
      */
-    public function show($id)
+    public function show(string $ville)
     {
         try {
-            $ville = Ville::findOrFail($id);
+            $villeModel = UuidForeignKeyResolver::findModel(Ville::class, $ville);
 
-            return response()->json($ville);
+            if (! $villeModel) {
+                return response()->json(['error' => 'Ville non trouvée'], 404);
+            }
+
+            return response()->json($villeModel);
         } catch (\Exception $e) {
             return response()->json(['error' => 'Ville non trouvée'], 404);
         }
@@ -91,7 +96,7 @@ class VilleController extends Controller
                 'conditions_livraison' => 'nullable|array',
                 'restrictions_livraison' => 'nullable|array',
                 'horaires_livraison' => 'nullable|array',
-                'actif' => 'nullable|boolean'
+                'actif' => 'nullable|boolean',
             ]);
 
             if ($validator->fails()) {
@@ -99,13 +104,14 @@ class VilleController extends Controller
             }
 
             $data = $request->all();
-            $data['created_by'] = auth()->id();
+            $data = array_merge($data, $this->auditAttributes('created'));
 
             $ville = Ville::create($data);
 
             return response()->json($ville, 201);
         } catch (\Exception $e) {
-            Log::error('Erreur lors de la création de la ville: ' . $e->getMessage());
+            Log::error('Erreur lors de la création de la ville: '.$e->getMessage());
+
             return response()->json(['error' => 'Erreur lors de la création de la ville'], 500);
         }
     }
@@ -113,13 +119,17 @@ class VilleController extends Controller
     /**
      * Mettre à jour une ville
      */
-    public function update(Request $request, $id)
+    public function update(Request $request, string $ville)
     {
         try {
-            $ville = Ville::findOrFail($id);
+            $villeModel = UuidForeignKeyResolver::findModel(Ville::class, $ville);
+
+            if (! $villeModel) {
+                return response()->json(['error' => 'Ville non trouvée'], 404);
+            }
 
             $validator = Validator::make($request->all(), [
-                'code' => 'nullable|string|max:20|unique:villes,code,' . $id,
+                'code' => 'nullable|string|max:20|unique:villes,code,'.$villeModel->getKey(),
                 'nom' => 'sometimes|string|max:255',
                 'pays' => 'required|string|max:100',
                 'code_postal' => 'nullable|string|max:20',
@@ -137,7 +147,7 @@ class VilleController extends Controller
                 'conditions_livraison' => 'nullable|array',
                 'restrictions_livraison' => 'nullable|array',
                 'horaires_livraison' => 'nullable|array',
-                'actif' => 'nullable|boolean'
+                'actif' => 'nullable|boolean',
             ]);
 
             if ($validator->fails()) {
@@ -145,13 +155,14 @@ class VilleController extends Controller
             }
 
             $data = $request->all();
-            $data['updated_by'] = auth()->id();
+            $data = array_merge($data, $this->auditAttributes('updated'));
 
-            $ville->update($data);
+            $villeModel->update($data);
 
-            return response()->json($ville);
+            return response()->json($villeModel);
         } catch (\Exception $e) {
-            Log::error('Erreur lors de la mise à jour de la ville: ' . $e->getMessage());
+            Log::error('Erreur lors de la mise à jour de la ville: '.$e->getMessage());
+
             return response()->json(['error' => 'Erreur lors de la mise à jour de la ville'], 500);
         }
     }
@@ -159,15 +170,19 @@ class VilleController extends Controller
     /**
      * Supprimer une ville
      */
-    public function destroy($id)
+    public function destroy(string $ville)
     {
         try {
-            $ville = Ville::findOrFail($id);
+            $villeModel = UuidForeignKeyResolver::findModel(Ville::class, $ville);
+
+            if (! $villeModel) {
+                return response()->json(['error' => 'Ville non trouvée'], 404);
+            }
 
             // Vérifier s'il y a des relations
             $relations = [
-                'agences' => $ville->agences()->count(),
-                'clients' => $ville->clients()->count(),
+                'agences' => $villeModel->agences()->count(),
+                'clients' => $villeModel->clients()->count(),
             ];
 
             $totalRelations = array_sum($relations);
@@ -175,15 +190,16 @@ class VilleController extends Controller
             if ($totalRelations > 0) {
                 return response()->json([
                     'error' => 'Impossible de supprimer cette ville car elle est utilisée dans d\'autres enregistrements',
-                    'relations' => $relations
+                    'relations' => $relations,
                 ], 422);
             }
 
-            $ville->delete();
+            $villeModel->delete();
 
             return response()->json(['message' => 'Ville supprimée avec succès']);
         } catch (\Exception $e) {
-            Log::error('Erreur lors de la suppression de la ville: ' . $e->getMessage());
+            Log::error('Erreur lors de la suppression de la ville: '.$e->getMessage());
+
             return response()->json(['error' => 'Erreur lors de la suppression de la ville'], 500);
         }
     }
@@ -205,12 +221,13 @@ class VilleController extends Controller
                     ->get(),
                 'dernieres_creations' => Ville::orderBy('created_at', 'desc')
                     ->limit(5)
-                    ->get(['id', 'nom', 'pays', 'created_at'])
+                    ->get(UuidForeignKeyResolver::selectColumns('villes', ['id', 'uuid', 'nom', 'pays', 'created_at'])),
             ];
 
             return response()->json($stats);
         } catch (\Exception $e) {
-            Log::error('Erreur lors du calcul des statistiques: ' . $e->getMessage());
+            Log::error('Erreur lors du calcul des statistiques: '.$e->getMessage());
+
             return response()->json(['error' => 'Erreur lors du calcul des statistiques'], 500);
         }
     }
@@ -221,7 +238,7 @@ class VilleController extends Controller
     public function autocomplete(Request $request)
     {
         try {
-            $query = Ville::select('id', 'nom', 'pays')
+            $query = Ville::select(UuidForeignKeyResolver::selectColumns('villes', ['id', 'uuid', 'nom', 'pays']))
                 ->where('actif', true);
 
             if ($request->has('recherche') && $request->recherche) {
@@ -232,12 +249,12 @@ class VilleController extends Controller
                 $query->where('pays', $request->pays);
             }
 
-
             $villes = $query->limit(20)->get();
 
             return response()->json($villes);
         } catch (\Exception $e) {
-            Log::error('Erreur lors de l\'autocomplétion des villes: ' . $e->getMessage());
+            Log::error('Erreur lors de l\'autocomplétion des villes: '.$e->getMessage());
+
             return response()->json(['error' => 'Erreur lors de l\'autocomplétion'], 500);
         }
     }
@@ -265,11 +282,30 @@ class VilleController extends Controller
 
             return response()->json($pays);
         } catch (\Exception $e) {
-            Log::error('Erreur lors de la récupération des pays: ' . $e->getMessage());
+            Log::error('Erreur lors de la récupération des pays: '.$e->getMessage());
+
             return response()->json(['error' => 'Erreur lors de la récupération des pays'], 500);
         }
     }
 
+    /**
+     * @return array<string, mixed>
+     */
+    private function auditAttributes(string $action): array
+    {
+        $columns = UuidForeignKeyResolver::existingColumns('villes', [$action.'_by', $action.'_by_uuid']);
+        $attributes = [];
+
+        if (in_array($action.'_by', $columns, true)) {
+            $attributes[$action.'_by'] = auth()->id();
+        }
+
+        if (in_array($action.'_by_uuid', $columns, true)) {
+            $attributes[$action.'_by_uuid'] = auth()->user()?->uuid;
+        }
+
+        return $attributes;
+    }
 
     /**
      * Exporter les villes
@@ -306,7 +342,8 @@ class VilleController extends Controller
                     return response()->json(['error' => 'Format non supporté'], 400);
             }
         } catch (\Exception $e) {
-            Log::error('Erreur lors de l\'export des villes: ' . $e->getMessage());
+            Log::error('Erreur lors de l\'export des villes: '.$e->getMessage());
+
             return response()->json(['error' => 'Erreur lors de l\'export'], 500);
         }
     }
@@ -316,14 +353,14 @@ class VilleController extends Controller
      */
     private function exportCSV($villes)
     {
-        $filename = 'villes_' . date('Y-m-d_H-i-s') . '.csv';
+        $filename = 'villes_'.date('Y-m-d_H-i-s').'.csv';
 
         $headers = [
             'Content-Type' => 'text/csv',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"'
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
         ];
 
-        $callback = function() use ($villes) {
+        $callback = function () use ($villes) {
             $file = fopen('php://output', 'w');
 
             // En-têtes
@@ -332,7 +369,7 @@ class VilleController extends Controller
                 'Code Postal', 'Zone Horaire', 'Monnaie',
                 'Zone Livraison', 'Transporteur Principal', 'Statut',
                 'Email Contact', 'Téléphone Contact', 'Site Web',
-                'Date Création', 'Date Modification'
+                'Date Création', 'Date Modification',
             ]);
 
             // Données
@@ -352,7 +389,7 @@ class VilleController extends Controller
                     $ville->telephone_contact,
                     $ville->site_web,
                     $ville->created_at ? $ville->created_at->format('Y-m-d H:i:s') : '',
-                    $ville->updated_at ? $ville->updated_at->format('Y-m-d H:i:s') : ''
+                    $ville->updated_at ? $ville->updated_at->format('Y-m-d H:i:s') : '',
                 ]);
             }
 
@@ -367,18 +404,18 @@ class VilleController extends Controller
      */
     private function exportTXT($villes)
     {
-        $filename = 'villes_' . date('Y-m-d_H-i-s') . '.txt';
+        $filename = 'villes_'.date('Y-m-d_H-i-s').'.txt';
 
         $headers = [
             'Content-Type' => 'text/plain; charset=utf-8',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"'
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
         ];
 
         $content = "LISTE DES VILLES\n";
         $content .= "================\n\n";
-        $content .= sprintf("%-5s | %-15s | %-30s | %-20s | %-15s | %-10s\n", 
+        $content .= sprintf("%-5s | %-15s | %-30s | %-20s | %-15s | %-10s\n",
             'ID', 'Code', 'Nom', 'Pays', 'Code Postal', 'Statut');
-        $content .= str_repeat('-', 120) . "\n";
+        $content .= str_repeat('-', 120)."\n";
 
         foreach ($villes as $ville) {
             $content .= sprintf("%-5s | %-15s | %-30s | %-20s | %-15s | %-10s\n",
@@ -391,8 +428,8 @@ class VilleController extends Controller
             );
         }
 
-        $content .= "\n\nTotal: " . $villes->count() . " ville(s)\n";
-        $content .= "Généré le: " . now()->format('d/m/Y à H:i:s') . "\n";
+        $content .= "\n\nTotal: ".$villes->count()." ville(s)\n";
+        $content .= 'Généré le: '.now()->format('d/m/Y à H:i:s')."\n";
 
         return response($content, 200, $headers);
     }
@@ -407,17 +444,17 @@ class VilleController extends Controller
             $log = \App\Models\ActivityLog::log(
                 action: 'exported',
                 user: auth()->user(),
-                description: "Export PDF des villes",
+                description: 'Export PDF des villes',
                 properties: [
                     'format' => 'pdf',
                     'total_villes' => $villes->count(),
-                    'exported_at' => now()->toISOString()
+                    'exported_at' => now()->toISOString(),
                 ]
             );
 
             // Générer le code avec l'ID du log créé
             $codeDocument = $log->code;
-            
+
             // Mettre à jour le log avec le code_document dans les properties
             $properties = $log->properties ?? [];
             $properties['code_document'] = $codeDocument;
@@ -430,17 +467,19 @@ class VilleController extends Controller
             $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.villes', [
                 'villes' => $villes,
                 'entreprise' => $entreprise,
-                'code_document' => $codeDocument
+                'code_document' => $codeDocument,
             ]);
 
             // Configuration du PDF - Orientation portrait
             $pdf->setPaper('a4', 'portrait');
 
-            $filename = 'villes_' . $codeDocument . '.pdf';
+            $filename = 'villes_'.$codeDocument.'.pdf';
+
             return $pdf->download($filename);
         } catch (\Exception $e) {
-            Log::error('Erreur lors de l\'export PDF des villes: ' . $e->getMessage());
-            return response()->json(['error' => 'Erreur lors de l\'export PDF: ' . $e->getMessage()], 500);
+            Log::error('Erreur lors de l\'export PDF des villes: '.$e->getMessage());
+
+            return response()->json(['error' => 'Erreur lors de l\'export PDF: '.$e->getMessage()], 500);
         }
     }
 }

@@ -2,14 +2,17 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
-
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\NormalizesSyncColumns;
+use App\Models\Concerns\ResolvesSyncRelationKeys;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 
 class CategorieArticle extends Model
 {
     //
-    use HasFactory;
+    use HasFactory, HasSyncUuid, NormalizesSyncColumns, ResolvesSyncRelationKeys, SyncsUuidForeignKeys;
 
     protected $table = 'categorie_articles';
 
@@ -46,8 +49,12 @@ class CategorieArticle extends Model
         'marge_beneficiaire',
         // Champs de traçabilité
         'created_by',
-        'updated_by'
-    ];
+        'updated_by',
+
+        'responsable_uuid',
+        'categorie_marchandise_uuid',
+        'categorie_mp_uuid',
+        'categorie_parente_uuid', ];
 
     protected $casts = [
         'actif' => 'boolean',
@@ -60,38 +67,38 @@ class CategorieArticle extends Model
         'cout_production_standard' => 'decimal:2',
         'marge_beneficiaire' => 'decimal:2',
         'delai_production_jours' => 'integer',
-        'last_sync_at' => 'datetime'
+        'last_sync_at' => 'datetime',
     ];
 
     public function categorieParente()
     {
-        return $this->belongsTo(CategorieArticle::class, 'categorie_parente_id');
+        return $this->syncBelongsTo(CategorieArticle::class, 'categorie_parente_uuid', 'categorie_parente_id');
     }
 
     public function sousCategories()
     {
-        return $this->hasMany(CategorieArticle::class, 'categorie_parente_id');
+        return $this->syncHasMany(CategorieArticle::class, 'categorie_parente_uuid', 'categorie_parente_id');
     }
 
     public function articles()
     {
-        return $this->hasMany(Article::class, 'categorie_id');
+        return $this->syncHasMany(Article::class, 'categorie_uuid', 'categorie_id');
     }
 
     // Relations de synchronisation
     public function categorieMP()
     {
-        return $this->belongsTo(CategorieMP::class, 'categorie_mp_id');
+        return $this->syncBelongsTo(CategorieMP::class, 'categorie_mp_uuid', 'categorie_mp_id');
     }
 
     public function categorieMarchandise()
     {
-        return $this->belongsTo(CategorieMarchandise::class, 'categorie_marchandise_id');
+        return $this->syncBelongsTo(CategorieMarchandise::class, 'categorie_marchandise_uuid', 'categorie_marchandise_id');
     }
 
     public function responsable()
     {
-        return $this->belongsTo(User::class, 'responsable_id');
+        return $this->syncBelongsTo(User::class, 'responsable_uuid', 'responsable_id');
     }
 
     public function createdBy()
@@ -124,6 +131,8 @@ class CategorieArticle extends Model
     {
         $this->fill([
             'categorie_mp_id' => $categorieMP->id,
+
+            'categorie_mp_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('categories_mp', $categorieMP->id),
             'source_sync' => 'mp',
             'last_sync_at' => now(),
             'code' => $categorieMP->code,
@@ -135,10 +144,12 @@ class CategorieArticle extends Model
             'taux_tva' => $categorieMP->taux_tva,
             'actif' => $categorieMP->actif,
             'responsable_id' => $categorieMP->responsable_id,
+
+            'responsable_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', $categorieMP->responsable_id),
             'seuil_alerte' => $categorieMP->seuil_alerte,
             'conditions_stockage' => $categorieMP->conditions_stockage,
             'tags' => $categorieMP->tags,
-            'notes_internes' => $categorieMP->notes_internes
+            'notes_internes' => $categorieMP->notes_internes,
         ]);
 
         $this->save();
@@ -148,6 +159,9 @@ class CategorieArticle extends Model
     {
         $this->fill([
             'categorie_marchandise_id' => $categorieMarchandise->id,
+
+            'categorie_marchandise_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('categorie_marchandises', $categorieMarchandise->id),
+
             'source_sync' => 'marchandise',
             'last_sync_at' => now(),
             'code' => $categorieMarchandise->code,
@@ -162,7 +176,7 @@ class CategorieArticle extends Model
             'niveau_criticite' => $categorieMarchandise->niveau_criticite,
             'delai_production_jours' => $categorieMarchandise->delai_production_jours,
             'cout_production_standard' => $categorieMarchandise->cout_production_standard,
-            'marge_beneficiaire' => $categorieMarchandise->marge_beneficiaire
+            'marge_beneficiaire' => $categorieMarchandise->marge_beneficiaire,
         ]);
 
         $this->save();
@@ -186,9 +200,19 @@ class CategorieArticle extends Model
             'M3' => 'mètre',
             'BOUTEILLE' => 'pièce',
             'CARTON' => 'pièce',
-            'PALETTE' => 'pièce'
+            'PALETTE' => 'pièce',
         ];
 
         return $mapping[$uniteMesure] ?? 'pièce';
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'responsable_id' => ['uuid' => 'responsable_uuid', 'table' => 'users'],
+            'categorie_marchandise_id' => ['uuid' => 'categorie_marchandise_uuid', 'table' => 'categorie_marchandises'],
+            'categorie_mp_id' => ['uuid' => 'categorie_mp_uuid', 'table' => 'categories_mp'],
+            'categorie_parente_id' => ['uuid' => 'categorie_parente_uuid', 'table' => 'categorie_articles'],
+        ];
     }
 }

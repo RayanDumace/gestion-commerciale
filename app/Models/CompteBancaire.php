@@ -2,13 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\SyncsUuidForeignKeys;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 class CompteBancaire extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory, HasSyncUuid, SoftDeletes, SyncsUuidForeignKeys;
 
     protected $table = 'comptes_bancaires';
 
@@ -24,8 +26,9 @@ class CompteBancaire extends Model
         'statut',
         'plafond_retrait',
         'plafond_virement',
-        'notes'
-    ];
+        'notes',
+
+        'banque_uuid', ];
 
     protected $casts = [
         'solde' => 'decimal:2',
@@ -35,24 +38,24 @@ class CompteBancaire extends Model
         'date_fermeture' => 'date',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
-        'deleted_at' => 'datetime'
+        'deleted_at' => 'datetime',
     ];
 
     protected $attributes = [
         'devise' => 'FCFA',
         'statut' => 'actif',
-        'solde' => 0.00
+        'solde' => 0.00,
     ];
 
     // Relations
     public function banque()
     {
-        return $this->belongsTo(Banque::class);
+        return $this->belongsTo(Banque::class, 'banque_uuid', 'uuid');
     }
 
     public function operations()
     {
-        return $this->hasMany(OperationBancaire::class);
+        return $this->hasMany(OperationBancaire::class, 'compte_bancaire_uuid', 'uuid');
     }
 
     // Scopes
@@ -63,7 +66,7 @@ class CompteBancaire extends Model
 
     public function scopeParBanque($query, $banqueId)
     {
-        return $query->where('banque_id', $banqueId);
+        return $query->where('banque_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('banques', $banqueId));
     }
 
     public function scopeParDevise($query, $devise)
@@ -74,7 +77,7 @@ class CompteBancaire extends Model
     // Méthodes
     public function getSoldeFormattedAttribute()
     {
-        return number_format($this->solde, 2, ',', ' ') . ' ' . $this->devise;
+        return number_format($this->solde, 2, ',', ' ').' '.$this->devise;
     }
 
     public function isActive()
@@ -86,7 +89,7 @@ class CompteBancaire extends Model
     {
         $this->update([
             'statut' => 'ferme',
-            'date_fermeture' => now()
+            'date_fermeture' => now(),
         ]);
     }
 
@@ -94,7 +97,7 @@ class CompteBancaire extends Model
     {
         $this->update([
             'statut' => 'actif',
-            'date_fermeture' => null
+            'date_fermeture' => null,
         ]);
     }
 
@@ -102,14 +105,24 @@ class CompteBancaire extends Model
     {
         if ($this->solde >= $montant) {
             $this->decrement('solde', $montant);
+
             return true;
         }
+
         return false;
     }
 
     public function crediter($montant)
     {
         $this->increment('solde', $montant);
+
         return true;
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'banque_id' => ['uuid' => 'banque_uuid', 'table' => 'banques'],
+        ];
     }
 }

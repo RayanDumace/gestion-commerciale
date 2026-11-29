@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 
 class MouvementCaisse extends Model
 {
-    use HasFactory;
+    use HasFactory, HasSyncUuid, SyncsUuidForeignKeys;
 
     protected $table = 'mouvements_caisse';
 
@@ -25,7 +27,11 @@ class MouvementCaisse extends Model
         'document',
         'modified_by',
         'modified_at',
-    ];
+
+        'caisse_uuid',
+        'caissier_uuid',
+        'caisse_destination_uuid',
+        'modified_by_uuid', ];
 
     protected $casts = [
         'montant' => 'decimal:2',
@@ -38,6 +44,16 @@ class MouvementCaisse extends Model
         'type_mouvement' => 'entree',
     ];
 
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'caisse_id' => ['uuid' => 'caisse_uuid', 'table' => 'caisses'],
+            'caissier_id' => ['uuid' => 'caissier_uuid', 'table' => 'caissiers'],
+            'caisse_destination_id' => ['uuid' => 'caisse_destination_uuid', 'table' => 'caisses'],
+            'modified_by' => ['uuid' => 'modified_by_uuid', 'table' => 'users'],
+        ];
+    }
+
     /**
      * Boot method pour générer la référence automatiquement
      */
@@ -46,14 +62,14 @@ class MouvementCaisse extends Model
         parent::boot();
 
         static::creating(function ($mouvement) {
-            if (!$mouvement->reference) {
+            if (! $mouvement->reference) {
                 $mouvement->reference = self::genererReference();
             } else {
                 // Vérifier si la référence existe déjà et générer une référence unique si nécessaire
                 $referenceExists = self::where('reference', $mouvement->reference)->exists();
                 if ($referenceExists) {
                     // Générer une référence unique en ajoutant un suffixe
-                    $mouvement->reference = $mouvement->reference . '-' . strtoupper(substr(uniqid(), -6));
+                    $mouvement->reference = $mouvement->reference.'-'.strtoupper(substr(uniqid(), -6));
                 }
             }
         });
@@ -71,7 +87,7 @@ class MouvementCaisse extends Model
      */
     public function caisse()
     {
-        return $this->belongsTo(Caisse::class, 'caisse_id');
+        return $this->belongsTo(Caisse::class, 'caisse_uuid', 'uuid');
     }
 
     /**
@@ -79,7 +95,7 @@ class MouvementCaisse extends Model
      */
     public function caissier()
     {
-        return $this->belongsTo(Caissier::class, 'caissier_id');
+        return $this->belongsTo(Caissier::class, 'caissier_uuid', 'uuid');
     }
 
     /**
@@ -87,7 +103,7 @@ class MouvementCaisse extends Model
      */
     public function caisseDestination()
     {
-        return $this->belongsTo(Caisse::class, 'caisse_destination_id');
+        return $this->belongsTo(Caisse::class, 'caisse_destination_uuid', 'uuid');
     }
 
     /**
@@ -95,7 +111,7 @@ class MouvementCaisse extends Model
      */
     public function modifiedBy()
     {
-        return $this->belongsTo(User::class, 'modified_by');
+        return $this->belongsTo(User::class, 'modified_by_uuid', 'uuid');
     }
 
     /**
@@ -111,7 +127,7 @@ class MouvementCaisse extends Model
      */
     public function scopeParCaisse($query, $caisseId)
     {
-        return $query->where('caisse_id', $caisseId);
+        return $query->where('caisse_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('caisses', $caisseId));
     }
 
     /**
@@ -138,6 +154,7 @@ class MouvementCaisse extends Model
         $prefix = 'MV';
         $date = now()->format('Ymd');
         $random = strtoupper(substr(uniqid(), -6));
+
         return "{$prefix}{$date}{$random}";
     }
 

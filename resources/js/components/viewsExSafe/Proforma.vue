@@ -1,458 +1,417 @@
 <template>
-    <div class="min-h-screen bg-gray-50">
-        <!-- En-tête principal -->
-        <div class="border-b border-gray-200 bg-white shadow-sm">
-            <div class="px-6 py-4">
-                <div class="flex items-center justify-between">
-                    <div class="flex items-center gap-3">
-                        <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-100">
-                            <FileText class="h-6 w-6 text-blue-600" />
-                        </div>
-                        <div>
-                            <h1 class="text-2xl font-bold text-gray-900">{{ modeEdition ? 'Modifier le Proforma' : 'Proforma' }}</h1>
-                            <p class="text-sm text-gray-600">Créer un nouveau proforma de vente</p>
-                        </div>
-                    </div>
-                    <div class="flex items-center gap-3">
-                        <div class="text-right">
-                            <p class="text-sm font-medium text-gray-900">{{ numeroFacture }}</p>
-                            <p class="text-xs text-gray-500">{{ dateActuelle }}</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+    <div>
+        <DocumentFormLayout
+            :title="modeEdition ? 'Modifier le Proforma' : 'Nouveau Proforma'"
+            eyebrow="Gestion commerciale · Ventes"
+            tone="indigo"
+            compact
+        >
+            <template #icon>
+                <FileText class="h-5 w-5" />
+            </template>
 
-        <!-- Indicateur de chargement -->
-        <div v-if="isLoading" class="flex items-center justify-center py-12">
-            <div class="text-center">
-                <div class="mx-auto h-8 w-8 animate-spin rounded-full border-b-2 border-blue-600"></div>
-                <p class="mt-3 text-gray-600">Chargement des données...</p>
-            </div>
-        </div>
+            <template #actions>
+                <span class="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 ring-1 ring-indigo-100">
+                    {{ modeEdition ? 'Modification' : 'Brouillon' }}
+                </span>
+            </template>
 
-        <!-- Contenu principal -->
-        <div v-if="!isLoading" class="mx-auto max-w-7xl space-y-6 p-6">
-            <!-- Note informative -->
-            <div class="rounded-lg border border-amber-200 bg-amber-50 p-4">
-                <div class="flex items-start gap-3">
-                    <div class="flex h-6 w-6 items-center justify-center rounded-full bg-amber-100">
-                        <span class="text-sm font-bold text-amber-600">ℹ️</span>
-                    </div>
-                    <div>
-                        <p class="text-sm font-semibold text-amber-800">Proforma en attente de validation</p>
-                        <p class="text-sm text-amber-700">
-                            Ce Proforma sera créé en brouillon. Le stock ne sera déduit et la comptabilisation ne sera effectuée qu'après validation.
-                        </p>
-                    </div>
+            <template #meta>
+                <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-500">
+                    <span class="inline-flex items-center gap-1.5">
+                        <FileText class="h-3.5 w-3.5 text-slate-400" />
+                        <span class="font-mono font-semibold text-slate-700">{{ numeroFacture }}</span>
+                    </span>
+                    <span class="inline-flex items-center gap-1.5">
+                        <Calculator class="h-3.5 w-3.5 text-slate-400" />
+                        {{ dateActuelle }}
+                    </span>
+                    <span class="inline-flex items-center gap-1.5">
+                        <Building class="h-3.5 w-3.5 text-slate-400" />
+                        {{ agenceSelectionnee ? agenceSelectionnee.libelle || agenceSelectionnee.nom : 'Agence non sélectionnée' }}
+                    </span>
+                    <span class="inline-flex items-center gap-1.5">
+                        <Boxes class="h-3.5 w-3.5 text-slate-400" />
+                        {{ form.articles.length }} ligne(s)
+                    </span>
                 </div>
+            </template>
+
+            <div
+                v-if="isLoading"
+                class="flex flex-col items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white py-10 shadow-sm"
+            >
+                <div class="h-9 w-9 animate-spin rounded-full border-2 border-indigo-100 border-b-indigo-600"></div>
+                <span class="text-sm text-slate-500">Chargement des données…</span>
             </div>
 
-            <!-- Section Informations Client -->
-            <div class="rounded-lg border border-gray-200 bg-white shadow-sm">
-                <div class="border-b border-gray-200 px-6 py-4">
-                    <h2 class="flex items-center gap-2 text-lg font-semibold text-gray-900">
-                        <Users class="h-5 w-5 text-blue-600" />
-                        Informations Client
-                    </h2>
-                </div>
-                <div class="p-6">
-                    <div class="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                        <!-- Type de client -->
-                        <div>
-                            <label class="mb-1 block font-medium text-gray-700">
-                                <Users class="mr-1 inline h-4 w-4" />
-                                Type de client <span class="text-red-500">*</span>
-                            </label>
-                            <select
-                                v-model="form.client_type"
-                                @change="onClientTypeChange"
-                                class="w-full rounded-lg border px-3 py-2 shadow-sm focus:ring focus:ring-blue-200"
-                            >
-                                <option value="client">Client enregistré</option>
-                                <option value="comptoir">Client Comptoir</option>
-                            </select>
-                        </div>
-
-                        <!-- Sélection du client ou champ libre -->
-                        <div v-if="form.client_type === 'client'" class="relative" style="z-index: 50">
-                            <label class="mb-1 block font-medium text-gray-700">
-                                <Search class="mr-1 inline h-4 w-4" />
-                                Sélectionner un client <span class="text-red-500">*</span>
-                            </label>
-                            <input
-                                type="text"
-                                v-model="clientRecherche"
-                                @input="onClientRechercheInput"
-                                @keydown.enter.prevent
-                                @focus="showClientSuggestions = true"
-                                @blur="hideClientSuggestions"
-                                class="w-full rounded-lg border px-3 py-2 shadow-sm focus:ring focus:ring-blue-200"
-                                placeholder="Rechercher un client..."
-                            />
-                            <!-- Suggestions de clients -->
-                            <div
-                                v-if="showClientSuggestions && filteredClients.length > 0"
-                                class="absolute z-[100] mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-2xl"
-                                style="top: 100%; left: 0"
-                            >
-                                <div
-                                    v-for="client in filteredClients"
-                                    :key="client.id"
-                                    @mousedown="selectClient(client)"
-                                    class="cursor-pointer border-b px-3 py-2 last:border-b-0 hover:bg-blue-50"
+            <template v-else>
+                <FormSection title="Client, commercial & agence" tone="indigo" step="1" overflow-visible compact class="relative z-40">
+                    <div class="space-y-2">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <label class="shrink-0 text-xs font-medium whitespace-nowrap text-slate-700">Type de client</label>
+                            <div class="flex shrink-0 items-center gap-2">
+                                <button
+                                    type="button"
+                                    @click="
+                                        form.client_type = 'client';
+                                        onClientTypeChange();
+                                    "
+                                    :class="[
+                                        'flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition',
+                                        form.client_type === 'client'
+                                            ? 'border-indigo-500 bg-indigo-50 text-indigo-700'
+                                            : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-300',
+                                    ]"
                                 >
-                                    <div class="font-medium text-gray-900">{{ client.nom || 'Client sans nom' }}</div>
-                                    <div class="flex items-center gap-2 text-xs text-gray-500">
-                                        <span v-if="client.ville">📍 {{ client.ville }}</span>
-                                        <span v-if="client.type_client" class="rounded bg-blue-100 px-2 py-0.5 text-blue-700">
-                                            {{ client.type_client }}
-                                        </span>
-                                        <span v-if="client.telephone">📞 {{ client.telephone }}</span>
-                                    </div>
-                                </div>
-                            </div>
-                            <!-- Client sélectionné -->
-                            <div v-if="clientSelectionne" class="mt-2 rounded-lg border border-green-200 bg-green-50 p-3">
-                                <div class="flex items-start justify-between">
-                                    <div class="flex-1">
-                                        <div class="mb-2 flex items-center gap-2">
-                                            <span class="font-semibold text-green-800">✓ Client sélectionné :</span>
-                                            <span class="font-medium text-green-700">{{ clientSelectionne.nom }}</span>
-                                        </div>
-                                        <div class="grid grid-cols-1 gap-2 text-xs text-gray-600 md:grid-cols-2">
-                                            <div v-if="clientSelectionne.code" class="flex items-center gap-1">
-                                                <span class="font-medium">Code :</span>
-                                                <span>{{ clientSelectionne.code }}</span>
-                                            </div>
-                                            <div v-if="clientSelectionne.telephone" class="flex items-center gap-1">
-                                                <span class="font-medium">Téléphone :</span>
-                                                <span>{{ clientSelectionne.telephone }}</span>
-                                            </div>
-                                            <div v-if="clientSelectionne.ville" class="flex items-center gap-1">
-                                                <span class="font-medium">Ville :</span>
-                                                <span>{{ clientSelectionne.ville }}</span>
-                                            </div>
-                                            <div v-if="clientSelectionne.adresse" class="flex items-center gap-1">
-                                                <span class="font-medium">Adresse :</span>
-                                                <span>{{ clientSelectionne.adresse }}</span>
-                                            </div>
-                                            <div v-if="clientSelectionne.taux_tva" class="flex items-center gap-1">
-                                                <span class="font-medium">TVA :</span>
-                                                <span>
-                                                    {{
-                                                        typeof clientSelectionne.taux_tva === 'object' && clientSelectionne.taux_tva !== null
-                                                            ? `${clientSelectionne.taux_tva.libelle} (${clientSelectionne.taux_tva.taux_tva}%)`
-                                                            : `${clientSelectionne.taux_tva}%`
-                                                    }}
-                                                </span>
-                                            </div>
-                                            <div v-if="clientSelectionne.taux_precompte" class="flex items-center gap-1">
-                                                <span class="font-medium">Précompte :</span>
-                                                <span>
-                                                    {{
-                                                        typeof clientSelectionne.taux_precompte === 'object' &&
-                                                        clientSelectionne.taux_precompte !== null
-                                                            ? `${clientSelectionne.taux_precompte.libelle} (${clientSelectionne.taux_precompte.taux_precompte}%)`
-                                                            : `${clientSelectionne.taux_precompte}%`
-                                                    }}
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <button
-                                        @click="clearClientSelection"
-                                        class="ml-2 text-xs whitespace-nowrap text-red-600 hover:text-red-800 hover:underline"
-                                    >
-                                        Supprimer
-                                    </button>
-                                </div>
-                            </div>
-                            <input type="hidden" v-model="form.client_id" />
-                        </div>
-
-                        <div v-else>
-                            <label class="mb-1 block font-medium text-gray-700">
-                                <FileText class="mr-1 inline h-4 w-4" />
-                                Détails Client Comptoir <span class="text-red-500">*</span>
-                            </label>
-                            <textarea
-                                v-model="form.client_detail"
-                                class="w-full rounded-lg border px-3 py-2 shadow-sm"
-                                rows="3"
-                                placeholder="Nom, téléphone, etc."
-                            ></textarea>
-                        </div>
-
-                        <!-- Champ caché pour le formulaire -->
-                        <input type="hidden" v-model="form.agence_id" />
-
-                        <!-- Commercial -->
-                        <div class="relative" style="z-index: 50">
-                            <label class="mb-1 block font-medium text-gray-700">
-                                <UserCheck class="mr-1 inline h-4 w-4" />
-                                Commercial (optionnel)
-                            </label>
-                            <input
-                                type="text"
-                                v-model="commercialRecherche"
-                                @input="onCommercialRechercheInput"
-                                @focus="showCommercialSuggestions = true"
-                                @blur="hideCommercialSuggestions"
-                                class="w-full rounded-lg border px-3 py-2 shadow-sm focus:ring focus:ring-blue-200"
-                                placeholder="Rechercher un commercial..."
-                            />
-                            <!-- Suggestions de commerciaux -->
-                            <div
-                                v-if="showCommercialSuggestions && filteredCommerciaux.length > 0"
-                                class="absolute z-[100] mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-2xl"
-                                style="top: 100%; left: 0"
-                            >
-                                <div
-                                    v-for="commercial in filteredCommerciaux"
-                                    :key="commercial.id"
-                                    @mousedown="selectCommercial(commercial)"
-                                    class="cursor-pointer border-b px-3 py-2 last:border-b-0 hover:bg-blue-50"
+                                    <Users class="h-4 w-4" />
+                                    Client enregistré
+                                </button>
+                                <button
+                                    type="button"
+                                    @click="
+                                        form.client_type = 'comptoir';
+                                        onClientTypeChange();
+                                    "
+                                    :class="[
+                                        'flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition',
+                                        form.client_type === 'comptoir'
+                                            ? 'border-indigo-500 bg-indigo-50 text-indigo-700'
+                                            : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-300',
+                                    ]"
                                 >
-                                    <div class="font-medium text-gray-900">{{ commercial.nom_complet || commercial.nom }}</div>
-                                    <div v-if="commercial.email" class="text-xs text-gray-500">📧 {{ commercial.email }}</div>
-                                </div>
+                                    <FileText class="h-4 w-4" />
+                                    Client comptoir
+                                </button>
                             </div>
-                            <!-- Commercial sélectionné -->
-                            <div v-if="commercialSelectionne" class="mt-2 rounded-lg border border-green-200 bg-green-50 p-2">
-                                <div class="flex items-center justify-between">
-                                    <div class="text-sm">
-                                        <span class="font-semibold text-green-800">✓ Commercial :</span>
-                                        <span class="ml-1 text-green-700">{{ commercialSelectionne.nom_complet || commercialSelectionne.nom }}</span>
-                                    </div>
-                                    <button @click="clearCommercialSelection" class="text-xs text-red-600 hover:text-red-800 hover:underline">
-                                        Supprimer
-                                    </button>
-                                </div>
-                            </div>
-                            <input type="hidden" v-model="form.commercial_id" />
-                        </div>
-                    </div>
 
-                    <!-- Acheteur / Vendeur -->
-                    <div class="grid gap-6 md:grid-cols-2">
-                        <div>
-                            <label class="mb-1 block font-medium text-gray-700">
-                                <User class="mr-1 inline h-4 w-4" />
-                                Acheteur <span class="text-red-500">*</span>
-                            </label>
-                            <input
-                                type="text"
-                                v-model="form.acheteur"
-                                class="w-full rounded-lg border px-3 py-2 shadow-sm"
-                                placeholder="Nom de l'acheteur"
-                            />
-                        </div>
-                        <!-- Vendeur (caché, valeur par défaut) -->
-                        <input type="hidden" v-model="form.vendeur_id" />
-                    </div>
-                </div>
-            </div>
-
-            <!-- Section Agence / Dépôt / Entrepôt -->
-            <div class="rounded-lg border border-gray-200 bg-white shadow-sm">
-                <div class="border-b border-gray-200 px-6 py-4">
-                    <h2 class="flex items-center gap-2 text-lg font-semibold text-gray-900">
-                        <Building class="h-5 w-5 text-blue-600" />
-                        Agence / Dépôt / Entrepôt
-                        <span class="text-red-500">*</span>
-                    </h2>
-                </div>
-                <div class="p-6">
-                    <div class="mb-4">
-                        <div class="relative" style="z-index: 50">
-                            <label class="mb-1 block font-medium text-gray-700">
-                                <Building class="mr-1 inline h-4 w-4" />
-                                Agence / Dépôt / Entrepôt <span class="text-red-500">*</span>
-                            </label>
-                            <input
-                                type="text"
-                                v-model="agenceRecherche"
-                                @input="onAgenceRechercheInput"
-                                @keydown.enter.prevent
-                                @focus="showAgenceSuggestions = canSelectAgence"
-                                @blur="hideAgenceSuggestions"
-                                :disabled="!canSelectAgence"
-                                :readonly="!canSelectAgence"
-                                class="w-full rounded-lg border px-3 py-2 shadow-sm focus:ring focus:ring-blue-200"
-                                :class="{ 'bg-gray-100 cursor-not-allowed': !canSelectAgence }"
-                                placeholder="Rechercher une agence, dépôt ou entrepôt..."
-                            />
-                            <!-- Suggestions d'agences -->
                             <div
-                                v-if="showAgenceSuggestions && canSelectAgence"
-                                class="absolute z-[100] mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-2xl"
-                                style="top: 100%; left: 0"
+                                v-if="form.client_type === 'client'"
+                                class="relative flex min-w-[180px] flex-1 flex-wrap items-center gap-2"
+                                style="z-index: 50"
                             >
-                                <!-- Debug info (à retirer en production) -->
-                                <div v-if="false" class="bg-gray-100 p-2 text-xs">
-                                    Debug: show={{ showAgenceSuggestions }}, total={{ agences.length }}, filtered={{ filteredAgences.length }},
-                                    search="{{ agenceRecherche }}"
-                                </div>
+                                <label class="shrink-0 text-xs font-medium whitespace-nowrap text-slate-700">
+                                    <Search class="mr-1 inline h-4 w-4 text-slate-400" />Client enregistré <span class="text-rose-500">*</span>
+                                </label>
+                                <input
+                                    v-model="clientRecherche"
+                                    @input="onClientRechercheInput"
+                                    @keydown.enter.prevent
+                                    @focus="showClientSuggestions = true"
+                                    @blur="hideClientSuggestions"
+                                    type="text"
+                                    aria-label="Rechercher un client"
+                                    title="Rechercher un client"
+                                    class="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm shadow-sm transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
+                                    placeholder="Rechercher un client…"
+                                />
 
-                                <!-- Message si aucune agence chargée -->
-                                <div v-if="agences.length === 0" class="p-3 text-sm text-orange-600">
-                                    ⚠️ Aucune agence disponible. Vérifiez la connexion.
-                                    <div class="mt-1 text-xs text-gray-500">Total agences: {{ agences.length }}</div>
-                                    <div class="mt-1 text-xs text-gray-400">Vérifiez la console pour plus de détails</div>
-                                </div>
-                                <!-- Message si aucune agence trouvée -->
                                 <div
-                                    v-else-if="agenceRecherche && agenceRecherche.trim() && filteredAgences.length === 0"
-                                    class="p-3 text-sm text-gray-500"
+                                    v-if="showClientSuggestions && filteredClients.length > 0"
+                                    class="absolute top-full left-0 z-[100] mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-2xl"
                                 >
-                                    Aucune agence trouvée pour "{{ agenceRecherche }}"
-                                    <div class="mt-1 text-xs text-gray-400">Total agences disponibles: {{ agences.length }}</div>
-                                </div>
-                                <!-- Liste des agences -->
-                                <template v-else>
                                     <div
-                                        v-for="agence in filteredAgences"
-                                        :key="agence.id"
-                                        @mousedown="selectAgence(agence)"
-                                        class="cursor-pointer border-b px-3 py-2 last:border-b-0 hover:bg-blue-50"
+                                        v-for="client in filteredClients"
+                                        :key="client.id"
+                                        @mousedown="selectClient(client)"
+                                        class="cursor-pointer border-b border-slate-100 px-3.5 py-2.5 last:border-b-0 hover:bg-indigo-50"
                                     >
-                                        <div class="flex items-center gap-2">
-                                            <span class="text-lg">{{ getIconeTypeAgence(agence.type_agence) }}</span>
-                                            <div class="flex-1">
-                                                <div class="font-medium text-gray-900">
-                                                    {{ agence.libelle || agence.nom }}
-                                                    <span class="ml-2 rounded bg-blue-100 px-2 py-0.5 text-xs text-blue-700">
-                                                        {{ getLibelleTypeAgence(agence.type_agence) }}
-                                                    </span>
-                                                </div>
-                                                <div v-if="agence.ville" class="text-xs text-gray-500">📍 {{ agence.ville }}</div>
-                                            </div>
+                                        <div class="font-medium text-slate-900">{{ client.nom || 'Client sans nom' }}</div>
+                                        <div class="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                                            <span v-if="client.ville">📍 {{ client.ville }}</span>
+                                            <span v-if="client.type_client" class="rounded bg-indigo-50 px-2 py-0.5 text-indigo-700">
+                                                {{ client.type_client }}
+                                            </span>
+                                            <span v-if="client.telephone">📞 {{ client.telephone }}</span>
                                         </div>
                                     </div>
-                                </template>
-                            </div>
+                                </div>
 
-                            <!-- Agence sélectionnée -->
-                            <div v-if="agenceSelectionnee" class="mt-2 rounded-lg border border-green-200 bg-green-50 p-2">
-                                <div class="flex items-center justify-between">
-                                    <div class="text-sm">
-                                        <span class="mr-1 text-lg">{{ getIconeTypeAgence(agenceSelectionnee.type_agence) }}</span>
-                                        <span class="font-semibold text-green-800">{{ getLibelleTypeAgence(agenceSelectionnee.type_agence) }} :</span>
-                                        <span class="ml-1 text-green-700">{{ agenceSelectionnee.libelle || agenceSelectionnee.nom }}</span>
-                                    </div>
-                                    <button v-if="canSelectAgence" @click="clearAgenceSelection" class="text-xs text-red-600 hover:text-red-800 hover:underline">
+                                <div
+                                    v-if="clientSelectionne && !showClientSuggestions"
+                                    class="mt-1.5 flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs text-slate-600"
+                                >
+                                    <span class="inline-flex min-w-0 items-center gap-1.5 font-semibold text-emerald-800">
+                                        <Check class="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                                        <span class="max-w-[180px] truncate" :title="clientSelectionne.nom">{{ clientSelectionne.nom }}</span>
+                                    </span>
+                                    <span v-if="clientSelectionne.code"
+                                        >Code : <span class="font-medium text-slate-700">{{ clientSelectionne.code }}</span></span
+                                    >
+                                    <span v-if="clientSelectionne.telephone">
+                                        Tél : <span class="font-medium text-slate-700">{{ clientSelectionne.telephone }}</span>
+                                    </span>
+                                    <span v-if="clientSelectionne.ville"
+                                        >Ville : <span class="font-medium text-slate-700">{{ clientSelectionne.ville }}</span></span
+                                    >
+                                    <span v-if="clientSelectionne.taux_tva">
+                                        TVA :
+                                        <span class="font-medium text-slate-700">
+                                            {{
+                                                typeof clientSelectionne.taux_tva === 'object' && clientSelectionne.taux_tva !== null
+                                                    ? `${clientSelectionne.taux_tva.libelle} (${clientSelectionne.taux_tva.taux_tva}%)`
+                                                    : `${clientSelectionne.taux_tva}%`
+                                            }}
+                                        </span>
+                                    </span>
+                                    <span v-if="clientSelectionne.taux_precompte">
+                                        Précompte :
+                                        <span class="font-medium text-slate-700">
+                                            {{
+                                                typeof clientSelectionne.taux_precompte === 'object' && clientSelectionne.taux_precompte !== null
+                                                    ? `${clientSelectionne.taux_precompte.libelle} (${clientSelectionne.taux_precompte.taux_precompte}%)`
+                                                    : `${clientSelectionne.taux_precompte}%`
+                                            }}
+                                        </span>
+                                    </span>
+                                    <button
+                                        type="button"
+                                        @click="clearClientSelection"
+                                        class="ml-auto shrink-0 font-medium text-rose-600 transition hover:text-rose-800 hover:underline"
+                                    >
                                         Changer
                                     </button>
                                 </div>
+                                <input type="hidden" v-model="form.client_id" />
+                            </div>
+
+                            <div v-else class="flex min-w-[200px] flex-1 items-center gap-2">
+                                <label class="shrink-0 text-xs font-medium whitespace-nowrap text-slate-700">
+                                    <FileText class="mr-1 inline h-4 w-4 text-slate-400" />Détails du client comptoir
+                                    <span class="text-rose-500">*</span>
+                                </label>
+                                <input
+                                    v-model="form.client_detail"
+                                    type="text"
+                                    aria-label="Détails du client comptoir"
+                                    title="Détails du client comptoir"
+                                    class="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm shadow-sm transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
+                                    placeholder="Nom, téléphone, adresse…"
+                                />
                             </div>
                         </div>
-                    </div>
-                </div>
-            </div>
 
-            <!-- Section Articles -->
-            <div class="rounded-lg border border-gray-200 bg-white shadow-sm">
-                <div class="border-b border-gray-200 px-6 py-4">
-                    <div class="flex items-center justify-between">
-                        <h2 class="flex items-center gap-2 text-lg font-semibold text-gray-900">
-                            <Boxes class="h-5 w-5 text-blue-600" />
-                            Articles à facturer
-                            <span class="text-red-500">*</span>
-                        </h2>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <div class="relative flex min-w-[160px] flex-1 items-center gap-2" style="z-index: 50">
+                                <label class="shrink-0 text-xs font-medium whitespace-nowrap text-slate-700">
+                                    <UserCheck class="mr-1 inline h-4 w-4 text-slate-400" />Commercial
+                                </label>
+                                <input
+                                    v-model="commercialRecherche"
+                                    @input="onCommercialRechercheInput"
+                                    @focus="showCommercialSuggestions = true"
+                                    @blur="hideCommercialSuggestions"
+                                    type="text"
+                                    aria-label="Rechercher un commercial"
+                                    title="Rechercher un commercial"
+                                    class="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm shadow-sm transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
+                                    placeholder="Rechercher un commercial…"
+                                />
+
+                                <div
+                                    v-if="showCommercialSuggestions && filteredCommerciaux.length > 0"
+                                    class="absolute top-full left-0 z-[100] mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-2xl"
+                                >
+                                    <div
+                                        v-for="commercial in filteredCommerciaux"
+                                        :key="commercial.id"
+                                        @mousedown="selectCommercial(commercial)"
+                                        class="cursor-pointer border-b border-slate-100 px-3.5 py-2.5 last:border-b-0 hover:bg-indigo-50"
+                                    >
+                                        <div class="font-medium text-slate-900">{{ commercial.nom_complet || commercial.nom }}</div>
+                                        <div v-if="commercial.email" class="text-xs text-slate-500">📧 {{ commercial.email }}</div>
+                                    </div>
+                                </div>
+
+                                <div
+                                    v-if="commercialSelectionne && !showCommercialSuggestions"
+                                    class="absolute top-full left-0 z-[100] mt-1 flex w-full items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 shadow-lg"
+                                >
+                                    <span class="min-w-0 truncate text-xs font-medium text-emerald-800">
+                                        {{ commercialSelectionne.nom_complet || commercialSelectionne.nom }}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        @click="clearCommercialSelection"
+                                        class="shrink-0 text-[11px] font-medium text-rose-600 hover:underline"
+                                    >
+                                        Changer
+                                    </button>
+                                </div>
+                                <input type="hidden" v-model="form.commercial_id" />
+                            </div>
+
+                            <div class="flex min-w-[180px] flex-1 items-center gap-2">
+                                <label class="shrink-0 text-xs font-medium whitespace-nowrap text-slate-700">
+                                    <User class="mr-1 inline h-4 w-4 text-slate-400" />Acheteur <span class="text-rose-500">*</span>
+                                </label>
+                                <input
+                                    v-model="form.acheteur"
+                                    type="text"
+                                    aria-label="Acheteur"
+                                    title="Acheteur"
+                                    class="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm shadow-sm transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
+                                    placeholder="Nom complet du client"
+                                />
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <label class="shrink-0 text-xs font-medium whitespace-nowrap text-slate-700">
+                                <Building class="mr-1 inline h-4 w-4 text-slate-400" />Agence / dépôt <span class="text-rose-500">*</span>
+                            </label>
+                            <div class="relative flex min-w-[160px] flex-1 items-center">
+                                <Search class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                                <input
+                                    ref="champAgenceRef"
+                                    v-model="agenceRecherche"
+                                    @input="onAgenceRechercheInput"
+                                    @focus="afficherSuggestionsAgence"
+                                    @blur="masquerSuggestionsAgence"
+                                    @keydown="onAgenceKeydown"
+                                    :disabled="!canSelectAgence"
+                                    :readonly="!canSelectAgence"
+                                    type="text"
+                                    autocomplete="off"
+                                    aria-label="Rechercher une agence, dépôt ou entrepôt"
+                                    title="Rechercher une agence, dépôt ou entrepôt"
+                                    class="w-full rounded-lg border border-slate-300 bg-white py-2 pr-3 pl-9 text-sm shadow-sm transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
+                                    placeholder="Rechercher une agence, dépôt ou entrepôt…"
+                                />
+                            </div>
+
+                            <Teleport to="body">
+                                <div
+                                    v-if="showAgenceSuggestions && canSelectAgence"
+                                    :style="styleSuggestionsAgence"
+                                    class="z-[9999] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-2xl"
+                                >
+                                    <p class="px-2.5 py-1.5 text-[11px] font-semibold tracking-wide text-slate-400 uppercase">
+                                        {{ agenceRecherche.trim() ? `${filteredAgences.length} résultat(s)` : 'Agences disponibles' }}
+                                    </p>
+                                    <template v-if="filteredAgences.length > 0">
+                                        <button
+                                            v-for="agence in filteredAgences"
+                                            :key="agence.id"
+                                            type="button"
+                                            @mousedown.prevent="selectAgence(agence)"
+                                            class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition hover:bg-indigo-50"
+                                        >
+                                            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-base">
+                                                {{ getIconeTypeAgence(agence.type_agence) }}
+                                            </span>
+                                            <span class="min-w-0 flex-1">
+                                                <span class="block truncate text-sm font-medium text-slate-900">
+                                                    {{ agence.libelle || agence.nom }}
+                                                </span>
+                                                <span class="block truncate text-xs text-slate-500">
+                                                    {{ getLibelleTypeAgence(agence.type_agence) }}
+                                                    <template v-if="agence.ville">· {{ agence.ville }}</template>
+                                                </span>
+                                            </span>
+                                            <Check v-if="agenceSelectionnee?.id === agence.id" class="h-4 w-4 shrink-0 text-indigo-600" />
+                                        </button>
+                                    </template>
+                                    <p v-else class="px-2.5 py-4 text-center text-sm text-slate-500">
+                                        Aucune agence trouvée. Essayez un autre nom ou une autre ville.
+                                    </p>
+                                </div>
+                            </Teleport>
+
+                            <div
+                                v-if="agenceSelectionnee"
+                                class="flex shrink-0 items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs"
+                            >
+                                <Check class="h-4 w-4 shrink-0 text-emerald-600" />
+                                <span class="font-medium text-emerald-800">{{ agenceSelectionnee.libelle || agenceSelectionnee.nom }}</span>
+                                <button
+                                    v-if="canSelectAgence"
+                                    type="button"
+                                    @click="clearAgenceSelection"
+                                    class="shrink-0 font-medium text-rose-600 transition hover:text-rose-800 hover:underline"
+                                >
+                                    Changer
+                                </button>
+                            </div>
+                        </div>
+
+                        <input type="hidden" v-model="form.vendeur_id" />
+                        <input type="hidden" v-model="form.agence_id" />
+                    </div>
+                </FormSection>
+
+                <FormSection title="Articles à facturer" tone="purple" step="2" compact>
+                    <template #actions>
                         <button
+                            type="button"
                             @click="addArticle"
                             :disabled="!agenceSelectionnee"
-                            :class="[
-                                'flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-white shadow-sm transition-all',
-                                agenceSelectionnee ? 'cursor-pointer bg-blue-600 hover:bg-blue-700' : 'cursor-not-allowed bg-gray-400 opacity-60',
-                            ]"
-                            :title="!agenceSelectionnee ? 'Veuillez d\'abord sélectionner une agence' : 'Ajouter un article'"
+                            class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+                            :title="!agenceSelectionnee ? 'Veuillez d’abord sélectionner une agence' : 'Ajouter un article'"
                         >
                             <Plus class="h-4 w-4" />
                             Ajouter un article
                         </button>
-                    </div>
-                </div>
-                <div class="p-6">
-                    <!-- Note informative sur le stock -->
-                    <div class="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-3">
-                        <div class="flex items-center gap-2">
-                            <div class="flex h-5 w-5 items-center justify-center rounded-full bg-blue-100">
-                                <span class="text-xs font-bold text-blue-600">ℹ️</span>
-                            </div>
-                            <div>
-                                <p class="text-sm font-medium text-blue-800">Vérification du stock</p>
-                                <p class="text-xs text-blue-600">
-                                    Le stock disponible est affiché à titre indicatif. La vérification et la déduction du stock seront effectuées lors
-                                    de la validation du Proforma.
-                                </p>
-                            </div>
-                        </div>
-                    </div>
+                    </template>
 
-                    <!-- Liste des articles -->
-                    <div class="space-y-4">
-                        <div v-for="(ligne, index) in form.articles" :key="index" class="rounded-lg border border-gray-200 bg-gray-50 p-4">
-                            <!-- En-tête de l'article -->
-                            <div class="mb-4 flex items-center justify-between">
-                                <h4 class="text-sm font-semibold text-gray-800">Article {{ index + 1 }}</h4>
-                                <button @click="removeArticle(index)" class="flex items-center gap-1 text-sm text-red-600 hover:text-red-800">
-                                    <Trash class="h-4 w-4" />
-                                    Supprimer
-                                </button>
-                            </div>
-
-                            <!-- Recherche d'article -->
-                            <div class="mb-4">
-                                <label class="mb-2 block text-sm font-medium text-gray-700">Rechercher un article</label>
-                                <div class="relative" style="z-index: 50">
+                    <div class="space-y-2">
+                        <div v-for="(ligne, index) in form.articles" :key="index" class="rounded-xl border border-slate-200 bg-slate-50/60 p-2">
+                            <div class="flex flex-wrap items-end gap-2">
+                                <div class="relative min-w-[200px] flex-1" style="z-index: 30">
                                     <input
                                         v-model="ligne.nom"
                                         @input="chercherArticles(ligne.nom, ligne)"
                                         @blur="masquerSuggestions(ligne)"
                                         @focus="chercherArticles(ligne.nom, ligne)"
-                                        placeholder="Rechercher un article..."
-                                        class="w-full rounded-lg border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                                        type="text"
+                                        aria-label="Article"
+                                        title="Article"
+                                        placeholder="Rechercher un article…"
+                                        class="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm shadow-sm transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100"
                                         :disabled="!agenceSelectionnee"
                                     />
                                     <ul
                                         v-if="ligne.suggestions?.length"
-                                        class="absolute z-[100] mt-1 max-h-64 w-full overflow-auto rounded-lg border border-gray-200 bg-white text-sm shadow-2xl"
-                                        style="top: 100%; left: 0"
+                                        class="absolute top-full left-0 z-[100] mt-1 max-h-48 w-full overflow-auto rounded-xl border border-slate-200 bg-white text-sm shadow-2xl"
                                     >
                                         <li
                                             v-for="s in ligne.suggestions"
                                             :key="s?.id"
                                             @mousedown="choisirArticle(index, s)"
                                             :class="[
-                                                'cursor-pointer border-b border-gray-100 px-3 py-2.5 transition-colors last:border-b-0',
-                                                            s?.type === 'service' || (s?.stock_actuel || 0) > 0 ? 'hover:bg-blue-50' : 'bg-red-50 hover:bg-red-100',
+                                                'cursor-pointer border-b border-slate-100 px-3.5 py-2.5 transition-colors last:border-b-0',
+                                                s?.type === 'service' || (s?.stock_actuel || 0) > 0
+                                                    ? 'hover:bg-indigo-50'
+                                                    : 'bg-rose-50/60 hover:bg-rose-50',
                                             ]"
                                         >
                                             <div class="flex flex-col gap-1">
-                                                <div class="flex items-center justify-between">
-                                                    <span class="font-semibold text-gray-900">{{ s?.nom || 'Article sans nom' }}</span>
+                                                <div class="flex items-center justify-between gap-2">
+                                                    <span class="font-semibold text-slate-900">{{ s?.nom || 'Article sans nom' }}</span>
                                                     <span
                                                         :class="[
                                                             'rounded-full px-2 py-0.5 text-xs font-bold',
                                                             s?.type === 'service'
-                                                                ? 'bg-blue-100 text-blue-700'
+                                                                ? 'bg-indigo-100 text-indigo-700'
                                                                 : (s?.stock_actuel || 0) > 0
-                                                                ? 'bg-green-100 text-green-700'
-                                                                : 'bg-red-100 text-red-700',
+                                                                  ? 'bg-emerald-100 text-emerald-700'
+                                                                  : 'bg-rose-100 text-rose-700',
                                                         ]"
                                                     >
-                                                        {{ s?.type === 'service' ? 'Service' : `Stock: ${s?.stock_actuel || 0}` }}
+                                                        {{ s?.type === 'service' ? 'Service' : `Stock : ${s?.stock_actuel || 0}` }}
                                                     </span>
                                                 </div>
-                                                <div class="flex items-center justify-between text-xs">
-                                                    <span class="text-gray-600"> <span class="font-medium">Code:</span> {{ s?.code || 'N/A' }} </span>
-                                                    <span class="text-gray-600">
-                                                        <span class="font-medium">Prix:</span> {{ formaterPrix(s?.prix_vente_ht || 0) }} FCFA
-                                                    </span>
+                                                <div class="flex items-center justify-between gap-2 text-xs text-slate-500">
+                                                    <span><span class="font-medium text-slate-600">Code :</span> {{ s?.code || 'N/A' }}</span>
+                                                    <span
+                                                        ><span class="font-medium text-slate-600">Prix :</span>
+                                                        {{ formaterPrix(s?.prix_vente_ht || 0) }} FCFA</span
+                                                    >
                                                 </div>
-                                                <div v-if="s?.type !== 'service' && (s?.stock_actuel || 0) === 0" class="mt-1 text-xs font-medium text-red-600">
+                                                <div
+                                                    v-if="s?.type !== 'service' && (s?.stock_actuel || 0) === 0"
+                                                    class="text-xs font-medium text-rose-600"
+                                                >
                                                     ⚠️ Article non disponible dans cette agence
                                                 </div>
                                             </div>
@@ -460,672 +419,551 @@
                                     </ul>
                                 </div>
 
-                                <!-- Affichage de l'agence -->
-                                <div v-if="ligne.nom && agenceSelectionnee" class="mt-2 rounded bg-gray-50 px-2 py-1 text-xs">
-                                    <span class="font-medium text-gray-700">🏢 Agence : </span>
-                                    <span class="font-semibold text-blue-600">
-                                        {{ agenceSelectionnee.libelle || agenceSelectionnee.nom }}
-                                    </span>
-                                </div>
-                            </div>
-
-                            <!-- Quantité et Unité -->
-                            <div class="mb-4 grid grid-cols-1 gap-4 md:grid-cols-3">
-                                <div v-if="ligne.type !== 'service'">
-                                    <label class="mb-2 block text-sm font-medium text-gray-700">Quantité</label>
-                                    <input
-                                        v-model.number="ligne.quantite"
-                                        type="number"
-                                        min="1"
-                                        :min="ligne.type === 'service' ? 0 : 1"
-                                        :max="ligne.type === 'service' ? undefined : (ligne.stock_actuel || 1)"
-                                        :class="[
-                                            'w-full rounded-lg border px-3 py-2 shadow-sm focus:border-blue-500 focus:ring-blue-500',
-                                            ligne.type !== 'service' && ligne.stock_actuel !== null && ligne.stock_actuel !== undefined && ligne.quantite > ligne.stock_actuel ? 'border-red-500 bg-red-50' : '',
-                                        ]"
-                                        @input="verifierStock(ligne)"
-                                    />
-                                    <div v-if="ligne.type === 'service'" class="mt-1 text-xs text-gray-500">
-                                        💼 Service - Pas de gestion de stock
-                                    </div>
-                                    <div v-else-if="ligne.stock_actuel !== null && ligne.stock_actuel !== undefined" class="mt-1 text-xs">
-                                        <span :class="ligne.quantite > ligne.stock_actuel ? 'font-semibold text-red-600' : 'text-gray-600'">
-                                            Stock disponible : {{ ligne.stock_actuel }}
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <div v-if="ligne.type !== 'service'">
-                                    <label class="mb-2 block text-sm font-medium text-gray-700">
-                                        Prix pour
-                                    </label>
+                                <div class="w-44 shrink-0">
                                     <select
-                                        v-model="ligne.prix_pour"
-                                        @change="onPrixPourChange(ligne)"
-                                        class="w-full rounded-lg border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                                        v-model="ligne.type_prix"
+                                        @change="onTypePrixChange(ligne)"
+                                        aria-label="Tarifs disponibles"
+                                        title="Tarifs disponibles"
+                                        class="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm shadow-sm transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
                                     >
-                                        <option value="piece">🔹 1 Pièce</option>
-                                        <option value="pack">📦 1 Pack</option>
+                                        <option value="">Tarifs disponibles</option>
+                                        <option v-if="ligne.prix_grossiste" value="grossiste">
+                                            Grossiste — {{ formaterPrix(ligne.prix_grossiste) }} FCFA
+                                        </option>
+                                        <option v-if="ligne.prix_detaillant" value="detailant">
+                                            Détaillant — {{ formaterPrix(ligne.prix_detaillant) }} FCFA
+                                        </option>
+                                        <option v-if="ligne.prix_relationnel" value="relationnel">
+                                            Relationnel — {{ formaterPrix(ligne.prix_relationnel) }} FCFA
+                                        </option>
+                                        <option v-if="ligne.prix_passager" value="passager">
+                                            Passager — {{ formaterPrix(ligne.prix_passager) }} FCFA
+                                        </option>
+                                        <option v-if="ligne.prix_supermarche" value="supermarche">
+                                            Supermarché — {{ formaterPrix(ligne.prix_supermarche) }} FCFA
+                                        </option>
+                                        <option v-if="ligne.prix_caviste" value="caviste">
+                                            Caviste — {{ formaterPrix(ligne.prix_caviste) }} FCFA
+                                        </option>
+                                        <option v-if="ligne.prix_special" value="special">
+                                            Spécial — {{ formaterPrix(ligne.prix_special) }} FCFA
+                                        </option>
+                                        <option value="personnalise">Prix personnalisé</option>
                                     </select>
                                 </div>
 
-                                <div>
-                                    <label class="mb-2 block text-sm font-medium text-gray-700">
-                                        Multiplicateur
-                                        <span v-if="ligne.prix_pour === 'pack'" class="text-red-500">*</span>
-                                    </label>
+                                <div v-if="ligne.type !== 'service'" class="w-20 shrink-0">
                                     <input
-                                        v-model.number="ligne.multiplicateur"
+                                        v-model.number="ligne.quantite"
                                         type="number"
-                                        step="0.01"
-                                        min="0.01"
-                                        :disabled="ligne.prix_pour === 'piece'"
-                                        @input="onMultiplicateurChange(ligne)"
+                                        :min="1"
+                                        :max="ligne.stock_actuel || 1"
+                                        aria-label="Quantité"
+                                        title="Quantité"
                                         :class="[
-                                            'w-full rounded-lg border px-3 py-2 text-center text-sm font-semibold shadow-sm focus:ring-blue-500',
-                                            ligne.prix_pour === 'piece'
-                                                ? 'cursor-not-allowed border-gray-300 bg-gray-100 text-gray-500'
-                                                : ligne.prix_pour === 'pack' &&
-                                                  (!ligne.multiplicateur || ligne.multiplicateur === 0 || ligne.multiplicateur === 1)
-                                                ? 'border-red-400 bg-red-50 text-red-600 focus:border-red-500 focus:ring-red-100'
-                                                : 'border-gray-300 bg-white text-gray-700 focus:border-blue-500',
+                                            'w-full rounded-lg border px-2 py-2 text-center text-sm font-semibold shadow-sm transition focus:ring-2 focus:outline-none',
+                                            ligne.stock_actuel !== null && ligne.stock_actuel !== undefined && ligne.quantite > ligne.stock_actuel
+                                                ? 'border-rose-400 bg-rose-50 text-rose-600 focus:border-rose-500 focus:ring-rose-100'
+                                                : 'border-slate-300 bg-white text-slate-800 focus:border-indigo-500 focus:ring-indigo-100',
                                         ]"
-                                        :placeholder="ligne.prix_pour === 'pack' ? 'Ex: 24' : '1'"
+                                        @input="verifierStock(ligne)"
                                     />
-                                    <div v-if="ligne.prix_pour === 'pack'" class="mt-1 text-xs font-medium text-red-600">
-                                        ⚠️ Obligatoire : Nombre de pièces par pack (Ex: 24, 12, 6...)
-                                    </div>
-                                    <div v-else class="mt-1 text-xs text-gray-500">
-                                        Désactivé en mode "Pièce" (valeur = 1)
-                                    </div>
-                                    <div
-                                        v-if="ligne.prix_pour === 'pack' && (!ligne.multiplicateur || ligne.multiplicateur === 0)"
-                                        class="mt-1 text-xs font-bold text-red-700"
+                                </div>
+
+                                <div v-if="ligne.type !== 'service'" class="w-28 shrink-0">
+                                    <select
+                                        v-model="ligne.prix_pour"
+                                        @change="onPrixPourChange(ligne)"
+                                        aria-label="Prix pour"
+                                        title="Prix pour"
+                                        class="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm shadow-sm transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
                                     >
-                                        ❌ Vous devez saisir le nombre de pièces par pack avant de continuer
+                                        <option value="piece">🔹 1 {{ conditionnementArticle(ligne).libelle }}</option>
+                                        <option value="pack">📦 1 {{ conditionnementArticle(ligne).conditionnement }}</option>
+                                    </select>
+                                </div>
+
+                                <div class="w-28 shrink-0">
+                                    <div
+                                        class="w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-right text-sm font-semibold text-slate-800 shadow-sm"
+                                        :title="`Prix unitaire ${facturationTTC ? 'TTC' : 'HT'}`"
+                                    >
+                                        {{ formaterPrix(ligne.prix_vente_ht || 0) }} FCFA
                                     </div>
                                 </div>
 
-                                <div>
-                                    <label class="mb-2 block text-sm font-medium text-gray-700">Total {{ facturationTTC ? 'TTC' : 'HT' }}</label>
+                                <div class="w-28 shrink-0">
                                     <div
-                                        class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-right text-sm font-semibold text-gray-700"
+                                        class="w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-right text-sm font-semibold text-slate-800 shadow-sm"
+                                        :title="`Total ${facturationTTC ? 'TTC' : 'HT'}`"
                                     >
                                         {{ formaterPrix(calculerTotalLigne(ligne)) }} FCFA
                                     </div>
                                 </div>
+
+                                <button
+                                    type="button"
+                                    @click="removeArticle(index)"
+                                    aria-label="Supprimer cette ligne"
+                                    title="Supprimer cette ligne"
+                                    class="shrink-0 rounded-lg p-2 text-rose-600 transition hover:bg-rose-50"
+                                >
+                                    <Trash class="h-4 w-4" />
+                                </button>
                             </div>
 
-                            <!-- Prix HT -->
-                            <div class="rounded-lg border border-gray-200 bg-white p-4">
-                                <label class="mb-3 block text-sm font-medium text-gray-700">
-                                    💰 Prix Unitaire {{ facturationTTC ? 'TTC' : 'HT' }}
-                                </label>
-
-                                <!-- Menu déroulant des types de prix -->
-                                <div class="mb-3">
-                                    <select
-                                        v-model="ligne.type_prix"
-                                        @change="onTypePrixChange(ligne)"
-                                        class="w-full rounded-lg border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:ring-blue-500"
-                                    >
-                                        <option value="">-- Type de prix --</option>
-                                        <option v-if="ligne.prix_grossiste" value="grossiste">
-                                            💼 Grossiste - {{ formaterPrix(ligne.prix_grossiste) }} FCFA
-                                        </option>
-                                        <option v-if="ligne.prix_detaillant" value="detailant">
-                                            🏪 Détaillant - {{ formaterPrix(ligne.prix_detaillant) }} FCFA
-                                        </option>
-                                        <option v-if="ligne.prix_relationnel" value="relationnel">
-                                            🤝 Relationnel - {{ formaterPrix(ligne.prix_relationnel) }} FCFA
-                                        </option>
-                                        <option v-if="ligne.prix_passager" value="passager">
-                                            👤 Passager - {{ formaterPrix(ligne.prix_passager) }} FCFA
-                                        </option>
-                                        <option v-if="ligne.prix_supermarche" value="supermarche">
-                                            🛒 Supermarché - {{ formaterPrix(ligne.prix_supermarche) }} FCFA
-                                        </option>
-                                        <option v-if="ligne.prix_caviste" value="caviste">
-                                            🍷 Caviste - {{ formaterPrix(ligne.prix_caviste) }} FCFA
-                                        </option>
-                                        <option v-if="ligne.prix_special" value="special">
-                                            ⭐ Spécial - {{ formaterPrix(ligne.prix_special) }} FCFA
-                                        </option>
-                                        <option value="personnalise">💰 Prix personnalisé</option>
-                                    </select>
-                                </div>
-
-                                <!-- Section de saisie personnalisée -->
-                                <div v-if="ligne.type_prix === 'personnalise'" class="space-y-2 rounded-lg border border-blue-300 bg-blue-50 p-3">
-                                    <label class="block text-xs font-semibold text-blue-800"> 📝 Saisir un prix personnalisé </label>
-
-                                    <!-- Choix du type de prix : Pack ou Pièce -->
-                                    <div class="flex items-center gap-2">
-                                        <label class="text-xs font-medium text-gray-700">Ce prix est pour :</label>
-                                        <select
-                                            v-model="ligne.prix_personnalise_type"
-                                            @change="onPrixPersonnaliseChange(ligne)"
-                                            class="flex-1 rounded border border-blue-300 px-2 py-1 text-sm"
-                                        >
-                                            <option v-if="ligne.type !== 'service'" value="pack">Pack de 24</option>
-                                            <option value="piece">{{ ligne.type === 'service' ? 'Service' : 'Pièce unitaire' }}</option>
-                                        </select>
-                                    </div>
-
-                                    <!-- Champ de saisie du prix -->
-                                    <div class="flex items-center gap-2">
-                                        <input
-                                            v-model.number="ligne.prix_personnalise_saisi"
-                                            @input="onPrixPersonnaliseChange(ligne)"
-                                            type="number"
-                                            min="0"
-                                            step="1"
-                                            placeholder="Entrer le prix"
-                                            class="flex-1 rounded border border-blue-300 px-3 py-2 text-right font-semibold shadow-sm"
-                                        />
-                                        <span class="text-sm font-medium text-gray-700">FCFA</span>
-                                    </div>
-
-                                    <!-- Affichage du prix final calculé -->
-                                    <div class="rounded bg-white p-2 text-xs">
-                                        <span class="font-medium text-gray-700"
-                                            >Prix unitaire HT ({{ ligne.prix_pour === 'piece' ? 'pour 1 pièce' : 'pour 1 pack' }}) :</span
-                                        >
-                                        <span class="ml-2 font-bold text-blue-700">{{ formaterPrix(ligne.prix_vente_ht || 0) }} FCFA</span>
-                                    </div>
-                                </div>
-
-                                <!-- Affichage du prix actuel si pas en mode personnalisé -->
-                                <div v-else class="rounded border bg-gray-50 px-3 py-2 text-right">
-                                    <span class="text-sm font-semibold text-gray-700">{{ formaterPrix(ligne.prix_vente_ht || 0) }} FCFA</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Section Paiement et Résumé -->
-            <div class="grid gap-6 lg:grid-cols-2">
-                <!-- Section Paiement -->
-                <div class="rounded-lg border border-gray-200 bg-white shadow-sm">
-                    <div class="border-b border-gray-200 px-6 py-4">
-                        <h2 class="flex items-center gap-2 text-lg font-semibold text-gray-900">
-                            <CreditCard class="h-5 w-5 text-blue-600" />
-                            Paiement
-                        </h2>
-                    </div>
-                    <div class="space-y-4 p-6">
-                        <div>
-                            <label class="mb-2 block text-sm font-medium text-gray-700">Mode de Paiement</label>
-                            <div class="rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-center text-sm text-gray-600">
-                                APRES VALIDATION
-                            </div>
-                            <p class="mt-1 text-xs text-gray-500">Le mode de paiement sera défini lors de la validation du Proforma</p>
-                        </div>
-
-                        <div class="grid grid-cols-2 gap-4">
-                            <div>
-                                <label class="mb-2 block text-sm font-medium text-gray-700">Acompte versé</label>
-                                <div class="rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-center text-sm text-gray-600">À DÉFINIR</div>
-                                <p class="mt-1 text-xs text-gray-500">Sera défini lors de la validation</p>
-                            </div>
-                            <div>
-                                <label class="mb-2 block text-sm font-medium text-gray-700">Solde à payer</label>
-                                <div class="rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-center text-sm text-gray-600">À DÉFINIR</div>
-                                <p class="mt-1 text-xs text-gray-500">Sera calculé lors de la validation</p>
-                            </div>
-                        </div>
-
-                        <div class="rounded-lg border border-blue-200 bg-blue-50 p-3">
-                            <div class="flex items-start gap-2">
-                                <div class="flex h-5 w-5 items-center justify-center rounded-full bg-blue-100">
-                                    <span class="text-xs font-bold text-blue-600">💡</span>
-                                </div>
-                                <div>
-                                    <p class="text-sm font-medium text-blue-800">Note</p>
-                                    <p class="text-xs text-blue-600">
-                                        Ce Proforma est en attente de validation. Le mode de paiement, l'acompte et le solde seront définis lors de la
-                                        conversion en facture validée.
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Section Résumé -->
-                <div class="rounded-lg border border-gray-200 bg-white shadow-sm">
-                    <div class="border-b border-gray-200 px-6 py-4">
-                        <h2 class="flex items-center gap-2 text-lg font-semibold text-gray-900">
-                            <Calculator class="h-5 w-5 text-green-600" />
-                            Résumé du Proforma
-                        </h2>
-                    </div>
-                    <div class="p-6">
-                        <div class="space-y-3">
-                            <!-- Indicateur mode TTC -->
-                            <div v-if="facturationTTC" class="mb-3 rounded-lg border-2 border-blue-300 bg-blue-50 p-2 text-center">
-                                <span class="text-xs font-semibold text-blue-700">ℹ️ Mode TTC activé - Les prix saisis sont TTC</span>
-                            </div>
-                            
-                            <div class="flex items-center justify-between">
-                                <span class="text-sm font-medium text-gray-700">
-                                    {{ facturationTTC ? 'Total HT Net (calculé)' : 'Total HT Net' }} :
+                            <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
+                                <span v-if="ligne.type === 'service'">Service</span>
+                                <span
+                                    v-else-if="ligne.stock_actuel !== null && ligne.stock_actuel !== undefined"
+                                    :class="ligne.quantite > ligne.stock_actuel ? 'font-semibold text-rose-600' : ''"
+                                >
+                                    Stock : {{ displayNumber(ligne.stock_actuel) }} {{ conditionnementArticle(ligne).libelle }}
                                 </span>
-                                <span class="text-sm font-semibold text-blue-600">{{ totalHTFormate }} FCFA</span>
+                                <span v-if="ligne.nom && agenceSelectionnee">🏢 {{ agenceSelectionnee.libelle || agenceSelectionnee.nom }}</span>
                             </div>
-                            <div class="flex items-center justify-between">
-                                <span class="text-sm font-medium text-gray-700">
-                                    TVA ({{ facturationTTC ? 'incluse' : '+' }}{{ tauxTvaFormate }}%) :
-                                </span>
-                                <span class="text-sm font-semibold text-yellow-600">
-                                    {{ facturationTTC ? '' : '+' }}{{ totalTVAFormate }} FCFA
+
+                            <div
+                                v-if="ligne.type_prix === 'personnalise'"
+                                class="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50/70 p-2"
+                            >
+                                <label class="shrink-0 text-xs font-medium text-slate-700">Ce prix est pour :</label>
+                                <select
+                                    v-model="ligne.prix_personnalise_type"
+                                    @change="onPrixPersonnaliseChange(ligne)"
+                                    aria-label="Type de prix personnalisé"
+                                    class="rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-sm shadow-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
+                                >
+                                    <option v-if="ligne.type !== 'service'" value="pack">
+                                        {{ conditionnementArticle(ligne).conditionnement }}
+                                    </option>
+                                    <option value="piece">
+                                        {{ ligne.type === 'service' ? 'Service' : conditionnementArticle(ligne).libelle }}
+                                    </option>
+                                </select>
+                                <input
+                                    v-model.number="ligne.prix_personnalise_saisi"
+                                    @input="onPrixPersonnaliseChange(ligne)"
+                                    type="number"
+                                    min="0"
+                                    step="1"
+                                    aria-label="Prix personnalisé"
+                                    placeholder="Entrer le prix"
+                                    class="w-32 rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-right text-sm font-semibold shadow-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
+                                />
+                                <span class="text-xs font-medium text-slate-600">FCFA</span>
+                                <span class="text-xs text-slate-500">
+                                    → 1
+                                    {{
+                                        ligne.prix_pour === 'piece'
+                                            ? conditionnementArticle(ligne).libelle
+                                            : conditionnementArticle(ligne).conditionnement
+                                    }}
+                                    :
+                                    <span class="font-bold text-indigo-700">{{ formaterPrix(ligne.prix_vente_ht || 0) }} FCFA</span>
                                 </span>
                             </div>
-                            <div v-if="form.precompte_global > 0" class="flex items-center justify-between">
-                                <span class="text-sm font-medium text-gray-700">
-                                    Précompte ({{ facturationTTC ? 'inclus' : '+' }}{{ form.precompte_global }}%) :
-                                </span>
-                                <span class="text-sm font-semibold text-purple-600">
-                                    {{ facturationTTC ? '' : '+' }}{{ totalPrecompteFormate }} FCFA
-                                </span>
-                            </div>
-                            <div class="border-t border-gray-200 pt-3">
-                                <div class="flex items-center justify-between">
-                                    <span class="text-base font-semibold text-gray-900">
-                                        Total TTC {{ facturationTTC ? '(saisi)' : '' }} :
-                                    </span>
-                                    <span class="text-lg font-bold text-green-700">{{ totalTTCFormate }} FCFA</span>
-                                </div>
-                            </div>
-                            <div class="flex items-center justify-between">
-                                <span class="text-sm font-medium text-gray-700">Acompte versé :</span>
-                                <span class="text-sm font-semibold text-gray-500">À DÉFINIR</span>
-                            </div>
-                            <div class="flex items-center justify-between">
-                                <span class="text-sm font-medium text-gray-700">Solde à payer :</span>
-                                <span class="text-sm font-semibold text-gray-500">À DÉFINIR</span>
-                            </div>
+                        </div>
+
+                        <div
+                            v-if="form.articles.length === 0"
+                            class="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-5 text-center text-sm text-slate-500"
+                        >
+                            Aucun article ajouté. Utilisez le bouton « Ajouter un article ».
                         </div>
                     </div>
-                </div>
-            </div>
+                </FormSection>
 
-            <!-- Section Options -->
-            <div class="rounded-lg border border-gray-200 bg-white shadow-sm">
-                <div class="border-b border-gray-200 px-6 py-4">
-                    <h2 class="flex items-center gap-2 text-lg font-semibold text-gray-900">
-                        <Settings class="h-5 w-5 text-blue-600" />
-                        Options
-                    </h2>
-                </div>
-                <div class="p-6">
-                    <div class="grid gap-6 md:grid-cols-3">
-                        <div>
-                            <label class="mb-1 block text-sm font-medium text-gray-700">Remise</label>
-                            <div class="space-y-2">
-                                <!-- Checkbox pour activer la remise -->
-                                <div class="flex items-center">
-                                    <input
-                                        type="checkbox"
-                                        id="activerRemise"
-                                        v-model="form.remise_active"
-                                        @change="onRemiseActiveChange"
-                                        class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                                    />
-                                    <label for="activerRemise" class="ml-2 text-sm text-gray-700"> Activer la remise </label>
-                                </div>
+                <FormSection title="Remises, escompte & TVA" tone="amber" step="3" compact>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700">
+                            <input
+                                id="activerRemise"
+                                v-model="form.remise_active"
+                                @change="onRemiseActiveChange"
+                                type="checkbox"
+                                class="h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                            />
+                            <span>Activer la remise</span>
+                        </label>
 
-                                <!-- Zone de remise (visible si activée) -->
-                                <div v-if="form.remise_active" class="space-y-3">
-                                    <!-- Sélection du type de remise -->
-                                    <div>
-                                        <label class="mb-1 block text-xs font-medium text-gray-600">Type de remise</label>
-                                        <select
-                                            v-model="form.remise_id"
-                                            @change="onRemiseChange"
-                                            class="w-full rounded border px-3 py-2 text-sm shadow-sm focus:ring focus:ring-blue-200"
-                                        >
-                                            <option value="">-- Choisir une remise --</option>
-                                            <option v-for="remise in remises" :key="remise?.id" :value="remise?.id">
-                                                {{ remise?.libelle || 'Remise sans nom' }} ({{ remise?.montant_remise_formate || '0%' }})
-                                            </option>
-                                        </select>
-                                    </div>
-
-                                    <!-- Sélection des motifs -->
-                                    <div>
-                                        <label class="mb-1 block text-xs font-medium text-gray-600">Motifs de remise</label>
-                                        <select
-                                            v-model="form.motif_remise_id"
-                                            @change="onMotifRemiseChange"
-                                            class="w-full rounded border px-3 py-2 text-sm shadow-sm focus:ring focus:ring-blue-200"
-                                        >
-                                            <option value="">-- Choisir un motif --</option>
-                                            <option v-for="motif in motifsRemise" :key="motif?.id" :value="motif?.id">
-                                                {{ motif?.icone || '' }} {{ motif?.libelle || 'Motif sans nom' }}
-                                            </option>
-                                        </select>
-                                    </div>
-
-                                    <!-- Justification de la remise -->
-                                    <div>
-                                        <label class="mb-1 block text-xs font-medium text-gray-600">Justification</label>
-                                        <div class="flex min-h-[60px] w-full items-center rounded border bg-gray-50 px-3 py-2 text-sm shadow-sm">
-                                            <span v-if="getMotifDescription(motifSelectionne)" class="text-gray-700">
-                                                {{ getMotifDescription(motifSelectionne) }}
-                                            </span>
-                                            <span v-else-if="form.motif_remise_id" class="text-orange-600">
-                                                ⚠️ Description non disponible pour ce motif
-                                            </span>
-                                            <span v-else class="text-gray-400 italic"> Sélectionnez un motif pour voir sa description... </span>
-                                        </div>
-                                    </div>
-
-                                    <!-- Affichage de la remise sélectionnée -->
-                                    <div v-if="remiseSelectionnee" class="rounded-lg border border-blue-200 bg-blue-50 p-3">
-                                        <div class="flex items-center justify-between">
-                                            <div>
-                                                <p class="text-sm font-medium text-blue-800">{{ remiseSelectionnee.libelle }}</p>
-                                                <p class="text-xs text-blue-600">{{ remiseSelectionnee.montant_remise_formate }}</p>
-                                            </div>
-                                            <div v-if="motifSelectionne" class="text-right">
-                                                <p class="text-xs text-blue-600">{{ motifSelectionne.icone }} {{ motifSelectionne.libelle }}</p>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <div>
-                            <label class="mb-1 block text-sm font-medium text-gray-700">Escompte</label>
+                        <div class="flex shrink-0 items-center gap-2 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs">
+                            <span class="font-medium whitespace-nowrap text-slate-600">Escompte</span>
                             <input
                                 v-model.number="form.escompte_global"
                                 type="number"
-                                class="rounded border px-3 py-2 shadow-sm"
-                                placeholder="Escompte"
+                                step="0.01"
+                                min="0"
+                                placeholder="0"
+                                aria-label="Escompte"
+                                class="w-16 rounded-lg border border-slate-300 bg-white px-2 py-1 text-center text-sm font-semibold shadow-sm transition focus:border-amber-500 focus:ring-2 focus:ring-amber-100 focus:outline-none"
                             />
+                            <span class="text-slate-500">%</span>
                         </div>
+
+                        <div class="flex shrink-0 items-center gap-2 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs">
+                            <span class="font-medium whitespace-nowrap text-slate-600">TVA client</span>
+                            <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-normal text-slate-500">
+                                {{ form.client_type === 'comptoir' ? 'Manuel' : 'Auto' }}
+                            </span>
+                            <input
+                                v-if="form.client_type === 'comptoir'"
+                                v-model.number="form.tva_global"
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                max="100"
+                                aria-label="TVA client"
+                                class="w-16 rounded-lg border border-slate-300 bg-white px-2 py-1 text-center text-sm font-semibold shadow-sm transition focus:border-amber-500 focus:ring-2 focus:ring-amber-100 focus:outline-none"
+                            />
+                            <input
+                                v-else
+                                :value="tauxTvaFormate"
+                                type="text"
+                                readonly
+                                aria-label="TVA client"
+                                class="w-16 rounded-lg border border-slate-200 bg-slate-100 px-2 py-1 text-center text-sm font-semibold text-slate-600 shadow-sm"
+                            />
+                            <span class="text-slate-500">%</span>
+                        </div>
+                        <span v-if="form.client_id && clientSelectionne && form.client_type === 'client'" class="text-xs text-slate-500">
+                            {{ clientSelectionne.nom }}
+                            <template v-if="clientSelectionne.taux_tva && typeof clientSelectionne.taux_tva === 'object'">
+                                · TVA : {{ clientSelectionne.taux_tva.libelle }} ({{ displayNumber(clientSelectionne.taux_tva.taux_tva) }}%)
+                            </template>
+                            <template v-if="clientSelectionne.taux_precompte && typeof clientSelectionne.taux_precompte === 'object'">
+                                · Précompte : {{ clientSelectionne.taux_precompte.libelle }} ({{
+                                    displayNumber(clientSelectionne.taux_precompte.taux_precompte)
+                                }}%)
+                            </template>
+                        </span>
+                    </div>
+
+                    <div v-if="form.remise_active" class="mt-2 flex flex-wrap items-center gap-2">
+                        <div class="flex min-w-[200px] flex-1 items-center gap-2">
+                            <label class="shrink-0 text-xs font-medium whitespace-nowrap text-slate-600">Type de remise</label>
+                            <select
+                                v-model="form.remise_id"
+                                @change="onRemiseChange"
+                                aria-label="Type de remise"
+                                class="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm shadow-sm transition focus:border-amber-500 focus:ring-2 focus:ring-amber-100 focus:outline-none"
+                            >
+                                <option value="">— Choisir une remise —</option>
+                                <option v-for="remise in remises" :key="remise?.id" :value="remise?.id">
+                                    {{ remise?.libelle || 'Remise sans nom' }} ({{ remise?.montant_remise_formate || '0%' }})
+                                </option>
+                            </select>
+                        </div>
+                        <div class="flex min-w-[200px] flex-1 items-center gap-2">
+                            <label class="shrink-0 text-xs font-medium whitespace-nowrap text-slate-600">Motif de remise</label>
+                            <select
+                                v-model="form.motif_remise_id"
+                                @change="onMotifRemiseChange"
+                                aria-label="Motif de remise"
+                                class="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm shadow-sm transition focus:border-amber-500 focus:ring-2 focus:ring-amber-100 focus:outline-none"
+                            >
+                                <option value="">— Choisir un motif —</option>
+                                <option v-for="motif in motifsRemise" :key="motif?.id" :value="motif?.id">
+                                    {{ motif?.icone || '' }} {{ motif?.libelle || 'Motif sans nom' }}
+                                </option>
+                            </select>
+                        </div>
+                        <div class="flex min-w-[220px] flex-1 items-center gap-2">
+                            <label class="shrink-0 text-xs font-medium whitespace-nowrap text-slate-600">Justification</label>
+                            <span class="min-w-0 flex-1 truncate rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs text-slate-700">
+                                <template v-if="getMotifDescription(motifSelectionne)">{{ getMotifDescription(motifSelectionne) }}</template>
+                                <template v-else-if="form.motif_remise_id">⚠️ Description non disponible pour ce motif</template>
+                                <template v-else>Sélectionnez un motif pour voir sa description…</template>
+                            </span>
+                        </div>
+                    </div>
+                </FormSection>
+            </template>
+
+            <template #summary>
+                <div v-if="!isLoading" class="space-y-4">
+                    <SummaryPanel title="Récapitulatif">
+                        <template #actions>
+                            <Calculator class="h-4 w-4 text-slate-400" />
+                        </template>
+
+                        <SummaryRow label="Client" :value="clientSelectionne?.nom || form.client_detail || 'Non sélectionné'" />
+                        <SummaryRow
+                            label="Agence"
+                            :value="agenceSelectionnee?.libelle || agenceSelectionnee?.nom || 'Non sélectionnée'"
+                            :tone="agenceSelectionnee ? 'success' : 'warning'"
+                        />
+                        <SummaryRow v-if="form.remise_active" label="Remise" :value="`-${displayNumber(form.remise_global)}%`" tone="danger" />
+
+                        <template #footer>
+                            <div
+                                v-if="facturationTTC"
+                                class="mb-3 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-center text-xs font-semibold text-indigo-700"
+                            >
+                                Mode TTC activé
+                            </div>
+                            <dl class="space-y-2 text-sm">
+                                <div class="flex items-center justify-between gap-3">
+                                    <dt class="text-slate-500">{{ facturationTTC ? 'Total HT net (calculé)' : 'Total HT net' }}</dt>
+                                    <dd class="font-semibold text-slate-800">{{ totalHTFormate }} FCFA</dd>
+                                </div>
+                                <div class="flex items-center justify-between gap-3">
+                                    <dt class="text-slate-500">TVA ({{ facturationTTC ? 'incluse' : '+' }}{{ tauxTvaFormate }}%)</dt>
+                                    <dd class="font-semibold text-slate-800">{{ facturationTTC ? '' : '+' }}{{ totalTVAFormate }} FCFA</dd>
+                                </div>
+                                <div v-if="form.precompte_global > 0" class="flex items-center justify-between gap-3">
+                                    <dt class="text-slate-500">
+                                        Précompte ({{ facturationTTC ? 'inclus' : '+' }}{{ displayNumber(form.precompte_global) }}%)
+                                    </dt>
+                                    <dd class="font-semibold text-slate-800">{{ facturationTTC ? '' : '+' }}{{ totalPrecompteFormate }} FCFA</dd>
+                                </div>
+                                <div class="flex items-center justify-between gap-3 border-t border-slate-200 pt-3">
+                                    <dt class="text-base font-bold text-slate-900">Total TTC</dt>
+                                    <dd class="text-lg font-bold text-indigo-600">{{ totalTTCFormate }} FCFA</dd>
+                                </div>
+                            </dl>
+                        </template>
+                    </SummaryPanel>
+                </div>
+            </template>
+
+            <template #footer>
+                <button
+                    type="button"
+                    @click="demanderReinitialisation"
+                    class="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50"
+                >
+                    Réinitialiser
+                </button>
+                <button
+                    type="button"
+                    @click="imprimerProforma"
+                    :disabled="!formulaireValide"
+                    class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                    <Printer class="h-4 w-4" />
+                    Imprimer
+                </button>
+                <button
+                    type="button"
+                    @click="ouvrirRecapitulatif"
+                    :disabled="!formulaireValide"
+                    class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+                >
+                    <Check class="h-4 w-4" />
+                    {{ modeEdition ? 'Mettre à jour le proforma' : 'Créer le proforma' }}
+                </button>
+            </template>
+        </DocumentFormLayout>
+
+        <Teleport to="body">
+            <div
+                v-if="showRecapModal"
+                class="fixed inset-0 z-[1200] flex items-center justify-center bg-slate-950/60 px-4 py-6"
+                @click.self="showRecapModal = false"
+            >
+                <div class="max-h-[90vh] w-full max-w-5xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl">
+                    <div class="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-6 py-4">
                         <div>
-                            <label class="mb-1 block text-sm font-medium text-gray-700">TVA Client</label>
-                            <div class="flex items-center gap-2">
-                                <input
-                                    v-if="form.client_type === 'comptoir'"
-                                    v-model.number="form.tva_global"
-                                    type="number"
-                                    step="0.01"
-                                    min="0"
-                                    max="100"
-                                    class="flex-1 rounded border px-3 py-2 text-center shadow-sm focus:ring focus:ring-blue-200"
-                                    placeholder="Saisir le taux de TVA"
-                                />
-                                <input
-                                    v-else
-                                    :value="tauxTvaFormate"
-                                    type="number"
-                                    readonly
-                                    class="flex-1 rounded border bg-gray-100 px-3 py-2 text-center shadow-sm"
-                                    :placeholder="form.client_id ? 'TVA du client' : 'Sélectionnez un client'"
-                                />
-                                <span class="text-sm text-gray-600">%</span>
-                            </div>
-                            <div v-if="form.client_id && clientSelectionne && form.client_type === 'client'" class="mt-1 text-xs text-gray-600">
-                                <span class="font-medium">Client :</span> {{ clientSelectionne.nom }}
-                                <div v-if="clientSelectionne.taux_tva && typeof clientSelectionne.taux_tva === 'object'">
-                                    <span class="font-medium">TVA :</span> {{ clientSelectionne.taux_tva.libelle }} ({{
-                                        clientSelectionne.taux_tva.taux_tva
-                                    }}%)
+                            <p class="text-[11px] font-semibold tracking-[0.18em] text-slate-400 uppercase">Validation</p>
+                            <h2 class="mt-0.5 text-xl font-bold text-slate-900">Récapitulatif du proforma</h2>
+                        </div>
+                        <button
+                            @click="showRecapModal = false"
+                            class="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                            aria-label="Fermer"
+                        >
+                            &times;
+                        </button>
+                    </div>
+
+                    <div class="space-y-4 p-5">
+                        <div class="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3">
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <div>
+                                    <p class="text-xs font-medium text-indigo-700">Numéro du proforma</p>
+                                    <p class="font-mono text-lg font-bold text-indigo-900">{{ numeroFacture }}</p>
                                 </div>
-                                <div v-if="clientSelectionne.taux_precompte && typeof clientSelectionne.taux_precompte === 'object'">
-                                    <span class="font-medium">Précompte :</span> {{ clientSelectionne.taux_precompte.libelle }} ({{
-                                        clientSelectionne.taux_precompte.taux_precompte
-                                    }}%)
+                                <p class="text-sm text-indigo-600">{{ dateActuelle }}</p>
+                            </div>
+                        </div>
+
+                        <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4 text-sm text-slate-700">
+                            <p class="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Client & intervenants</p>
+                            <div class="grid grid-cols-1 gap-x-5 gap-y-1 sm:grid-cols-2">
+                                <p><span class="font-semibold">Client :</span> {{ recapitulatif.client }}</p>
+                                <p><span class="font-semibold">Agence :</span> {{ recapitulatif.agence }}</p>
+                                <p><span class="font-semibold">Commercial :</span> {{ recapitulatif.commercial }}</p>
+                                <p><span class="font-semibold">Acheteur :</span> {{ recapitulatif.acheteur }}</p>
+                                <p><span class="font-semibold">Vendeur :</span> {{ recapitulatif.vendeur }}</p>
+                                <p><span class="font-semibold">Mode de paiement :</span> {{ recapitulatif.paiement }}</p>
+                            </div>
+                        </div>
+
+                        <SalesDocumentFilledFields
+                            :document="{
+                                ...form,
+                                ...recapitulatif,
+                                remise_type: remiseSelectionnee?.libelle,
+                                motif_remise: motifSelectionne?.libelle,
+                                justification_remise: getMotifDescription(motifSelectionne),
+                            }"
+                        />
+
+                        <div class="rounded-xl border border-slate-200">
+                            <div class="border-b border-slate-100 px-4 py-3">
+                                <h3 class="text-sm font-semibold text-slate-900">Détails financiers</h3>
+                            </div>
+                            <div class="divide-y divide-slate-100">
+                                <div class="flex items-center justify-between gap-4 px-4 py-2.5 text-sm">
+                                    <span class="text-slate-500">Total {{ facturationTTC ? 'TTC' : 'HT' }} brut</span>
+                                    <span class="font-semibold text-slate-800">{{ formaterPrix(calculTotalBrut) }} FCFA</span>
+                                </div>
+                                <div class="flex items-center justify-between gap-4 px-4 py-2.5 text-sm">
+                                    <span class="text-slate-500">
+                                        Remise
+                                        <template v-if="form.remise_active">(-{{ displayNumber(form.remise_global) }}%)</template>
+                                    </span>
+                                    <span v-if="form.remise_active" class="font-semibold text-rose-600">-{{ formaterPrix(calculRemise) }} FCFA</span>
+                                    <span v-else class="text-slate-400">Aucune</span>
+                                </div>
+                                <div class="flex items-center justify-between gap-4 px-4 py-2.5 text-sm">
+                                    <span class="text-slate-500">Escompte (+{{ form.escompte_global }}%)</span>
+                                    <span class="font-semibold text-slate-800">+{{ formaterPrix(calculEscompte) }} FCFA</span>
+                                </div>
+                                <div class="flex items-center justify-between gap-4 px-4 py-2.5 text-sm">
+                                    <span class="text-slate-500">Total HT net</span>
+                                    <span class="font-semibold text-slate-800">{{ displayNumber(recapitulatif.totalHT) }} FCFA</span>
+                                </div>
+                                <div class="flex items-center justify-between gap-4 px-4 py-2.5 text-sm">
+                                    <span class="text-slate-500">TVA (+{{ tauxTvaFormate }}%)</span>
+                                    <span class="font-semibold text-slate-800">+{{ recapitulatif.tva }} FCFA</span>
+                                </div>
+                                <div v-if="form.precompte_global > 0" class="flex items-center justify-between gap-4 px-4 py-2.5 text-sm">
+                                    <span class="text-slate-500">Précompte (+{{ displayNumber(form.precompte_global) }}%)</span>
+                                    <span class="font-semibold text-slate-800">+{{ totalPrecompteFormate }} FCFA</span>
+                                </div>
+                                <div class="flex items-center justify-between gap-4 bg-slate-50 px-4 py-3">
+                                    <span class="text-base font-bold text-slate-900">Total TTC</span>
+                                    <span class="text-lg font-bold text-indigo-600">{{ recapitulatif.ttc }} FCFA</span>
                                 </div>
                             </div>
-                            <div v-else-if="form.client_type === 'comptoir'" class="mt-1 text-xs text-gray-500">
-                                Client comptoir - TVA saisie manuellement
+                        </div>
+
+                        <div class="overflow-hidden rounded-xl border border-slate-200">
+                            <div class="border-b border-slate-100 px-4 py-3">
+                                <h3 class="text-sm font-semibold text-slate-900">Articles du proforma</h3>
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full min-w-[640px] border-collapse text-left text-sm">
+                                    <thead>
+                                        <tr class="bg-slate-50 text-xs tracking-wide text-slate-500 uppercase">
+                                            <th class="px-4 py-2.5 font-semibold">#</th>
+                                            <th class="px-4 py-2.5 font-semibold">Article</th>
+                                            <th class="px-4 py-2.5 text-center font-semibold">Quantité</th>
+                                            <th class="px-4 py-2.5 text-center font-semibold">Unité</th>
+                                            <th class="px-4 py-2.5 text-right font-semibold">Prix unitaire {{ facturationTTC ? 'TTC' : 'HT' }}</th>
+                                            <th class="px-4 py-2.5 text-right font-semibold">Montant HT</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr v-for="(art, i) in recapitulatif.articles" :key="i" class="border-t border-slate-100">
+                                            <td class="px-4 py-2.5 text-slate-500">{{ i + 1 }}</td>
+                                            <td class="px-4 py-2.5 font-medium text-slate-800">{{ art.nom }}</td>
+                                            <td class="px-4 py-2.5 text-center text-slate-700">
+                                                {{ displayNumber(art.quantite) }}
+                                                {{
+                                                    (art.prix_pour || 'pack') === 'pack'
+                                                        ? conditionnementArticle(art.article || art).conditionnement
+                                                        : conditionnementArticle(art.article || art).libelle
+                                                }}
+                                                <span
+                                                    v-if="(art.prix_pour || 'pack') === 'pack' && Number(art.multiplicateur) > 1"
+                                                    class="block text-xs text-slate-400"
+                                                >
+                                                    {{ conversionConditionnement(art.article || art, art.quantite, art.multiplicateur) }}
+                                                </span>
+                                            </td>
+                                            <td class="px-4 py-2.5 text-center text-slate-700">
+                                                {{
+                                                    (art.prix_pour || 'pack') === 'pack'
+                                                        ? conditionnementArticle(art.article || art).conditionnement
+                                                        : conditionnementArticle(art.article || art).libelle
+                                                }}
+                                            </td>
+                                            <td class="px-4 py-2.5 text-right text-slate-700">{{ formaterPrix(art.prix_vente_ht) }} FCFA</td>
+                                            <td class="px-4 py-2.5 text-right font-semibold text-slate-800">
+                                                {{ formaterPrix(calculerMontantHTLigne(art)) }} FCFA
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
                             </div>
                         </div>
                     </div>
-                </div>
 
-                <!-- Actions -->
-                <div class="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-                    <div class="flex justify-end gap-4">
+                    <div class="sticky bottom-0 flex flex-wrap justify-end gap-3 border-t border-slate-200 bg-white/95 px-6 py-4 backdrop-blur">
                         <button
-                            @click="ouvrirRecapitulatif"
-                            :disabled="!formulaireValide"
-                            :class="[
-                                'flex items-center gap-2 rounded-lg px-4 py-2 text-white shadow',
-                                formulaireValide ? 'cursor-pointer bg-green-600 hover:bg-green-700' : 'cursor-not-allowed bg-gray-400 opacity-60',
-                            ]"
+                            @click="showRecapModal = false"
+                            class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50"
                         >
-                            <Check class="h-5 w-5" />
-                            Créer Proforma
+                            Annuler
                         </button>
                         <button
-                            @click="imprimerProforma"
-                            :disabled="!formulaireValide"
-                            :class="[
-                                'flex items-center gap-2 rounded-lg px-4 py-2 text-white shadow',
-                                formulaireValide ? 'cursor-pointer bg-blue-600 hover:bg-blue-700' : 'cursor-not-allowed bg-gray-400 opacity-60',
-                            ]"
+                            @click="confirmerFacture"
+                            class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
                         >
-                            <Printer class="h-5 w-5" />
-                            Imprimer
+                            <Check class="h-4 w-4" />
+                            {{ modeEdition ? 'Mettre à jour' : 'Créer le proforma' }}
                         </button>
                     </div>
                 </div>
             </div>
-        </div>
 
-        <!-- Modal Récapitulatif -->
-        <div v-if="showRecapModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
-            <div class="max-h-[90vh] w-full max-w-5xl space-y-6 overflow-auto rounded-xl bg-white p-6 shadow-xl">
-                <div class="flex items-center justify-between border-b pb-3">
-                    <h2 class="text-2xl font-bold text-gray-800">🧾 Récapitulatif du Proforma</h2>
-                    <button @click="showRecapModal = false" class="text-2xl font-bold text-gray-500 hover:text-red-600">&times;</button>
-                </div>
-
-                <!-- Numéro du proforma dans le récapitulatif -->
-                <div class="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-3">
-                    <div class="flex items-center justify-between">
-                        <div>
-                            <p class="text-sm font-medium text-blue-800">Numéro du proforma :</p>
-                            <p class="font-mono text-lg font-bold text-blue-900">{{ numeroFacture }}</p>
-                        </div>
-                        <div class="text-right">
-                            <p class="text-sm text-blue-600">{{ dateActuelle }}</p>
-                        </div>
+            <div
+                v-if="showResetConfirm"
+                class="fixed inset-0 z-[1200] flex items-center justify-center bg-slate-950/60 p-4"
+                @click.self="showResetConfirm = false"
+            >
+                <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+                    <h3 class="text-lg font-semibold text-slate-900">Réinitialiser le formulaire ?</h3>
+                    <p class="mt-2 text-sm text-slate-600">Toutes les saisies non enregistrées seront perdues.</p>
+                    <div class="mt-6 flex justify-end gap-3">
+                        <button
+                            type="button"
+                            class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                            @click="showResetConfirm = false"
+                        >
+                            Annuler
+                        </button>
+                        <button
+                            type="button"
+                            class="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700"
+                            @click="confirmerReinitialisation"
+                        >
+                            Réinitialiser
+                        </button>
                     </div>
-                </div>
-
-                <div class="grid grid-cols-2 gap-6 text-sm text-gray-700">
-                    <div class="space-y-2">
-                        <p><span class="font-semibold">Client :</span> {{ recapitulatif.client }}</p>
-                        <p><span class="font-semibold">Agence :</span> {{ recapitulatif.agence }}</p>
-                        <p><span class="font-semibold">Commercial :</span> {{ recapitulatif.commercial }}</p>
-                        <p><span class="font-semibold">Acheteur :</span> {{ recapitulatif.acheteur }}</p>
-                        <p><span class="font-semibold">Vendeur :</span> {{ recapitulatif.vendeur }}</p>
-                    </div>
-                    <div class="space-y-2">
-                        <p><span class="font-semibold">Mode de Paiement :</span> {{ recapitulatif.paiement }}</p>
-                        <p><span class="font-semibold">Acompte :</span> À DÉFINIR</p>
-                        <p><span class="font-semibold">Solde à Payer :</span> À DÉFINIR</p>
-                    </div>
-                </div>
-
-                <SalesDocumentFilledFields
-                    :document="{
-                        ...form,
-                        ...recapitulatif,
-                        remise_type: remiseSelectionnee?.libelle,
-                        motif_remise: motifSelectionne?.libelle,
-                        justification_remise: getMotifDescription(motifSelectionne),
-                    }"
-                />
-
-                <div class="mt-4 rounded-lg border p-4">
-                    <h3 class="mb-3 text-lg font-semibold">🧮 Détails Financiers</h3>
-
-                    <!-- Section 1: Calculs de base -->
-                    <div class="mb-4 rounded-lg bg-blue-50 p-3">
-                        <h4 class="mb-2 font-semibold text-blue-800">📊 Calculs de Base</h4>
-                        <div class="grid grid-cols-1 gap-2 text-sm">
-                            <div class="flex justify-between">
-                                <span class="font-medium text-gray-700">Total {{ facturationTTC ? 'TTC' : 'HT' }} Brut :</span>
-                                <span class="font-semibold text-blue-900">{{ formaterPrix(calculTotalBrut) }} FCFA</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Section 2: Remises et Escomptes -->
-                    <div class="mb-4 rounded-lg bg-green-50 p-3">
-                        <h4 class="mb-2 font-semibold text-green-800">💰 Remises et Escomptes</h4>
-                        <div class="grid grid-cols-1 gap-2 text-sm">
-                            <div v-if="form.remise_active" class="flex justify-between">
-                                <span class="font-medium text-gray-700">Remise (-{{ form.remise_global }}%) :</span>
-                                <span class="font-semibold text-red-600">-{{ formaterPrix(calculRemise) }} FCFA</span>
-                            </div>
-                            <div v-else class="flex justify-between">
-                                <span class="font-medium text-gray-700">Remise :</span>
-                                <span class="text-gray-500">Aucune remise appliquée</span>
-                            </div>
-                            <div class="flex justify-between">
-                                <span class="font-medium text-gray-700">Escompte (+{{ form.escompte_global }}%) :</span>
-                                <span class="font-semibold text-orange-600">+{{ formaterPrix(calculEscompte) }} FCFA</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Section 3: Total HT Net -->
-                    <div class="mb-4 rounded-lg bg-purple-50 p-3">
-                        <h4 class="mb-2 font-semibold text-purple-800">📋 Total HT Net</h4>
-                        <div class="flex justify-between">
-                            <span class="font-medium text-gray-700">Total HT Net :</span>
-                            <span class="text-lg font-bold text-purple-900">{{ recapitulatif.totalHT }} FCFA</span>
-                        </div>
-                    </div>
-
-                    <!-- Section 4: TVA -->
-                    <div class="mb-4 rounded-lg bg-yellow-50 p-3">
-                        <h4 class="mb-2 font-semibold text-yellow-800">🏛️ Taxe sur la Valeur Ajoutée</h4>
-                        <div class="flex justify-between">
-                            <span class="font-medium text-gray-700">TVA (+{{ tauxTvaFormate }}%) :</span>
-                            <span class="font-semibold text-yellow-700">+{{ recapitulatif.tva }} FCFA</span>
-                        </div>
-                    </div>
-
-                    <!-- Section 4.5: Précompte -->
-                    <div v-if="form.precompte_global > 0" class="mb-4 rounded-lg bg-purple-50 p-3">
-                        <h4 class="mb-2 font-semibold text-purple-800">💰 Précompte</h4>
-                        <div class="flex justify-between">
-                            <span class="font-medium text-gray-700">Précompte (+{{ form.precompte_global }}%) :</span>
-                            <span class="font-semibold text-purple-700">+{{ totalPrecompteFormate }} FCFA</span>
-                        </div>
-                    </div>
-
-                    <!-- Section 5: Total TTC -->
-                    <div class="mb-4 rounded-lg bg-indigo-50 p-3">
-                        <h4 class="mb-2 font-semibold text-indigo-800">💳 Total TTC</h4>
-                        <div class="flex justify-between">
-                            <span class="font-medium text-gray-700">Total TTC :</span>
-                            <span class="text-xl font-bold text-indigo-900">{{ recapitulatif.ttc }} FCFA</span>
-                        </div>
-                    </div>
-
-                    <!-- Section 6: Acompte et Solde -->
-                    <div class="rounded-lg bg-gray-50 p-3">
-                        <h4 class="mb-2 font-semibold text-gray-800">💵 Paiement</h4>
-                        <div class="grid grid-cols-1 gap-2 text-sm">
-                            <div class="flex justify-between">
-                                <span class="font-medium text-gray-700">Acompte versé :</span>
-                                <span class="font-semibold text-gray-500">À DÉFINIR</span>
-                            </div>
-                            <div class="flex justify-between border-t pt-2">
-                                <span class="font-medium text-gray-700">Solde à payer :</span>
-                                <span class="text-lg font-bold text-gray-500">À DÉFINIR</span>
-                            </div>
-                        </div>
-                        <div class="mt-2 rounded-lg border border-blue-200 bg-blue-50 p-2">
-                            <p class="text-xs text-blue-700">💡 Ces informations seront définies lors de la validation du Proforma</p>
-                        </div>
-                    </div>
-
-                    <!-- Détails de la remise si activée -->
-                    <div v-if="form.remise_active" class="mt-3 rounded-lg bg-blue-50 p-3">
-                        <h4 class="mb-2 font-semibold text-blue-800">📝 Détails de la Remise</h4>
-                        <div class="grid grid-cols-1 gap-1 text-xs text-gray-600">
-                            <div><strong>Type :</strong> {{ remiseSelectionnee?.libelle || 'Non défini' }}</div>
-                            <div><strong>Motif :</strong> {{ motifSelectionne?.icone || '' }} {{ motifSelectionne?.libelle || 'Non défini' }}</div>
-                            <div><strong>Justification :</strong> {{ getMotifDescription(motifSelectionne) || 'Aucune description' }}</div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="rounded-lg border p-4">
-                    <h3 class="mb-3 text-lg font-semibold">📦 Articles du Proforma</h3>
-                    <table class="w-full border-collapse text-left text-sm">
-                        <thead>
-                            <tr class="border-b bg-gray-100">
-                                <th class="border p-2">#</th>
-                                <th class="border p-2">Article</th>
-                                <th class="border p-2">Quantité</th>
-                                <th class="border p-2">Unité</th>
-                                <th class="border p-2">Prix Unitaire {{ facturationTTC ? 'TTC' : 'HT' }}</th>
-                                <th class="border p-2">Montant HT</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr v-for="(art, i) in recapitulatif.articles" :key="i" class="border-b hover:bg-gray-50">
-                                <td class="border p-2">{{ i + 1 }}</td>
-                                <td class="border p-2">{{ art.nom }}</td>
-                                <td class="border p-2 text-center">
-                                    {{ art.quantite }} {{ (art.prix_pour || 'pack') === 'pack' ? 'pack' : 'pièce' }}{{ art.quantite > 1 ? 's' : '' }}
-                                </td>
-                                <td class="border p-2 text-center">{{ art.unite || '-' }}</td>
-                                <td class="border p-2 text-right">{{ formaterPrix(art.prix_vente_ht) }} FCFA</td>
-                                <td class="border p-2 text-right">{{ formaterPrix(calculerMontantHTLigne(art)) }} FCFA</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-
-                <div class="mt-4 flex justify-end gap-4 border-t pt-4">
-                    <button @click="showRecapModal = false" class="rounded bg-gray-200 px-4 py-2 text-gray-800 hover:bg-gray-300">Annuler</button>
-                    <button @click="confirmerFacture" class="rounded bg-green-600 px-4 py-2 text-white hover:bg-green-700">
-                        ✅ {{ modeEdition ? 'Mettre à jour' : 'Créer le Proforma' }}
-                    </button>
                 </div>
             </div>
-        </div>
-        <!-- Fermeture de la div v-else -->
+        </Teleport>
     </div>
 </template>
 <script setup>
+import DocumentFormLayout from '@/components/shared/DocumentFormLayout.vue';
+import FormSection from '@/components/shared/FormSection.vue';
+import SummaryPanel from '@/components/shared/SummaryPanel.vue';
+import SummaryRow from '@/components/shared/SummaryRow.vue';
 import SalesDocumentFilledFields from '@/components/ui/SalesDocumentFilledFields.vue';
+import { displayNumber } from '@/lib/numberDisplay';
 import { usePage } from '@inertiajs/vue3';
-import { computed, onMounted, ref } from 'vue';
-import axiosInstance from '../../lib/axios';
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { usePermissions } from '../../composables/usePermissions';
+import axiosInstance from '../../lib/axios';
+import { conditionnementArticle, conversionConditionnement } from '../../lib/conditionnement';
 
-import {
-    Boxes,
-    Building,
-    Calculator,
-    Check,
-    CreditCard,
-    FileText,
-    Plus,
-    Printer,
-    Search,
-    Settings,
-    Trash,
-    User,
-    UserCheck,
-    Users,
-} from 'lucide-vue-next';
+import { Boxes, Building, Calculator, Check, FileText, Plus, Printer, Search, Trash, User, UserCheck, Users } from 'lucide-vue-next';
 
 // Récupérer les informations de l'utilisateur connecté via Inertia
 const page = usePage();
@@ -1178,22 +1016,16 @@ const currentCommercialId = computed(() => {
 });
 
 const currentCommercialName = computed(() => {
-    console.log('🔍 Debug currentUser:', currentUser.value);
-    console.log('🔍 Debug isCurrentUserCommercial:', isCurrentUserCommercial.value);
-
     if (!isCurrentUserCommercial.value) {
-        console.log("❌ L'utilisateur n'est pas un commercial");
         return '';
     }
 
     if (!currentUser.value?.authenticatable) {
-        console.log('❌ Pas de données authenticatable, utilisation du nom de base');
         return currentUser.value?.name || 'Commercial';
     }
 
     const commercial = currentUser.value.authenticatable;
     const name = commercial.nom_complet || commercial.nom || currentUser.value.name || 'Commercial';
-    console.log('✅ Nom du commercial trouvé:', name);
     return name;
 });
 
@@ -1308,10 +1140,12 @@ const ensureArray = (value) => {
 // Liste des articles récupérés à la montée du composant
 const tousLesArticles = ref([]);
 
-// Options de recherche d'articles
+// Options de recherche d'agence
 const agenceRecherche = ref('');
 const agenceSelectionnee = ref(null); // Agence sélectionnée
 const showAgenceSuggestions = ref(false);
+const champAgenceRef = ref(null);
+const styleSuggestionsAgence = ref({});
 
 // Options de recherche de commercial
 const commercialRecherche = ref('');
@@ -1363,6 +1197,7 @@ const dateActuelle = ref(
 );
 
 const showRecapModal = ref(false);
+const showResetConfirm = ref(false);
 const recapitulatif = ref(null);
 const isLoading = ref(true);
 
@@ -1379,98 +1214,58 @@ const vendeursFiltres = computed(() => {
 async function rechargerDonnees() {
     isLoading.value = true;
     try {
-        console.log('Début du chargement des données...');
+        const recupererListe = (url, messageErreur) =>
+            axiosInstance
+                .get(url)
+                .then((response) => (Array.isArray(response.data) ? response.data : []))
+                .catch((error) => {
+                    console.error(messageErreur, error);
+                    return [];
+                });
 
-        // Charger les données une par une pour identifier le problème
-        try {
-            const clientsRes = await axiosInstance.get('/api/proformas/clients');
-            clients.value = Array.isArray(clientsRes.data) ? clientsRes.data : [];
-            console.log('Clients chargés:', clients.value.length);
-            console.log('Premier client:', clients.value[0]);
-        } catch (error) {
-            console.error('Erreur lors du chargement des clients:', error);
-            clients.value = [];
-        }
+        const recupererAgences = () =>
+            axiosInstance
+                .get('/api/proformas/agences')
+                .then((response) => {
+                    if (Array.isArray(response.data)) {
+                        return response.data;
+                    }
+                    if (response.data && Array.isArray(response.data.data)) {
+                        return response.data.data;
+                    }
+                    if (response.data && typeof response.data === 'object') {
+                        return Object.values(response.data);
+                    }
+                    return [];
+                })
+                .catch((error) => {
+                    console.error('❌ Erreur lors du chargement des agences:', error);
+                    console.error("❌ Détails de l'erreur:", error.response?.data || error.message);
+                    return [];
+                });
 
-        try {
-            const commerciauxRes = await axiosInstance.get('/api/proformas/commerciaux');
-            commerciaux.value = Array.isArray(commerciauxRes.data) ? commerciauxRes.data : [];
-            console.log('Commerciaux chargés:', commerciaux.value.length);
-        } catch (error) {
-            console.error('Erreur lors du chargement des commerciaux:', error);
-            commerciaux.value = [];
-        }
+        const [clientsData, commerciauxData, vendeursData, modesPaiementData, agencesData, remisesData, motifsData] = await Promise.all([
+            recupererListe('/api/proformas/clients', 'Erreur lors du chargement des clients:'),
+            recupererListe('/api/proformas/commerciaux', 'Erreur lors du chargement des commerciaux:'),
+            recupererListe('/api/proformas/vendeurs', 'Erreur lors du chargement des vendeurs:'),
+            recupererListe('/api/proformas/modes-paiement', 'Erreur lors du chargement des modes de paiement:'),
+            recupererAgences(),
+            recupererListe('/remises/actifs', 'Erreur lors du chargement des remises:'),
+            recupererListe('/motifs-remise/actifs', 'Erreur lors du chargement des motifs de remise:'),
+        ]);
 
-        try {
-            const vendeursRes = await axiosInstance.get('/api/proformas/vendeurs');
-            vendeurs.value = Array.isArray(vendeursRes.data) ? vendeursRes.data : [];
-            console.log('Vendeurs chargés:', vendeurs.value.length);
-        } catch (error) {
-            console.error('Erreur lors du chargement des vendeurs:', error);
-            vendeurs.value = [];
-        }
-
-        try {
-            const modesPaiementRes = await axiosInstance.get('/api/proformas/modes-paiement');
-            modesPaiement.value = Array.isArray(modesPaiementRes.data) ? modesPaiementRes.data : [];
-            console.log('Modes de paiement chargés:', modesPaiement.value.length);
-        } catch (error) {
-            console.error('Erreur lors du chargement des modes de paiement:', error);
-            modesPaiement.value = [];
-        }
-
-        try {
-            const agencesRes = await axiosInstance.get('/api/proformas/agences');
-
-            // Gérer différents formats de réponse
-            let agencesData = [];
-            if (Array.isArray(agencesRes.data)) {
-                agencesData = agencesRes.data;
-            } else if (agencesRes.data && Array.isArray(agencesRes.data.data)) {
-                // Si c'est une réponse paginée
-                agencesData = agencesRes.data.data;
-            } else if (agencesRes.data && typeof agencesRes.data === 'object') {
-                // Si c'est un objet, essayer de le convertir en tableau
-                agencesData = Object.values(agencesRes.data);
-            }
-
-            agences.value = agencesData;
-            console.log('✅ Agences/Dépôts/Entrepôts chargés:', agences.value.length);
-        } catch (error) {
-            console.error('❌ Erreur lors du chargement des agences:', error);
-            console.error("❌ Détails de l'erreur:", error.response?.data || error.message);
-            agences.value = [];
-        }
-
-        try {
-            const remisesRes = await axiosInstance.get('/remises/actifs');
-            remises.value = Array.isArray(remisesRes.data) ? remisesRes.data : [];
-            console.log('Remises chargées:', remises.value.length);
-        } catch (error) {
-            console.error('Erreur lors du chargement des remises:', error);
-            remises.value = [];
-        }
-
-        try {
-            const motifsRes = await axiosInstance.get('/motifs-remise/actifs');
-            motifsRemise.value = Array.isArray(motifsRes.data) ? motifsRes.data : [];
-            console.log('Motifs de remise chargés:', motifsRemise.value.length);
-            // Debug: afficher le premier motif pour vérifier la structure
-            if (motifsRemise.value.length > 0) {
-                console.log('Premier motif:', motifsRemise.value[0]);
-            }
-        } catch (error) {
-            console.error('Erreur lors du chargement des motifs de remise:', error);
-            motifsRemise.value = [];
-        }
+        clients.value = clientsData;
+        commerciaux.value = commerciauxData;
+        vendeurs.value = vendeursData;
+        modesPaiement.value = modesPaiementData;
+        agences.value = agencesData;
+        remises.value = remisesData;
+        motifsRemise.value = motifsData;
 
         // Les articles seront chargés quand une agence sera sélectionnée
         tousLesArticles.value = [];
-
-        console.log('Chargement des données terminé');
     } catch (error) {
         console.error('Erreur générale lors du rechargement des données :', error);
-        // En cas d'erreur, s'assurer que les tableaux restent des tableaux vides
         tousLesArticles.value = [];
         clients.value = [];
         commerciaux.value = [];
@@ -1487,27 +1282,21 @@ async function rechargerDonnees() {
 // Fonction pour charger les articles d'une agence spécifique
 async function chargerArticlesParAgence(agenceId) {
     if (!agenceId) {
-        console.log('⚠️ Aucune agence spécifiée');
         tousLesArticles.value = [];
         return;
     }
 
     try {
-        console.log(`🏢 Chargement des articles pour l'agence ${agenceId}...`);
         const response = await axiosInstance.get(`/stock-par-agence/${agenceId}/articles`);
         tousLesArticles.value = Array.isArray(response.data) ? response.data : [];
-        console.log(`✅ ${tousLesArticles.value.length} articles chargés pour l'agence ${agenceId}`);
 
         if (tousLesArticles.value.length > 0) {
-            console.log("📋 Exemple d'article:", tousLesArticles.value[0]);
         }
     } catch (error) {
         console.error(`❌ Erreur lors du chargement des articles:`, error);
         tousLesArticles.value = [];
 
-        if (window.$toast) {
-            window.$toast.error("Erreur lors du chargement des articles de l'agence");
-        }
+        window.$toast?.error("Erreur lors du chargement des articles de l'agence");
     }
 }
 
@@ -1537,13 +1326,66 @@ function getLibelleTypeAgence(type) {
     return labels[type?.toLowerCase()] || 'Agence';
 }
 
-// Fonctions pour masquer les suggestions avec délai
-function hideAgenceSuggestions() {
+// La liste est téléportée dans le body : elle ne peut plus être coupée par la carte du formulaire.
+function mettreAJourPositionSuggestionsAgence() {
+    const champ = champAgenceRef.value;
+    if (!champ) {
+        return;
+    }
+
+    const rect = champ.getBoundingClientRect();
+    const hauteurMax = 288;
+    const ouvrirAuDessus = window.innerHeight - rect.bottom < hauteurMax + 16 && rect.top > hauteurMax;
+
+    styleSuggestionsAgence.value = {
+        position: 'fixed',
+        left: `${rect.left}px`,
+        width: `${rect.width}px`,
+        maxHeight: `${hauteurMax}px`,
+        ...(ouvrirAuDessus ? { bottom: `${window.innerHeight - rect.top + 4}px` } : { top: `${rect.bottom + 4}px` }),
+    };
+}
+
+function afficherSuggestionsAgence() {
+    if (!canSelectAgence.value) {
+        return;
+    }
+    mettreAJourPositionSuggestionsAgence();
+    showAgenceSuggestions.value = true;
+    nextTick(mettreAJourPositionSuggestionsAgence);
+}
+
+function masquerSuggestionsAgence() {
     setTimeout(() => {
         showAgenceSuggestions.value = false;
     }, 200);
 }
 
+function suivrePositionSuggestionsAgence() {
+    if (showAgenceSuggestions.value) {
+        mettreAJourPositionSuggestionsAgence();
+    }
+}
+
+function onAgenceKeydown(event) {
+    if (event.key === 'Escape') {
+        showAgenceSuggestions.value = false;
+        return;
+    }
+    if (event.key === 'Enter') {
+        event.preventDefault();
+        if (!showAgenceSuggestions.value) {
+            afficherSuggestionsAgence();
+            return;
+        }
+        const premiereAgence = filteredAgences.value[0];
+        if (premiereAgence) {
+            selectAgence(premiereAgence);
+        }
+    }
+}
+
+// Fonctions pour masquer les suggestions avec délai
 function hideCommercialSuggestions() {
     setTimeout(() => {
         showCommercialSuggestions.value = false;
@@ -1563,20 +1405,14 @@ async function selectAgence(agence) {
     form.value.agence_id = agence.id; // Mettre l'ID de l'agence sélectionnée
     showAgenceSuggestions.value = false;
 
-    console.log('✅ Agence sélectionnée:', agence.libelle || agence.nom, 'ID:', agence.id);
-    console.log('🏙️ ID de la ville:', agence.ville_id);
-
     // Générer le Numéro du proforma avec l'agence et sa ville
     // Le code inclut : PR + ville_id (2) + agence_id (2) + année (2) + MM JJ HH MM SS
     numeroFacture.value = genererNumeroBonCommande(agence.id, agence.ville_id);
-    console.log('📄 Numéro du proforma généré:', numeroFacture.value, 'avec agence_id:', agence.id, 'et ville_id:', agence.ville_id);
 
     // Charger les articles de cette agence
     await chargerArticlesParAgence(agence.id);
 
-    if (window.$toast) {
-        window.$toast.success(`Agence "${agence.libelle || agence.nom}" sélectionnée`);
-    }
+    window.$toast?.success(`Agence "${agence.libelle || agence.nom}" sélectionnée`);
 }
 
 // Fonction pour réinitialiser la sélection d'agence
@@ -1591,8 +1427,8 @@ function clearAgenceSelection() {
     form.value.agence_id = 'INCONNU';
     form.value.articles = [];
     tousLesArticles.value = [];
-
-    console.log("🔄 Sélection d'agence réinitialisée");
+    afficherSuggestionsAgence();
+    champAgenceRef.value?.focus();
 }
 
 // Fonction pour gérer la saisie de l'agence
@@ -1602,10 +1438,7 @@ function onAgenceRechercheInput() {
         return;
     }
 
-    // Afficher les suggestions quand l'utilisateur tape
-    if (agenceRecherche.value && agenceRecherche.value.length > 0) {
-        showAgenceSuggestions.value = true;
-    }
+    afficherSuggestionsAgence();
 
     // Réinitialiser la sélection si l'utilisateur modifie le texte
     if (agenceSelectionnee.value) {
@@ -1617,11 +1450,6 @@ function onAgenceRechercheInput() {
             tousLesArticles.value = [];
         }
     }
-
-    // Debug
-    console.log('🔍 Recherche agence:', agenceRecherche.value);
-    console.log('📊 Agences filtrées:', filteredAgences.value.length);
-    console.log('📊 Total agences:', agences.value.length);
 }
 
 // Fonction pour sélectionner un commercial depuis les suggestions
@@ -1630,8 +1458,6 @@ function selectCommercial(commercial) {
     commercialSelectionne.value = commercial;
     form.value.commercial_id = commercial.id;
     showCommercialSuggestions.value = false;
-
-    console.log('✅ Commercial sélectionné:', commercial.nom_complet || commercial.nom, 'ID:', commercial.id);
 }
 
 // Fonction pour réinitialiser la sélection de commercial
@@ -1639,8 +1465,6 @@ function clearCommercialSelection() {
     commercialRecherche.value = '';
     commercialSelectionne.value = null;
     form.value.commercial_id = '';
-
-    console.log('🔄 Sélection de commercial réinitialisée');
 }
 
 // Fonction pour gérer la saisie du commercial
@@ -1662,8 +1486,6 @@ function selectClient(client) {
     form.value.client_id = client.id;
     showClientSuggestions.value = false;
 
-    console.log('✅ Client sélectionné:', client.nom, 'ID:', client.id);
-
     // Appeler la fonction onClientChange pour appliquer la TVA et le précompte
     onClientChange();
 }
@@ -1675,8 +1497,6 @@ function clearClientSelection() {
     form.value.client_id = '';
     form.value.tva_global = 0;
     form.value.precompte_global = 0;
-
-    console.log('🔄 Sélection de client réinitialisée');
 }
 
 // Fonction pour gérer la saisie du client
@@ -1713,9 +1533,11 @@ const chargerParametreFacturation = async () => {
 const form = ref({
     client_type: 'client',
     client_id: '',
+    client_uuid: null,
     client_detail: '',
     agence_id: 'INCONNU', // Valeur par défaut pour agence
     commercial_id: '',
+    commercial_uuid: null,
     acheteur: '',
     vendeur_id: '', // ID du vendeur sélectionné
     vendeur: '', // Nom du vendeur pour affichage
@@ -1733,8 +1555,10 @@ const form = ref({
 });
 
 onMounted(async () => {
-    await chargerParametreFacturation();
-    await rechargerDonnees();
+    window.addEventListener('scroll', suivrePositionSuggestionsAgence, true);
+    window.addEventListener('resize', suivrePositionSuggestionsAgence);
+
+    await Promise.all([chargerParametreFacturation(), rechargerDonnees()]);
 
     // Pré-remplir le commercial si l'utilisateur connecté est un commercial
     if (isCurrentUserCommercial.value && currentCommercialId.value) {
@@ -1744,10 +1568,8 @@ onMounted(async () => {
             commercialRecherche.value = commercial.nom_complet || commercial.nom;
             commercialSelectionne.value = commercial;
             form.value.commercial_id = commercial.id;
-            console.log('✅ Commercial pré-rempli automatiquement:', commercial.nom_complet || commercial.nom);
         }
     } else {
-        console.log('ℹ️ Utilisateur non-commercial, le champ commercial est optionnel');
         form.value.commercial_id = ''; // Laisser vide pour sélection manuelle
     }
 
@@ -1759,14 +1581,7 @@ onMounted(async () => {
         if (agence) {
             // Utiliser la fonction selectAgence pour pré-remplir correctement
             await selectAgence(agence);
-            console.log('✅ Agence pré-remplie automatiquement:', agence.libelle || agence.nom);
-        } else {
-            console.log('⚠️ Agence de l\'utilisateur non trouvée dans la liste des agences disponibles');
         }
-    } else if (canSelectAgence.value) {
-        console.log('ℹ️ Utilisateur peut choisir une agence, sélection manuelle');
-    } else {
-        console.log('⚠️ Utilisateur sans agence, sélection manuelle requise');
     }
 
     // Les articles seront chargés quand l'utilisateur sélectionnera une agence
@@ -1777,6 +1592,11 @@ onMounted(async () => {
     }
 });
 
+onUnmounted(() => {
+    window.removeEventListener('scroll', suivrePositionSuggestionsAgence, true);
+    window.removeEventListener('resize', suivrePositionSuggestionsAgence);
+});
+
 function addArticle() {
     form.value.articles.push({
         nom: '',
@@ -1785,6 +1605,8 @@ function addArticle() {
         type_prix: '',
         prix_pour: 'piece', // 'piece' ou 'pack' - précise pour quoi est le prix
         multiplicateur: 1,
+        conditionnement_libelle: 'Pack',
+        conditionnement_multiplicateur: 1,
         prix_vente_ht: 0,
         // Prix disponibles
         prix_grossiste: 0,
@@ -1813,22 +1635,8 @@ function chercherArticles(query, ligne) {
         return;
     }
 
-    console.log('🔍 Recherche articles avec query:', query);
-    console.log('📦 tousLesArticles.value:', tousLesArticles.value);
-    console.log("📊 Nombre d'articles disponibles:", tousLesArticles.value?.length);
-
-    // Filtrer les articles déjà sélectionnés dans d'autres lignes
-    const articlesDejaSelectionnes = form.value.articles
-        .filter((art, idx) => idx !== form.value.articles.indexOf(ligne) && art.nom)
-        .map((art) => art.nom);
-
     const articlesArray = ensureArray(tousLesArticles.value);
-    ligne.suggestions = articlesArray.filter(
-        (article) =>
-            article && article.nom && article.nom.toLowerCase().includes(query.toLowerCase()) && !articlesDejaSelectionnes.includes(article.nom),
-    );
-
-    console.log('✅ Suggestions trouvées:', ligne.suggestions.length);
+    ligne.suggestions = articlesArray.filter((article) => article && article.nom && article.nom.toLowerCase().includes(query.toLowerCase()));
 }
 
 function masquerSuggestions(ligne) {
@@ -1866,7 +1674,7 @@ function choisirArticle(index, article) {
     if (!article) return;
 
     const ligne = form.value.articles[index];
-    
+
     // Stocker le type d'article (important pour les services)
     ligne.type = article.type || 'marchandise';
 
@@ -1875,25 +1683,25 @@ function choisirArticle(index, article) {
     if (ligne.type !== 'service') {
         // Bloquer l'ajout si le stock est insuffisant
         if (!article.stock_actuel || article.stock_actuel <= 0) {
-            if (window.$toast) {
-                window.$toast.error(`❌ Article "${article.nom}" non disponible dans cette agence (Stock: 0)`);
-            } else {
-                alert(`❌ Article "${article.nom}" non disponible dans cette agence (Stock: 0)`);
-            }
+            window.$toast?.error(`❌ Article "${article.nom}" non disponible dans cette agence (Stock: 0)`);
             return;
         }
     }
 
     ligne.nom = article.nom || '';
-    ligne.unite = article.unite || '';
+    const conditionnement = conditionnementArticle(article);
+    ligne.conditionnement_libelle = conditionnement.libelle;
+    ligne.conditionnement_multiplicateur = conditionnement.multiplicateur;
+    ligne.unite = ligne.type === 'service' ? article.unite || 'Service' : conditionnement.conditionnement;
     ligne.type_prix = '';
     ligne.prix_pour = ligne.type === 'service' ? 'piece' : 'pack';
-    ligne.multiplicateur = ligne.type === 'service' ? 1 : 0;
+    ligne.multiplicateur = ligne.type === 'service' ? 1 : conditionnement.multiplicateur;
     ligne.prix_vente_ht = article.prix_vente_ht || 0;
 
     // Pour les services, stock_actuel est null/undefined
     // Pour les autres articles, utiliser le stock réel
-    ligne.stock_actuel = article.stock_actuel !== null && article.stock_actuel !== undefined ? article.stock_actuel : (ligne.type === 'service' ? null : 0);
+    ligne.stock_actuel =
+        article.stock_actuel !== null && article.stock_actuel !== undefined ? article.stock_actuel : ligne.type === 'service' ? null : 0;
     ligne.stocks_par_agence = article.stocks_par_agence || []; // Copier les détails des stocks par agence
 
     // Copier tous les types de prix de l'article
@@ -1915,22 +1723,14 @@ function choisirArticle(index, article) {
 
     ligne.suggestions = [];
 
-    console.log('📦 Article sélectionné:', article.nom);
-    console.log('🔖 Type:', ligne.type);
-    console.log('🏢 Stock disponible:', ligne.stock_actuel);
-    console.log('💰 Article complet:', article);
-    console.log('💰 Prix - Achat:', ligne.prix_achat, 'Grossiste:', ligne.prix_grossiste, 'Détaillant:', ligne.prix_detaillant);
-
     // Vérifier que la quantité ne dépasse pas le stock (uniquement pour les articles avec stock)
     if (ligne.type !== 'service' && ligne.stock_actuel !== null && ligne.stock_actuel !== undefined && ligne.quantite > ligne.stock_actuel) {
         ligne.quantite = ligne.stock_actuel;
     }
 
     // Message de confirmation
-    if (window.$toast) {
-        const messageStock = ligne.type === 'service' ? 'Service' : `Stock disponible: ${ligne.stock_actuel}`;
-        window.$toast.success(`✓ Article "${article.nom}" ajouté (${messageStock})`);
-    }
+    const messageStock = ligne.type === 'service' ? 'Service' : `Stock disponible: ${ligne.stock_actuel}`;
+    window.$toast?.success(`✓ Article "${article.nom}" ajouté (${messageStock})`);
 }
 
 const onTypePrixChange = (ligne) => {
@@ -1960,7 +1760,7 @@ const onTypePrixChange = (ligne) => {
     if (ligne.type_prix && prixMap[ligne.type_prix]) {
         ligne.prix_vente_ht = prixMap[ligne.type_prix];
         ligne.prix_pour = ligne.type === 'service' ? 'piece' : 'pack';
-        ligne.multiplicateur = ligne.type === 'service' ? 1 : 0;
+        ligne.multiplicateur = ligne.type === 'service' ? 1 : Number(ligne.conditionnement_multiplicateur) || 1;
         calculerTotaux();
     }
 };
@@ -1968,23 +1768,22 @@ const onTypePrixChange = (ligne) => {
 // Fonction pour gérer le changement de prix personnalisé
 const onPrixPersonnaliseChange = (ligne) => {
     const prixSaisi = ligne.prix_personnalise_saisi || 0;
-    const typePrix = ligne.type === 'service' ? 'piece' : (ligne.prix_personnalise_type || 'pack');
+    const typePrix = ligne.type === 'service' ? 'piece' : ligne.prix_personnalise_type || 'pack';
 
     // Utiliser le prix saisi tel quel (pas de multiplication par 24)
     // Le prix_vente_ht contient le prix unitaire selon ce que l'utilisateur a choisi
     ligne.prix_vente_ht = prixSaisi;
-    
+
     // Mettre à jour prix_pour pour correspondre au choix de l'utilisateur
     ligne.prix_pour = typePrix === 'piece' ? 'piece' : 'pack';
-    
+
     // Réinitialiser le multiplicateur selon le mode
     if (typePrix === 'piece') {
         ligne.multiplicateur = 1;
     } else {
-        ligne.multiplicateur = 0; // Forcer la saisie en mode pack
+        ligne.multiplicateur = Number(ligne.conditionnement_multiplicateur) || 1;
     }
 
-    console.log('💰 Prix personnalisé - Type:', typePrix, 'Prix saisi:', prixSaisi, 'Prix unitaire HT:', ligne.prix_vente_ht, 'Prix pour:', ligne.prix_pour);
     calculerTotaux();
 };
 
@@ -1995,7 +1794,7 @@ function getQuantiteEnPieces(ligne) {
     }
     const quantite = parseFloat(ligne.quantite) || 0;
     const prixPour = ligne.prix_pour || 'piece';
-    
+
     // Le stock est toujours en pièces dans la base de données
     // Si prix_pour = 'piece', la quantité est déjà en pièces (multiplicateur = 1, ignoré)
     // Si prix_pour = 'pack', il faut multiplier par le multiplicateur pour obtenir les pièces
@@ -2035,8 +1834,7 @@ function onPrixPourChange(ligne) {
         // Mode "Pièce" : mettre le multiplicateur à 1 et désactiver le champ
         ligne.multiplicateur = 1;
     } else if (ligne.prix_pour === 'pack') {
-        // Mode "Pack" : mettre le multiplicateur à 0 pour forcer la saisie (éviter les oublis)
-        ligne.multiplicateur = 0;
+        ligne.multiplicateur = Number(ligne.conditionnement_multiplicateur) || 1;
     }
 
     // Vérifier et ajuster la quantité si nécessaire (seulement si le multiplicateur est défini en mode pack)
@@ -2052,7 +1850,7 @@ function onPrixPourChange(ligne) {
                 calculerTotaux();
                 return; // Sortir de la fonction, on vérifiera le stock quand le multiplicateur sera saisi
             }
-            
+
             // Vérifier combien de packs complets on peut facturer
             const packsDisponibles = Math.floor(ligne.stock_actuel / multiplicateur);
             if (packsDisponibles === 0) {
@@ -2060,14 +1858,14 @@ function onPrixPourChange(ligne) {
                 ligne.prix_pour = 'piece';
                 ligne.multiplicateur = 1;
                 ligne.quantite = Math.min(ligne.quantite, ligne.stock_actuel);
-                alert(
-                    `⚠️ Stock insuffisant : Vous avez seulement ${ligne.stock_actuel} pièce(s) en stock. Impossible de facturer un pack complet (${multiplicateur} pièces/pack). Passage en mode "Pièce".`,
+                window.$toast?.warning(
+                    `⚠️ Stock insuffisant : Vous avez seulement ${ligne.stock_actuel} ${conditionnementArticle(ligne).libelle} en stock. Impossible de facturer un ${conditionnementArticle(ligne).conditionnement} complet (${multiplicateur} ${conditionnementArticle(ligne).libelle}). Passage en mode "Pièce".`,
                 );
             } else if (ligne.quantite > packsDisponibles) {
                 // Réduire la quantité au nombre de packs disponibles
                 ligne.quantite = packsDisponibles;
-                alert(
-                    `⚠️ Stock insuffisant : Vous pouvez facturer maximum ${packsDisponibles} pack(s) complet(s) (${packsDisponibles * multiplicateur} pièces sur ${ligne.stock_actuel} disponibles).`,
+                window.$toast?.warning(
+                    `⚠️ Stock insuffisant : Vous pouvez facturer maximum ${packsDisponibles} ${conditionnementArticle(ligne).conditionnement} (${packsDisponibles * multiplicateur} ${conditionnementArticle(ligne).libelle} sur ${ligne.stock_actuel} disponibles).`,
                 );
             }
         } else {
@@ -2096,7 +1894,7 @@ function onMultiplicateurChange(ligne) {
         calculerTotaux();
         return;
     }
-    
+
     // Vérifier que le multiplicateur est valide en mode "Pack"
     if (ligne.prix_pour === 'pack') {
         const multiplicateur = parseFloat(ligne.multiplicateur);
@@ -2105,7 +1903,7 @@ function onMultiplicateurChange(ligne) {
             return;
         }
     }
-    
+
     // Vérifier et ajuster la quantité si nécessaire
     if (ligne.type !== 'service' && ligne.stock_actuel !== null && ligne.stock_actuel !== undefined) {
         const quantiteEnPieces = getQuantiteEnPieces(ligne);
@@ -2113,14 +1911,14 @@ function onMultiplicateurChange(ligne) {
             // Ajuster la quantité selon le prix_pour
             const prixPour = ligne.prix_pour || 'piece';
             const multiplicateur = parseFloat(ligne.multiplicateur) || 1;
-            
+
             if (prixPour === 'pack') {
                 // Si c'est en packs, réduire à la quantité de packs disponibles
                 const packsDisponibles = Math.floor(ligne.stock_actuel / multiplicateur);
                 ligne.quantite = Math.max(0, packsDisponibles);
                 if (packsDisponibles === 0) {
-                    alert(
-                        `⚠️ Stock insuffisant : Vous avez seulement ${ligne.stock_actuel} pièce(s) en stock. Impossible de facturer un pack complet (${multiplicateur} pièces/pack).`,
+                    window.$toast?.warning(
+                        `⚠️ Stock insuffisant : Vous avez seulement ${ligne.stock_actuel} ${conditionnementArticle(ligne).libelle} en stock. Impossible de facturer un ${conditionnementArticle(ligne).conditionnement} complet (${multiplicateur} ${conditionnementArticle(ligne).libelle}).`,
                     );
                 }
             } else {
@@ -2199,7 +1997,7 @@ const calculTotalHT = computed(() => {
         const baseApresRemiseTTC = totalTTCBrut - remiseTTC;
         const escompteTTC = (baseApresRemiseTTC * (form.value.escompte_global || 0)) / 100;
         const totalTTCNet = baseApresRemiseTTC + escompteTTC;
-        
+
         // Calculer le HT à partir du TTC net
         // En mode TTC, le TTC inclut HT + TVA + Précompte
         // Donc : TTC = HT * (1 + tauxTVA + tauxPrecompte)
@@ -2207,7 +2005,7 @@ const calculTotalHT = computed(() => {
         const tauxTVA = (form.value.tva_global || 0) / 100;
         const tauxPrecompte = (form.value.precompte_global || 0) / 100;
         const tauxTotal = 1 + tauxTVA + tauxPrecompte;
-        
+
         if (tauxTotal > 1) {
             return totalTTCNet / tauxTotal;
         } else {
@@ -2321,6 +2119,14 @@ const totalPrecompteFormate = computed(() => formaterPrix(calculPrecompte.value)
 const totalTTCFormate = computed(() => formaterPrix(calculTTC.value));
 const soldeFormate = computed(() => formaterPrix(calculSolde.value));
 
+function imprimerProforma() {
+    if (!formulaireValide.value) {
+        window.$toast?.warning('Veuillez compléter le formulaire avant l’impression.');
+        return;
+    }
+    window.print();
+}
+
 function ouvrirRecapitulatif() {
     // Validation des champs obligatoires
     const erreurs = [];
@@ -2333,10 +2139,6 @@ function ouvrirRecapitulatif() {
     }
 
     // Debug: afficher les valeurs pour vérification
-    console.log('Validation - Client type:', form.value.client_type);
-    console.log('Validation - Client ID:', form.value.client_id);
-    console.log('Validation - Client detail:', form.value.client_detail);
-    console.log('Validation - Client detail trimmed:', form.value.client_detail.trim());
 
     // Le commercial est maintenant optionnel, pas de validation requise
 
@@ -2382,7 +2184,7 @@ function ouvrirRecapitulatif() {
 
     // Afficher les erreurs s'il y en a
     if (erreurs.length > 0) {
-        alert('Erreurs de validation du Proforma :\n' + erreurs.join('\n'));
+        window.$toast?.error('Erreurs de validation du Proforma : ' + erreurs.join(' · '));
         return;
     }
 
@@ -2416,19 +2218,35 @@ function ouvrirRecapitulatif() {
     showRecapModal.value = true;
 }
 
+function demanderReinitialisation() {
+    showResetConfirm.value = true;
+}
+
+function confirmerReinitialisation() {
+    showResetConfirm.value = false;
+    resetForm();
+    window.$toast?.success('Formulaire réinitialisé.');
+}
+
 function resetForm() {
     form.value = {
         client_type: 'client',
         client_id: '',
+        client_uuid: null,
         client_detail: '',
         agence_id: '',
+        agence_uuid: null,
         commercial_id: '',
+        commercial_uuid: null,
         acheteur: '',
         vendeur_id: '',
+        vendeur_uuid: null,
         vendeur: '',
         remise_active: false,
         remise_id: '',
+        remise_uuid: null,
         motif_remise_id: '',
+        motif_remise_uuid: null,
         remise_global: 0,
         escompte_global: 0,
         tva_global: 0,
@@ -2466,8 +2284,6 @@ function resetForm() {
 
 // Fonction pour gérer le changement d'agence
 async function onAgenceChange() {
-    console.log("🏢 Changement d'agence détecté, agence_id:", form.value.agence_id);
-
     // Réinitialiser le vendeur sélectionné quand l'agence change
     form.value.vendeur_id = '';
     form.value.vendeur = '';
@@ -2478,7 +2294,6 @@ async function onAgenceChange() {
     // Mettre à jour le Numéro du proforma avec les informations de l'agence
     if (form.value.agence_id && form.value.agence_id !== 'INCONNU') {
         const agence = agences.value.find((a) => a.id === form.value.agence_id);
-        console.log('Agence sélectionnée:', agence);
 
         if (agence) {
             // Déterminer le ville_id
@@ -2491,7 +2306,6 @@ async function onAgenceChange() {
             }
 
             numeroFacture.value = genererNumeroBonCommande(form.value.agence_id, villeId);
-            console.log('✅ Nouveau Numéro du proforma:', numeroFacture.value);
 
             // Charger les articles de l'agence sélectionnée
             await chargerArticlesParAgence(form.value.agence_id);
@@ -2570,27 +2384,30 @@ function getModePaiementLabel(libelle) {
 // Fonction pour charger un proforma existant
 async function chargerProforma(id) {
     try {
-        console.log('🔄 Chargement du proforma:', id);
         isLoading.value = true;
 
         const response = await axiosInstance.get(`/proforma/${id}`);
         const data = response.data;
 
-        console.log('📦 Données du proforma:', data);
-
         // Pré-remplir le formulaire avec les données du proforma
         form.value = {
             client_type: data.client_type,
             client_id: data.client_id || '',
+            client_uuid: data.client_uuid ?? null,
             client_detail: data.client_detail || '',
             agence_id: data.agence_id,
+            agence_uuid: data.agence_uuid ?? null,
             commercial_id: data.commercial_id,
+            commercial_uuid: data.commercial_uuid ?? null,
             acheteur: data.acheteur,
             vendeur_id: data.vendeur_id,
+            vendeur_uuid: data.vendeur_uuid ?? null,
             vendeur: data.vendeur,
             remise_active: data.remise_global > 0,
             remise_id: data.remise_id || remises.value.find((item) => Number(item.taux_remise) === Number(data.remise_global))?.id || '',
+            remise_uuid: data.remise_uuid || remises.value.find((item) => Number(item.taux_remise) === Number(data.remise_global))?.uuid || null,
             motif_remise_id: data.motif_remise_id || '',
+            motif_remise_uuid: data.motif_remise_uuid ?? null,
             remise_global: data.remise_global || 0,
             escompte_global: data.escompte_global || 0,
             tva_global: data.tva_global || 0,
@@ -2601,9 +2418,9 @@ async function chargerProforma(id) {
             articles: (data.articles || []).map((article) => ({
                 ...article,
                 type: article.type || 'marchandise',
-                prix_pour: article.type === 'service' ? 'piece' : (article.prix_pour || 'pack'),
-                multiplicateur: article.type === 'service' ? 1 : (article.multiplicateur || (article.prix_pour === 'piece' ? 1 : 0)),
-                prix_personnalise_type: article.type === 'service' ? 'piece' : (article.prix_personnalise_type || article.prix_pour || 'pack'),
+                prix_pour: article.type === 'service' ? 'piece' : article.prix_pour || 'pack',
+                multiplicateur: article.type === 'service' ? 1 : article.multiplicateur || (article.prix_pour === 'piece' ? 1 : 0),
+                prix_personnalise_type: article.type === 'service' ? 'piece' : article.prix_personnalise_type || article.prix_pour || 'pack',
                 prix_personnalise_saisi: article.prix_personnalise_saisi || 0,
                 suggestions: [],
             })),
@@ -2637,16 +2454,10 @@ async function chargerProforma(id) {
             await chargerArticlesParAgence(form.value.agence_id);
         }
 
-        console.log('✅ Formulaire pré-rempli:', form.value);
-
         isLoading.value = false;
     } catch (error) {
         console.error('❌ Erreur lors du chargement du proforma:', error);
-        if (window.$toast) {
-            window.$toast.error('Erreur lors du chargement du proforma');
-        } else {
-            alert('Erreur lors du chargement du proforma');
-        }
+        window.$toast?.error('Erreur lors du chargement du proforma');
         isLoading.value = false;
     }
 }
@@ -2657,14 +2468,18 @@ async function confirmerFacture() {
         const payload = {
             client_type: form.value.client_type,
             client_id: form.value.client_id,
+            client_uuid: form.value.client_uuid ?? null,
             client_detail: form.value.client_detail,
             agence_id: form.value.agence_id,
+            agence_uuid: form.value.agence_uuid ?? null,
             commercial_id: form.value.commercial_id, // Sera ignoré et remplacé par l'utilisateur connecté côté backend
             acheteur: form.value.acheteur,
             // vendeur_id et vendeur ne sont plus envoyés, ils seront remplis côté backend avec l'utilisateur connecté
             remise_global: form.value.remise_global,
             remise_id: form.value.remise_id,
+            remise_uuid: form.value.remise_uuid ?? null,
             motif_remise_id: form.value.motif_remise_id,
+            motif_remise_uuid: form.value.motif_remise_uuid ?? null,
             remise_info: {
                 justification: getMotifDescription(motifSelectionne.value) || '',
             },
@@ -2675,22 +2490,29 @@ async function confirmerFacture() {
             acompte: 0, // Acompte à définir lors de la validation
             commentaire: form.value.commentaire || '',
             articles: form.value.articles.map((article) => ({
+                article_id: article.article_id ?? article.id ?? null,
+                article_uuid: article.article_uuid ?? window.$uuid?.uuidForId(tousLesArticles.value, article.article_id ?? article.id) ?? null,
                 nom: article.nom,
                 quantite: article.quantite,
                 unite: article.unite,
-                prix_pour: article.type === 'service' ? 'piece' : (article.prix_pour || 'pack'), // Envoyer prix_pour pour déterminer type_unite côté backend
-                type_unite: article.type === 'service' ? 'piece' : (article.prix_pour || 'pack'),
-                multiplicateur: article.type === 'service' ? 1 : (article.multiplicateur || 1),
+                prix_pour: article.type === 'service' ? 'piece' : article.prix_pour || 'pack', // Envoyer prix_pour pour déterminer type_unite côté backend
+                type_unite: article.type === 'service' ? 'piece' : article.prix_pour || 'pack',
+                multiplicateur: article.type === 'service' ? 1 : article.multiplicateur || 1,
                 prix_vente_ht: article.prix_vente_ht,
                 taux_tva: parseFloat(form.value.tva_global) || 0, // Utiliser le taux TVA global
                 remise: 0, // Pas de remise par ligne pour le proforma
             })),
         };
 
-        // Debug: afficher le payload pour vérification
-        console.log('Payload envoyé pour proforma:', payload);
-        console.log('Client detail:', form.value.client_detail);
-        console.log('Client type:', form.value.client_type);
+        // Les clés étrangères UUID sont la source de vérité : les résoudre
+        // depuis les listes chargées (y compris les endpoints compact).
+        window.$uuid?.resolveUuids(payload, {
+            client: clients.value,
+            agence: agences.value,
+            commercial: commerciaux.value,
+            remise: remises.value,
+            motif_remise: motifsRemise.value,
+        });
 
         // Validation supplémentaire avant envoi
         if (form.value.client_type === 'comptoir' && !form.value.client_detail.trim()) {
@@ -2702,24 +2524,14 @@ async function confirmerFacture() {
             // Mode édition : mettre à jour le proforma existant
             response = await axiosInstance.put(`/proforma/${proformaId.value}`, payload);
 
-            if (window.$toast) {
-                window.$toast.success(`Proforma mis à jour avec succès ! Numéro : ${response.data.code_facture}`);
-            } else {
-                alert(`✅ Proforma mis à jour avec succès !\nNuméro : ${response.data.code_facture}`);
-            }
+            window.$toast?.success(`Proforma mis à jour avec succès ! Numéro : ${response.data.code_facture}`);
             emit('saved', response.data.proforma || { id: Number(proformaId.value), code_proforma: response.data.code_facture });
             emit('updated', response.data.proforma || response.data);
         } else {
             // Mode création : créer un nouveau proforma
             response = await axiosInstance.post('/proforma', payload);
 
-            if (window.$toast) {
-                window.$toast.success(`Proforma créé avec succès ! Numéro : ${response.data.code_facture}`);
-            } else {
-                alert(
-                    `✅ Proforma créé avec succès !\nNuméro : ${response.data.code_facture}\n\nLe Proforma est maintenant en attente de validation pour déduire le stock et comptabiliser.`,
-                );
-            }
+            window.$toast?.success(`Proforma créé avec succès ! Numéro : ${response.data.code_facture}`);
         }
 
         if (!modeEdition.value) {
@@ -2728,12 +2540,7 @@ async function confirmerFacture() {
         }
     } catch (error) {
         console.error("Erreur d'enregistrement :", error);
-        // Utiliser le système de toast pour l'erreur
-        if (window.$toast) {
-            window.$toast.error("Erreur lors de l'enregistrement du Proforma");
-        } else {
-            alert("Erreur lors de l'enregistrement du Proforma.");
-        }
+        window.$toast?.error("Erreur lors de l'enregistrement du Proforma");
     } finally {
         showRecapModal.value = false;
     }

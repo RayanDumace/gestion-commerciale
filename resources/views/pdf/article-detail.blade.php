@@ -99,50 +99,50 @@
         <div class="section-title">💰 Prix et tarification</div>
         <div class="info-row">
             <span class="info-label">Prix d'achat:</span>
-            <span class="info-value">{{ number_format($article->prix_achat ?? 0, 2) }} FCFA</span>
+            <span class="info-value">{{ \App\Support\NumberDisplay::format($article->prix_achat ?? 0, 2) }} FCFA</span>
         </div>
         <div class="info-row">
             <span class="info-label">Prix Grossiste:</span>
-            <span class="info-value" style="font-weight: bold;">{{ number_format($article->prix_grossiste ?? 0, 2) }} FCFA</span>
+            <span class="info-value" style="font-weight: bold;">{{ \App\Support\NumberDisplay::format($article->prix_grossiste ?? 0, 2) }} FCFA</span>
         </div>
         <div class="info-row">
             <span class="info-label">Prix Détaillant:</span>
-            <span class="info-value" style="font-weight: bold;">{{ number_format($article->prix_detailant ?? 0, 2) }} FCFA</span>
+            <span class="info-value" style="font-weight: bold;">{{ \App\Support\NumberDisplay::format($article->prix_detailant ?? 0, 2) }} FCFA</span>
         </div>
         @if($article->prix_relationnel > 0)
         <div class="info-row">
             <span class="info-label">Prix Relationnel:</span>
-            <span class="info-value">{{ number_format($article->prix_relationnel, 2) }} FCFA</span>
+            <span class="info-value">{{ \App\Support\NumberDisplay::format($article->prix_relationnel, 2) }} FCFA</span>
         </div>
         @endif
         @if($article->prix_passager > 0)
         <div class="info-row">
             <span class="info-label">Prix Passager:</span>
-            <span class="info-value">{{ number_format($article->prix_passager, 2) }} FCFA</span>
+            <span class="info-value">{{ \App\Support\NumberDisplay::format($article->prix_passager, 2) }} FCFA</span>
         </div>
         @endif
         @if($article->prix_supermarche > 0)
         <div class="info-row">
             <span class="info-label">Prix Supermarché:</span>
-            <span class="info-value">{{ number_format($article->prix_supermarche, 2) }} FCFA</span>
+            <span class="info-value">{{ \App\Support\NumberDisplay::format($article->prix_supermarche, 2) }} FCFA</span>
         </div>
         @endif
         @if($article->prix_caviste > 0)
         <div class="info-row">
             <span class="info-label">Prix Caviste:</span>
-            <span class="info-value">{{ number_format($article->prix_caviste, 2) }} FCFA</span>
+            <span class="info-value">{{ \App\Support\NumberDisplay::format($article->prix_caviste, 2) }} FCFA</span>
         </div>
         @endif
         @if($article->prix_special > 0)
         <div class="info-row">
             <span class="info-label">Prix Spécial:</span>
-            <span class="info-value">{{ number_format($article->prix_special, 2) }} FCFA</span>
+            <span class="info-value">{{ \App\Support\NumberDisplay::format($article->prix_special, 2) }} FCFA</span>
         </div>
         @endif
         @if($article->remise > 0)
         <div class="info-row">
             <span class="info-label">Remise:</span>
-            <span class="info-value">{{ number_format($article->remise, 2) }}%</span>
+            <span class="info-value">{{ \App\Support\NumberDisplay::format($article->remise, 2) }}%</span>
         </div>
         @endif
     </div>
@@ -152,26 +152,26 @@
         <div class="section-title">📦 Gestion des stocks</div>
         <div class="info-row">
             <span class="info-label">Stock actuel:</span>
-            <span class="info-value" style="font-weight: bold;">{{ number_format($article->stock_actuel ?? 0, 2) }}</span>
+            <span class="info-value" style="font-weight: bold;">{{ \App\Support\NumberDisplay::format($article->stock_actuel ?? 0, 2) }}</span>
         </div>
         <div class="info-row">
             <span class="info-label">Stock minimum:</span>
-            <span class="info-value">{{ number_format($article->stock_min ?? 0, 2) }}</span>
+            <span class="info-value">{{ \App\Support\NumberDisplay::format($article->stock_min ?? 0, 2) }}</span>
         </div>
         <div class="info-row">
             <span class="info-label">Stock maximum:</span>
-            <span class="info-value">{{ number_format($article->stock_max ?? 0, 2) }}</span>
+            <span class="info-value">{{ \App\Support\NumberDisplay::format($article->stock_max ?? 0, 2) }}</span>
         </div>
         @if($article->seuil_alerte)
         <div class="info-row">
             <span class="info-label">Seuil d'alerte:</span>
-            <span class="info-value">{{ number_format($article->seuil_alerte, 3) }}</span>
+            <span class="info-value">{{ \App\Support\NumberDisplay::format($article->seuil_alerte, 3) }}</span>
         </div>
         @endif
         @if($article->stock_maximum)
         <div class="info-row">
             <span class="info-label">Stock maximum (ERP):</span>
-            <span class="info-value">{{ number_format($article->stock_maximum, 3) }}</span>
+            <span class="info-value">{{ \App\Support\NumberDisplay::format($article->stock_maximum, 3) }}</span>
         </div>
         @endif
         @if($article->conditions_stockage)

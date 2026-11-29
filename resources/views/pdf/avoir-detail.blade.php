@@ -146,6 +146,13 @@
             word-wrap: break-word;
         }
     </style>
+    <style>
+        table.table th, table.table td,
+        table.items-table th, table.items-table td {
+            text-align: center !important;
+            vertical-align: middle !important;
+        }
+    </style>
 </head>
 <body>
 @php
@@ -232,12 +239,11 @@
                     </td>
                     @php
                         $quantite = $ligne->quantite_avoir ?? $ligne->quantite ?? 0;
-                        $typeSaisieRetour = $ligne->type_saisie_retour ?? 'piece';
-                        $multiplicateurRetour = floatval($ligne->multiplicateur_retour ?? 1);
-                        
-                        // Déterminer l'unité d'affichage selon le type de retour
-                        $unite = ($typeSaisieRetour === 'pack') ? 'pack' : 'pièce';
-                        $unitePluriel = ($typeSaisieRetour === 'pack') ? 'packs' : 'pièces';
+                        $typeSaisieRetour = \App\Support\DocumentUnitFormatter::type($ligne);
+                        $multiplicateurRetour = ($typeSaisieRetour === 'pack' ? max(1, (float) $ligne->multiplicateur_retour) : 1);
+                        $uniteAffichage = $typeSaisieRetour === 'pack'
+                            ? ($ligne->conditionnement ?: \App\Support\DocumentUnitFormatter::conditionnement($ligne))
+                            : ((float) $quantite > 1 ? 'Pièces' : 'Pièce');
                         
                         // Si c'est un pack, afficher aussi la conversion en pièces
                         $quantitePieces = null;
@@ -245,46 +251,23 @@
                             $quantitePieces = $quantite * $multiplicateurRetour;
                         }
                         
-                        // Calculer le prix unitaire à afficher selon le type
-                        // Récupérer les informations de la facture pour déterminer le prix_pour
-                        $prixUnitaire = $ligne->prix_unitaire ?? 0;
-                        $prixPourFacture = 'pack'; // Par défaut
-                        $multiplicateurFacture = $multiplicateurRetour;
-                        
-                        if ($avoir->facture && $avoir->facture->lignes) {
-                            $ligneFacture = $avoir->facture->lignes->firstWhere('article_id', $ligne->article_id);
-                            if ($ligneFacture) {
-                                $prixPourFacture = $ligneFacture->prix_pour ?? 'pack';
-                                $multiplicateurFacture = floatval($ligneFacture->multiplicateur ?? 24);
-                                // Si le prix stocké dans la ligne d'avoir n'est pas correct, utiliser celui de la facture
-                                if ($typeSaisieRetour === 'piece' && $prixPourFacture === 'pack') {
-                                    // Le prix stocké est probablement par pack, mais on veut le prix par pièce
-                                    $prixUnitaire = ($ligne->prix_unitaire ?? $ligneFacture->prix_vente_ht ?? 0) / $multiplicateurFacture;
-                                } elseif ($typeSaisieRetour === 'pack' && $prixPourFacture === 'piece') {
-                                    // Le prix stocké est probablement par pièce, mais on veut le prix par pack
-                                    $prixUnitaire = ($ligne->prix_unitaire ?? $ligneFacture->prix_vente_ht ?? 0) * $multiplicateurFacture;
-                                } else {
-                                    // Utiliser le prix de la facture si disponible
-                                    $prixUnitaire = $ligne->prix_unitaire ?? $ligneFacture->prix_vente_ht ?? 0;
-                                }
-                            }
-                        }
+                        $prixUnitaire = \App\Support\AvoirUnit::prixRetour($ligne);
                     @endphp
                     <td class="text-center">
                         <div>
-                            <strong>{{ number_format($quantite, 0, ',', ' ') }}</strong>
+                            <strong>{{ \App\Support\DocumentUnitFormatter::formaterNombre((float) $quantite) }}</strong>
                             <span style="font-size: 8px; color: #64748b;">
-                                {{ $quantite > 1 ? $unitePluriel : $unite }}
+                                {{ $uniteAffichage }}
                             </span>
                         </div>
                         @if($quantitePieces)
                             <div style="font-size: 8px; color: #94a3b8; margin-top: 2px;">
-                                ({{ number_format($quantitePieces, 0, ',', ' ') }} pièces)
+                                {{ \App\Support\DocumentUnitFormatter::formaterNombre((float) $quantitePieces).' '.($ligne->conditionnement_libelle ?: \App\Support\DocumentUnitFormatter::libelle($ligne)) }}
                             </div>
                         @endif
                     </td>
                     <td class="text-right">
-                        {{ number_format($prixUnitaire, 0, ',', ' ') }} FCFA{{ $typeSaisieRetour === 'pack' ? '/pack' : '/pièce' }}
+                        {{ number_format($prixUnitaire, 0, ',', ' ') }} FCFA/{{ $typeSaisieRetour === 'pack' ? $uniteAffichage : 'pièce' }}
                     </td>
                     <td class="text-right" style="font-weight: bold;">
                         @php
@@ -338,7 +321,6 @@
         @endif
         </div>
 
-        @include('pdf.partials.sales-filled-fields', ['document' => $avoir])
 
         @include("pdf.partials.footers.{$modeleFooter}", ['entreprise' => $entreprise])
 </body>

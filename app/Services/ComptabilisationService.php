@@ -2,16 +2,16 @@
 
 namespace App\Services;
 
-use App\Models\FactureVenteDirect;
 use App\Models\Facture;
-use App\Models\PlanComptable;
-use App\Models\CompteStandard;
-use App\Models\SerieLot;
-use App\Models\SortieStockMP;
+use App\Models\FactureVenteDirect;
 use App\Models\LigneOrdreProduction;
 use App\Models\OrdreProduction;
+use App\Models\PlanComptable;
+use App\Models\SerieLot;
+use App\Models\SortieStockMP;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class ComptabilisationService
 {
@@ -48,7 +48,7 @@ class ComptabilisationService
         } catch (\Exception $e) {
             Log::error('Erreur lors de la génération des écritures comptables', [
                 'facture_id' => $facture->id,
-                'erreur' => $e->getMessage()
+                'erreur' => $e->getMessage(),
             ]);
             throw $e;
         }
@@ -79,7 +79,7 @@ class ComptabilisationService
         } catch (\Exception $e) {
             Log::error('Erreur lors de la génération des écritures de réception MP', [
                 'serie_lot_id' => $serieLot->id,
-                'erreur' => $e->getMessage()
+                'erreur' => $e->getMessage(),
             ]);
             throw $e;
         }
@@ -100,7 +100,7 @@ class ComptabilisationService
         } catch (\Exception $e) {
             Log::error('Erreur lors de la génération des écritures de consommation', [
                 'ligne_id' => $ligne->id,
-                'erreur' => $e->getMessage()
+                'erreur' => $e->getMessage(),
             ]);
             throw $e;
         }
@@ -121,7 +121,7 @@ class ComptabilisationService
         } catch (\Exception $e) {
             Log::error('Erreur lors de la génération des écritures de sortie ponctuelle', [
                 'sortie_id' => $sortie->id,
-                'erreur' => $e->getMessage()
+                'erreur' => $e->getMessage(),
             ]);
             throw $e;
         }
@@ -142,7 +142,7 @@ class ComptabilisationService
         } catch (\Exception $e) {
             Log::error('Erreur lors de la génération des écritures de produit fini', [
                 'ordre_id' => $ordreProduction->id,
-                'erreur' => $e->getMessage()
+                'erreur' => $e->getMessage(),
             ]);
             throw $e;
         }
@@ -167,7 +167,7 @@ class ComptabilisationService
         $codeFacture = $facture->code_facture ?? 'N/A';
 
         return [
-            'numero' => 'EC' . date('Ymd') . str_pad($facture->id, 4, '0', STR_PAD_LEFT),
+            'numero' => 'EC'.date('Ymd').str_pad($facture->id, 4, '0', STR_PAD_LEFT),
             'date' => $facture->date_facture,
             'libelle' => "Vente {$codeFacture} - {$nomClient}",
             'lignes' => [
@@ -175,21 +175,21 @@ class ComptabilisationService
                     'compte' => $compteClient,
                     'libelle' => "Client {$nomClient}",
                     'debit' => $montantTTC,
-                    'credit' => 0
+                    'credit' => 0,
                 ],
                 [
                     'compte' => $compteVente,
-                    'libelle' => "Vente de marchandises",
+                    'libelle' => 'Vente de marchandises',
                     'debit' => 0,
-                    'credit' => $montantHT
+                    'credit' => $montantHT,
                 ],
                 [
                     'compte' => $compteTVA,
-                    'libelle' => "TVA collectée",
+                    'libelle' => 'TVA collectée',
                     'debit' => 0,
-                    'credit' => $montantTVA
-                ]
-            ]
+                    'credit' => $montantTVA,
+                ],
+            ],
         ];
     }
 
@@ -202,7 +202,7 @@ class ComptabilisationService
         $compteBanque = $this->getCompteBanque();
 
         return [
-            'numero' => 'AC-' . $facture->code_facture,
+            'numero' => 'AC-'.$facture->code_facture,
             'date' => $facture->created_at,
             'libelle' => "Acompte facture {$facture->code_facture}",
             'lignes' => [
@@ -210,15 +210,15 @@ class ComptabilisationService
                     'compte' => $compteBanque,
                     'libelle' => 'Banque',
                     'debit' => $facture->acompte,
-                    'credit' => 0
+                    'credit' => 0,
                 ],
                 [
                     'compte' => $compteClient,
                     'libelle' => "Client {$facture->acheteur}",
                     'debit' => 0,
-                    'credit' => $facture->acompte
-                ]
-            ]
+                    'credit' => $facture->acompte,
+                ],
+            ],
         ];
     }
 
@@ -236,7 +236,7 @@ class ComptabilisationService
         $montantRemise = $totalHT * ($tauxRemise / 100);
 
         return [
-            'numero' => 'RM-' . $facture->code_facture,
+            'numero' => 'RM-'.$facture->code_facture,
             'date' => $facture->created_at,
             'libelle' => "Remise facture {$facture->code_facture}",
             'lignes' => [
@@ -244,15 +244,15 @@ class ComptabilisationService
                     'compte' => $compteRemise,
                     'libelle' => 'Remises accordées',
                     'debit' => $montantRemise,
-                    'credit' => 0
+                    'credit' => 0,
                 ],
                 [
                     'compte' => $compteVente,
                     'libelle' => 'Ventes de marchandises',
                     'debit' => 0,
-                    'credit' => $montantRemise
-                ]
-            ]
+                    'credit' => $montantRemise,
+                ],
+            ],
         ];
     }
 
@@ -267,7 +267,7 @@ class ComptabilisationService
         $montantHT = $serieLot->quantite * $serieLot->prix_unitaire;
 
         return [
-            'numero' => 'EC' . date('Ymd') . 'MP' . str_pad($serieLot->id, 4, '0', STR_PAD_LEFT),
+            'numero' => 'EC'.date('Ymd').'MP'.str_pad($serieLot->id, 4, '0', STR_PAD_LEFT),
             'date' => $serieLot->date_reception,
             'libelle' => "Achat MP {$serieLot->matierePremiere->nom} - Lot {$serieLot->numero_lot}",
             'lignes' => [
@@ -275,15 +275,15 @@ class ComptabilisationService
                     'compte' => $compteAchatMP,
                     'libelle' => "Achat matière première {$serieLot->matierePremiere->nom}",
                     'debit' => $montantHT,
-                    'credit' => 0
+                    'credit' => 0,
                 ],
                 [
                     'compte' => $compteFournisseur,
-                    'libelle' => "Fournisseur " . ($serieLot->fournisseur ? $serieLot->fournisseur->nom : 'Non spécifié'),
+                    'libelle' => 'Fournisseur '.($serieLot->fournisseur ? $serieLot->fournisseur->nom : 'Non spécifié'),
                     'debit' => 0,
-                    'credit' => $montantHT
-                ]
-            ]
+                    'credit' => $montantHT,
+                ],
+            ],
         ];
     }
 
@@ -296,23 +296,23 @@ class ComptabilisationService
         $compteTVADeductible = $this->getCompteTVADeductible();
 
         return [
-            'numero' => 'EC' . date('Ymd') . 'TV' . str_pad($serieLot->id, 4, '0', STR_PAD_LEFT),
+            'numero' => 'EC'.date('Ymd').'TV'.str_pad($serieLot->id, 4, '0', STR_PAD_LEFT),
             'date' => $serieLot->date_reception,
             'libelle' => "TVA déductible MP {$serieLot->matierePremiere->nom}",
             'lignes' => [
                 [
                     'compte' => $compteTVADeductible,
-                    'libelle' => "TVA déductible matière première",
+                    'libelle' => 'TVA déductible matière première',
                     'debit' => $montantTVA,
-                    'credit' => 0
+                    'credit' => 0,
                 ],
                 [
                     'compte' => $compteFournisseur,
-                    'libelle' => "Fournisseur " . ($serieLot->fournisseur ? $serieLot->fournisseur->nom : 'Non spécifié'),
+                    'libelle' => 'Fournisseur '.($serieLot->fournisseur ? $serieLot->fournisseur->nom : 'Non spécifié'),
                     'debit' => 0,
-                    'credit' => $montantTVA
-                ]
-            ]
+                    'credit' => $montantTVA,
+                ],
+            ],
         ];
     }
 
@@ -327,7 +327,7 @@ class ComptabilisationService
         $montant = $ligne->quantite_consommee * $ligne->matierePremiere->prix_unitaire;
 
         return [
-            'numero' => 'EC' . date('Ymd') . 'CP' . str_pad($ligne->id, 4, '0', STR_PAD_LEFT),
+            'numero' => 'EC'.date('Ymd').'CP'.str_pad($ligne->id, 4, '0', STR_PAD_LEFT),
             'date' => now()->toDateString(),
             'libelle' => "Consommation MP {$ligne->matierePremiere->nom} - Ordre {$ligne->ordreProduction->numero}",
             'lignes' => [
@@ -335,15 +335,15 @@ class ComptabilisationService
                     'compte' => $compteVariationStock,
                     'libelle' => "Variation stocks MP {$ligne->matierePremiere->nom}",
                     'debit' => $montant,
-                    'credit' => 0
+                    'credit' => 0,
                 ],
                 [
                     'compte' => $compteStockMP,
                     'libelle' => "Stocks MP {$ligne->matierePremiere->nom}",
                     'debit' => 0,
-                    'credit' => $montant
-                ]
-            ]
+                    'credit' => $montant,
+                ],
+            ],
         ];
     }
 
@@ -358,7 +358,7 @@ class ComptabilisationService
         $montant = $sortie->quantite_sortie * $sortie->matierePremiere->prix_unitaire;
 
         return [
-            'numero' => 'EC' . date('Ymd') . 'SP' . str_pad($sortie->id, 4, '0', STR_PAD_LEFT),
+            'numero' => 'EC'.date('Ymd').'SP'.str_pad($sortie->id, 4, '0', STR_PAD_LEFT),
             'date' => $sortie->date_sortie,
             'libelle' => "Sortie ponctuelle MP {$sortie->matierePremiere->nom} - {$sortie->type_usage}",
             'lignes' => [
@@ -366,15 +366,15 @@ class ComptabilisationService
                     'compte' => $compteFournitures,
                     'libelle' => "Fournitures {$sortie->getTypeUsageLabel()} - {$sortie->matierePremiere->nom}",
                     'debit' => $montant,
-                    'credit' => 0
+                    'credit' => 0,
                 ],
                 [
                     'compte' => $compteStockMP,
                     'libelle' => "Stocks MP {$sortie->matierePremiere->nom}",
                     'debit' => 0,
-                    'credit' => $montant
-                ]
-            ]
+                    'credit' => $montant,
+                ],
+            ],
         ];
     }
 
@@ -390,7 +390,7 @@ class ComptabilisationService
         $montant = $ordreProduction->quantite * $ordreProduction->article->prix_vente_ht;
 
         return [
-            'numero' => 'EC' . date('Ymd') . 'PF' . str_pad($ordreProduction->id, 4, '0', STR_PAD_LEFT),
+            'numero' => 'EC'.date('Ymd').'PF'.str_pad($ordreProduction->id, 4, '0', STR_PAD_LEFT),
             'date' => now()->toDateString(),
             'libelle' => "Entrée en stock produit fini {$ordreProduction->article->nom} - Ordre {$ordreProduction->numero}",
             'lignes' => [
@@ -398,15 +398,15 @@ class ComptabilisationService
                     'compte' => $compteStockProduitsFinis,
                     'libelle' => "Stocks produits finis {$ordreProduction->article->nom}",
                     'debit' => $montant,
-                    'credit' => 0
+                    'credit' => 0,
                 ],
                 [
                     'compte' => $compteVariationStockProduitsFinis,
                     'libelle' => "Variation stocks produits finis {$ordreProduction->article->nom}",
                     'debit' => 0,
-                    'credit' => $montant
-                ]
-            ]
+                    'credit' => $montant,
+                ],
+            ],
         ];
     }
 
@@ -417,8 +417,9 @@ class ComptabilisationService
     private function getCompteClient($facture)
     {
         // Si null, retourner un compte par défaut
-        if (!$facture) {
+        if (! $facture) {
             Log::warning('Facture null fournie à getCompteClient, utilisation du compte client par défaut');
+
             return '411001'; // Compte client par défaut
         }
 
@@ -428,12 +429,13 @@ class ComptabilisationService
         }
 
         // Sinon, générer un nouveau compte client
-        if (!$this->planComptable) {
+        if (! $this->planComptable) {
             // Si aucun plan comptable n'est actif, utiliser un compte par défaut
             Log::warning('Aucun plan comptable actif trouvé, utilisation du compte client par défaut', [
                 'facture_id' => $facture->id,
-                'facture_type' => get_class($facture)
+                'facture_type' => get_class($facture),
             ]);
+
             return '411001'; // Compte client par défaut
         }
 
@@ -454,7 +456,7 @@ class ComptabilisationService
      */
     private function getCompteVente()
     {
-        if (!$this->planComptable) {
+        if (! $this->planComptable) {
             return '707'; // Compte de vente par défaut
         }
 
@@ -470,7 +472,7 @@ class ComptabilisationService
      */
     private function getCompteTVA()
     {
-        if (!$this->planComptable) {
+        if (! $this->planComptable) {
             return '4457'; // Compte TVA par défaut
         }
 
@@ -486,7 +488,7 @@ class ComptabilisationService
      */
     private function getCompteBanque()
     {
-        if (!$this->planComptable) {
+        if (! $this->planComptable) {
             return '521'; // Compte banque par défaut
         }
 
@@ -502,7 +504,7 @@ class ComptabilisationService
      */
     private function getCompteRemise()
     {
-        if (!$this->planComptable) {
+        if (! $this->planComptable) {
             return '709'; // Compte remise par défaut
         }
 
@@ -521,6 +523,7 @@ class ComptabilisationService
         if ($serieLot->fournisseur) {
             return $serieLot->fournisseur->code ?? '401';
         }
+
         return '401';
     }
 
@@ -529,7 +532,7 @@ class ComptabilisationService
      */
     private function getCompteAchatMP()
     {
-        if (!$this->planComptable) {
+        if (! $this->planComptable) {
             return '601'; // Compte achat MP par défaut
         }
 
@@ -545,7 +548,7 @@ class ComptabilisationService
      */
     private function getCompteTVADeductible()
     {
-        if (!$this->planComptable) {
+        if (! $this->planComptable) {
             return '4456'; // Compte TVA déductible par défaut
         }
 
@@ -561,7 +564,7 @@ class ComptabilisationService
      */
     private function getCompteVariationStockMP()
     {
-        if (!$this->planComptable) {
+        if (! $this->planComptable) {
             return '6032'; // Compte variation stock MP par défaut
         }
 
@@ -577,7 +580,7 @@ class ComptabilisationService
      */
     private function getCompteStockMP()
     {
-        if (!$this->planComptable) {
+        if (! $this->planComptable) {
             return '32'; // Compte stock MP par défaut
         }
 
@@ -593,7 +596,7 @@ class ComptabilisationService
      */
     private function getCompteStockProduitsFinis()
     {
-        if (!$this->planComptable) {
+        if (! $this->planComptable) {
             return '36'; // Compte stock produits finis par défaut
         }
 
@@ -609,7 +612,7 @@ class ComptabilisationService
      */
     private function getCompteVariationStockProduitsFinis()
     {
-        if (!$this->planComptable) {
+        if (! $this->planComptable) {
             return '7136'; // Compte variation stock produits finis par défaut
         }
 
@@ -625,7 +628,7 @@ class ComptabilisationService
      */
     private function getCompteFournitures()
     {
-        if (!$this->planComptable) {
+        if (! $this->planComptable) {
             return '606'; // Compte fournitures par défaut
         }
 
@@ -656,7 +659,7 @@ class ComptabilisationService
             'total_debit' => $totalDebit,
             'total_credit' => $totalCredit,
             'difference' => $difference,
-            'lignes' => $ecriture['lignes']
+            'lignes' => $ecriture['lignes'],
         ]);
 
         return $difference < 0.01; // Tolérance de 1 centime
@@ -668,12 +671,20 @@ class ComptabilisationService
     public function enregistrerEcritures($ecritures, $factureId = null, $typeSource = null, $sourceId = null)
     {
         foreach ($ecritures as $ecriture) {
-            if (!$this->validerEcriture($ecriture)) {
+            if (! $this->validerEcriture($ecriture)) {
                 throw new \Exception("L'écriture {$ecriture['numero']} n'est pas équilibrée");
             }
 
-            // Enregistrer l'écriture principale
-            $ecritureId = DB::table('ecritures_comptables')->insertGetId([
+            // Enregistrer l'écriture principale avec les clés présentes dans le schéma actif.
+            $ecritureUuid = UuidForeignKeyResolver::hasColumn('ecritures_comptables', 'uuid')
+                ? (string) Str::uuid()
+                : null;
+
+            $ecritureAttributes = UuidForeignKeyResolver::pivotAttributes('ecritures_comptables', [
+                'uuid' => $ecritureUuid,
+                'facture_uuid' => $factureId !== null
+                    ? UuidForeignKeyResolver::uuidForId('facture_vente_directs', $factureId)
+                    : null,
                 'facture_id' => $factureId,
                 'numero' => $ecriture['numero'],
                 'date_ecriture' => $ecriture['date'],
@@ -683,20 +694,25 @@ class ComptabilisationService
                 'type_source' => $typeSource,
                 'source_id' => $sourceId,
                 'created_at' => now(),
-                'updated_at' => now()
+                'updated_at' => now(),
             ]);
 
-            // Enregistrer les lignes d'écriture
+            $ecritureId = DB::table('ecritures_comptables')->insertGetId($ecritureAttributes);
+
+            // Les lignes utilisent l'UUID de l'écriture lorsque la colonne existe.
             foreach ($ecriture['lignes'] as $ligne) {
-                DB::table('lignes_ecritures')->insert([
+                $ligneAttributes = UuidForeignKeyResolver::pivotAttributes('lignes_ecritures', [
+                    'ecriture_uuid' => $ecritureUuid ?? $ecritureId,
                     'ecriture_id' => $ecritureId,
                     'compte' => $ligne['compte'],
                     'libelle' => $ligne['libelle'],
                     'debit' => $ligne['debit'],
                     'credit' => $ligne['credit'],
                     'created_at' => now(),
-                    'updated_at' => now()
+                    'updated_at' => now(),
                 ]);
+
+                DB::table('lignes_ecritures')->insert($ligneAttributes);
             }
         }
     }
@@ -711,11 +727,11 @@ class ComptabilisationService
 
             // Récupérer la facture (peut être FactureVenteDirect ou Facture)
             $facture = $avoir->facture ?? $avoir->factureConvertie;
-            
+
             // Si la facture n'est pas chargée, essayer de la charger
-            if (!$facture && $avoir->facture_reference) {
+            if (! $facture && $avoir->facture_reference) {
                 $facture = FactureVenteDirect::find($avoir->facture_reference);
-                if (!$facture) {
+                if (! $facture) {
                     $facture = Facture::find($avoir->facture_reference);
                 }
             }
@@ -725,7 +741,7 @@ class ComptabilisationService
 
             // Écriture principale de l'avoir
             $ecritures[] = [
-                'numero' => 'AVOIR-' . $avoir->id,
+                'numero' => 'AVOIR-'.$avoir->id,
                 'date' => $avoir->date_avoir,
                 'libelle' => "Avoir {$avoir->code_avoir} - {$avoir->motif}",
                 'lignes' => [
@@ -734,30 +750,30 @@ class ComptabilisationService
                         'compte' => $this->getCompteClient($facture),
                         'libelle' => "Client {$nomClient}",
                         'debit' => $avoir->montant_ttc,
-                        'credit' => 0
+                        'credit' => 0,
                     ],
                     // Crédit : Compte vente (diminution CA)
                     [
                         'compte' => $this->getCompteVente(),
-                        'libelle' => "Ventes de marchandises",
+                        'libelle' => 'Ventes de marchandises',
                         'debit' => 0,
-                        'credit' => $avoir->montant_ht
+                        'credit' => $avoir->montant_ht,
                     ],
                     // Crédit : Compte TVA
                     [
                         'compte' => $this->getCompteTVA(),
-                        'libelle' => "TVA collectée",
+                        'libelle' => 'TVA collectée',
                         'debit' => 0,
-                        'credit' => $avoir->montant_tva
-                    ]
-                ]
+                        'credit' => $avoir->montant_tva,
+                    ],
+                ],
             ];
 
             return $ecritures;
         } catch (\Exception $e) {
             Log::error('Erreur lors de la génération des écritures comptables pour avoir', [
                 'avoir_id' => $avoir->id,
-                'erreur' => $e->getMessage()
+                'erreur' => $e->getMessage(),
             ]);
             throw $e;
         }
@@ -773,11 +789,11 @@ class ComptabilisationService
 
             // Récupérer la facture (peut être FactureVenteDirect ou Facture)
             $facture = $avoir->facture ?? $avoir->factureConvertie;
-            
+
             // Si la facture n'est pas chargée, essayer de la charger
-            if (!$facture && $avoir->facture_reference) {
+            if (! $facture && $avoir->facture_reference) {
                 $facture = FactureVenteDirect::find($avoir->facture_reference);
-                if (!$facture) {
+                if (! $facture) {
                     $facture = Facture::find($avoir->facture_reference);
                 }
             }
@@ -787,7 +803,7 @@ class ComptabilisationService
 
             // Écriture de contre-passation (inverse de l'avoir)
             $ecritures[] = [
-                'numero' => 'ANNUL-AVOIR-' . $avoir->id,
+                'numero' => 'ANNUL-AVOIR-'.$avoir->id,
                 'date' => now()->format('Y-m-d'),
                 'libelle' => "Annulation avoir {$avoir->code_avoir} - {$avoir->motif_annulation}",
                 'lignes' => [
@@ -796,30 +812,30 @@ class ComptabilisationService
                         'compte' => $this->getCompteClient($facture),
                         'libelle' => "Client {$nomClient}",
                         'debit' => 0,
-                        'credit' => $avoir->montant_ttc
+                        'credit' => $avoir->montant_ttc,
                     ],
                     // Débit : Compte vente (augmentation CA)
                     [
                         'compte' => $this->getCompteVente(),
-                        'libelle' => "Ventes de marchandises",
+                        'libelle' => 'Ventes de marchandises',
                         'debit' => $avoir->montant_ht,
-                        'credit' => 0
+                        'credit' => 0,
                     ],
                     // Débit : Compte TVA
                     [
                         'compte' => $this->getCompteTVA(),
-                        'libelle' => "TVA collectée",
+                        'libelle' => 'TVA collectée',
                         'debit' => $avoir->montant_tva,
-                        'credit' => 0
-                    ]
-                ]
+                        'credit' => 0,
+                    ],
+                ],
             ];
 
             return $ecritures;
         } catch (\Exception $e) {
             Log::error('Erreur lors de la génération des écritures d\'annulation d\'avoir', [
                 'avoir_id' => $avoir->id,
-                'erreur' => $e->getMessage()
+                'erreur' => $e->getMessage(),
             ]);
             throw $e;
         }

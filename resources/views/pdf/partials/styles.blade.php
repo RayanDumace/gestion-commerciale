@@ -281,6 +281,12 @@
         vertical-align: top;
     }
 
+    .table thead th,
+    .table tbody td {
+        text-align: center;
+        vertical-align: middle;
+    }
+
     .table tbody tr:nth-child(even) {
         background-color: #f9fafb;
     }

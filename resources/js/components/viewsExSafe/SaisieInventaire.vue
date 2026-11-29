@@ -491,6 +491,7 @@
 </template>
 
 <script setup>
+import { useDataRefresh } from '@/composables/useDataRefresh';
 import axiosInstance from '@/lib/axios';
 import { computed, onMounted, ref, watch } from 'vue';
 
@@ -577,6 +578,7 @@ const correctionsEntrees = computed(() => {
         .filter((a) => a.ecart > 0)
         .map((a) => ({
             article_id: a.id,
+            article_uuid: null,
             article_code: a.code,
             article_nom: a.nom,
             type: 'Entrée',
@@ -591,6 +593,7 @@ const correctionsSorties = computed(() => {
         .filter((a) => a.ecart < 0)
         .map((a) => ({
             article_id: a.id,
+            article_uuid: null,
             article_code: a.code,
             article_nom: a.nom,
             type: 'Sortie',
@@ -615,9 +618,7 @@ const demarrerInventaire = async () => {
             inclure_tous_articles: true,
         };
 
-        console.log('Paramètres de requête:', params);
         const response = await axiosInstance.get('/inventaire', { params });
-        console.log("Données d'inventaire reçues:", response.data);
 
         articlesInventaire.value = (response.data || []).map((item) => ({
             ...item,
@@ -627,15 +628,11 @@ const demarrerInventaire = async () => {
             valeur_ecart: 0,
         }));
 
-        console.log('Inventaire démarré avec', articlesInventaire.value.length, 'articles');
         if (articlesInventaire.value.length > 0) {
-            console.log('Premier article:', articlesInventaire.value[0]);
         }
 
         // Debug des prix
-        articlesInventaire.value.forEach((article) => {
-            console.log(`Article ${article.code}: prix_achat=${article.prix_achat}, prix_vente_ht=${article.prix_vente_ht}`);
-        });
+        articlesInventaire.value.forEach((article) => {});
     } catch (error) {
         console.error("Erreur lors du démarrage de l'inventaire:", error);
         alert("Erreur lors du démarrage de l'inventaire: " + error.message);
@@ -677,7 +674,6 @@ const reinitialiserFiltres = () => {
 
 const voirHistorique = (article) => {
     // TODO: Implémenter la vue historique des mouvements
-    console.log('Historique pour', article.code);
 };
 
 const validerInventaire = () => {
@@ -734,7 +730,6 @@ const confirmerValidation = async () => {
 
 const exporterInventaire = () => {
     // TODO: Implémenter l'export
-    console.log("Export de l'inventaire");
 };
 
 const getRowClass = (article) => {
@@ -788,6 +783,19 @@ watch(
     { deep: true },
 );
 
+async function rafraichirReferentielsInventaire() {
+    const [entrepotsResponse, categoriesResponse] = await Promise.all([
+        axiosInstance.get('/agences', { params: { all: true } }),
+        axiosInstance.get('/categories/all'),
+    ]);
+    entrepots.value = entrepotsResponse.data || [];
+    categories.value = categoriesResponse.data || [];
+}
+
+useDataRefresh(['inventaires', 'stock', 'articles', 'categories-articles', 'agences'], async () => {
+    await rafraichirReferentielsInventaire();
+});
+
 // Chargement initial
 onMounted(async () => {
     try {
@@ -798,12 +806,10 @@ onMounted(async () => {
             params: { all: true }, // Demander toutes les agences
         });
         entrepots.value = entrepotsResponse.data || [];
-        console.log('Entrepôts chargés:', entrepots.value);
 
         // Charger les catégories d'articles
         const categoriesResponse = await axiosInstance.get('/categories/all');
         categories.value = categoriesResponse.data || [];
-        console.log('Catégories chargées:', categories.value);
     } catch (error) {
         console.error('Erreur lors du chargement des données:', error);
         // Initialiser avec des tableaux vides en cas d'erreur

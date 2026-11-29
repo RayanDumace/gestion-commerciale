@@ -32,14 +32,15 @@ class CreerMouvementsCaissePourDate extends Command
 
         if ($paiements->isEmpty()) {
             $this->warn("Aucun paiement trouvé pour la date {$date}.");
+
             return 0;
         }
 
-        $this->info(count($paiements) . ' paiement(s) trouvé(s) pour le ' . $date . '.');
+        $this->info(count($paiements).' paiement(s) trouvé(s) pour le '.$date.'.');
 
         $created = 0;
         $mouvementIdsUtilises = [];
-        if (!$dryRun) {
+        if (! $dryRun) {
             DB::beginTransaction();
         }
         try {
@@ -47,29 +48,32 @@ class CreerMouvementsCaissePourDate extends Command
                 $codeFacture = $this->getCodeFacture($paiement);
                 if ($codeFacture === null) {
                     $this->line("  Paiement #{$paiement->id} ignoré (pas de code facture).");
+
                     continue;
                 }
                 if ($this->mouvementExiste($paiement, $codeFacture, $mouvementIdsUtilises)) {
-                    $this->line('  Paiement #' . $paiement->id . ' ' . $codeFacture . ' : déjà un mouvement.');
+                    $this->line('  Paiement #'.$paiement->id.' '.$codeFacture.' : déjà un mouvement.');
+
                     continue;
                 }
                 $ok = $this->creerMouvement($paiement, $codeFacture, $caisseIdForced, $dryRun);
                 if ($ok) {
                     $created++;
-                    $this->line('  Paiement #' . $paiement->id . ' ' . $codeFacture . ' ' . number_format((float) $paiement->montant, 0, ',', ' ') . ' FCFA -> mouvement ' . ($dryRun ? 'à créer' : 'créé'));
+                    $this->line('  Paiement #'.$paiement->id.' '.$codeFacture.' '.number_format((float) $paiement->montant, 0, ',', ' ').' FCFA -> mouvement '.($dryRun ? 'à créer' : 'créé'));
                 } else {
-                    $this->line('  Paiement #' . $paiement->id . ' : impossible (caisse/caissier introuvable).');
+                    $this->line('  Paiement #'.$paiement->id.' : impossible (caisse/caissier introuvable).');
                 }
             }
-            if (!$dryRun) {
+            if (! $dryRun) {
                 DB::commit();
             }
             $this->info($dryRun ? "Dry-run : {$created} mouvement(s) seraient créé(s)." : "{$created} mouvement(s) créé(s).");
         } catch (\Throwable $e) {
-            if (!$dryRun) {
+            if (! $dryRun) {
                 DB::rollBack();
             }
             $this->error($e->getMessage());
+
             return 1;
         }
 
@@ -87,6 +91,7 @@ class CreerMouvementsCaissePourDate extends Command
         if ($p->suivi_creance_id && $p->suiviCreance && $p->suiviCreance->facture) {
             return $p->suiviCreance->facture->code_facture ?? null;
         }
+
         return null;
     }
 
@@ -103,13 +108,15 @@ class CreerMouvementsCaissePourDate extends Command
             $mv = MouvementCaisse::whereIn('type_mouvement', ['entree', 'encaissement'])
                 ->where('reference', $ref)
                 ->first();
-            if ($mv && !in_array($mv->id, $usedIds, true)) {
+            if ($mv && ! in_array($mv->id, $usedIds, true)) {
                 $usedIds[] = $mv->id;
+
                 return true;
             }
-            foreach (MouvementCaisse::whereIn('type_mouvement', ['entree', 'encaissement'])->where('reference', 'like', $ref . '-%')->get() as $mv) {
-                if (!in_array($mv->id, $usedIds, true)) {
+            foreach (MouvementCaisse::whereIn('type_mouvement', ['entree', 'encaissement'])->where('reference', 'like', $ref.'-%')->get() as $mv) {
+                if (! in_array($mv->id, $usedIds, true)) {
                     $usedIds[] = $mv->id;
+
                     return true;
                 }
             }
@@ -128,8 +135,10 @@ class CreerMouvementsCaissePourDate extends Command
         $mv = $q->first();
         if ($mv) {
             $usedIds[] = $mv->id;
+
             return true;
         }
+
         return false;
     }
 
@@ -150,15 +159,15 @@ class CreerMouvementsCaissePourDate extends Command
         if ($caisseIdForced) {
             $caisse = Caisse::where('id', $caisseIdForced)->where('statut', 'active')->first();
         } else {
-            $caisse = Caisse::where('agence_id', $agenceId)->where('statut', 'active')->first();
+            $caisse = Caisse::where('agence_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $agenceId))->where('statut', 'active')->first();
         }
-        if (!$caisse) {
+        if (! $caisse) {
             return false;
         }
 
-        $caissier = Caissier::where('agence_id', $caisse->agence_id)->where('statut', 'actif')->first()
+        $caissier = Caissier::where('agence_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $caisse->agence_id))->where('statut', 'actif')->first()
             ?? Caissier::where('statut', 'actif')->first();
-        if (!$caissier) {
+        if (! $caissier) {
             return false;
         }
 
@@ -175,7 +184,7 @@ class CreerMouvementsCaissePourDate extends Command
 
         $reference = trim((string) ($p->reference ?? ''));
         if ($reference !== '' && MouvementCaisse::where('reference', $reference)->exists()) {
-            $reference = $reference . '-' . strtoupper(substr(uniqid(), -6));
+            $reference = $reference.'-'.strtoupper(substr(uniqid(), -6));
         } elseif ($reference === '') {
             $reference = MouvementCaisse::genererReference();
         }
@@ -186,10 +195,14 @@ class CreerMouvementsCaissePourDate extends Command
 
         MouvementCaisse::create([
             'caisse_id' => $caisse->id,
+
+            'caisse_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('caisses', $caisse->id),
             'type_mouvement' => 'entree',
             'montant' => $p->montant,
             'description' => $description,
             'caissier_id' => $caissier->id,
+
+            'caissier_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('caissiers', $caissier->id),
             'date_operation' => Carbon::parse($p->date_paiement),
             'reference' => $reference,
             'statut' => 'valide',

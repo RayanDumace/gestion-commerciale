@@ -2,13 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\SyncsUuidForeignKeys;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 class OperationBancaire extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory, HasSyncUuid, SoftDeletes, SyncsUuidForeignKeys;
 
     protected $table = 'operations_bancaires';
 
@@ -24,8 +26,9 @@ class OperationBancaire extends Model
         'categorie',
         'statut',
         'notes',
-        'piece_jointe'
-    ];
+        'piece_jointe',
+
+        'compte_bancaire_uuid', ];
 
     protected $casts = [
         'montant' => 'decimal:2',
@@ -33,24 +36,24 @@ class OperationBancaire extends Model
         'date_valeur' => 'date',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
-        'deleted_at' => 'datetime'
+        'deleted_at' => 'datetime',
     ];
 
     protected $attributes = [
         'devise' => 'FCFA',
         'statut' => 'en_cours',
-        'categorie' => 'divers'
+        'categorie' => 'divers',
     ];
 
     // Relations
     public function compteBancaire()
     {
-        return $this->belongsTo(CompteBancaire::class);
+        return $this->belongsTo(CompteBancaire::class, 'compte_bancaire_uuid', 'uuid');
     }
 
     public function banque()
     {
-        return $this->hasOneThrough(Banque::class, CompteBancaire::class, 'id', 'id', 'compte_bancaire_id', 'banque_id');
+        return $this->hasOneThrough(Banque::class, CompteBancaire::class, 'id', 'id', 'compte_bancaire_uuid', 'banque_uuid');
     }
 
     // Scopes
@@ -78,7 +81,8 @@ class OperationBancaire extends Model
     public function getMontantFormattedAttribute()
     {
         $signe = in_array($this->type_operation, ['debit', 'retrait', 'virement_sortant']) ? '-' : '+';
-        return $signe . number_format($this->montant, 2, ',', ' ') . ' ' . $this->devise;
+
+        return $signe.number_format($this->montant, 2, ',', ' ').' '.$this->devise;
     }
 
     public function getMontantAbsoluAttribute()
@@ -122,5 +126,12 @@ class OperationBancaire extends Model
                 $operation->compteBancaire->debiter($operation->montant);
             }
         });
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'compte_bancaire_id' => ['uuid' => 'compte_bancaire_uuid', 'table' => 'comptes_bancaires'],
+        ];
     }
 }

@@ -2,14 +2,15 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use App\Traits\Loggable;
+use App\Models\Concerns\HasSyncUuid;
 use App\Traits\FiltersByAgency;
+use App\Traits\Loggable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 
 class Commercial extends Model
 {
-    use HasFactory, Loggable, FiltersByAgency;
+    use FiltersByAgency, HasFactory, HasSyncUuid, Loggable;
 
     protected $table = 'commerciaux';
 
@@ -49,7 +50,7 @@ class Commercial extends Model
         'permis_conduire',
         'contact_urgence_nom',
         'contact_urgence_telephone',
-        'contact_urgence_relation'
+        'contact_urgence_relation',
     ];
 
     protected $casts = [
@@ -94,7 +95,8 @@ class Commercial extends Model
     {
         $nom = $this->nom ?? '';
         $prenom = $this->prenom ?? '';
-        $nomComplet = trim($nom . ' ' . $prenom);
+        $nomComplet = trim($nom.' '.$prenom);
+
         return $nomComplet ?: $nom ?: $prenom ?: 'Non renseigné';
     }
 
@@ -107,7 +109,7 @@ class Commercial extends Model
             'actif' => 'Actif',
             'inactif' => 'Inactif',
             'en_conge' => 'En congé',
-            'licencie' => 'Licencié'
+            'licencie' => 'Licencié',
         ];
 
         return $labels[$this->statut] ?? $this->statut;
@@ -120,7 +122,7 @@ class Commercial extends Model
     {
         $labels = [
             'M' => 'Masculin',
-            'F' => 'Féminin'
+            'F' => 'Féminin',
         ];
 
         return $labels[$this->sexe] ?? $this->sexe;
@@ -131,7 +133,7 @@ class Commercial extends Model
      */
     public function getAgeAttribute()
     {
-        if (!$this->date_naissance) {
+        if (! $this->date_naissance) {
             return null;
         }
 
@@ -143,7 +145,7 @@ class Commercial extends Model
      */
     public function getAncienneteAttribute()
     {
-        if (!$this->date_embauche) {
+        if (! $this->date_embauche) {
             return null;
         }
 
@@ -175,13 +177,13 @@ class Commercial extends Model
      */
     public function factures()
     {
-        return $this->hasMany(FactureVenteDirect::class, 'commercial_id')
+        return $this->hasMany(FactureVenteDirect::class, 'commercial_uuid', 'uuid')
             ->where('type_document', 'facture');
     }
 
     public function proformas()
     {
-        return $this->hasMany(FactureVenteDirect::class, 'commercial_id')
+        return $this->hasMany(FactureVenteDirect::class, 'commercial_uuid', 'uuid')
             ->where('type_document', 'proforma');
     }
 
@@ -195,7 +197,9 @@ class Commercial extends Model
      */
     public function user()
     {
-        return $this->morphOne(User::class, 'authenticatable');
+        $columns = User::authenticatableColumns();
+
+        return $this->morphOne(User::class, 'authenticatable', 'authenticatable_type', $columns['key'], $columns['owner_key']);
     }
 
     /**

@@ -2,15 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
 
 class Banque extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory, HasSyncUuid, SoftDeletes;
 
     protected $table = 'banques';
 
@@ -28,25 +29,25 @@ class Banque extends Model
         'pays',
         'devise',
         'actif',
-        'notes'
+        'notes',
     ];
 
     protected $casts = [
         'actif' => 'boolean',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
-        'deleted_at' => 'datetime'
+        'deleted_at' => 'datetime',
     ];
 
     protected $attributes = [
         'actif' => true,
-        'devise' => 'FCFA'
+        'devise' => 'FCFA',
     ];
 
     // Relations
     public function comptesBancaires()
     {
-        return $this->hasMany(CompteBancaire::class);
+        return $this->hasMany(CompteBancaire::class, 'banque_uuid', 'uuid');
     }
 
     public function operations()
@@ -57,16 +58,28 @@ class Banque extends Model
     // Scopes
     public function scopeActif($query)
     {
+        if (! Schema::hasColumn($this->getTable(), 'actif')) {
+            return $query;
+        }
+
         return $query->where('actif', true);
     }
 
     public function scopeParPays($query, $pays)
     {
+        if (! Schema::hasColumn($this->getTable(), 'pays')) {
+            return $query;
+        }
+
         return $query->where('pays', $pays);
     }
 
     public function scopeParDevise($query, $devise)
     {
+        if (! Schema::hasColumn($this->getTable(), 'devise')) {
+            return $query;
+        }
+
         return $query->where('devise', $devise);
     }
 
@@ -83,16 +96,24 @@ class Banque extends Model
 
     public function isActive()
     {
-        return $this->actif;
+        return Schema::hasColumn($this->getTable(), 'actif') ? $this->actif : true;
     }
 
     public function deactivate()
     {
+        if (! Schema::hasColumn($this->getTable(), 'actif')) {
+            return;
+        }
+
         $this->update(['actif' => false]);
     }
 
     public function activate()
     {
+        if (! Schema::hasColumn($this->getTable(), 'actif')) {
+            return;
+        }
+
         $this->update(['actif' => true]);
     }
 
@@ -103,6 +124,7 @@ class Banque extends Model
         if (is_null($value)) {
             return true;
         }
+
         return $value;
     }
 
@@ -112,6 +134,7 @@ class Banque extends Model
         if (is_null($value)) {
             return 'Burkina Faso';
         }
+
         return $value;
     }
 
@@ -121,6 +144,7 @@ class Banque extends Model
         if (is_null($value)) {
             return 'FCFA';
         }
+
         return $value;
     }
 
@@ -263,7 +287,7 @@ class Banque extends Model
                 'string',
                 'max:10',
                 Rule::unique('banques')->ignore($id),
-                'regex:/^[A-Z0-9]+$/'
+                'regex:/^[A-Z0-9]+$/',
             ],
             'libelle' => 'required|string|max:100',
             'code_journal' => 'required|string|max:20',
@@ -277,7 +301,7 @@ class Banque extends Model
             'pays' => 'required|string|max:50',
             'devise' => 'required|string|max:3',
             'actif' => 'boolean',
-            'notes' => 'nullable|string|max:500'
+            'notes' => 'nullable|string|max:500',
         ];
     }
 
@@ -289,7 +313,7 @@ class Banque extends Model
             'code.regex' => 'Le code doit contenir uniquement des lettres majuscules et chiffres',
             'libelle.required' => 'Le libellé est obligatoire',
             'pays.required' => 'Le pays est obligatoire',
-            'devise.required' => 'La devise est obligatoire'
+            'devise.required' => 'La devise est obligatoire',
         ];
     }
 }

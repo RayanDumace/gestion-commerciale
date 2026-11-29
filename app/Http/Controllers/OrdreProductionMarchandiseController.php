@@ -2,27 +2,27 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\OrdreProductionMarchandise;
 use App\Models\LigneOrdreProductionMarchandise;
 use App\Models\Marchandise;
 use App\Models\MatierePremiere;
+use App\Models\OrdreProductionMarchandise;
 use App\Models\User;
+use App\Services\UuidForeignKeyResolver;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Facades\Auth;
 
 class OrdreProductionMarchandiseController extends Controller
 {
-    /**
-     * Afficher la liste des ordres de production
-     */
-    public function index(Request $request)
+    private function findOrdre(string $id): ?OrdreProductionMarchandise
     {
-        $query = OrdreProductionMarchandise::with(['marchandise', 'responsable', 'lignes']);
+        return UuidForeignKeyResolver::findModel(OrdreProductionMarchandise::class, $id);
+    }
 
-        // Filtres
+    private function applyFilters(Request $request, $query): void
+    {
         if ($request->filled('statut')) {
             $query->parStatut($request->statut);
         }
@@ -31,221 +31,322 @@ class OrdreProductionMarchandiseController extends Controller
             $query->parPriorite($request->priorite);
         }
 
-        if ($request->filled('responsable_id')) {
-            $query->parResponsable($request->responsable_id);
+        $responsable = UuidForeignKeyResolver::value($request, 'responsable', 'users');
+        if ($responsable) {
+            $query->parResponsable($responsable);
         }
 
-        if ($request->filled('marchandise_id')) {
-            $query->parMarchandise($request->marchandise_id);
+        $marchandise = UuidForeignKeyResolver::value($request, 'marchandise', 'marchandises');
+        if ($marchandise) {
+            $query->parMarchandise($marchandise);
         }
 
         if ($request->filled('date_debut') && $request->filled('date_fin')) {
-            $query->parDate($request->date_debut, $request->date_fin);
+            $query->whereBetween('date_debut', [$request->date_debut, $request->date_fin]);
+        } elseif ($request->filled('date_debut')) {
+            $query->whereDate('date_debut', '>=', $request->date_debut);
         }
 
         if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('numero', 'like', "%{$search}%")
-                    ->orWhereHas('marchandise', function ($q2) use ($search) {
-                        $q2->where('nom', 'like', "%{$search}%")
+            $search = $request->string('search')->toString();
+            $query->where(function ($query) use ($search): void {
+                $query->where('numero', 'like', "%{$search}%")
+                    ->orWhereHas('marchandise', function ($query) use ($search): void {
+                        $query->where('libelle', 'like', "%{$search}%")
                             ->orWhere('code', 'like', "%{$search}%");
                     });
             });
         }
+    }
 
-        // Tri
-        $sortBy = $request->get('sort_by', 'created_at');
-        $sortOrder = $request->get('sort_order', 'desc');
-        $query->orderBy($sortBy, $sortOrder);
+    private function sortColumn(Request $request): string
+    {
+        $allowed = UuidForeignKeyResolver::existingColumns('ordre_production_marchandises', [
+            'created_at', 'numero', 'date_debut', 'date_fin_prevue', 'quantite_a_produire', 'statut', 'priorite',
+        ]);
+        $requested = (string) $request->get('sort_by', 'created_at');
 
-        $ordres = $query->get();
+        if (in_array($requested, $allowed, true)) {
+            return $requested;
+        }
+
+        return in_array('created_at', $allowed, true) ? 'created_at' : ($allowed[0] ?? 'id');
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function ligneRules(string $prefix): array
+    {
+        return [
+            $prefix.'.composant_id' => 'required|integer',
+            $prefix.'.composant_type' => 'required|in:mp,marchandise,matiere_premiere',
+            $prefix.'.quantite_requise' => 'required|numeric|min:0.01',
+            $prefix.'.unite' => 'nullable|string|max:20',
+            $prefix.'.cout_prevue' => 'nullable|numeric|min:0',
+            $prefix.'.cout_reel' => 'nullable|numeric|min:0',
+            $prefix.'.notes' => 'nullable|string',
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $ligne
+     * @return array<string, mixed>
+     */
+    private function ligneAttributes(array $ligne, string $ordreUuid): array
+    {
+        $type = $ligne['composant_type'] === 'matiere_premiere' ? 'mp' : $ligne['composant_type'];
+
+        return UuidForeignKeyResolver::pivotAttributes('ligne_ordre_production_marchandises', [
+            'ordre_production_marchandise_uuid' => $ordreUuid,
+            'composant_id' => $ligne['composant_id'],
+            'composant_type' => $type,
+            'quantite_requise' => $ligne['quantite_requise'],
+            'quantite_consommee' => $ligne['quantite_consommee'] ?? null,
+            'unite' => $ligne['unite'] ?? null,
+            'cout_prevue' => $ligne['cout_prevue'] ?? null,
+            'cout_reel' => $ligne['cout_reel'] ?? null,
+            'notes' => $ligne['notes'] ?? null,
+        ]);
+    }
+
+    public function index(Request $request)
+    {
+        $query = OrdreProductionMarchandise::with(['marchandise', 'responsable', 'lignes']);
+        $this->applyFilters($request, $query);
+
+        $sortOrder = strtolower((string) $request->get('sort_order', 'desc')) === 'asc' ? 'asc' : 'desc';
+        $ordres = $query->orderBy($this->sortColumn($request), $sortOrder)->get();
 
         return response()->json($ordres);
     }
 
-    /**
-     * Afficher un ordre de production spécifique
-     */
-    public function show($id)
+    public function show(string $id)
     {
-        $ordre = OrdreProductionMarchandise::with([
+        $ordre = UuidForeignKeyResolver::findModel(OrdreProductionMarchandise::class, $id, [
             'marchandise',
             'responsable',
             'lignes.matierePremiere',
             'lignes.marchandise',
-            'productions'
-        ])->findOrFail($id);
+            'productions',
+        ]);
+
+        if (! $ordre) {
+            return response()->json(['message' => 'Ordre de production introuvable'], 404);
+        }
 
         return response()->json($ordre);
     }
 
-    /**
-     * Créer un nouvel ordre de production
-     */
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
             'numero' => 'required|string|unique:ordre_production_marchandises,numero',
-            'marchandise_id' => 'required|exists:marchandises,id',
+            'marchandise_id' => 'required_without:marchandise_uuid|nullable|exists:marchandises,id',
+            'marchandise_uuid' => 'required_without:marchandise_id|nullable|exists:marchandises,uuid',
             'quantite_a_produire' => 'required|numeric|min:0.01',
             'date_debut' => 'required|date',
-            'date_fin_prevue' => 'required|date|after:date_debut',
-            'statut' => 'nullable|in:en_attente,en_cours,termine,annule',
+            'date_fin_prevue' => 'required|date|after_or_equal:date_debut',
+            'cout_prevue' => 'nullable|numeric|min:0',
+            'temps_prevue_heures' => 'nullable|numeric|min:0',
+            'qualite_prevue' => 'nullable|numeric|min:0|max:100',
+            'statut' => 'nullable|in:en_attente,planifie,en_cours,termine,annule,en_pause',
             'priorite' => 'nullable|in:basse,normale,haute,urgente',
             'instructions' => 'nullable|string',
             'observations' => 'nullable|string',
+            'responsable_id' => 'nullable|exists:users,id',
+            'responsable_uuid' => 'nullable|exists:users,uuid',
             'lignes' => 'nullable|array',
-            'lignes.*.composant_id' => 'required|integer',
-            'lignes.*.quantite_requise' => 'required|numeric|min:0.01',
-            'lignes.*.unite' => 'nullable|string'
-        ]);
+        ] + $this->ligneRules('lignes.*'));
 
         if ($validator->fails()) {
             Log::error('Erreur de validation ordre production marchandise (store)', [
                 'errors' => $validator->errors()->toArray(),
-                'data' => $request->all()
             ]);
+
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
         DB::beginTransaction();
 
         try {
-            // Créer l'ordre de production
-            $ordre = OrdreProductionMarchandise::create([
-                'numero' => $request->numero,
-                'marchandise_id' => $request->marchandise_id,
-                'quantite_a_produire' => $request->quantite_a_produire,
-                'date_debut' => $request->date_debut,
-                'date_fin_prevue' => $request->date_fin_prevue,
-                'statut' => $request->statut ?? 'en_attente',
-                'priorite' => $request->priorite ?? 'normale',
-                'instructions' => $request->instructions,
-                'observations' => $request->observations,
-                'created_by' => Auth::id()
+            $donnees = UuidForeignKeyResolver::resolve($request->only([
+                'numero',
+                'marchandise_id',
+                'marchandise_uuid',
+                'quantite_a_produire',
+                'date_debut',
+                'date_fin_prevue',
+                'cout_prevue',
+                'temps_prevue_heures',
+                'qualite_prevue',
+                'statut',
+                'priorite',
+                'instructions',
+                'observations',
+                'responsable_id',
+                'responsable_uuid',
+            ]), [
+                'marchandise' => 'marchandises',
+                'responsable' => 'users',
             ]);
 
-            // Créer les lignes de l'ordre
-            if ($request->lignes && count($request->lignes) > 0) {
-                foreach ($request->lignes as $ligne) {
-                    LigneOrdreProductionMarchandise::create([
-                        'ordre_production_marchandise_id' => $ordre->id,
-                        'composant_id' => $ligne['composant_id'],
-                        'quantite_requise' => $ligne['quantite_requise'],
-                        'unite' => $ligne['unite'] ?? ''
-                    ]);
-                }
+            $donnees['statut'] = $donnees['statut'] ?? 'en_attente';
+            $donnees['priorite'] = $donnees['priorite'] ?? 'normale';
+            $donnees['created_by_uuid'] = UuidForeignKeyResolver::routeIdentifier(Auth::user());
+            $donnees = UuidForeignKeyResolver::pivotAttributes('ordre_production_marchandises', $donnees);
+
+            $ordre = OrdreProductionMarchandise::create($donnees);
+            $ordreUuid = UuidForeignKeyResolver::routeIdentifier($ordre);
+
+            foreach ($request->input('lignes', []) as $ligne) {
+                LigneOrdreProductionMarchandise::create($this->ligneAttributes($ligne, $ordreUuid));
             }
 
             DB::commit();
 
             $ordre->load(['marchandise', 'responsable', 'lignes.matierePremiere', 'lignes.marchandise']);
-
-            Log::info('Ordre de production marchandise créé', ['ordre_id' => $ordre->id]);
+            Log::info('Ordre de production marchandise créé', ['ordre_id' => $ordre->getKey()]);
 
             return response()->json($ordre, 201);
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Erreur lors de la création de l\'ordre de production marchandise', [
                 'erreur' => $e->getMessage(),
-                'donnees' => $request->all()
             ]);
 
             return response()->json(['message' => 'Erreur lors de la création de l\'ordre de production'], 500);
         }
     }
 
-    /**
-     * Mettre à jour un ordre de production
-     */
-    public function update(Request $request, $id)
+    public function update(Request $request, string $id)
     {
-        $ordre = OrdreProductionMarchandise::findOrFail($id);
+        $ordre = $this->findOrdre($id);
+        if (! $ordre) {
+            return response()->json(['message' => 'Ordre de production introuvable'], 404);
+        }
+
+        if ($ordre->statut === 'termine') {
+            return response()->json(['message' => 'Impossible de modifier un ordre terminé'], 422);
+        }
 
         $validator = Validator::make($request->all(), [
-            'numero' => 'sometimes|required|string|unique:ordre_production_marchandises,numero,' . $id,
-            'marchandise_id' => 'sometimes|required|exists:marchandises,id',
+            'numero' => 'sometimes|required|string|unique:ordre_production_marchandises,numero,'.$ordre->getKey(),
+            'marchandise_id' => 'sometimes|required_without:marchandise_uuid|nullable|exists:marchandises,id',
+            'marchandise_uuid' => 'sometimes|required_without:marchandise_id|nullable|exists:marchandises,uuid',
             'quantite_a_produire' => 'sometimes|required|numeric|min:0.01',
             'date_debut' => 'sometimes|required|date',
-            'date_fin_prevue' => 'sometimes|required|date|after:date_debut',
-            'statut' => 'nullable|in:en_attente,en_cours,termine,annule',
+            'date_fin_prevue' => 'sometimes|required|date|after_or_equal:date_debut',
+            'cout_prevue' => 'nullable|numeric|min:0',
+            'temps_prevue_heures' => 'nullable|numeric|min:0',
+            'qualite_prevue' => 'nullable|numeric|min:0|max:100',
+            'statut' => 'nullable|in:en_attente,planifie,en_cours,termine,annule,en_pause',
             'priorite' => 'nullable|in:basse,normale,haute,urgente',
             'instructions' => 'nullable|string',
-            'observations' => 'nullable|string'
-        ]);
+            'observations' => 'nullable|string',
+            'responsable_id' => 'nullable|exists:users,id',
+            'responsable_uuid' => 'nullable|exists:users,uuid',
+            'lignes' => 'nullable|array',
+        ] + $this->ligneRules('lignes.*'));
 
         if ($validator->fails()) {
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
-        // Vérifier que l'ordre n'est pas terminé
-        if ($ordre->statut === 'termine') {
-            return response()->json(['message' => 'Impossible de modifier un ordre terminé'], 422);
+        DB::beginTransaction();
+
+        try {
+            $donnees = UuidForeignKeyResolver::resolve($request->only([
+                'numero',
+                'marchandise_id',
+                'marchandise_uuid',
+                'quantite_a_produire',
+                'date_debut',
+                'date_fin_prevue',
+                'cout_prevue',
+                'temps_prevue_heures',
+                'qualite_prevue',
+                'statut',
+                'priorite',
+                'instructions',
+                'observations',
+                'responsable_id',
+                'responsable_uuid',
+            ]), [
+                'marchandise' => 'marchandises',
+                'responsable' => 'users',
+            ]);
+            $donnees['updated_by_uuid'] = UuidForeignKeyResolver::routeIdentifier(Auth::user());
+            $donnees = UuidForeignKeyResolver::pivotAttributes('ordre_production_marchandises', $donnees);
+            $ordre->update($donnees);
+
+            if ($request->has('lignes')) {
+                $ordreUuid = UuidForeignKeyResolver::routeIdentifier($ordre);
+                $ordre->lignes()->delete();
+
+                foreach ($request->input('lignes', []) as $ligne) {
+                    LigneOrdreProductionMarchandise::create($this->ligneAttributes($ligne, $ordreUuid));
+                }
+            }
+
+            DB::commit();
+
+            $ordre->load(['marchandise', 'responsable', 'lignes.matierePremiere', 'lignes.marchandise']);
+            Log::info('Ordre de production marchandise mis à jour', ['ordre_id' => $ordre->getKey()]);
+
+            return response()->json($ordre);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Erreur lors de la mise à jour de l\'ordre de production marchandise', [
+                'erreur' => $e->getMessage(),
+            ]);
+
+            return response()->json(['message' => 'Erreur lors de la mise à jour de l\'ordre de production'], 500);
         }
-
-        $ordre->update(array_merge($request->all(), ['updated_by' => Auth::id()]));
-
-        $ordre->load(['marchandise', 'responsable', 'lignes.matierePremiere', 'lignes.marchandise']);
-
-        Log::info('Ordre de production marchandise mis à jour', ['ordre_id' => $ordre->id]);
-
-        return response()->json($ordre);
     }
 
-    /**
-     * Supprimer un ordre de production
-     */
-    public function destroy($id)
+    public function destroy(string $id)
     {
-        $ordre = OrdreProductionMarchandise::findOrFail($id);
+        $ordre = $this->findOrdre($id);
+        if (! $ordre) {
+            return response()->json(['message' => 'Ordre de production introuvable'], 404);
+        }
 
-        // Vérifier que l'ordre n'est pas en cours ou terminé
-        if (in_array($ordre->statut, ['en_cours', 'termine'])) {
+        if (in_array($ordre->statut, ['en_cours', 'termine'], true)) {
             return response()->json(['message' => 'Impossible de supprimer un ordre en cours ou terminé'], 422);
         }
 
         $ordre->delete();
-
-        Log::info('Ordre de production marchandise supprimé', ['ordre_id' => $ordre->id]);
+        Log::info('Ordre de production marchandise supprimé', ['ordre_id' => $ordre->getKey()]);
 
         return response()->json(['message' => 'Ordre de production supprimé avec succès']);
     }
 
-    /**
-     * Démarrer un ordre de production
-     */
-    public function demarrer($id)
+    public function demarrer(string $id)
     {
-        try {
-            $ordre = OrdreProductionMarchandise::findOrFail($id);
-
-            if ($ordre->statut !== 'en_attente') {
-                return response()->json(['message' => 'Seuls les ordres en attente peuvent être démarrés'], 400);
-            }
-
-            $ordre->update([
-                'statut' => 'en_cours',
-                'date_debut_reelle' => now()
-            ]);
-
-            return response()->json(['message' => 'Ordre de production démarré avec succès']);
-        } catch (\Exception $e) {
-            Log::error('Erreur lors du démarrage de l\'ordre de production', [
-                'ordre_id' => $id,
-                'erreur' => $e->getMessage()
-            ]);
-
-            return response()->json(['message' => 'Erreur lors du démarrage de l\'ordre de production'], 500);
+        $ordre = $this->findOrdre($id);
+        if (! $ordre) {
+            return response()->json(['message' => 'Ordre de production introuvable'], 404);
         }
+
+        if ($ordre->statut !== 'en_attente' && $ordre->statut !== 'planifie') {
+            return response()->json(['message' => 'Seuls les ordres en attente peuvent être démarrés'], 400);
+        }
+
+        $ordre->update([
+            'statut' => 'en_cours',
+            'date_debut_reelle' => now(),
+        ]);
+
+        return response()->json(['message' => 'Ordre de production démarré avec succès']);
     }
 
-    /**
-     * Terminer un ordre de production
-     */
-    public function terminer(Request $request, $id)
+    public function terminer(Request $request, string $id)
     {
-        $ordre = OrdreProductionMarchandise::with(['lignes', 'marchandise'])->findOrFail($id);
+        $ordre = UuidForeignKeyResolver::findModel(OrdreProductionMarchandise::class, $id, ['lignes', 'marchandise']);
+        if (! $ordre) {
+            return response()->json(['message' => 'Ordre de production introuvable'], 404);
+        }
 
         if ($ordre->statut === 'termine') {
             return response()->json(['message' => 'L\'ordre est déjà terminé'], 422);
@@ -257,11 +358,11 @@ class OrdreProductionMarchandiseController extends Controller
             'cout_total' => 'nullable|numeric|min:0',
             'temps_reel_heures' => 'nullable|numeric|min:0',
             'qualite_reelle' => 'nullable|numeric|min:0|max:100',
-            'notes' => 'nullable|string',
+            'observations' => 'nullable|string',
             'composants_consommes' => 'nullable|array',
             'composants_consommes.*' => 'numeric|min:0',
             'composants_couts' => 'nullable|array',
-            'composants_couts.*' => 'numeric|min:0'
+            'composants_couts.*' => 'numeric|min:0',
         ]);
 
         if ($validator->fails()) {
@@ -275,36 +376,34 @@ class OrdreProductionMarchandiseController extends Controller
                 'cout_total',
                 'temps_reel_heures',
                 'qualite_reelle',
-                'notes',
+                'observations',
                 'composants_consommes',
-                'composants_couts'
+                'composants_couts',
             ]);
-
-            // Ajouter l'ID de l'utilisateur connecté
-            $donneesProduction['operateur_id'] = Auth::id();
+            $donneesProduction['operateur_uuid'] = UuidForeignKeyResolver::routeIdentifier(Auth::user());
 
             $marchandiseProduite = $ordre->terminer($donneesProduction);
 
             return response()->json([
                 'message' => 'Ordre de production terminé avec succès',
-                'marchandise_produite' => $marchandiseProduite
+                'marchandise_produite' => $marchandiseProduite,
             ]);
         } catch (\Exception $e) {
             Log::error('Erreur lors de la finalisation de l\'ordre de production', [
-                'ordre_id' => $ordre->id,
-                'erreur' => $e->getMessage()
+                'ordre_id' => $ordre->getKey(),
+                'erreur' => $e->getMessage(),
             ]);
 
             return response()->json(['message' => 'Erreur lors de la finalisation de l\'ordre'], 500);
         }
     }
 
-    /**
-     * Annuler un ordre de production
-     */
-    public function annuler($id)
+    public function annuler(string $id)
     {
-        $ordre = OrdreProductionMarchandise::findOrFail($id);
+        $ordre = $this->findOrdre($id);
+        if (! $ordre) {
+            return response()->json(['message' => 'Ordre de production introuvable'], 404);
+        }
 
         if ($ordre->statut === 'termine') {
             return response()->json(['message' => 'Impossible d\'annuler un ordre terminé'], 422);
@@ -315,12 +414,12 @@ class OrdreProductionMarchandiseController extends Controller
         return response()->json(['message' => 'Ordre de production annulé avec succès']);
     }
 
-    /**
-     * Reprendre un ordre de production
-     */
-    public function reprendre($id)
+    public function reprendre(string $id)
     {
-        $ordre = OrdreProductionMarchandise::findOrFail($id);
+        $ordre = $this->findOrdre($id);
+        if (! $ordre) {
+            return response()->json(['message' => 'Ordre de production introuvable'], 404);
+        }
 
         if ($ordre->statut !== 'en_pause') {
             return response()->json(['message' => 'Seuls les ordres en pause peuvent être repris'], 422);
@@ -331,55 +430,63 @@ class OrdreProductionMarchandiseController extends Controller
         return response()->json(['message' => 'Ordre de production repris avec succès']);
     }
 
-    /**
-     * Générer un numéro d'ordre
-     */
     public function genererNumero()
     {
-        $numero = OrdreProductionMarchandise::genererNumero();
-        return response()->json(['code' => $numero]);
+        return response()->json([
+            'code' => OrdreProductionMarchandise::genererNumero(),
+            'numero' => OrdreProductionMarchandise::genererNumero(),
+        ]);
     }
 
-    /**
-     * Obtenir les marchandises disponibles
-     */
     public function getMarchandises()
     {
         $marchandises = Marchandise::where('actif', true)
             ->orderBy('libelle')
-            ->get(['id', 'code', 'libelle', 'unite_mesure', 'stock_actuel']);
+            ->get(UuidForeignKeyResolver::selectColumns('marchandises', [
+                'id', 'uuid', 'code', 'libelle', 'unite_mesure', 'stock_actuel', 'prix_achat_moyen',
+            ]))
+            ->map(function ($marchandise): object {
+                $marchandise->nom = $marchandise->libelle;
+                $marchandise->unite = $marchandise->unite_mesure;
+                $marchandise->prix_unitaire_moyen = $marchandise->prix_achat_moyen;
+                $marchandise->composant_type = 'marchandise';
+
+                return $marchandise;
+            });
 
         return response()->json($marchandises);
     }
 
-    /**
-     * Obtenir les matières premières disponibles
-     */
     public function getMatieresPremieres()
     {
         $matieresPremieres = MatierePremiere::where('actif', true)
             ->orderBy('nom')
-            ->get(['id', 'code', 'nom', 'unite', 'stock_actuel']);
+            ->get(UuidForeignKeyResolver::selectColumns('matieres_premieres', [
+                'id', 'uuid', 'code', 'nom', 'unite', 'stock_actuel', 'prix_achat_moyen',
+            ]))
+            ->map(function ($matierePremiere): object {
+                $matierePremiere->prix_unitaire_moyen = $matierePremiere->prix_achat_moyen;
+                $matierePremiere->composant_type = 'mp';
+
+                return $matierePremiere;
+            });
 
         return response()->json($matieresPremieres);
     }
 
-    /**
-     * Obtenir les utilisateurs responsables
-     */
     public function getResponsables()
     {
-        $responsables = User::orderBy('name')->get(['id', 'name', 'email']);
+        $responsables = User::orderBy('name')
+            ->get(UuidForeignKeyResolver::selectColumns('users', ['id', 'uuid', 'name', 'email']));
+
         return response()->json($responsables);
     }
 
-    /**
-     * Statistiques des ordres de production
-     */
     public function statistiques()
     {
         $stats = [
             'total' => OrdreProductionMarchandise::count(),
+            'en_attente' => OrdreProductionMarchandise::where('statut', 'en_attente')->count(),
             'planifies' => OrdreProductionMarchandise::where('statut', 'planifie')->count(),
             'en_cours' => OrdreProductionMarchandise::where('statut', 'en_cours')->count(),
             'termines' => OrdreProductionMarchandise::where('statut', 'termine')->count(),
@@ -389,75 +496,48 @@ class OrdreProductionMarchandiseController extends Controller
                 'basse' => OrdreProductionMarchandise::where('priorite', 'basse')->count(),
                 'normale' => OrdreProductionMarchandise::where('priorite', 'normale')->count(),
                 'haute' => OrdreProductionMarchandise::where('priorite', 'haute')->count(),
-                'urgente' => OrdreProductionMarchandise::where('priorite', 'urgente')->count()
+                'urgente' => OrdreProductionMarchandise::where('priorite', 'urgente')->count(),
             ],
             'cout_total_prevue' => OrdreProductionMarchandise::sum('cout_prevue'),
-            'cout_total_reel' => OrdreProductionMarchandise::whereNotNull('cout_reel')->sum('cout_reel'),
-            'quantite_totale_prevue' => OrdreProductionMarchandise::sum('quantite_prevue'),
-            'quantite_totale_produite' => OrdreProductionMarchandise::sum('quantite_produite')
+            'cout_total_reel' => OrdreProductionMarchandise::sum('cout_reel'),
+            'quantite_totale_prevue' => OrdreProductionMarchandise::sum('quantite_a_produire'),
+            'quantite_totale_produite' => OrdreProductionMarchandise::sum('quantite_produite'),
         ];
 
         return response()->json($stats);
     }
 
-    /**
-     * Exporter les données
-     */
     public function export(Request $request)
     {
         $query = OrdreProductionMarchandise::with(['marchandise', 'responsable']);
-
-        // Appliquer les mêmes filtres que dans index()
-        if ($request->filled('statut')) {
-            $query->parStatut($request->statut);
-        }
-
-        if ($request->filled('priorite')) {
-            $query->parPriorite($request->priorite);
-        }
-
-        if ($request->filled('responsable_id')) {
-            $query->parResponsable($request->responsable_id);
-        }
-
-        if ($request->filled('marchandise_id')) {
-            $query->parMarchandise($request->marchandise_id);
-        }
-
-        if ($request->filled('date_debut') && $request->filled('date_fin')) {
-            $query->parDate($request->date_debut, $request->date_fin);
-        }
+        $this->applyFilters($request, $query);
 
         $ordres = $query->get();
 
-        $format = $request->get('format', 'csv');
-
-        if ($format === 'csv') {
+        if ($request->get('format', 'csv') === 'csv') {
             return $this->exportCsv($ordres);
-        } else {
-            return $this->exportPdf($ordres);
         }
+
+        return response()->json(['message' => 'Export PDF non implémenté']);
     }
 
     private function exportCsv($ordres)
     {
-        $filename = 'ordres_production_marchandises_' . date('Y-m-d_H-i-s') . '.csv';
-
+        $filename = 'ordres_production_marchandises_'.date('Y-m-d_H-i-s').'.csv';
         $headers = [
             'Content-Type' => 'text/csv',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
         ];
 
-        $callback = function () use ($ordres) {
+        $callback = function () use ($ordres): void {
             $file = fopen('php://output', 'w');
 
-            // En-têtes
             fputcsv($file, [
                 'Numéro',
                 'Marchandise',
-                'Quantité prévue',
+                'Quantité à produire',
                 'Quantité produite',
-                'Date début prévue',
+                'Date début',
                 'Date fin prévue',
                 'Statut',
                 'Priorité',
@@ -467,17 +547,16 @@ class OrdreProductionMarchandiseController extends Controller
                 'Temps prévu (h)',
                 'Temps réel (h)',
                 'Qualité prévue',
-                'Qualité réelle'
+                'Qualité réelle',
             ]);
 
-            // Données
             foreach ($ordres as $ordre) {
                 fputcsv($file, [
                     $ordre->numero,
-                    $ordre->marchandise?->nom,
-                    $ordre->quantite_prevue,
+                    $ordre->marchandise?->libelle ?? $ordre->marchandise?->nom,
+                    $ordre->quantite_a_produire,
                     $ordre->quantite_produite,
-                    $ordre->date_debut_prevue?->format('d/m/Y H:i'),
+                    $ordre->date_debut?->format('d/m/Y H:i'),
                     $ordre->date_fin_prevue?->format('d/m/Y H:i'),
                     $ordre->statut_label,
                     $ordre->priorite_label,
@@ -487,7 +566,7 @@ class OrdreProductionMarchandiseController extends Controller
                     $ordre->temps_prevue_heures,
                     $ordre->temps_reel_heures,
                     $ordre->qualite_prevue,
-                    $ordre->qualite_reelle
+                    $ordre->qualite_reelle,
                 ]);
             }
 
@@ -495,11 +574,5 @@ class OrdreProductionMarchandiseController extends Controller
         };
 
         return response()->stream($callback, 200, $headers);
-    }
-
-    private function exportPdf($ordres)
-    {
-        // Implémentation PDF si nécessaire
-        return response()->json(['message' => 'Export PDF non implémenté']);
     }
 }

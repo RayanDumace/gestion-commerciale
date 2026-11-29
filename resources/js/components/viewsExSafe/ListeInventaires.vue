@@ -38,7 +38,7 @@
                     <div class="flex items-center justify-between">
                         <div>
                             <p class="text-sm text-gray-600">Validés</p>
-                            <p class="text-2xl font-bold text-green-600">{{ inventaires.filter(i => i.statut === 'valide').length }}</p>
+                            <p class="text-2xl font-bold text-green-600">{{ inventaires.filter((i) => i.statut === 'valide').length }}</p>
                         </div>
                         <span class="text-3xl">✅</span>
                     </div>
@@ -217,24 +217,12 @@
                 </div>
                 <div class="p-6">
                     <div class="mb-6 grid grid-cols-2 gap-4">
-                        <div>
-                            <strong>Date:</strong> {{ formatDate(inventaireSelectionne.date_inventaire) }}
-                        </div>
-                        <div>
-                            <strong>Entrepôt:</strong> {{ inventaireSelectionne.entrepot?.libelle ?? 'Tous' }}
-                        </div>
-                        <div>
-                            <strong>Total articles:</strong> {{ inventaireSelectionne.total_articles }}
-                        </div>
-                        <div>
-                            <strong>Articles comptés:</strong> {{ inventaireSelectionne.articles_comptes }}
-                        </div>
-                        <div>
-                            <strong>Articles avec écarts:</strong> {{ inventaireSelectionne.articles_avec_ecarts }}
-                        </div>
-                        <div>
-                            <strong>Valeur écarts:</strong> {{ formatMontant(inventaireSelectionne.valeur_ecarts) }}
-                        </div>
+                        <div><strong>Date:</strong> {{ formatDate(inventaireSelectionne.date_inventaire) }}</div>
+                        <div><strong>Entrepôt:</strong> {{ inventaireSelectionne.entrepot?.libelle ?? 'Tous' }}</div>
+                        <div><strong>Total articles:</strong> {{ inventaireSelectionne.total_articles }}</div>
+                        <div><strong>Articles comptés:</strong> {{ inventaireSelectionne.articles_comptes }}</div>
+                        <div><strong>Articles avec écarts:</strong> {{ inventaireSelectionne.articles_avec_ecarts }}</div>
+                        <div><strong>Valeur écarts:</strong> {{ formatMontant(inventaireSelectionne.valeur_ecarts) }}</div>
                     </div>
                     <div class="overflow-x-auto">
                         <table class="w-full border-collapse">
@@ -254,7 +242,10 @@
                                     <td class="border p-2">{{ ligne.article?.nom }}</td>
                                     <td class="border p-2 text-right">{{ formatQuantite(ligne.stock_theorique) }}</td>
                                     <td class="border p-2 text-right">{{ ligne.stock_reel !== null ? formatQuantite(ligne.stock_reel) : '-' }}</td>
-                                    <td class="border p-2 text-right" :class="ligne.ecart > 0 ? 'text-green-600' : (ligne.ecart < 0 ? 'text-red-600' : '')">
+                                    <td
+                                        class="border p-2 text-right"
+                                        :class="ligne.ecart > 0 ? 'text-green-600' : ligne.ecart < 0 ? 'text-red-600' : ''"
+                                    >
                                         {{ formatQuantite(ligne.ecart) }}
                                     </td>
                                     <td class="border p-2 text-right">{{ formatMontant(ligne.valeur_ecart) }}</td>
@@ -269,6 +260,7 @@
 </template>
 
 <script setup>
+import { useDataRefresh } from '@/composables/useDataRefresh';
 import axiosInstance from '@/lib/axios';
 import { getDownloadUrl } from '@/utils/url';
 import { computed, onMounted, ref } from 'vue';
@@ -335,7 +327,7 @@ const chargerInventaires = async () => {
 const chargerEntrepots = async () => {
     try {
         const response = await axiosInstance.get('/agences?all=1&tous_types=1');
-        entrepots.value = Array.isArray(response.data) ? response.data : (response.data.data || []);
+        entrepots.value = Array.isArray(response.data) ? response.data : response.data.data || [];
     } catch (error) {
         console.error('Erreur lors du chargement des entrepôts:', error);
     }
@@ -350,7 +342,7 @@ const voirDetails = async (id) => {
         }
     } catch (error) {
         console.error('Erreur lors du chargement des détails:', error);
-        alert('Erreur lors du chargement des détails de l\'inventaire');
+        alert("Erreur lors du chargement des détails de l'inventaire");
     }
 };
 
@@ -377,7 +369,7 @@ const exporterListeCSV = () => {
             'Date Validation',
             'Entrées Créées',
             'Sorties Créées',
-            'Commentaire'
+            'Commentaire',
         ];
 
         // Préparer les données
@@ -396,43 +388,46 @@ const exporterListeCSV = () => {
                 inventaire.date_validation ? formatDateTime(inventaire.date_validation) : '',
                 inventaire.entrees_creees || 0,
                 inventaire.sorties_creees || 0,
-                (inventaire.commentaire || '').replace(/"/g, '""') // Échapper les guillemets
+                (inventaire.commentaire || '').replace(/"/g, '""'), // Échapper les guillemets
             ];
         });
 
         // Créer le contenu CSV
         let csvContent = '\uFEFF'; // BOM pour UTF-8 (Excel)
         csvContent += headers.join(';') + '\n';
-        
+
         lignes.forEach((ligne) => {
-            csvContent += ligne.map((cell) => {
-                // Entourer les cellules contenant des points-virgules ou des guillemets
-                if (cell.toString().includes(';') || cell.toString().includes('"') || cell.toString().includes('\n')) {
-                    return `"${cell}"`;
-                }
-                return cell;
-            }).join(';') + '\n';
+            csvContent +=
+                ligne
+                    .map((cell) => {
+                        // Entourer les cellules contenant des points-virgules ou des guillemets
+                        if (cell.toString().includes(';') || cell.toString().includes('"') || cell.toString().includes('\n')) {
+                            return `"${cell}"`;
+                        }
+                        return cell;
+                    })
+                    .join(';') + '\n';
         });
 
         // Créer le blob et télécharger
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
         const link = document.createElement('a');
         const url = URL.createObjectURL(blob);
-        
+
         const date = new Date().toISOString().split('T')[0];
         link.href = url;
         link.download = `liste_inventaires_${date}.csv`;
         link.style.display = 'none';
-        
+
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
-        
+
         // Nettoyer l'URL
         URL.revokeObjectURL(url);
     } catch (error) {
-        console.error('Erreur lors de l\'export CSV:', error);
-        alert('Erreur lors de l\'export de la liste des inventaires');
+        console.error("Erreur lors de l'export CSV:", error);
+        alert("Erreur lors de l'export de la liste des inventaires");
     }
 };
 
@@ -491,6 +486,10 @@ const getStatutBadgeClass = (statut) => {
     return classes[statut] || 'bg-gray-100 text-gray-800';
 };
 
+useDataRefresh(['inventaires', 'stock', 'agences'], async () => {
+    await Promise.all([chargerInventaires(), chargerEntrepots()]);
+});
+
 onMounted(async () => {
     await chargerInventaires();
     await chargerEntrepots();
@@ -500,4 +499,3 @@ onMounted(async () => {
 <style scoped>
 /* Styles spécifiques si nécessaire */
 </style>
-

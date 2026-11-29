@@ -2,14 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class EcritureComptableProduction extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory, HasSyncUuid, SoftDeletes, SyncsUuidForeignKeys;
 
     protected $table = 'ecriture_comptable_productions';
 
@@ -34,8 +36,13 @@ class EcritureComptableProduction extends Model
         'statut',
         'piece_jointe',
         'notes',
-        'responsable_id'
-    ];
+        'responsable_id',
+
+        'ordre_production_uuid',
+        'marchandise_produite_uuid',
+        'matiere_premiere_produite_uuid',
+        'ordre_production_m_p_uuid',
+        'responsable_uuid', ];
 
     protected $casts = [
         'date_ecriture' => 'date',
@@ -49,27 +56,32 @@ class EcritureComptableProduction extends Model
     // Relations
     public function matierePremiereProduite(): BelongsTo
     {
-        return $this->belongsTo(MatierePremiereProduite::class, 'matiere_premiere_produite_id');
+        return $this->belongsTo(MatierePremiereProduite::class, 'matiere_premiere_produite_uuid', 'uuid');
     }
 
     public function marchandiseProduite(): BelongsTo
     {
-        return $this->belongsTo(MarchandiseProduite::class, 'marchandise_produite_id');
+        return $this->belongsTo(MarchandiseProduite::class, 'marchandise_produite_uuid', 'uuid');
     }
 
     public function ordreProduction(): BelongsTo
     {
-        return $this->belongsTo(OrdreProductionMP::class, 'ordre_production_m_p_id');
+        return $this->belongsTo(OrdreProductionMP::class, 'ordre_production_m_p_uuid', 'uuid');
     }
 
     public function ordreProductionNormal(): BelongsTo
     {
-        return $this->belongsTo(OrdreProduction::class, 'ordre_production_id');
+        return $this->belongsTo(OrdreProduction::class, 'ordre_production_uuid', 'uuid');
+    }
+
+    public function ordreProductionMarchandise(): BelongsTo
+    {
+        return $this->belongsTo(OrdreProductionMarchandise::class, 'ordre_production_uuid', 'uuid');
     }
 
     public function responsable(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'responsable_id');
+        return $this->belongsTo(User::class, 'responsable_uuid', 'uuid');
     }
 
     // Scopes
@@ -81,6 +93,11 @@ class EcritureComptableProduction extends Model
     public function scopeBrouillons($query)
     {
         return $query->where('statut', 'brouillon');
+    }
+
+    public function scopeComptabilisees($query)
+    {
+        return $query->where('statut', 'comptabilisé');
     }
 
     public function scopeAnnulees($query)
@@ -120,8 +137,14 @@ class EcritureComptableProduction extends Model
             'debut_production' => 'Début de production',
             'fin_production' => 'Fin de production',
             'consommation_mp' => 'Consommation MP',
-            'production_mp' => 'Production MP'
+            'production_mp' => 'Production MP',
+            'production' => 'Production',
+            'production_marchandise' => 'Production marchandise',
+            'cout_production' => 'Coût de production',
+            'stock' => 'Stock',
+            'main_oeuvre_directe' => 'Main d\'œuvre directe',
         ];
+
         return $labels[$this->type_ecriture] ?? $this->type_ecriture;
     }
 
@@ -129,8 +152,11 @@ class EcritureComptableProduction extends Model
     {
         $labels = [
             'mp' => 'Matière Première',
-            'marchandise' => 'Marchandise'
+            'marchandise' => 'Marchandise',
+            'production' => 'Production',
+            'production_marchandise' => 'Production marchandise',
         ];
+
         return $labels[$this->type_production] ?? $this->type_production;
     }
 
@@ -138,8 +164,11 @@ class EcritureComptableProduction extends Model
     {
         $classes = [
             'mp' => 'bg-blue-100 text-blue-800',
-            'marchandise' => 'bg-purple-100 text-purple-800'
+            'marchandise' => 'bg-purple-100 text-purple-800',
+            'production' => 'bg-emerald-100 text-emerald-800',
+            'production_marchandise' => 'bg-indigo-100 text-indigo-800',
         ];
+
         return $classes[$this->type_production] ?? 'bg-gray-100 text-gray-800';
     }
 
@@ -148,8 +177,10 @@ class EcritureComptableProduction extends Model
         $labels = [
             'brouillon' => 'Brouillon',
             'validé' => 'Validé',
-            'annulé' => 'Annulé'
+            'comptabilisé' => 'Comptabilisé',
+            'annulé' => 'Annulé',
         ];
+
         return $labels[$this->statut] ?? $this->statut;
     }
 
@@ -158,15 +189,17 @@ class EcritureComptableProduction extends Model
         $classes = [
             'brouillon' => 'bg-yellow-100 text-yellow-800',
             'validé' => 'bg-green-100 text-green-800',
-            'annulé' => 'bg-red-100 text-red-800'
+            'comptabilisé' => 'bg-emerald-100 text-emerald-800',
+            'annulé' => 'bg-red-100 text-red-800',
         ];
+
         return $classes[$this->statut] ?? 'bg-gray-100 text-gray-800';
     }
 
     // Méthodes
     public function genererNumero()
     {
-        $derniereEcriture = self::where('numero_ecriture', 'like', 'ECP' . date('Y') . '%')
+        $derniereEcriture = self::where('numero_ecriture', 'like', 'ECP'.date('Y').'%')
             ->orderBy('numero_ecriture', 'desc')
             ->first();
 
@@ -178,31 +211,52 @@ class EcritureComptableProduction extends Model
             $sequence = $derniereSequence + 1;
         }
 
-        return 'ECP' . $annee . str_pad($sequence, 4, '0', STR_PAD_LEFT);
+        return 'ECP'.$annee.str_pad($sequence, 4, '0', STR_PAD_LEFT);
     }
 
-    public function valider()
+    public function valider(): void
     {
         $this->update(['statut' => 'validé']);
     }
 
-    public function annuler()
+    public function comptabiliser(): void
+    {
+        $this->update(['statut' => 'comptabilisé']);
+    }
+
+    public function annuler(): void
     {
         $this->update(['statut' => 'annulé']);
     }
 
-    public function peutEtreModifiee()
+    public function peutEtreModifiee(): bool
     {
         return $this->statut === 'brouillon';
     }
 
-    public function peutEtreValidee()
+    public function peutEtreValidee(): bool
     {
         return $this->statut === 'brouillon';
     }
 
-    public function peutEtreAnnulee()
+    public function peutEtreComptabilisee(): bool
     {
-        return in_array($this->statut, ['brouillon', 'validé']);
+        return in_array($this->statut, ['brouillon', 'validé'], true);
+    }
+
+    public function peutEtreAnnulee(): bool
+    {
+        return in_array($this->statut, ['brouillon', 'validé', 'comptabilisé'], true);
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'ordre_production_id' => ['uuid' => 'ordre_production_uuid', 'table' => 'ordres_production'],
+            'marchandise_produite_id' => ['uuid' => 'marchandise_produite_uuid', 'table' => 'marchandises_produites'],
+            'matiere_premiere_produite_id' => ['uuid' => 'matiere_premiere_produite_uuid', 'table' => 'matieres_premieres_produites'],
+            'ordre_production_m_p_id' => ['uuid' => 'ordre_production_m_p_uuid', 'table' => 'ordre_production_m_p_s'],
+            'responsable_id' => ['uuid' => 'responsable_uuid', 'table' => 'users'],
+        ];
     }
 }

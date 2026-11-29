@@ -2,13 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\NormalizesSyncColumns;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class LigneEcriture extends Model
 {
-    use HasFactory;
+    use HasFactory, HasSyncUuid, NormalizesSyncColumns, SyncsUuidForeignKeys;
 
     protected $table = 'lignes_ecritures';
 
@@ -17,12 +20,13 @@ class LigneEcriture extends Model
         'compte',
         'libelle',
         'debit',
-        'credit'
-    ];
+        'credit',
+
+        'ecriture_uuid', ];
 
     protected $casts = [
         'debit' => 'decimal:2',
-        'credit' => 'decimal:2'
+        'credit' => 'decimal:2',
     ];
 
     /**
@@ -30,7 +34,7 @@ class LigneEcriture extends Model
      */
     public function ecriture(): BelongsTo
     {
-        return $this->belongsTo(EcritureComptable::class, 'ecriture_id');
+        return $this->belongsTo(EcritureComptable::class, 'ecriture_uuid', 'uuid');
     }
 
     /**
@@ -47,5 +51,12 @@ class LigneEcriture extends Model
     public function getTypeMouvementAttribute()
     {
         return $this->debit > 0 ? 'debit' : 'credit';
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'ecriture_id' => ['uuid' => 'ecriture_uuid', 'table' => 'ecritures_comptables'],
+        ];
     }
 }

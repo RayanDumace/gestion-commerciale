@@ -2,11 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class LigneBonCommande extends Model
 {
+    use HasSyncUuid, SyncsUuidForeignKeys;
+
     protected $table = 'ligne_bons_commande';
 
     protected $fillable = [
@@ -23,8 +27,10 @@ class LigneBonCommande extends Model
         'remise',
         'taux_tva',
         'total_ligne_ht',
-        'total_ligne_ttc'
-    ];
+        'total_ligne_ttc',
+
+        'article_uuid',
+        'bon_commande_uuid', ];
 
     protected $casts = [
         'quantite' => 'decimal:2',
@@ -42,7 +48,7 @@ class LigneBonCommande extends Model
      */
     public function bonCommande(): BelongsTo
     {
-        return $this->belongsTo(BonCommande::class);
+        return $this->belongsTo(BonCommande::class, 'bon_commande_uuid', 'uuid');
     }
 
     /**
@@ -50,7 +56,7 @@ class LigneBonCommande extends Model
      */
     public function article(): BelongsTo
     {
-        return $this->belongsTo(Article::class);
+        return $this->belongsTo(Article::class, 'article_uuid', 'uuid');
     }
 
     /**
@@ -60,6 +66,7 @@ class LigneBonCommande extends Model
     {
         $sousTotal = $this->quantite * $this->prix_vente_ht;
         $montantRemise = $sousTotal * ($this->remise / 100);
+
         return $sousTotal - $montantRemise;
     }
 
@@ -70,7 +77,15 @@ class LigneBonCommande extends Model
     {
         $totalHT = $this->calculerTotalHT();
         $montantTVA = $totalHT * ($this->taux_tva / 100);
+
         return $totalHT + $montantTVA;
     }
-}
 
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'article_id' => ['uuid' => 'article_uuid', 'table' => 'articles'],
+            'bon_commande_id' => ['uuid' => 'bon_commande_uuid', 'table' => 'bons_commande'],
+        ];
+    }
+}

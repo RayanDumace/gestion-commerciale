@@ -185,7 +185,7 @@
                                     </div>
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap">
-                                    <span class="text-sm font-medium text-gray-900">{{ taux.taux_precompte }}%</span>
+                                    <span class="text-sm font-medium text-gray-900">{{ displayNumber(taux.taux_precompte) }}%</span>
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap">
                                     <span :class="['inline-flex rounded-full px-2 py-1 text-xs font-semibold', taux.type_precompte_class]">
@@ -507,6 +507,8 @@
 
 <script>
 import axiosInstance from '@/lib/axios';
+import { displayNumber } from '@/lib/numberDisplay';
+import { routeIdentifier } from '@/utils/uuidForeignKeys';
 import { computed, onMounted, ref } from 'vue';
 
 export default {
@@ -647,7 +649,7 @@ export default {
             loading.value = true;
             try {
                 if (editingTaux.value) {
-                    await axiosInstance.put(`/taux-precomptes/${editingTaux.value.id}`, form.value);
+                    await axiosInstance.put(`/taux-precomptes/${routeIdentifier(editingTaux.value)}`, form.value);
                 } else {
                     await axiosInstance.post('/taux-precomptes', form.value);
                 }
@@ -674,7 +676,7 @@ export default {
         const confirmDelete = async () => {
             loading.value = true;
             try {
-                await axiosInstance.delete(`/taux-precomptes/${tauxToDelete.value.id}`);
+                await axiosInstance.delete(`/taux-precomptes/${routeIdentifier(tauxToDelete.value)}`);
                 await loadTauxPrecomptes();
                 await loadStatistiques();
                 showDeleteModal.value = false;
@@ -688,7 +690,7 @@ export default {
 
         const toggleStatut = async (taux) => {
             try {
-                await axiosInstance.patch(`/taux-precomptes/${taux.id}/toggle-statut`);
+                await axiosInstance.patch(`/taux-precomptes/${routeIdentifier(taux)}/toggle-statut`);
                 await loadTauxPrecomptes();
                 await loadStatistiques();
             } catch (error) {
@@ -706,6 +708,7 @@ export default {
         });
 
         return {
+            displayNumber,
             tauxPrecomptes,
             statistiques,
             showModal,

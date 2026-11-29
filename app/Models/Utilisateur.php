@@ -2,14 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 class Utilisateur extends Model
 {
-    use HasFactory, Notifiable;
+    use HasFactory, HasSyncUuid, Notifiable;
 
     protected $fillable = [
         'nom',
@@ -17,14 +17,14 @@ class Utilisateur extends Model
         'password',
         'log',
         'privilege',
-        'access'
+        'access',
     ];
 
     protected $hidden = [
-        'password'
+        'password',
     ];
 
     protected $casts = [
-        'access' => 'array'
+        'access' => 'array',
     ];
 }

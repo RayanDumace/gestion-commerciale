@@ -103,9 +103,17 @@ export interface EntreeStockLigne {
     quantite?: number;
     prix_achat?: number;
     unite?: string;
+    type_saisie?: 'piece' | 'pack';
+    type_saisie_effectif?: 'piece' | 'pack';
+    multiplicateur?: number;
+    multiplicateur_effectif?: number;
+    conditionnement?: string;
+    quantite_saisie?: number;
+    quantite_affichee?: string;
     article?: {
         id: number;
         nom: string;
+        conditionnement?: string;
         categorie?: {
             id: number;
             libelle: string;

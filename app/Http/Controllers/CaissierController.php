@@ -2,82 +2,85 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Caissier;
-use App\Models\Agence;
 use App\Http\Requests\CaissierRequest;
+use App\Models\Agence;
+use App\Models\Caissier;
+use App\Services\UuidForeignKeyResolver;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 
 class CaissierController extends Controller
 {
     /**
      * Afficher la liste des caissiers
      */
-    public function index(Request $request)
+    public function index(Request $request): JsonResponse|\Illuminate\View\View
     {
-        $query = Caissier::with('agence')
+        if ($request->filled('agence_uuid') && ! $request->filled('agence_id')) {
+            $request->merge(['agence_id' => UuidForeignKeyResolver::value($request, 'agence', 'agences')]);
+        }
+        $query = Caissier::with(['agence', 'caisses.agence'])
             ->filterByAgency(); // Filtre automatique par agence selon le rôle
-        
+
         // Exclure les caissiers des agences en construction
         $validAgencyIds = Agence::getValidAgencyIds();
-        if (!empty($validAgencyIds)) {
-            $query->whereIn('agence_id', $validAgencyIds);
+        if (! empty($validAgencyIds)) {
+            $query->whereIn('agence_uuid', UuidForeignKeyResolver::uuidsForIds('agences', $validAgencyIds));
         } else {
             // Si aucune agence valide, ne rien retourner
             $query->whereRaw('1 = 0');
         }
 
+        $statistiquesQuery = (clone $query);
+
         // Filtres
-        if ($request->has('recherche') && $request->recherche) {
-            $recherche = $request->recherche;
-            $query->where(function($q) use ($recherche) {
+        if ($request->filled('recherche')) {
+            $recherche = $request->string('recherche')->trim()->toString();
+            $query->where(function ($q) use ($recherche) {
                 $q->where('nom', 'like', "%{$recherche}%")
-                  ->orWhere('prenom', 'like', "%{$recherche}%")
-                  ->orWhere('email', 'like', "%{$recherche}%")
-                  ->orWhere('matricule', 'like', "%{$recherche}%");
+                    ->orWhere('prenom', 'like', "%{$recherche}%")
+                    ->orWhere('email', 'like', "%{$recherche}%")
+                    ->orWhere('matricule', 'like', "%{$recherche}%");
             });
         }
 
-        if ($request->has('statut') && $request->statut) {
-            $query->where('statut', $request->statut);
+        if ($request->filled('statut')) {
+            $query->where('statut', $request->string('statut')->toString());
         }
 
         // Si l'utilisateur est superviseur/super admin, permettre un filtre manuel par agence
         $user = \Illuminate\Support\Facades\Auth::user();
-        if ($user && $user->canViewAllAgencies() && $request->has('agence_id') && $request->agence_id) {
+        $agenceId = UuidForeignKeyResolver::value($request, 'agence', 'agences') ?? $request->input('agence_id');
+        if ($user && $user->canViewAllAgencies() && $agenceId) {
             // Vérifier que l'agence n'est pas en construction (si l'option n'est pas activée)
-            if (in_array($request->agence_id, $validAgencyIds)) {
-                $query->where('agence_id', $request->agence_id);
+            if (in_array((int) $agenceId, array_map('intval', $validAgencyIds), true)) {
+                $query->where('agence_uuid', UuidForeignKeyResolver::uuidForId('agences', $agenceId));
             }
         }
 
-        if ($request->has('role') && $request->role) {
-            $query->where('role', $request->role);
+        if ($request->filled('role')) {
+            $query->where('role', $request->string('role')->toString());
         }
 
-        $caissiers = $query->orderBy('created_at', 'desc')->get();
+        $query->orderBy('created_at', 'desc');
 
-        // Formater les données pour le frontend
-        $caissiers = $caissiers->map(function ($caissier) {
-            return [
-                'id' => $caissier->id,
-                'nom' => $caissier->nom,
-                'prenom' => $caissier->prenom,
-                'nom_complet' => $caissier->nom_complet,
-                'initials' => $caissier->initials,
-                'email' => $caissier->email,
-                'telephone' => $caissier->telephone,
-                'matricule' => $caissier->matricule,
-                'agence_id' => $caissier->agence_id,
-                'agence' => $caissier->agence ? $caissier->agence->libelle : 'N/A',
-                'statut' => $caissier->statut,
-                'role' => $caissier->role,
-                'limite' => number_format((float)$caissier->limite_journaliere, 0, ',', ' ') . ' FCFA',
-                'limite_journaliere' => $caissier->limite_journaliere,
-                'date_affectation' => $caissier->date_affectation ? $caissier->date_affectation->format('Y-m-d') : '',
-                'date_affectation_formatee' => $caissier->date_affectation ? $caissier->date_affectation->format('d/m/Y') : '',
-                'notes' => $caissier->notes,
-            ];
-        });
+        // La vue redesignée demande explicitement une pagination serveur.
+        // Les anciens appelants (sans `page` / `per_page`) conservent la liste plate.
+        if ($request->filled('page') || $request->filled('per_page')) {
+            $parPage = min(max($request->integer('per_page', 10), 1), 50);
+            $paginator = $query->paginate($parPage)->withQueryString();
+            $paginator->setCollection(
+                $paginator->getCollection()->map(fn (Caissier $caissier): array => $this->formaterCaissier($caissier)),
+            );
+
+            return response()->json(array_merge($paginator->toArray(), [
+                'statistiques' => $this->calculerStatistiques($statistiquesQuery),
+            ]));
+        }
+
+        $caissiers = $query->get()->map(fn (Caissier $caissier): array => $this->formaterCaissier($caissier));
 
         if ($request->wantsJson()) {
             return response()->json($caissiers);
@@ -92,17 +95,20 @@ class CaissierController extends Controller
     public function store(CaissierRequest $request)
     {
         try {
-            $caissier = Caissier::create($request->validated());
+            $data = $request->validated();
+            [$caisseIds, $principaleId] = $this->extraireCaisses($data);
+            $caissier = Caissier::create($data);
+            $this->syncCaisses($caissier, $caisseIds, $principaleId);
 
             return response()->json([
                 'success' => true,
                 'message' => 'Caissier créé avec succès!',
-                'caissier' => $caissier->load('agence'),
+                'caissier' => $caissier->load(['agence', 'caisses.agence']),
             ], 201);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors de la création du caissier: ' . $e->getMessage(),
+                'message' => 'Erreur lors de la création du caissier: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -110,30 +116,14 @@ class CaissierController extends Controller
     /**
      * Afficher les détails d'un caissier
      */
-    public function show($id)
+    public function show(mixed $id)
     {
         try {
-            $caissier = Caissier::with('agence')->findOrFail($id);
+            $caissier = Caissier::with(['agence', 'caisses.agence'])->findOrFail($this->resolveCaissierKey($id));
 
-            $data = [
-                'id' => $caissier->id,
-                'nom' => $caissier->nom,
-                'prenom' => $caissier->prenom,
-                'nom_complet' => $caissier->nom_complet,
-                'initials' => $caissier->initials,
-                'email' => $caissier->email,
-                'telephone' => $caissier->telephone,
-                'matricule' => $caissier->matricule,
-                'agence_id' => $caissier->agence_id,
-                'agence' => $caissier->agence ? $caissier->agence->libelle : 'N/A',
-                'statut' => $caissier->statut,
-                'role' => $caissier->role,
-                'limite_journaliere' => $caissier->limite_journaliere,
-                'date_affectation' => $caissier->date_affectation ? $caissier->date_affectation->format('Y-m-d') : '',
-                'notes' => $caissier->notes,
-                'created_at' => $caissier->created_at->format('d/m/Y H:i'),
-                'updated_at' => $caissier->updated_at->format('d/m/Y H:i'),
-            ];
+            $data = $this->formaterCaissier($caissier);
+            $data['created_at'] = $caissier->created_at?->format('d/m/Y H:i');
+            $data['updated_at'] = $caissier->updated_at?->format('d/m/Y H:i');
 
             if (request()->wantsJson()) {
                 return response()->json($data);
@@ -151,21 +141,24 @@ class CaissierController extends Controller
     /**
      * Mettre à jour un caissier
      */
-    public function update(CaissierRequest $request, $id)
+    public function update(CaissierRequest $request, mixed $id)
     {
         try {
-            $caissier = Caissier::findOrFail($id);
-            $caissier->update($request->validated());
+            $caissier = Caissier::findOrFail($this->resolveCaissierKey($id));
+            $data = $request->validated();
+            [$caisseIds, $principaleId] = $this->extraireCaisses($data);
+            $caissier->update($data);
+            $this->syncCaisses($caissier, $caisseIds, $principaleId);
 
             return response()->json([
                 'success' => true,
                 'message' => 'Caissier modifié avec succès!',
-                'caissier' => $caissier->load('agence'),
+                'caissier' => $this->formaterCaissier($caissier->load(['agence', 'caisses.agence'])),
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors de la modification du caissier: ' . $e->getMessage(),
+                'message' => 'Erreur lors de la modification du caissier: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -173,10 +166,10 @@ class CaissierController extends Controller
     /**
      * Supprimer un caissier
      */
-    public function destroy($id)
+    public function destroy(mixed $id)
     {
         try {
-            $caissier = Caissier::findOrFail($id);
+            $caissier = Caissier::findOrFail($this->resolveCaissierKey($id));
             $caissier->delete();
 
             return response()->json([
@@ -186,7 +179,7 @@ class CaissierController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors de la suppression du caissier: ' . $e->getMessage(),
+                'message' => 'Erreur lors de la suppression du caissier: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -194,10 +187,10 @@ class CaissierController extends Controller
     /**
      * Suspendre/Activer un caissier
      */
-    public function suspendre($id)
+    public function suspendre(mixed $id)
     {
         try {
-            $caissier = Caissier::findOrFail($id);
+            $caissier = Caissier::findOrFail($this->resolveCaissierKey($id));
 
             // Alterner entre suspendu et actif
             $nouveauStatut = $caissier->statut === 'suspendu' ? 'actif' : 'suspendu';
@@ -213,7 +206,7 @@ class CaissierController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors de la modification du statut: ' . $e->getMessage(),
+                'message' => 'Erreur lors de la modification du statut: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -221,34 +214,183 @@ class CaissierController extends Controller
     /**
      * Obtenir les statistiques des caissiers
      */
-    public function statistiques()
+    public function statistiques(): JsonResponse
     {
         try {
-            // Exclure les caissiers des agences en construction
-            $validAgencyIds = Agence::getValidAgencyIds();
-            $caissiersQuery = Caissier::query();
-            if (!empty($validAgencyIds)) {
-                $caissiersQuery->whereIn('agence_id', $validAgencyIds);
-            } else {
-                $caissiersQuery->whereRaw('1 = 0');
-            }
-            
-            $stats = [
-                'total_caissiers' => (clone $caissiersQuery)->count(),
-                'caissiers_actifs' => (clone $caissiersQuery)->where('statut', 'actif')->count(),
-                'ordonnateurs' => 0, // À implémenter si nécessaire
-                'caisses_associees' => (clone $caissiersQuery)->distinct('agence_id')->count('agence_id'),
-                'caissiers_suspendus' => (clone $caissiersQuery)->where('statut', 'suspendu')->count(),
-                'superviseurs' => (clone $caissiersQuery)->where('role', 'superviseur')->count(),
-                'chefs_caisse' => (clone $caissiersQuery)->where('role', 'chef_caisse')->count(),
-            ];
+            $query = $this->requeteStatistiques();
 
-            return response()->json($stats);
+            return response()->json($this->calculerStatistiques($query));
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur lors du chargement des statistiques',
             ], 500);
+        }
+    }
+
+    private function resolveCaissierKey(mixed $identifier): mixed
+    {
+        if (! UuidForeignKeyResolver::isUuid($identifier)) {
+            return $identifier;
+        }
+
+        $caissier = UuidForeignKeyResolver::findModel(Caissier::class, $identifier);
+        if ($caissier === null) {
+            abort(404, 'Caissier introuvable');
+        }
+
+        return $caissier->getKey();
+    }
+
+    /**
+     * Requête de base partagée entre la liste et les statistiques.
+     */
+    private function requeteStatistiques(): Builder
+    {
+        $query = Caissier::query();
+        $validAgencyIds = Agence::getValidAgencyIds();
+
+        if (! empty($validAgencyIds)) {
+            $query->whereIn('agence_uuid', UuidForeignKeyResolver::uuidsForIds('agences', $validAgencyIds));
+        } else {
+            $query->whereRaw('1 = 0');
+        }
+
+        return $query;
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function calculerStatistiques(Builder $query): array
+    {
+        return [
+            'total_caissiers' => (clone $query)->count(),
+            'caissiers_actifs' => (clone $query)->where('statut', 'actif')->count(),
+            'caissiers_suspendus' => (clone $query)->where('statut', 'suspendu')->count(),
+            'superviseurs' => (clone $query)->where('role', 'superviseur')->count(),
+            'chefs_caisse' => (clone $query)->where('role', 'chef_caisse')->count(),
+            'ordonnateurs' => 0,
+            'caisses_associees' => (clone $query)->distinct()->count(
+                UuidForeignKeyResolver::selectColumns('caissiers', ['agence_uuid', 'agence_id'])[0]
+            ),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function formaterCaissier(Caissier $caissier): array
+    {
+        $caisses = $caissier->relationLoaded('caisses')
+            ? $caissier->caisses->map(fn ($caisse) => [
+                'id' => $caisse->id,
+                'uuid' => UuidForeignKeyResolver::routeIdentifier($caisse),
+                'nom' => $caisse->nom_caisse,
+                'nom_caisse' => $caisse->nom_caisse,
+                'agence_id' => $caisse->agence_id,
+                'agence_uuid' => $caisse->agence_uuid ?? UuidForeignKeyResolver::uuidForId('agences', $caisse->agence_id),
+                'agence' => $caisse->agence?->libelle ?? 'N/A',
+                'is_principale' => (bool) ($caisse->pivot?->is_principale),
+            ])->values()
+            : collect();
+
+        $principale = $caisses->firstWhere('is_principale', true);
+
+        return [
+            'id' => $caissier->id,
+            'uuid' => UuidForeignKeyResolver::routeIdentifier($caissier),
+            'nom' => $caissier->nom,
+            'prenom' => $caissier->prenom,
+            'nom_complet' => $caissier->nom_complet,
+            'initials' => $caissier->initials,
+            'email' => $caissier->email,
+            'telephone' => $caissier->telephone,
+            'matricule' => $caissier->matricule,
+            'agence_id' => $caissier->agence_id,
+            'agence_uuid' => $caissier->agence_uuid ?? UuidForeignKeyResolver::uuidForId('agences', $caissier->agence_id),
+            'agence' => $caissier->agence ? $caissier->agence->libelle : 'N/A',
+            'statut' => $caissier->statut,
+            'role' => $caissier->role,
+            'limite' => number_format((float) $caissier->limite_journaliere, 0, ',', ' ').' FCFA',
+            'limite_journaliere' => $caissier->limite_journaliere,
+            'date_affectation' => $caissier->date_affectation?->format('Y-m-d') ?? '',
+            'date_affectation_formatee' => $caissier->date_affectation?->format('d/m/Y') ?? '',
+            'notes' => $caissier->notes,
+            'caisses' => $caisses->all(),
+            'caisse_ids' => $caisses->pluck('id')->map(fn ($id) => (int) $id)->values()->all(),
+            'caisse_uuids' => $caisses->pluck('uuid')->filter()->values()->all(),
+            'caisse_principale_id' => $principale['id'] ?? null,
+            'caisse_principale_uuid' => $principale['uuid'] ?? null,
+            'caisse_principale' => $principale['nom'] ?? null,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{0: array<int, int>, 1: int|null}
+     */
+    private function extraireCaisses(array &$data): array
+    {
+        $caisseIds = UuidForeignKeyResolver::ids('caisses', array_merge(
+            (array) ($data['caisse_ids'] ?? []),
+            (array) ($data['caisse_uuids'] ?? [])
+        ));
+
+        $principaleIdentifier = $data['caisse_principale_id'] ?? $data['caisse_principale_uuid'] ?? null;
+        $principaleId = $principaleIdentifier !== null && $principaleIdentifier !== ''
+            ? UuidForeignKeyResolver::idForUuid('caisses', $principaleIdentifier)
+            : null;
+
+        unset($data['caisse_ids'], $data['caisse_uuids'], $data['caisse_principale_id'], $data['caisse_principale_uuid']);
+
+        if ($principaleId !== null && ! in_array($principaleId, $caisseIds, true)) {
+            $principaleId = null;
+        }
+
+        if ($principaleId === null && count($caisseIds) === 1) {
+            $principaleId = $caisseIds[0];
+        }
+
+        return [$caisseIds, $principaleId];
+    }
+
+    /**
+     * @param  array<int, int>  $caisseIds
+     */
+    private function syncCaisses(Caissier $caissier, array $caisseIds, ?int $principaleId): void
+    {
+        $sync = [];
+        foreach ($caisseIds as $caisseId) {
+            $sync[UuidForeignKeyResolver::pivotValue('caissier_caisse', 'caisse_uuid', 'caisses', $caisseId)] = UuidForeignKeyResolver::pivotAttributes('caissier_caisse', [
+                'caissier_id' => $caissier->id,
+                'caissier_uuid' => UuidForeignKeyResolver::routeIdentifier($caissier),
+                'caisse_id' => $caisseId,
+                'caisse_uuid' => UuidForeignKeyResolver::uuidForId('caisses', $caisseId),
+                'is_principale' => $principaleId !== null && (int) $caisseId === (int) $principaleId,
+            ]);
+        }
+
+        $caissier->caisses()->sync($sync);
+
+        $caissierUuid = UuidForeignKeyResolver::routeIdentifier($caissier);
+        $ancienneCaisseIds = \App\Models\Caisse::where('caissier_uuid', $caissierUuid)->pluck('id')->all();
+        foreach ($ancienneCaisseIds as $ancienneCaisseId) {
+            if (! in_array((int) $ancienneCaisseId, array_map('intval', $caisseIds), true)) {
+                \App\Models\Caisse::whereKey($ancienneCaisseId)
+                    ->update(array_filter([
+                        'caissier_id' => null,
+                        'caissier_uuid' => null,
+                    ], fn (mixed $value, string $column): bool => Schema::hasColumn('caisses', $column), ARRAY_FILTER_USE_BOTH));
+            }
+        }
+
+        if ($principaleId !== null) {
+            \App\Models\Caisse::whereKey($principaleId)
+                ->update(UuidForeignKeyResolver::pivotAttributes('caisses', [
+                    'caissier_id' => $caissier->id,
+                    'caissier_uuid' => $caissierUuid,
+                ]));
         }
     }
 
@@ -286,7 +428,7 @@ class CaissierController extends Controller
                 // Vérifier si l'option est activée dans les paramètres société
                 $parametreSociete = \App\Models\ParametreSociete::first();
                 $afficherAgencesConstruction = $parametreSociete && $parametreSociete->afficher_agences_construction;
-                
+
                 // Si l'option n'est pas activée et que l'utilisateur essaie de filtrer par "en_construction", ignorer ce filtre
                 if ($afficherAgencesConstruction || $request->statut !== 'en_construction') {
                     $query->where('statut', $request->statut);

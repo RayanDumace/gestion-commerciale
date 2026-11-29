@@ -1,201 +1,401 @@
 <template>
-    <div class="p-6 bg-gradient-to-br from-purple-50 to-blue-50 min-h-screen">
-        <!-- En-tête avec titre et actions -->
-        <div class="mb-8">
-            <div class="flex justify-between items-center mb-6">
-                <div>
-                    <h1 class="text-3xl font-bold text-gray-800 mb-2">👨‍💼 Gestion des Commerciaux</h1>
-                    <p class="text-gray-600">Gérez votre équipe commerciale et leurs performances</p>
+    <div class="min-h-screen bg-gradient-to-br from-slate-50 via-white to-indigo-50/60 p-4 sm:p-6">
+        <!-- En-tête -->
+        <div class="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div class="flex items-center gap-4">
+                <div
+                    class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-lg shadow-indigo-500/25"
+                >
+                    <UserRound class="h-6 w-6" />
+                </div>
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h1 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Gestion des Commerciaux</h1>
+                        <span class="rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-600 ring-1 ring-indigo-100">
+                            {{ commerciaux.length }} au total
+                        </span>
+                    </div>
+                    <p class="mt-1 text-sm text-slate-500">Gérez votre équipe commerciale et suivez leurs performances en temps réel.</p>
+                </div>
+            </div>
+
+            <button
+                type="button"
+                @click="ouvrirFormulaire('add')"
+                class="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-indigo-700 hover:shadow-indigo-600/30 focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:outline-none"
+            >
+                <Plus class="h-4 w-4" />
+                Nouveau commercial
+            </button>
+        </div>
+
+        <!-- Indicateurs clés -->
+        <div class="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <div
+                v-for="kpi in kpis"
+                :key="kpi.label"
+                class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+            >
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="truncate text-xs font-medium text-slate-500">{{ kpi.label }}</p>
+                        <p class="mt-2 truncate text-xl font-bold tracking-tight text-slate-900">
+                            {{ kpi.valeur }}
+                        </p>
+                    </div>
+                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl" :class="kpi.tileClass">
+                        <component :is="kpi.icon" class="h-5 w-5" />
+                    </span>
+                </div>
+                <p class="mt-3 truncate text-[11px] text-slate-400">{{ kpi.hint }}</p>
+            </div>
+        </div>
+
+        <!-- Barre d'outils : recherche, filtres et actions -->
+        <div class="mb-4 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm sm:p-4">
+            <div class="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+                <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <label class="relative block sm:w-72">
+                        <Search class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        <input
+                            v-model="filtres.recherche"
+                            type="search"
+                            placeholder="Nom, code, email, zone..."
+                            class="w-full rounded-xl border border-slate-200 bg-slate-50/60 py-2.5 pr-3 pl-9 text-sm text-slate-700 transition outline-none placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white focus:ring-2 focus:ring-indigo-100"
+                        />
+                    </label>
+                    <select
+                        v-model="filtres.statut"
+                        class="rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2.5 text-sm text-slate-600 transition outline-none focus:border-indigo-400 focus:bg-white focus:ring-2 focus:ring-indigo-100"
+                    >
+                        <option value="">Tous les statuts</option>
+                        <option v-for="option in statutOptions" :key="option.value" :value="option.value">
+                            {{ option.label }}
+                        </option>
+                    </select>
+                    <button
+                        v-if="filtresActifs"
+                        type="button"
+                        @click="reinitialiserFiltres"
+                        class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-semibold text-slate-500 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600"
+                    >
+                        <RotateCcw class="h-3.5 w-3.5" />
+                        Réinitialiser
+                    </button>
                 </div>
 
-                <div class="flex items-center gap-4">
-                    <!-- Boutons d'export -->
-                    <div class="flex gap-2">
-                        <button @click="exporter('pdf')"
-                            class="flex items-center gap-2 px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-lg shadow-md transition-all duration-200">
-                            <span>📄</span> PDF
-                        </button>
-                        <button @click="exporter('csv')"
-                            class="flex items-center gap-2 px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg shadow-md transition-all duration-200">
-                            <span>📊</span> CSV
-                        </button>
-                        <button @click="exporter('txt')"
-                            class="flex items-center gap-2 px-4 py-2 bg-gray-700 hover:bg-gray-800 text-white rounded-lg shadow-md transition-all duration-200">
-                            <span>📝</span> TXT
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50/60 p-1">
+                        <span class="px-1.5 text-[10px] font-semibold tracking-wide text-slate-400 uppercase"> Exporter </span>
+                        <button
+                            v-for="format in exportFormats"
+                            :key="format.code"
+                            type="button"
+                            @click="exporter(format.code)"
+                            :title="`Exporter en ${format.label}`"
+                            class="rounded-lg px-2 py-1.5 text-[11px] font-semibold text-slate-500 transition hover:bg-white hover:text-indigo-600 hover:shadow-sm"
+                        >
+                            {{ format.label }}
                         </button>
                     </div>
-
-                    <!-- Nouveaux boutons pour les fonctionnalités avancées -->
-                    <div class="flex gap-2">
-                        <button @click="ouvrirRapportCommissions"
-                            class="flex items-center gap-2 px-4 py-2 bg-purple-500 hover:bg-purple-600 text-white rounded-lg shadow-md transition-all duration-200">
-                            <span>💰</span> Commissions
-                        </button>
-                        <button @click="ouvrirClassementPerformance"
-                            class="flex items-center gap-2 px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-lg shadow-md transition-all duration-200">
-                            <span>🏆</span> Classement
-                        </button>
-                        <button @click="ouvrirStatistiquesAvancees"
-                            class="flex items-center gap-2 px-4 py-2 bg-indigo-500 hover:bg-indigo-600 text-white rounded-lg shadow-md transition-all duration-200">
-                            <span>📈</span> Statistiques
-                        </button>
-                    </div>
-
-                    <!-- Bouton nouveau commercial -->
-                    <button @click="ouvrirFormulaire('add')"
-                        class="flex items-center gap-2 px-6 py-3 bg-green-500 hover:bg-green-600 text-white rounded-lg shadow-lg transition-all duration-200 font-semibold">
-                        <span>➕</span> Nouveau Commercial
+                    <span class="hidden h-6 w-px bg-slate-200 sm:block"></span>
+                    <button
+                        type="button"
+                        @click="ouvrirRapportCommissions"
+                        class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
+                    >
+                        <Wallet class="h-3.5 w-3.5 text-indigo-500" />
+                        Commissions
+                    </button>
+                    <button
+                        type="button"
+                        @click="ouvrirClassementPerformance"
+                        class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-amber-200 hover:bg-amber-50 hover:text-amber-700"
+                    >
+                        <Trophy class="h-3.5 w-3.5 text-amber-500" />
+                        Classement
+                    </button>
+                    <button
+                        type="button"
+                        @click="ouvrirStatistiquesAvancees"
+                        class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700"
+                    >
+                        <ChartNoAxesCombined class="h-3.5 w-3.5 text-violet-500" />
+                        Statistiques
                     </button>
                 </div>
             </div>
 
-            <!-- Statistiques rapides -->
-            <div class="grid grid-cols-1 md:grid-cols-5 gap-4 mb-6">
-                <div class="bg-white p-4 rounded-xl shadow-md border border-gray-200">
-                    <div class="flex items-center justify-between">
-                        <div>
-                            <p class="text-sm text-gray-600">Total Commerciaux</p>
-                            <p class="text-2xl font-bold text-purple-600">{{ commerciaux.length }}</p>
-                        </div>
-                        <span class="text-3xl">👥</span>
-                    </div>
-                </div>
-                <div class="bg-white p-4 rounded-xl shadow-md border border-gray-200">
-                    <div class="flex items-center justify-between">
-                        <div>
-                            <p class="text-sm text-gray-600">Actifs</p>
-                            <p class="text-2xl font-bold text-green-600">{{commerciaux.filter(c => c.statut ===
-                                'actif').length}}</p>
-                        </div>
-                        <span class="text-3xl">✅</span>
-                    </div>
-                </div>
-                <div class="bg-white p-4 rounded-xl shadow-md border border-gray-200">
-                    <div class="flex items-center justify-between">
-                        <div>
-                            <p class="text-sm text-gray-600">En congé</p>
-                            <p class="text-2xl font-bold text-orange-600">{{commerciaux.filter(c => c.statut ===
-                                'en_conge').length}}</p>
-                        </div>
-                        <span class="text-3xl">🏖️</span>
-                    </div>
-                </div>
-                <div class="bg-white p-4 rounded-xl shadow-md border border-gray-200">
-                    <div class="flex items-center justify-between">
-                        <div>
-                            <p class="text-sm text-gray-600">CA Total</p>
-                            <p class="text-2xl font-bold text-blue-600">{{ formatMontant(totalCA) }}</p>
-                        </div>
-                        <span class="text-3xl">💰</span>
-                    </div>
-                </div>
-                <div class="bg-white p-4 rounded-xl shadow-md border border-gray-200">
-                    <div class="flex items-center justify-between">
-                        <div>
-                            <p class="text-sm text-gray-600">Réalisation</p>
-                            <p class="text-2xl font-bold text-indigo-600">{{ realisationGlobale }}%</p>
-                        </div>
-                        <span class="text-3xl">📈</span>
-                    </div>
-                </div>
+            <!-- Filtres de performance -->
+            <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+                <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-slate-400 uppercase">
+                    <TrendingUp class="h-3.5 w-3.5" />
+                    Performance
+                </span>
+                <select
+                    v-model="filtres.periode"
+                    @change="chargerPerformances"
+                    class="rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2 text-xs text-slate-600 transition outline-none focus:border-indigo-400 focus:bg-white focus:ring-2 focus:ring-indigo-100"
+                >
+                    <option value="mois">Ce mois</option>
+                    <option value="trimestre">Ce trimestre</option>
+                    <option value="annee">Cette année</option>
+                    <option value="personnalise">Personnalisé</option>
+                </select>
+                <template v-if="filtres.periode === 'personnalise'">
+                    <input
+                        v-model="filtres.date_debut"
+                        type="date"
+                        @change="chargerPerformances"
+                        class="rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2 text-xs text-slate-600 outline-none focus:border-indigo-400 focus:bg-white focus:ring-2 focus:ring-indigo-100"
+                    />
+                    <input
+                        v-model="filtres.date_fin"
+                        type="date"
+                        @change="chargerPerformances"
+                        class="rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2 text-xs text-slate-600 outline-none focus:border-indigo-400 focus:bg-white focus:ring-2 focus:ring-indigo-100"
+                    />
+                </template>
+                <select
+                    v-model="filtres.palier"
+                    class="rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2 text-xs text-slate-600 transition outline-none focus:border-indigo-400 focus:bg-white focus:ring-2 focus:ring-indigo-100"
+                >
+                    <option value="">Tous les paliers</option>
+                    <option v-for="palier in palierOptions" :key="palier.value" :value="palier.value">
+                        {{ palier.label }}
+                    </option>
+                </select>
+                <select
+                    v-model="filtres.tri"
+                    class="rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2 text-xs text-slate-600 transition outline-none focus:border-indigo-400 focus:bg-white focus:ring-2 focus:ring-indigo-100"
+                >
+                    <option v-for="option in triPerformanceOptions" :key="option.value" :value="option.value">Trier : {{ option.label }}</option>
+                </select>
+                <span v-if="performanceMeta.total" class="ml-auto text-[11px] text-slate-400">
+                    {{ performanceMeta.total }} performance(s) calculée(s)
+                </span>
+            </div>
+        </div>
+
+        <!-- Résultats -->
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
+            <p class="text-xs text-slate-500">
+                Affichage de
+                <span class="font-semibold text-slate-700">{{ commerciauxFiltres.length }}</span>
+                commercial(s) sur
+                <span class="font-semibold text-slate-700">{{ commerciaux.length }}</span>
+            </p>
+            <div
+                v-if="filtresActifs"
+                class="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-[11px] font-semibold text-indigo-600"
+            >
+                <span class="h-1.5 w-1.5 rounded-full bg-indigo-500"></span>
+                Filtres actifs
             </div>
         </div>
 
         <!-- Tableau des commerciaux -->
-        <div class="bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden">
-            <div class="overflow-x-auto">
-                <table class="w-full">
-                    <thead class="bg-gradient-to-r from-purple-600 to-blue-600 text-white">
-                        <tr>
-                            <th class="px-6 py-4 text-left font-semibold">Code</th>
-                            <th class="px-6 py-4 text-left font-semibold">Nom Complet</th>
-                            <th class="px-6 py-4 text-left font-semibold">Statut</th>
-                            <th class="px-6 py-4 text-left font-semibold">Poste</th>
-                            <th class="px-6 py-4 text-left font-semibold">Zone</th>
-                            <th class="px-6 py-4 text-left font-semibold">Performance</th>
-                            <th class="px-6 py-4 text-center font-semibold">Actions</th>
+        <div class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+            <div class="flex items-center justify-between gap-4 border-b border-slate-100 px-5 py-4">
+                <div>
+                    <h2 class="text-sm font-bold text-slate-800">Équipe commerciale</h2>
+                    <p class="mt-0.5 text-xs text-slate-400">Vue d'ensemble des commerciaux et de leurs objectifs</p>
+                </div>
+                <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
+                    {{ commerciauxFiltres.length }}
+                </span>
+            </div>
+
+            <div v-if="isLoading" class="space-y-4 p-5" aria-label="Chargement des commerciaux">
+                <div v-for="index in 5" :key="index" class="flex animate-pulse items-center gap-4">
+                    <div class="h-10 w-10 shrink-0 rounded-xl bg-slate-100"></div>
+                    <div class="flex-1 space-y-2">
+                        <div class="h-3 w-1/3 rounded bg-slate-100"></div>
+                        <div class="h-2.5 w-1/4 rounded bg-slate-100"></div>
+                    </div>
+                    <div class="hidden h-3 w-20 rounded bg-slate-100 sm:block"></div>
+                    <div class="hidden h-3 w-24 rounded bg-slate-100 md:block"></div>
+                </div>
+            </div>
+
+            <div v-else-if="commerciauxFiltres.length === 0" class="flex flex-col items-center justify-center px-5 py-16 text-center">
+                <div class="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-50 text-slate-400">
+                    <Inbox class="h-7 w-7" />
+                </div>
+                <p class="text-sm font-semibold text-slate-700">Aucun commercial trouvé</p>
+                <p class="mt-1 max-w-sm text-xs text-slate-400">
+                    {{ filtresActifs ? 'Essayez de modifier vos critères de recherche.' : "Aucun commercial n'a encore été ajouté." }}
+                </p>
+                <button
+                    v-if="!filtresActifs"
+                    type="button"
+                    @click="ouvrirFormulaire('add')"
+                    class="mt-4 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700"
+                >
+                    <Plus class="h-3.5 w-3.5" />
+                    Ajouter le premier commercial
+                </button>
+            </div>
+
+            <div v-else class="overflow-x-auto">
+                <table class="w-full min-w-[960px]">
+                    <thead>
+                        <tr
+                            class="border-b border-slate-100 bg-slate-50/70 text-left text-[11px] font-semibold tracking-wider text-slate-500 uppercase"
+                        >
+                            <th class="px-5 py-3">
+                                <button
+                                    type="button"
+                                    @click="trierPar('nom_complet')"
+                                    class="inline-flex items-center gap-1.5 transition hover:text-indigo-600"
+                                >
+                                    Commercial
+                                    <component :is="iconTri('nom_complet')" class="h-3.5 w-3.5" />
+                                </button>
+                            </th>
+                            <th class="px-4 py-3">
+                                <button
+                                    type="button"
+                                    @click="trierPar('code')"
+                                    class="inline-flex items-center gap-1.5 transition hover:text-indigo-600"
+                                >
+                                    Code
+                                    <component :is="iconTri('code')" class="h-3.5 w-3.5" />
+                                </button>
+                            </th>
+                            <th class="px-4 py-3">
+                                <button
+                                    type="button"
+                                    @click="trierPar('statut')"
+                                    class="inline-flex items-center gap-1.5 transition hover:text-indigo-600"
+                                >
+                                    Statut
+                                    <component :is="iconTri('statut')" class="h-3.5 w-3.5" />
+                                </button>
+                            </th>
+                            <th class="px-4 py-3">Poste &amp; zone</th>
+                            <th class="px-4 py-3">
+                                <button
+                                    type="button"
+                                    @click="trierPar('realisation_mensuelle')"
+                                    class="inline-flex items-center gap-1.5 transition hover:text-indigo-600"
+                                >
+                                    Performance
+                                    <component :is="iconTri('realisation_mensuelle')" class="h-3.5 w-3.5" />
+                                </button>
+                            </th>
+                            <th class="px-4 py-3 text-right">Actions</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-gray-200">
-                        <tr v-for="commercial in commerciaux" :key="commercial.id"
-                            class="hover:bg-purple-50 transition-colors duration-200">
-                            <td class="px-6 py-4">
-                                <span class="font-mono text-purple-600 font-bold text-lg">{{ commercial.code }}</span>
-                            </td>
-                            <td class="px-6 py-4">
-                                <div>
-                                    <div class="font-semibold text-gray-800">{{ commercial.nom_complet }}</div>
-                                    <div v-if="commercial.email" class="text-sm text-gray-500">{{ commercial.email }}
-                                    </div>
-                                    <div v-if="commercial.telephone" class="text-sm text-gray-500">📞 {{
-                                        commercial.telephone }}</div>
-                                </div>
-                            </td>
-                            <td class="px-6 py-4">
-                                <span :class="getStatutBadgeClass(commercial.statut)"
-                                    class="px-3 py-1 rounded-full text-xs font-medium">
-                                    {{ commercial.statut_label }}
-                                </span>
-                            </td>
-                            <td class="px-6 py-4">
-                                <div class="text-sm text-gray-600">
-                                    <div>{{ commercial.poste || 'Non défini' }}</div>
-                                    <div v-if="commercial.departement" class="text-xs text-gray-500">{{
-                                        commercial.departement }}</div>
-                                </div>
-                            </td>
-                            <td class="px-6 py-4">
-                                <div class="text-sm text-gray-600">
-                                    {{ commercial.zone_geographique || 'Non définie' }}
-                                </div>
-                            </td>
-                            <td class="px-6 py-4">
-                                <div class="space-y-1">
-                                    <div class="flex items-center gap-2">
-                                        <span class="text-sm font-medium">CA: {{
-                                            formatMontant(commercial.chiffre_affaires_actuel) }}</span>
-                                        <span class="text-xs text-gray-500">/ {{
-                                            formatMontant(commercial.objectif_mensuel) }}</span>
-                                    </div>
-                                    <div class="w-full bg-gray-200 rounded-full h-2">
-                                        <div class="bg-green-500 h-2 rounded-full"
-                                            :style="{ width: Math.min(commercial.realisation_mensuelle || 0, 100) + '%' }">
+                    <tbody class="divide-y divide-slate-100">
+                        <tr v-for="commercial in commerciauxFiltres" :key="commercial.id" class="transition-colors hover:bg-indigo-50/40">
+                            <td class="px-5 py-3.5">
+                                <div class="flex items-center gap-3">
+                                    <span
+                                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-100 to-violet-100 text-xs font-bold text-indigo-600 ring-1 ring-indigo-100"
+                                    >
+                                        {{ initiales(commercial) }}
+                                    </span>
+                                    <div class="min-w-0">
+                                        <p class="truncate text-sm font-semibold text-slate-800">
+                                            {{ nomCommercial(commercial) }}
+                                        </p>
+                                        <div class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-400">
+                                            <span v-if="commercial.email" class="inline-flex items-center gap-1">
+                                                <Mail class="h-3 w-3" />
+                                                {{ commercial.email }}
+                                            </span>
+                                            <span v-if="commercial.telephone" class="inline-flex items-center gap-1">
+                                                <Phone class="h-3 w-3" />
+                                                {{ commercial.telephone }}
+                                            </span>
                                         </div>
                                     </div>
-                                    <div class="text-xs text-gray-600">{{ (commercial.realisation_mensuelle ||
-                                        0).toFixed(1)
-                                    }}%</div>
                                 </div>
                             </td>
-                            <td class="px-6 py-4">
-                                <div class="flex items-center justify-center gap-2">
-                                    <button @click="ouvrirModalMotDePasse(commercial)"
-                                        class="flex items-center gap-1 px-3 py-1 bg-yellow-500 hover:bg-yellow-600 text-white rounded-lg text-sm transition-colors duration-200"
-                                        title="Réinitialiser le mot de passe">
-                                        <span>🔑</span> Mot de passe
-                                    </button>
-                                    <button @click="ouvrirFormulaire('edition', commercial)"
-                                        class="flex items-center gap-1 px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white rounded-lg text-sm transition-colors duration-200">
-                                        <span>✏️</span> Modifier
-                                    </button>
-                                    <button @click="voirRapportPerformance(commercial)"
-                                        class="flex items-center gap-1 px-3 py-1 bg-purple-500 hover:bg-purple-600 text-white rounded-lg text-sm transition-colors duration-200">
-                                        <span>📊</span> Performance
-                                    </button>
-                                    <button @click="calculerCommissions(commercial)"
-                                        class="flex items-center gap-1 px-3 py-1 bg-green-500 hover:bg-green-600 text-white rounded-lg text-sm transition-colors duration-200">
-                                        <span>💰</span> Commissions
-                                    </button>
-                                    <button @click="toggleStatut(commercial)"
-                                        class="flex items-center gap-1 px-3 py-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg text-sm transition-colors duration-200">
-                                        <span>{{ commercial.statut === 'actif' ? '⏸️' : '▶️' }}</span> {{
-                                            commercial.statut === 'actif' ? 'Désactiver' : 'Activer' }}
-                                    </button>
-                                    <button @click="supprimerCommercial(commercial.id)"
-                                        class="flex items-center gap-1 px-3 py-1 bg-red-500 hover:bg-red-600 text-white rounded-lg text-sm transition-colors duration-200">
-                                        <span>🗑️</span> Supprimer
-                                    </button>
+                            <td class="px-4 py-3.5">
+                                <span class="rounded-lg bg-slate-100 px-2 py-1 font-mono text-xs font-semibold text-slate-600">
+                                    {{ commercial.code || '—' }}
+                                </span>
+                            </td>
+                            <td class="px-4 py-3.5">
+                                <span
+                                    class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                                    :class="getStatutBadgeClass(commercial.statut)"
+                                >
+                                    <span class="h-1.5 w-1.5 rounded-full bg-current"></span>
+                                    {{ commercial.statut_label || statutLabel(commercial.statut) }}
+                                </span>
+                            </td>
+                            <td class="px-4 py-3.5">
+                                <p class="text-xs font-medium text-slate-700">
+                                    {{ commercial.poste || 'Non défini' }}
+                                </p>
+                                <p class="mt-0.5 inline-flex items-center gap-1 text-[11px] text-slate-400">
+                                    <MapPin class="h-3 w-3" />
+                                    {{ commercial.zone_geographique || commercial.departement || 'Non définie' }}
+                                </p>
+                            </td>
+                            <td class="px-4 py-3.5">
+                                <div class="w-44">
+                                    <div class="mb-1.5 flex items-center justify-between gap-2 text-[11px]">
+                                        <span
+                                            class="font-bold"
+                                            :class="
+                                                aUnObjectif(commercial)
+                                                    ? getPerformanceTextClass(realisationCommercial(commercial))
+                                                    : 'text-slate-400'
+                                            "
+                                        >
+                                            <template v-if="aUnObjectif(commercial)">
+                                                {{ trimDecimalZeros(Number(realisationCommercial(commercial)).toFixed(1)) }}%
+                                            </template>
+                                            <template v-else>—</template>
+                                        </span>
+                                        <span class="truncate text-slate-400">
+                                            {{ formatMontant(caCommercial(commercial)) }}
+                                        </span>
+                                    </div>
+                                    <div class="h-1.5 overflow-hidden rounded-full bg-slate-100">
+                                        <div
+                                            v-if="aUnObjectif(commercial)"
+                                            class="h-full rounded-full transition-all duration-500"
+                                            :class="getPerformanceBarClass(realisationCommercial(commercial))"
+                                            :style="{
+                                                width: Math.min(Math.max(realisationCommercial(commercial), 0), 100) + '%',
+                                            }"
+                                        ></div>
+                                    </div>
+                                    <div class="mt-1 flex items-center justify-between gap-2">
+                                        <span v-if="aUnObjectif(commercial)" class="text-[10px] text-slate-400">
+                                            Objectif : {{ formatMontant(objectifCommercial(commercial)) }}
+                                        </span>
+                                        <span v-else class="text-[10px] text-slate-400">Objectif non défini</span>
+                                        <span
+                                            v-if="commercial.performance"
+                                            class="rounded-full px-1.5 py-0.5 text-[10px] font-semibold"
+                                            :class="
+                                                commercial.performance.palier === 'sans_objectif'
+                                                    ? 'bg-slate-100 text-slate-400'
+                                                    : 'bg-indigo-50 text-indigo-600'
+                                            "
+                                        >
+                                            {{ commercial.performance.palier_label }}
+                                        </span>
+                                    </div>
                                 </div>
+                            </td>
+                            <td class="px-4 py-3.5 text-right">
+                                <button
+                                    type="button"
+                                    @click.stop="toggleActionsMenu(commercial.id, $event)"
+                                    class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
+                                    :aria-expanded="String(openActionsMenuId) === String(commercial.id)"
+                                    aria-label="Plus d'actions"
+                                    title="Actions sur le commercial"
+                                >
+                                    <EllipsisVertical class="h-4 w-4" />
+                                </button>
                             </td>
                         </tr>
                     </tbody>
@@ -203,281 +403,394 @@
             </div>
         </div>
 
-        <!-- Modal du formulaire -->
-        <div v-if="showModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <div class="bg-white rounded-2xl shadow-2xl max-w-6xl w-full max-h-[90vh] overflow-y-auto">
-                <!-- En-tête du modal -->
-                <div class="sticky top-0 bg-gradient-to-r from-purple-600 to-blue-600 text-white p-6 rounded-t-2xl">
-                    <div class="flex justify-between items-center">
-                        <h2 class="text-2xl font-bold flex items-center gap-3">
-                            <span v-if="formMode === 'add'">🆕 Nouveau commercial</span>
-                            <span v-else>✏️ Modifier commercial</span>
-                        </h2>
-                        <button @click="fermerModal" class="text-white hover:text-gray-200 text-2xl">
-                            ✕
-                        </button>
+        <!-- Menu d'actions de ligne (téléporté pour ne pas être coupé par le tableau) -->
+        <Teleport to="body">
+            <div v-if="commercialActionsOuvert" class="fixed inset-0 z-[2000]" @click="closeActionsMenu"></div>
+            <div
+                v-if="commercialActionsOuvert"
+                class="fixed z-[2010] w-64 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xl ring-1 ring-slate-900/5"
+                :style="{
+                    top: actionsMenuPosition.top + 'px',
+                    left: actionsMenuPosition.left + 'px',
+                }"
+                role="menu"
+                @click.stop
+            >
+                <div class="flex items-center gap-3 border-b border-slate-100 px-2.5 py-2">
+                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-[11px] font-bold text-indigo-600">
+                        {{ initiales(commercialActionsOuvert) }}
+                    </span>
+                    <div class="min-w-0">
+                        <p class="truncate text-sm font-bold text-slate-900">
+                            {{ nomCommercial(commercialActionsOuvert) }}
+                        </p>
+                        <p class="truncate font-mono text-[11px] text-slate-400">
+                            {{ commercialActionsOuvert.code || '—' }}
+                        </p>
                     </div>
+                </div>
+                <button
+                    type="button"
+                    @click="
+                        ouvrirFormulaire('edition', commercialActionsOuvert);
+                        closeActionsMenu();
+                    "
+                    class="mt-1 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 transition hover:bg-indigo-50 hover:text-indigo-700"
+                >
+                    <Pencil class="h-4 w-4 text-indigo-500" />
+                    Modifier le commercial
+                </button>
+                <button
+                    type="button"
+                    @click="
+                        voirRapportPerformance(commercialActionsOuvert);
+                        closeActionsMenu();
+                    "
+                    class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 transition hover:bg-violet-50 hover:text-violet-700"
+                >
+                    <Eye class="h-4 w-4 text-violet-500" />
+                    Rapport de performance
+                </button>
+                <button
+                    type="button"
+                    @click="
+                        calculerCommissions(commercialActionsOuvert);
+                        closeActionsMenu();
+                    "
+                    class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-700"
+                >
+                    <Wallet class="h-4 w-4 text-emerald-500" />
+                    Calculer les commissions
+                </button>
+                <button
+                    type="button"
+                    @click="
+                        ouvrirModalMotDePasse(commercialActionsOuvert);
+                        closeActionsMenu();
+                    "
+                    class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 transition hover:bg-amber-50 hover:text-amber-700"
+                >
+                    <KeyRound class="h-4 w-4 text-amber-500" />
+                    Réinitialiser le mot de passe
+                </button>
+                <div class="my-1 border-t border-slate-100"></div>
+                <button
+                    type="button"
+                    @click="
+                        toggleStatut(commercialActionsOuvert);
+                        closeActionsMenu();
+                    "
+                    class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-100"
+                >
+                    <Power class="h-4 w-4 text-slate-500" />
+                    {{ commercialActionsOuvert.statut === 'actif' ? 'Désactiver' : 'Activer' }}
+                </button>
+                <button
+                    type="button"
+                    @click="
+                        supprimerCommercial(commercialActionsOuvert.id);
+                        closeActionsMenu();
+                    "
+                    class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-rose-600 transition hover:bg-rose-50 hover:text-rose-700"
+                >
+                    <Trash2 class="h-4 w-4" />
+                    Supprimer
+                </button>
+            </div>
+        </Teleport>
+
+        <!-- Modal du formulaire -->
+        <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+            <div class="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+                <!-- En-tête du modal -->
+                <div class="flex shrink-0 items-center justify-between bg-gradient-to-r from-indigo-600 to-violet-600 px-6 py-5 text-white">
+                    <div class="flex items-center gap-3">
+                        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15">
+                            <component :is="formMode === 'add' ? Plus : Pencil" class="h-5 w-5" />
+                        </span>
+                        <div>
+                            <h2 class="text-lg font-bold">
+                                {{ formMode === 'add' ? 'Nouveau commercial' : 'Modifier la fiche commerciale' }}
+                            </h2>
+                            <p class="text-xs text-indigo-100">Identité, objectifs et paramètres de commission.</p>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        @click="fermerModal"
+                        class="flex h-9 w-9 items-center justify-center rounded-xl text-white/80 transition hover:bg-white/15 hover:text-white"
+                        aria-label="Fermer"
+                    >
+                        <X class="h-5 w-5" />
+                    </button>
                 </div>
 
                 <!-- Contenu du formulaire -->
-                <div class="p-6">
-                    <!-- Indicateur des champs obligatoires -->
-                    <div class="mb-6 p-4 bg-yellow-50 border border-yellow-200 rounded-xl">
-                        <div class="flex items-center gap-2 mb-2">
-                            <span class="text-yellow-600 font-bold">⚠️</span>
-                            <span class="text-yellow-800 font-medium">Champs obligatoires</span>
-                        </div>
-                        <p class="text-sm text-yellow-700">
-                            Les champs marqués d'un <span class="text-red-500 font-bold">*</span> sont obligatoires.
+                <div class="overflow-y-auto px-6 py-5">
+                    <div class="mb-5 flex items-start gap-3 rounded-xl border border-indigo-100 bg-indigo-50/70 px-4 py-3">
+                        <CircleAlert class="mt-0.5 h-4 w-4 shrink-0 text-indigo-500" />
+                        <p class="text-xs text-indigo-800">
+                            Les champs marqués d'un <span class="font-bold text-rose-500">*</span> sont obligatoires. Un code commercial est généré
+                            automatiquement.
                         </p>
                     </div>
 
-                    <!-- Affichage du code généré -->
-                    <div v-if="formMode === 'add' && form.code"
-                        class="mb-6 p-4 bg-purple-50 border border-purple-200 rounded-xl">
-                        <div class="flex items-center gap-3">
-                            <span class="text-purple-600 font-bold">📊</span>
-                            <div>
-                                <div class="text-sm text-purple-600 font-medium">Code Commercial Attribué</div>
-                                <div class="text-lg font-mono text-purple-800 font-bold">{{ form.code }}</div>
+                    <form @submit.prevent="enregistrer" class="space-y-4">
+                        <!-- Informations principales -->
+                        <div :class="sectionClass">
+                            <div class="mb-4 flex items-center gap-2">
+                                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600">
+                                    <UserRound class="h-4 w-4" />
+                                </span>
+                                <h3 class="text-sm font-bold text-slate-800">Informations principales</h3>
                             </div>
-                        </div>
-                    </div>
-
-                    <form @submit.prevent="enregistrer" class="space-y-6">
-                        <!-- Section Informations Principales -->
-                        <div class="bg-white border border-gray-200 rounded-xl p-6">
-                            <h3 class="text-lg font-semibold text-gray-800 mb-4">👤 Informations Principales</h3>
-                            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
                                 <div>
-                                    <label class="block mb-2 text-gray-700 font-medium">
-                                        Code <span class="text-red-500 font-bold">*</span>
-                                    </label>
-                                    <input v-model="form.code" type="text" required readonly
-                                        class="w-full px-4 py-2 border border-purple-300 rounded-xl shadow-sm bg-purple-50 text-purple-800 cursor-not-allowed font-mono text-lg"
-                                        :placeholder="formMode === 'add' ? 'Généré automatiquement' : 'Code du commercial'" />
-                                    <p class="text-xs text-gray-500 mt-1">Code unique généré automatiquement</p>
+                                    <label :class="labelClass"> Code <span class="text-rose-500">*</span> </label>
+                                    <input
+                                        v-model="form.code"
+                                        type="text"
+                                        required
+                                        readonly
+                                        :class="[
+                                            inputClass,
+                                            'cursor-not-allowed border-indigo-200 bg-indigo-50 font-mono text-base font-bold text-indigo-700',
+                                        ]"
+                                        :placeholder="formMode === 'add' ? 'Généré automatiquement' : 'Code du commercial'"
+                                    />
+                                    <p class="mt-1 text-[11px] text-slate-400">Code unique généré automatiquement</p>
                                 </div>
                                 <div v-if="formMode === 'edition' && form.code">
-                                    <label class="block mb-2 text-purple-700 font-medium">Statut</label>
+                                    <label :class="labelClass">Statut du code</label>
                                     <div
-                                        class="w-full px-4 py-2 border border-green-300 rounded-xl shadow-sm bg-green-50 text-green-700 font-medium">
-                                        ✅ Code commercial actif
+                                        class="flex w-full items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm font-semibold text-emerald-700"
+                                    >
+                                        <CircleCheck class="h-4 w-4" />
+                                        Code commercial actif
                                     </div>
                                 </div>
                                 <div>
-                                    <label class="block mb-2 text-gray-700 font-medium">
-                                        Nom <span class="text-red-500 font-bold">*</span>
-                                    </label>
-                                    <input v-model="form.nom" type="text" required
-                                        class="w-full px-4 py-2 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-purple-400 transition-all duration-200"
-                                        placeholder="Nom de famille" />
+                                    <label :class="labelClass"> Nom <span class="text-rose-500">*</span> </label>
+                                    <input v-model="form.nom" type="text" required :class="inputClass" placeholder="Nom de famille" />
                                 </div>
                                 <div>
-                                    <label class="block mb-2 text-gray-700 font-medium">Prénom</label>
-                                    <input v-model="form.prenom" type="text"
-                                        class="w-full px-4 py-2 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-purple-400 transition-all duration-200"
-                                        placeholder="Prénom" />
+                                    <label :class="labelClass">Prénom</label>
+                                    <input v-model="form.prenom" type="text" :class="inputClass" placeholder="Prénom" />
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Section Informations de Contact -->
-                        <div class="bg-white border border-gray-200 rounded-xl p-6">
-                            <h3 class="text-lg font-semibold text-gray-800 mb-4">📞 Informations de Contact</h3>
-                            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <!-- Informations de contact -->
+                        <div :class="sectionClass">
+                            <div class="mb-4 flex items-center gap-2">
+                                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-100 text-sky-600">
+                                    <Contact class="h-4 w-4" />
+                                </span>
+                                <h3 class="text-sm font-bold text-slate-800">Informations de contact</h3>
+                            </div>
+                            <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
                                 <div>
-                                    <label class="block mb-2 text-gray-700 font-medium">
-                                        Email <span class="text-red-500 font-bold">*</span>
-                                    </label>
-                                    <input v-model="form.email" type="email" required
-                                        class="w-full px-4 py-2 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-purple-400 transition-all duration-200"
-                                        placeholder="email@exemple.com" />
+                                    <label :class="labelClass"> Email <span class="text-rose-500">*</span> </label>
+                                    <input v-model="form.email" type="email" required :class="inputClass" placeholder="email@exemple.com" />
                                 </div>
                                 <div>
-                                    <label class="block mb-2 text-gray-700 font-medium">Téléphone fixe</label>
-                                    <input v-model="form.telephone" type="tel"
-                                        class="w-full px-4 py-2 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-purple-400 transition-all duration-200"
-                                        placeholder="Numéro de téléphone" />
+                                    <label :class="labelClass">Téléphone fixe</label>
+                                    <input v-model="form.telephone" type="tel" :class="inputClass" placeholder="Numéro de téléphone" />
                                 </div>
                                 <div>
-                                    <label class="block mb-2 text-gray-700 font-medium">Téléphone portable</label>
-                                    <input v-model="form.telephone_portable" type="tel"
-                                        class="w-full px-4 py-2 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-purple-400 transition-all duration-200"
-                                        placeholder="Numéro portable" />
+                                    <label :class="labelClass">Téléphone portable</label>
+                                    <input v-model="form.telephone_portable" type="tel" :class="inputClass" placeholder="Numéro portable" />
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Section Informations Professionnelles -->
-                        <div class="bg-white border border-gray-200 rounded-xl p-6">
-                            <h3 class="text-lg font-semibold text-gray-800 mb-4">💼 Informations Professionnelles</h3>
-                            <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                        <!-- Informations professionnelles -->
+                        <div :class="sectionClass">
+                            <div class="mb-4 flex items-center gap-2">
+                                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-100 text-violet-600">
+                                    <Briefcase class="h-4 w-4" />
+                                </span>
+                                <h3 class="text-sm font-bold text-slate-800">Informations professionnelles</h3>
+                            </div>
+                            <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
                                 <div>
-                                    <label class="block mb-2 text-gray-700 font-medium">Matricule</label>
-                                    <input v-model="form.matricule" type="text"
-                                        class="w-full px-4 py-2 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-purple-400 transition-all duration-200"
-                                        placeholder="Numéro matricule" />
+                                    <label :class="labelClass">Matricule</label>
+                                    <input v-model="form.matricule" type="text" :class="inputClass" placeholder="Numéro matricule" />
                                 </div>
                                 <div>
-                                    <label class="block mb-2 text-gray-700 font-medium">Date d'embauche</label>
-                                    <input v-model="form.date_embauche" type="date"
-                                        class="w-full px-4 py-2 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-purple-400 transition-all duration-200" />
+                                    <label :class="labelClass">Date d'embauche</label>
+                                    <input v-model="form.date_embauche" type="date" :class="inputClass" />
                                 </div>
                                 <div>
-                                    <label class="block mb-2 text-gray-700 font-medium">Statut</label>
-                                    <select v-model="form.statut"
-                                        class="w-full px-4 py-2 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-purple-400 transition-all duration-200">
-                                        <option value="actif">Actif</option>
-                                        <option value="inactif">Inactif</option>
-                                        <option value="en_conge">En congé</option>
-                                        <option value="licencie">Licencié</option>
+                                    <label :class="labelClass">Statut</label>
+                                    <select v-model="form.statut" :class="inputClass">
+                                        <option v-for="option in statutOptions" :key="option.value" :value="option.value">
+                                            {{ option.label }}
+                                        </option>
                                     </select>
                                 </div>
                                 <div>
-                                    <label class="block mb-2 text-gray-700 font-medium">Poste</label>
-                                    <input v-model="form.poste" type="text"
-                                        class="w-full px-4 py-2 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-purple-400 transition-all duration-200"
-                                        placeholder="Poste occupé" />
+                                    <label :class="labelClass">Poste</label>
+                                    <input v-model="form.poste" type="text" :class="inputClass" placeholder="Poste occupé" />
                                 </div>
                                 <div>
-                                    <label class="block mb-2 text-gray-700 font-medium">Département</label>
-                                    <input v-model="form.departement" type="text"
-                                        class="w-full px-4 py-2 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-purple-400 transition-all duration-200"
-                                        placeholder="Département" />
+                                    <label :class="labelClass">Département</label>
+                                    <input v-model="form.departement" type="text" :class="inputClass" placeholder="Département" />
                                 </div>
                                 <div>
-                                    <label class="block mb-2 text-gray-700 font-medium">Superviseur</label>
-                                    <input v-model="form.superviseur" type="text"
-                                        class="w-full px-4 py-2 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-purple-400 transition-all duration-200"
-                                        placeholder="Nom du superviseur" />
+                                    <label :class="labelClass">Superviseur</label>
+                                    <input v-model="form.superviseur" type="text" :class="inputClass" placeholder="Nom du superviseur" />
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Section Informations Géographiques -->
-                        <div class="bg-white border border-gray-200 rounded-xl p-6">
-                            <h3 class="text-lg font-semibold text-gray-800 mb-4">📍 Informations Géographiques</h3>
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <!-- Informations géographiques -->
+                        <div :class="sectionClass">
+                            <div class="mb-4 flex items-center gap-2">
+                                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-100 text-teal-600">
+                                    <MapPin class="h-4 w-4" />
+                                </span>
+                                <h3 class="text-sm font-bold text-slate-800">Informations géographiques</h3>
+                            </div>
+                            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                                 <div>
-                                    <label class="block mb-2 text-gray-700 font-medium">Adresse</label>
-                                    <textarea v-model="form.adresse" rows="3"
-                                        class="w-full px-4 py-2 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-purple-400 transition-all duration-200"
-                                        placeholder="Adresse complète"></textarea>
+                                    <label :class="labelClass">Adresse</label>
+                                    <textarea v-model="form.adresse" rows="3" :class="inputClass" placeholder="Adresse complète"></textarea>
                                 </div>
-                                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
                                     <div>
-                                        <label class="block mb-2 text-gray-700 font-medium">Ville</label>
-                                        <input v-model="form.ville" type="text"
-                                            class="w-full px-4 py-2 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-purple-400 transition-all duration-200"
-                                            placeholder="Ville" />
+                                        <label :class="labelClass">Ville</label>
+                                        <input v-model="form.ville" type="text" :class="inputClass" placeholder="Ville" />
                                     </div>
                                     <div>
-                                        <label class="block mb-2 text-gray-700 font-medium">Pays</label>
-                                        <input v-model="form.pays" type="text"
-                                            class="w-full px-4 py-2 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-purple-400 transition-all duration-200"
-                                            placeholder="Pays" />
+                                        <label :class="labelClass">Pays</label>
+                                        <input v-model="form.pays" type="text" :class="inputClass" placeholder="Pays" />
                                     </div>
                                     <div>
-                                        <label class="block mb-2 text-gray-700 font-medium">Zone géographique</label>
-                                        <input v-model="form.zone_geographique" type="text"
-                                            class="w-full px-4 py-2 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-purple-400 transition-all duration-200"
-                                            placeholder="Zone de travail" />
+                                        <label :class="labelClass">Zone géographique</label>
+                                        <input v-model="form.zone_geographique" type="text" :class="inputClass" placeholder="Zone de travail" />
                                     </div>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Section Informations Commerciales -->
-                        <div class="bg-gradient-to-r from-green-50 to-blue-50 border border-green-200 rounded-xl p-6">
-                            <h3 class="text-lg font-semibold text-green-800 mb-4">💰 Informations Commerciales</h3>
-                            <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                        <!-- Informations commerciales -->
+                        <div class="rounded-2xl border border-emerald-200/80 bg-emerald-50/50 p-5">
+                            <div class="mb-4 flex items-center gap-2">
+                                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600">
+                                    <Percent class="h-4 w-4" />
+                                </span>
+                                <h3 class="text-sm font-bold text-emerald-900">Informations commerciales</h3>
+                            </div>
+                            <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
                                 <div>
-                                    <label class="block mb-2 text-green-700 font-medium">Commission de base (%)</label>
-                                    <input v-model="form.commission_base" type="number" step="0.01" min="0" max="100"
-                                        class="w-full px-4 py-2 border border-green-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-green-400 transition-all duration-200"
-                                        placeholder="0.00" />
-                                </div>
-                                <div>
-                                    <label class="block mb-2 text-green-700 font-medium">Commission supplémentaire
-                                        (%)</label>
-                                    <input v-model="form.commission_supplementaire" type="number" step="0.01" min="0"
+                                    <label class="mb-1.5 block text-xs font-semibold text-emerald-800"> Commission de base (%) </label>
+                                    <input
+                                        v-model="form.commission_base"
+                                        type="number"
+                                        step="0.01"
+                                        min="0"
                                         max="100"
-                                        class="w-full px-4 py-2 border border-green-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-green-400 transition-all duration-200"
-                                        placeholder="0.00" />
+                                        :class="[inputClass, 'border-emerald-200 focus:border-emerald-400 focus:ring-emerald-100']"
+                                        placeholder="0"
+                                    />
                                 </div>
                                 <div>
-                                    <label class="block mb-2 text-green-700 font-medium">Objectif mensuel (FCFA)</label>
-                                    <input v-model="form.objectif_mensuel" type="number" step="0.01" min="0"
-                                        class="w-full px-4 py-2 border border-green-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-green-400 transition-all duration-200"
-                                        placeholder="0.00" />
+                                    <label class="mb-1.5 block text-xs font-semibold text-emerald-800"> Commission supplémentaire (%) </label>
+                                    <input
+                                        v-model="form.commission_supplementaire"
+                                        type="number"
+                                        step="0.01"
+                                        min="0"
+                                        max="100"
+                                        :class="[inputClass, 'border-emerald-200 focus:border-emerald-400 focus:ring-emerald-100']"
+                                        placeholder="0"
+                                    />
                                 </div>
                                 <div>
-                                    <label class="block mb-2 text-green-700 font-medium">Objectif annuel (FCFA)</label>
-                                    <input v-model="form.objectif_annuel" type="number" step="0.01" min="0"
-                                        class="w-full px-4 py-2 border border-green-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-green-400 transition-all duration-200"
-                                        placeholder="0.00" />
+                                    <label class="mb-1.5 block text-xs font-semibold text-emerald-800"> Objectif mensuel (FCFA) </label>
+                                    <input
+                                        v-model="form.objectif_mensuel"
+                                        type="number"
+                                        step="0.01"
+                                        min="0"
+                                        :class="[inputClass, 'border-emerald-200 focus:border-emerald-400 focus:ring-emerald-100']"
+                                        placeholder="0"
+                                    />
+                                </div>
+                                <div>
+                                    <label class="mb-1.5 block text-xs font-semibold text-emerald-800"> Objectif annuel (FCFA) </label>
+                                    <input
+                                        v-model="form.objectif_annuel"
+                                        type="number"
+                                        step="0.01"
+                                        min="0"
+                                        :class="[inputClass, 'border-emerald-200 focus:border-emerald-400 focus:ring-emerald-100']"
+                                        placeholder="0"
+                                    />
                                 </div>
                                 <div v-if="formMode === 'edition'">
-                                    <label class="block mb-2 text-green-700 font-medium">Chiffre d'affaires actuel
-                                        (FCFA)</label>
-                                    <input v-model="form.chiffre_affaires_actuel" type="number" step="0.01" min="0"
-                                        class="w-full px-4 py-2 border border-green-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-green-400 transition-all duration-200"
-                                        placeholder="0.00" />
+                                    <label class="mb-1.5 block text-xs font-semibold text-emerald-800"> Chiffre d'affaires actuel (FCFA) </label>
+                                    <input
+                                        v-model="form.chiffre_affaires_actuel"
+                                        type="number"
+                                        step="0.01"
+                                        min="0"
+                                        :class="[inputClass, 'border-emerald-200 focus:border-emerald-400 focus:ring-emerald-100']"
+                                        placeholder="0"
+                                    />
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Section Informations Bancaires -->
-                        <div class="bg-white border border-gray-200 rounded-xl p-6">
-                            <h3 class="text-lg font-semibold text-gray-800 mb-4">🏦 Informations Bancaires</h3>
-                            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <!-- Informations bancaires -->
+                        <div :class="sectionClass">
+                            <div class="mb-4 flex items-center gap-2">
+                                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-200 text-slate-600">
+                                    <Banknote class="h-4 w-4" />
+                                </span>
+                                <h3 class="text-sm font-bold text-slate-800">Informations bancaires</h3>
+                            </div>
+                            <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
                                 <div>
-                                    <label class="block mb-2 text-gray-700 font-medium">Banque</label>
-                                    <input v-model="form.banque" type="text"
-                                        class="w-full px-4 py-2 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-purple-400 transition-all duration-200"
-                                        placeholder="Nom de la banque" />
+                                    <label :class="labelClass">Banque</label>
+                                    <input v-model="form.banque" type="text" :class="inputClass" placeholder="Nom de la banque" />
                                 </div>
                                 <div>
-                                    <label class="block mb-2 text-gray-700 font-medium">Numéro de compte</label>
-                                    <input v-model="form.numero_compte" type="text"
-                                        class="w-full px-4 py-2 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-purple-400 transition-all duration-200"
-                                        placeholder="Numéro de compte" />
+                                    <label :class="labelClass">Numéro de compte</label>
+                                    <input v-model="form.numero_compte" type="text" :class="inputClass" placeholder="Numéro de compte" />
                                 </div>
                                 <div>
-                                    <label class="block mb-2 text-gray-700 font-medium">Code banque</label>
-                                    <input v-model="form.code_banque" type="text"
-                                        class="w-full px-4 py-2 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-purple-400 transition-all duration-200"
-                                        placeholder="Code banque" />
+                                    <label :class="labelClass">Code banque</label>
+                                    <input v-model="form.code_banque" type="text" :class="inputClass" placeholder="Code banque" />
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Section Informations Administratives -->
-                        <div class="bg-white border border-gray-200 rounded-xl p-6">
-                            <h3 class="text-lg font-semibold text-gray-800 mb-4">📋 Informations Administratives</h3>
-                            <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                        <!-- Informations administratives -->
+                        <div :class="sectionClass">
+                            <div class="mb-4 flex items-center gap-2">
+                                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-100 text-amber-600">
+                                    <IdCard class="h-4 w-4" />
+                                </span>
+                                <h3 class="text-sm font-bold text-slate-800">Informations administratives</h3>
+                            </div>
+                            <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
                                 <div>
-                                    <label class="block mb-2 text-gray-700 font-medium">Numéro CNI</label>
-                                    <input v-model="form.numero_cni" type="text"
-                                        class="w-full px-4 py-2 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-purple-400 transition-all duration-200"
-                                        placeholder="Numéro CNI" />
+                                    <label :class="labelClass">Numéro CNI</label>
+                                    <input v-model="form.numero_cni" type="text" :class="inputClass" placeholder="Numéro CNI" />
                                 </div>
                                 <div>
-                                    <label class="block mb-2 text-gray-700 font-medium">Date de naissance</label>
-                                    <input v-model="form.date_naissance" type="date"
-                                        class="w-full px-4 py-2 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-purple-400 transition-all duration-200" />
+                                    <label :class="labelClass">Date de naissance</label>
+                                    <input v-model="form.date_naissance" type="date" :class="inputClass" />
                                 </div>
                                 <div>
-                                    <label class="block mb-2 text-gray-700 font-medium">Lieu de naissance</label>
-                                    <input v-model="form.lieu_naissance" type="text"
-                                        class="w-full px-4 py-2 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-purple-400 transition-all duration-200"
-                                        placeholder="Lieu de naissance" />
+                                    <label :class="labelClass">Lieu de naissance</label>
+                                    <input v-model="form.lieu_naissance" type="text" :class="inputClass" placeholder="Lieu de naissance" />
                                 </div>
                                 <div>
-                                    <label class="block mb-2 text-gray-700 font-medium">Sexe</label>
-                                    <select v-model="form.sexe"
-                                        class="w-full px-4 py-2 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-purple-400 transition-all duration-200">
+                                    <label :class="labelClass">Sexe</label>
+                                    <select v-model="form.sexe" :class="inputClass">
                                         <option value="">Sélectionner</option>
                                         <option value="M">Masculin</option>
                                         <option value="F">Féminin</option>
@@ -486,78 +799,108 @@
                             </div>
                         </div>
 
-                        <!-- Section Informations Supplémentaires -->
-                        <div class="bg-white border border-gray-200 rounded-xl p-6">
-                            <h3 class="text-lg font-semibold text-gray-800 mb-4">📝 Informations Supplémentaires</h3>
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <!-- Informations supplémentaires -->
+                        <div :class="sectionClass">
+                            <div class="mb-4 flex items-center gap-2">
+                                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-100 text-orange-600">
+                                    <NotebookPen class="h-4 w-4" />
+                                </span>
+                                <h3 class="text-sm font-bold text-slate-800">Informations supplémentaires</h3>
+                            </div>
+                            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                                 <div>
-                                    <label class="block mb-2 text-gray-700 font-medium">Notes</label>
-                                    <textarea v-model="form.notes" rows="3"
-                                        class="w-full px-4 py-2 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-purple-400 transition-all duration-200"
-                                        placeholder="Notes et observations..."></textarea>
+                                    <label :class="labelClass">Notes</label>
+                                    <textarea v-model="form.notes" rows="3" :class="inputClass" placeholder="Notes et observations..."></textarea>
                                 </div>
                                 <div>
-                                    <label class="block mb-2 text-gray-700 font-medium">Compétences</label>
-                                    <textarea v-model="form.competences" rows="3"
-                                        class="w-full px-4 py-2 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-purple-400 transition-all duration-200"
-                                        placeholder="Compétences et spécialités..."></textarea>
+                                    <label :class="labelClass">Compétences</label>
+                                    <textarea
+                                        v-model="form.competences"
+                                        rows="3"
+                                        :class="inputClass"
+                                        placeholder="Compétences et spécialités..."
+                                    ></textarea>
                                 </div>
                                 <div>
-                                    <label class="block mb-2 text-gray-700 font-medium">Langues parlées</label>
-                                    <input v-model="form.langues_parlees" type="text"
-                                        class="w-full px-4 py-2 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-purple-400 transition-all duration-200"
-                                        placeholder="Ex: Français, Anglais, Allemand" />
+                                    <label :class="labelClass">Langues parlées</label>
+                                    <input
+                                        v-model="form.langues_parlees"
+                                        type="text"
+                                        :class="inputClass"
+                                        placeholder="Ex: Français, Anglais, Allemand"
+                                    />
                                 </div>
-                                <div class="space-y-4">
-                                    <div class="flex items-center gap-3">
-                                        <input v-model="form.vehicule_personnel" type="checkbox" id="vehicule"
-                                            class="w-4 h-4 text-purple-600 border-gray-300 rounded focus:ring-purple-500" />
-                                        <label for="vehicule" class="text-gray-700 font-medium">Véhicule
-                                            personnel</label>
-                                    </div>
+                                <div class="space-y-3">
+                                    <label class="flex cursor-pointer items-center gap-3">
+                                        <input
+                                            v-model="form.vehicule_personnel"
+                                            type="checkbox"
+                                            class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                        />
+                                        <span class="text-xs font-semibold text-slate-600"> Véhicule personnel </span>
+                                    </label>
                                     <div v-if="form.vehicule_personnel">
-                                        <label class="block mb-2 text-gray-700 font-medium">Permis de conduire</label>
-                                        <input v-model="form.permis_conduire" type="text"
-                                            class="w-full px-4 py-2 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-purple-400 transition-all duration-200"
-                                            placeholder="Type de permis" />
+                                        <label :class="labelClass">Permis de conduire</label>
+                                        <input v-model="form.permis_conduire" type="text" :class="inputClass" placeholder="Type de permis" />
                                     </div>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Section Contact d'urgence -->
-                        <div class="bg-white border border-gray-200 rounded-xl p-6">
-                            <h3 class="text-lg font-semibold text-gray-800 mb-4">🚨 Contact d'urgence</h3>
-                            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <!-- Contact d'urgence -->
+                        <div :class="sectionClass">
+                            <div class="mb-4 flex items-center gap-2">
+                                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-100 text-rose-600">
+                                    <Phone class="h-4 w-4" />
+                                </span>
+                                <h3 class="text-sm font-bold text-slate-800">Contact d'urgence</h3>
+                            </div>
+                            <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
                                 <div>
-                                    <label class="block mb-2 text-gray-700 font-medium">Nom du contact</label>
-                                    <input v-model="form.contact_urgence_nom" type="text"
-                                        class="w-full px-4 py-2 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-purple-400 transition-all duration-200"
-                                        placeholder="Nom du contact d'urgence" />
+                                    <label :class="labelClass">Nom du contact</label>
+                                    <input
+                                        v-model="form.contact_urgence_nom"
+                                        type="text"
+                                        :class="inputClass"
+                                        placeholder="Nom du contact d'urgence"
+                                    />
                                 </div>
                                 <div>
-                                    <label class="block mb-2 text-gray-700 font-medium">Téléphone</label>
-                                    <input v-model="form.contact_urgence_telephone" type="tel"
-                                        class="w-full px-4 py-2 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-purple-400 transition-all duration-200"
-                                        placeholder="Téléphone d'urgence" />
+                                    <label :class="labelClass">Téléphone</label>
+                                    <input
+                                        v-model="form.contact_urgence_telephone"
+                                        type="tel"
+                                        :class="inputClass"
+                                        placeholder="Téléphone d'urgence"
+                                    />
                                 </div>
                                 <div>
-                                    <label class="block mb-2 text-gray-700 font-medium">Relation</label>
-                                    <input v-model="form.contact_urgence_relation" type="text"
-                                        class="w-full px-4 py-2 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-purple-400 transition-all duration-200"
-                                        placeholder="Ex: Époux, Parent, Ami" />
+                                    <label :class="labelClass">Relation</label>
+                                    <input
+                                        v-model="form.contact_urgence_relation"
+                                        type="text"
+                                        :class="inputClass"
+                                        placeholder="Ex: Époux, Parent, Ami"
+                                    />
                                 </div>
                             </div>
                         </div>
 
                         <!-- Boutons d'action -->
-                        <div class="flex justify-end gap-4 pt-6 border-t border-gray-200">
-                            <button type="button" @click="fermerModal"
-                                class="px-6 py-3 rounded-xl bg-gray-200 hover:bg-gray-300 text-gray-700 transition-all duration-200 font-medium">
+                        <div class="flex flex-col-reverse justify-end gap-3 border-t border-slate-200 pt-5 sm:flex-row">
+                            <button
+                                type="button"
+                                @click="fermerModal"
+                                class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+                            >
+                                <X class="h-4 w-4" />
                                 Annuler
                             </button>
-                            <button type="submit"
-                                class="px-8 py-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-semibold shadow-lg transition-all duration-200">
+                            <button
+                                type="submit"
+                                class="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-indigo-700"
+                            >
+                                <Save class="h-4 w-4" />
                                 {{ formMode === 'add' ? 'Enregistrer' : 'Mettre à jour' }}
                             </button>
                         </div>
@@ -567,101 +910,278 @@
         </div>
 
         <!-- Modal pour le rapport de performance -->
-        <div v-if="showPerformanceModal"
-            class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
-                <div class="sticky top-0 bg-gradient-to-r from-purple-600 to-blue-600 text-white p-6 rounded-t-2xl">
-                    <div class="flex justify-between items-center">
-                        <h2 class="text-2xl font-bold">📊 Rapport de Performance</h2>
-                        <button @click="fermerPerformanceModal"
-                            class="text-white hover:text-gray-200 text-2xl">✕</button>
+        <div v-if="showPerformanceModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+            <div class="max-h-[92vh] w-full max-w-6xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
+                <div class="sticky top-0 z-10 flex items-center justify-between bg-gradient-to-r from-violet-600 to-indigo-600 px-6 py-5 text-white">
+                    <div class="flex items-center gap-3">
+                        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15">
+                            <ChartNoAxesCombined class="h-5 w-5" />
+                        </span>
+                        <div>
+                            <h2 class="text-lg font-bold">Rapport de performance</h2>
+                            <p class="text-xs text-violet-100">Synthèse des ventes et commissions</p>
+                        </div>
                     </div>
+                    <button
+                        type="button"
+                        @click="fermerPerformanceModal"
+                        class="flex h-9 w-9 items-center justify-center rounded-xl text-white/80 transition hover:bg-white/15 hover:text-white"
+                        aria-label="Fermer"
+                    >
+                        <X class="h-5 w-5" />
+                    </button>
                 </div>
-                <div class="p-6" v-if="performanceData">
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
-                        <div class="bg-blue-50 p-4 rounded-xl border border-blue-200">
-                            <h3 class="font-semibold text-blue-800 mb-2">Ventes</h3>
-                            <p class="text-2xl font-bold text-blue-600">{{ performanceData.statistiques.total_ventes }}
+                <div v-if="performanceData" class="space-y-5 p-6">
+                    <!-- Identité du commercial -->
+                    <div class="flex flex-wrap items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+                        <span
+                            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-100 to-violet-100 text-sm font-bold text-indigo-600"
+                        >
+                            {{ initiales(performanceData.commercial) }}
+                        </span>
+                        <div class="min-w-0 flex-1">
+                            <p class="text-sm font-bold text-slate-900">{{ nomCommercial(performanceData.commercial) }}</p>
+                            <p class="mt-0.5 text-xs text-slate-500">
+                                Code {{ performanceData.commercial.code || '—' }}
+                                <span v-if="performanceData.commercial.poste"> · {{ performanceData.commercial.poste }}</span>
+                                <span v-if="performanceData.commercial.zone_geographique"> · {{ performanceData.commercial.zone_geographique }}</span>
                             </p>
                         </div>
-                        <div class="bg-green-50 p-4 rounded-xl border border-green-200">
-                            <h3 class="font-semibold text-green-800 mb-2">CA Total</h3>
-                            <p class="text-2xl font-bold text-green-600">{{
-                                formatMontant(performanceData.statistiques.total_ca) }}</p>
-                        </div>
-                        <div class="bg-purple-50 p-4 rounded-xl border border-purple-200">
-                            <h3 class="font-semibold text-purple-800 mb-2">Réalisation</h3>
-                            <p class="text-2xl font-bold text-purple-600">{{
-                                performanceData.statistiques.realisation_objectif }}%</p>
+                        <div class="text-right">
+                            <p class="text-[11px] text-slate-400">Période analysée</p>
+                            <p class="text-xs font-semibold text-slate-600">
+                                {{ performanceData.periode.debut }} → {{ performanceData.periode.fin }}
+                            </p>
+                            <span
+                                v-if="performanceData.palier"
+                                class="mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                                :class="
+                                    performanceData.palier.code === 'sans_objectif' ? 'bg-slate-100 text-slate-500' : 'bg-indigo-100 text-indigo-700'
+                                "
+                            >
+                                {{ performanceData.palier.label }}
+                            </span>
                         </div>
                     </div>
-                    <div class="bg-gray-50 p-4 rounded-xl">
-                        <h3 class="font-semibold text-gray-800 mb-4">Commissions</h3>
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+
+                    <!-- Synthèse des ventes -->
+                    <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+                        <div class="rounded-2xl border border-sky-100 bg-sky-50/70 p-4">
+                            <p class="text-xs font-semibold text-sky-700">Ventes</p>
+                            <p class="mt-2 text-2xl font-bold text-sky-700">{{ performanceData.statistiques.total_ventes }}</p>
+                        </div>
+                        <div class="rounded-2xl border border-emerald-100 bg-emerald-50/70 p-4">
+                            <p class="text-xs font-semibold text-emerald-700">CA total</p>
+                            <p class="mt-2 text-2xl font-bold text-emerald-700">
+                                {{ formatMontant(performanceData.statistiques.total_ca) }}
+                            </p>
+                        </div>
+                        <div class="rounded-2xl border border-violet-100 bg-violet-50/70 p-4">
+                            <p class="text-xs font-semibold text-violet-700">Réalisation</p>
+                            <p class="mt-2 text-2xl font-bold text-violet-700">
+                                <template v-if="performanceData.statistiques.objectif_defini">
+                                    {{ trimDecimalZeros(Number(performanceData.statistiques.realisation_objectif).toFixed(1)) }}%
+                                </template>
+                                <template v-else>—</template>
+                            </p>
+                            <p v-if="!performanceData.statistiques.objectif_defini" class="mt-1 text-[10px] text-violet-500">Objectif non défini</p>
+                        </div>
+                        <div class="rounded-2xl border border-teal-100 bg-teal-50/70 p-4">
+                            <p class="text-xs font-semibold text-teal-700">Factures soldées</p>
+                            <p class="mt-2 text-2xl font-bold text-teal-700">
+                                {{ performanceData.statistiques.factures_soldees }}
+                                <span class="text-sm font-medium text-teal-600"> / {{ performanceData.statistiques.total_ventes }} </span>
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Encaissements, avances et créances -->
+                    <div class="rounded-2xl border border-slate-200 bg-white p-5">
+                        <h3 class="mb-4 flex items-center gap-2 text-sm font-bold text-slate-800">
+                            <Banknote class="h-4 w-4 text-emerald-500" />
+                            Suivi financier des factures
+                        </h3>
+                        <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
                             <div>
-                                <p class="text-sm text-gray-600">Commission Base</p>
-                                <p class="text-lg font-bold text-blue-600">{{
-                                    formatMontant(performanceData.commissions.base) }}</p>
+                                <p class="text-xs text-slate-500">Avance</p>
+                                <p class="mt-1 text-lg font-bold text-sky-600">
+                                    {{ formatMontant(performanceData.statistiques.avance) }}
+                                </p>
                             </div>
                             <div>
-                                <p class="text-sm text-gray-600">Commission Supplémentaire</p>
-                                <p class="text-lg font-bold text-green-600">{{
-                                    formatMontant(performanceData.commissions.supplementaire) }}</p>
+                                <p class="text-xs text-slate-500">Acompte</p>
+                                <p class="mt-1 text-lg font-bold text-teal-600">
+                                    {{ formatMontant(performanceData.statistiques.acompte) }}
+                                </p>
                             </div>
                             <div>
-                                <p class="text-sm text-gray-600">Commission Totale</p>
-                                <p class="text-lg font-bold text-purple-600">{{
-                                    formatMontant(performanceData.commissions.totale) }}</p>
+                                <p class="text-xs text-slate-500">Total encaissé</p>
+                                <p class="mt-1 text-lg font-bold text-emerald-600">
+                                    {{ formatMontant(performanceData.statistiques.encaisse) }}
+                                </p>
+                            </div>
+                            <div>
+                                <p class="text-xs text-slate-500">En créance</p>
+                                <p class="mt-1 text-lg font-bold text-rose-600">
+                                    {{ formatMontant(performanceData.statistiques.en_creance) }}
+                                </p>
                             </div>
                         </div>
+                        <p class="mt-4 rounded-lg bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-500">
+                            La commission est calculée sur le CA TTC facturé. Les encaissements, avances et créances sont affichés à titre informatif
+                            et ne modifient pas l'assiette.
+                        </p>
+                    </div>
+
+                    <!-- Détail des commissions -->
+                    <div class="rounded-2xl border border-slate-200 bg-slate-50/60 p-5">
+                        <h3 class="mb-4 flex items-center gap-2 text-sm font-bold text-slate-800">
+                            <Wallet class="h-4 w-4 text-indigo-500" />
+                            Détail des commissions
+                        </h3>
+                        <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                            <div>
+                                <p class="text-xs text-slate-500">Commission de base ({{ displayNumber(performanceData.commissions.taux_base) }}%)</p>
+                                <p class="mt-1 text-lg font-bold text-sky-600">
+                                    {{ formatMontant(performanceData.commissions.base) }}
+                                </p>
+                            </div>
+                            <div>
+                                <p class="text-xs text-slate-500">
+                                    Commission supplémentaire ({{ displayNumber(performanceData.commissions.taux_supplementaire) }}%)
+                                </p>
+                                <p class="mt-1 text-lg font-bold text-emerald-600">
+                                    {{ formatMontant(performanceData.commissions.supplementaire) }}
+                                </p>
+                            </div>
+                            <div>
+                                <p class="text-xs text-slate-500">Commission totale</p>
+                                <p class="mt-1 text-lg font-bold text-violet-600">
+                                    {{ formatMontant(performanceData.commissions.totale) }}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Factures prises en compte -->
+                    <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                        <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+                            <h3 class="flex items-center gap-2 text-sm font-bold text-slate-800">
+                                <FileText class="h-4 w-4 text-indigo-500" />
+                                Factures prises en compte
+                            </h3>
+                            <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
+                                {{ performanceData.factures?.length || 0 }}
+                            </span>
+                        </div>
+                        <div v-if="performanceData.factures?.length" class="overflow-x-auto">
+                            <table class="w-full min-w-[820px] text-left text-xs">
+                                <thead
+                                    class="border-b border-slate-100 bg-slate-50/70 text-[10px] font-semibold tracking-wider text-slate-500 uppercase"
+                                >
+                                    <tr>
+                                        <th class="px-4 py-2.5">Référence</th>
+                                        <th class="px-4 py-2.5">Date</th>
+                                        <th class="px-4 py-2.5">Client</th>
+                                        <th class="px-4 py-2.5">Source</th>
+                                        <th class="px-4 py-2.5 text-right">CA TTC</th>
+                                        <th class="px-4 py-2.5 text-right">Avance</th>
+                                        <th class="px-4 py-2.5 text-right">Encaissé</th>
+                                        <th class="px-4 py-2.5 text-right">Créance</th>
+                                        <th class="px-4 py-2.5 text-center">Statut</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    <tr v-for="facture in performanceData.factures" :key="`${facture.source}-${facture.id}`">
+                                        <td class="px-4 py-2.5 font-mono font-semibold text-slate-700">{{ facture.reference || '—' }}</td>
+                                        <td class="px-4 py-2.5 text-slate-500">{{ facture.date_facture || '—' }}</td>
+                                        <td class="px-4 py-2.5 text-slate-600">{{ facture.client }}</td>
+                                        <td class="px-4 py-2.5 text-slate-500">{{ facture.source_label }}</td>
+                                        <td class="px-4 py-2.5 text-right font-semibold text-slate-700">{{ formatMontant(facture.total_ttc) }}</td>
+                                        <td class="px-4 py-2.5 text-right text-sky-600">{{ formatMontant(facture.avance) }}</td>
+                                        <td class="px-4 py-2.5 text-right text-emerald-600">{{ formatMontant(facture.encaisse) }}</td>
+                                        <td class="px-4 py-2.5 text-right text-rose-600">{{ formatMontant(facture.en_creance) }}</td>
+                                        <td class="px-4 py-2.5 text-center">
+                                            <span
+                                                class="rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                                                :class="facture.est_soldee ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'"
+                                            >
+                                                {{ facture.est_soldee ? 'Soldée' : 'En cours' }}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div v-else class="px-5 py-10 text-center text-xs text-slate-400">Aucune facture validée sur cette période.</div>
                     </div>
                 </div>
             </div>
         </div>
 
         <!-- Modal pour les commissions -->
-        <div v-if="showCommissionsModal"
-            class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
-                <div class="sticky top-0 bg-gradient-to-r from-green-600 to-blue-600 text-white p-6 rounded-t-2xl">
-                    <div class="flex justify-between items-center">
-                        <h2 class="text-2xl font-bold">💰 Calcul des Commissions</h2>
-                        <button @click="fermerCommissionsModal"
-                            class="text-white hover:text-gray-200 text-2xl">✕</button>
+        <div v-if="showCommissionsModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+            <div class="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
+                <div class="sticky top-0 z-10 flex items-center justify-between bg-gradient-to-r from-emerald-600 to-indigo-600 px-6 py-5 text-white">
+                    <div class="flex items-center gap-3">
+                        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15">
+                            <Wallet class="h-5 w-5" />
+                        </span>
+                        <div>
+                            <h2 class="text-lg font-bold">Calcul des commissions</h2>
+                            <p class="text-xs text-emerald-100">Période et détails du calcul</p>
+                        </div>
                     </div>
+                    <button
+                        type="button"
+                        @click="fermerCommissionsModal"
+                        class="flex h-9 w-9 items-center justify-center rounded-xl text-white/80 transition hover:bg-white/15 hover:text-white"
+                        aria-label="Fermer"
+                    >
+                        <X class="h-5 w-5" />
+                    </button>
                 </div>
-                <div class="p-6" v-if="commissionsData">
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                        <div class="bg-green-50 p-4 rounded-xl border border-green-200">
-                            <h3 class="font-semibold text-green-800 mb-2">Période</h3>
-                            <p class="text-lg font-bold text-green-600">{{ commissionsData.periode.debut }} - {{
-                                commissionsData.periode.fin }}</p>
+                <div v-if="commissionsData" class="space-y-5 p-6">
+                    <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                        <div class="rounded-2xl border border-emerald-100 bg-emerald-50/70 p-4">
+                            <p class="text-xs font-semibold text-emerald-700">Période</p>
+                            <p class="mt-2 text-lg font-bold text-emerald-700">
+                                {{ commissionsData.periode.debut }} - {{ commissionsData.periode.fin }}
+                            </p>
                         </div>
-                        <div class="bg-blue-50 p-4 rounded-xl border border-blue-200">
-                            <h3 class="font-semibold text-blue-800 mb-2">CA Total</h3>
-                            <p class="text-lg font-bold text-blue-600">{{
-                                formatMontant(commissionsData.commissions.ca_total) }}</p>
+                        <div class="rounded-2xl border border-sky-100 bg-sky-50/70 p-4">
+                            <p class="text-xs font-semibold text-sky-700">CA total</p>
+                            <p class="mt-2 text-lg font-bold text-sky-700">
+                                {{ formatMontant(commissionsData.commissions.ca_total) }}
+                            </p>
                         </div>
                     </div>
-                    <div class="bg-gray-50 p-4 rounded-xl">
-                        <h3 class="font-semibold text-gray-800 mb-4">Détail des Commissions</h3>
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="rounded-2xl border border-slate-200 bg-slate-50/60 p-5">
+                        <h3 class="mb-4 flex items-center gap-2 text-sm font-bold text-slate-800">
+                            <Banknote class="h-4 w-4 text-emerald-500" />
+                            Détail des commissions
+                        </h3>
+                        <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
                             <div>
-                                <p class="text-sm text-gray-600">Commission Base ({{
-                                    commissionsData.commissions.taux_base }}%)</p>
-                                <p class="text-lg font-bold text-blue-600">{{
-                                    formatMontant(commissionsData.commissions.commission_base) }}</p>
+                                <p class="text-xs text-slate-500">Commission de base ({{ displayNumber(commissionsData.commissions.taux_base) }}%)</p>
+                                <p class="mt-1 text-lg font-bold text-sky-600">
+                                    {{ formatMontant(commissionsData.commissions.commission_base) }}
+                                </p>
                             </div>
                             <div>
-                                <p class="text-sm text-gray-600">Commission Supplémentaire ({{
-                                    commissionsData.commissions.taux_supplementaire }}%)</p>
-                                <p class="text-lg font-bold text-green-600">{{
-                                    formatMontant(commissionsData.commissions.commission_supplementaire) }}</p>
+                                <p class="text-xs text-slate-500">
+                                    Commission supplémentaire (
+                                    {{ displayNumber(commissionsData.commissions.taux_supplementaire) }}%)
+                                </p>
+                                <p class="mt-1 text-lg font-bold text-emerald-600">
+                                    {{ formatMontant(commissionsData.commissions.commission_supplementaire) }}
+                                </p>
                             </div>
                             <div>
-                                <p class="text-sm text-gray-600">Commission Totale</p>
-                                <p class="text-lg font-bold text-purple-600">{{
-                                    formatMontant(commissionsData.commissions.commission_totale) }}</p>
+                                <p class="text-xs text-slate-500">Commission totale</p>
+                                <p class="mt-1 text-lg font-bold text-violet-600">
+                                    {{ formatMontant(commissionsData.commissions.commission_totale) }}
+                                </p>
                             </div>
                         </div>
                     </div>
@@ -681,25 +1201,123 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed, watch } from 'vue'
-import axiosInstance from '@/lib/axios'
-import PasswordResetModal from '../shared/PasswordResetModal.vue'
+import axiosInstance from '@/lib/axios';
+import { displayNumber, trimDecimalZeros } from '@/lib/numberDisplay';
 import { getDownloadUrl } from '@/utils/url';
+import {
+    ArrowDown,
+    ArrowUp,
+    ArrowUpDown,
+    Banknote,
+    Briefcase,
+    CalendarDays,
+    ChartNoAxesCombined,
+    CircleAlert,
+    CircleCheck,
+    Contact,
+    EllipsisVertical,
+    Eye,
+    FileText,
+    IdCard,
+    Inbox,
+    KeyRound,
+    Mail,
+    MapPin,
+    NotebookPen,
+    Pencil,
+    Percent,
+    Phone,
+    Plus,
+    Power,
+    RotateCcw,
+    Save,
+    Search,
+    Trash2,
+    TrendingUp,
+    Trophy,
+    UserRound,
+    UsersRound,
+    Wallet,
+    X,
+} from 'lucide-vue-next';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+import PasswordResetModal from '../shared/PasswordResetModal.vue';
 
-const commerciaux = ref([])
-const showModal = ref(false)
-const selectedCommercial = ref(null)
-const formMode = ref('add')
+const commerciaux = ref([]);
+const showModal = ref(false);
+const selectedCommercial = ref(null);
+const formMode = ref('add');
+const isLoading = ref(false);
 
-// Nouvelles variables pour les modals
-const showPerformanceModal = ref(false)
-const showCommissionsModal = ref(false)
-const performanceData = ref(null)
-const commissionsData = ref(null)
+// Modals
+const showPerformanceModal = ref(false);
+const showCommissionsModal = ref(false);
+const performanceData = ref(null);
+const commissionsData = ref(null);
 
-// Variables pour la gestion des mots de passe
-const showPasswordModal = ref(false)
-const currentUserForPassword = ref(null)
+// Gestion des mots de passe
+const showPasswordModal = ref(false);
+const currentUserForPassword = ref(null);
+
+// Recherche, filtres et tri
+const filtres = reactive({
+    recherche: '',
+    statut: '',
+    periode: 'mois',
+    date_debut: '',
+    date_fin: '',
+    palier: '',
+    tri: 'realisation',
+});
+const tri = ref({ colonne: 'realisation', direction: 'desc' });
+const performanceMeta = ref({ total: 0, periode: null });
+
+const statutOptions = [
+    { value: 'actif', label: 'Actif' },
+    { value: 'inactif', label: 'Inactif' },
+    { value: 'en_conge', label: 'En congé' },
+    { value: 'licencie', label: 'Licencié' },
+];
+
+const palierOptions = [
+    { value: 'sans_objectif', label: 'Objectif non défini' },
+    { value: 'objectif_atteint', label: 'Objectif atteint (100 %+)' },
+    { value: 'proche_objectif', label: '80 % et plus' },
+    { value: 'intermediaire', label: '50 à 79 %' },
+    { value: 'faible', label: 'Moins de 50 %' },
+];
+
+const triPerformanceOptions = [
+    { value: 'realisation', label: 'réalisation' },
+    { value: 'ca_total', label: 'CA facturé' },
+    { value: 'commission_totale', label: 'commission' },
+    { value: 'total_ventes', label: 'nombre de ventes' },
+    { value: 'factures_soldees', label: 'factures soldées' },
+    { value: 'nom', label: 'nom' },
+];
+
+const exportFormats = [
+    { code: 'pdf', label: 'PDF' },
+    { code: 'csv', label: 'CSV' },
+    { code: 'txt', label: 'TXT' },
+];
+
+const inputClass =
+    'w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-700 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100';
+const labelClass = 'mb-1.5 block text-xs font-semibold text-slate-600';
+const sectionClass = 'rounded-2xl border border-slate-200/80 bg-slate-50/50 p-5';
+
+// Menu d'actions de ligne
+const openActionsMenuId = ref(null);
+const actionsMenuPosition = ref({ top: 0, left: 0 });
+
+const commercialActionsOuvert = computed(() => {
+    if (openActionsMenuId.value === null) {
+        return null;
+    }
+
+    return commerciaux.value.find((commercial) => String(commercial?.id) === String(openActionsMenuId.value)) || null;
+});
 
 // Formulaire
 const form = ref({
@@ -738,350 +1356,605 @@ const form = ref({
     permis_conduire: '',
     contact_urgence_nom: '',
     contact_urgence_telephone: '',
-    contact_urgence_relation: ''
-})
+    contact_urgence_relation: '',
+});
 
-// Computed properties
-const totalCA = computed(() => {
-    return commerciaux.value.reduce((total, c) => total + (parseFloat(c.chiffre_affaires_actuel) || 0), 0)
-})
+const nouveauFormulaire = () => ({
+    code: '',
+    nom: '',
+    prenom: '',
+    email: '',
+    telephone: '',
+    telephone_portable: '',
+    matricule: '',
+    date_embauche: '',
+    statut: 'actif',
+    poste: '',
+    departement: '',
+    superviseur: '',
+    adresse: '',
+    ville: '',
+    pays: 'Cameroun',
+    zone_geographique: '',
+    commission_base: 0,
+    commission_supplementaire: 0,
+    objectif_mensuel: 0,
+    objectif_annuel: 0,
+    chiffre_affaires_actuel: 0,
+    banque: '',
+    numero_compte: '',
+    code_banque: '',
+    numero_cni: '',
+    date_naissance: '',
+    lieu_naissance: '',
+    sexe: '',
+    notes: '',
+    competences: '',
+    langues_parlees: '',
+    vehicule_personnel: false,
+    permis_conduire: '',
+    contact_urgence_nom: '',
+    contact_urgence_telephone: '',
+    contact_urgence_relation: '',
+});
+
+// Computed
+const totalCA = computed(() => commerciaux.value.reduce((total, commercial) => total + (parseFloat(caCommercial(commercial)) || 0), 0));
 
 const realisationGlobale = computed(() => {
-    const totalObjectif = commerciaux.value.reduce((total, c) => total + (parseFloat(c.objectif_mensuel) || 0), 0)
-    return totalObjectif > 0 ? Math.round((totalCA.value / totalObjectif) * 100) : 0
-})
+    const avecObjectif = commerciaux.value.filter(aUnObjectif);
+    if (avecObjectif.length === 0) {
+        return null;
+    }
+
+    const totalObjectif = avecObjectif.reduce((total, commercial) => total + objectifCommercial(commercial), 0);
+    if (totalObjectif <= 0) {
+        return null;
+    }
+
+    const caAvecObjectif = avecObjectif.reduce((total, commercial) => total + caCommercial(commercial), 0);
+
+    return Math.round((caAvecObjectif / totalObjectif) * 100);
+});
+
+const filtresActifs = computed(() => Boolean(filtres.recherche.trim() || filtres.statut || filtres.palier));
+
+const commerciauxFiltres = computed(() => {
+    const recherche = filtres.recherche.trim().toLocaleLowerCase('fr-FR');
+
+    const correspondants = commerciaux.value.filter((commercial) => {
+        if (filtres.statut && commercial.statut !== filtres.statut) {
+            return false;
+        }
+
+        if (filtres.palier && commercial.performance?.palier !== filtres.palier) {
+            return false;
+        }
+
+        if (!recherche) {
+            return true;
+        }
+
+        return [
+            commercial.nom_complet,
+            commercial.nom,
+            commercial.prenom,
+            commercial.code,
+            commercial.email,
+            commercial.telephone,
+            commercial.poste,
+            commercial.zone_geographique,
+        ].some((valeur) =>
+            String(valeur ?? '')
+                .toLocaleLowerCase('fr-FR')
+                .includes(recherche),
+        );
+    });
+
+    const { colonne, direction } = tri.value;
+    const multiplicateur = direction === 'asc' ? 1 : -1;
+    const colonnesPerformance = ['commission_totale', 'total_ventes', 'factures_soldees', 'ca_total', 'commission_base'];
+
+    return [...correspondants].sort((a, b) => {
+        if (colonne === 'realisation_mensuelle' || colonne === 'realisation') {
+            return (realisationCommercial(a) - realisationCommercial(b)) * multiplicateur;
+        }
+
+        if (colonne === 'ca_total') {
+            return (caCommercial(a) - caCommercial(b)) * multiplicateur;
+        }
+
+        if (colonnesPerformance.includes(colonne)) {
+            return ((parseFloat(a.performance?.[colonne]) || 0) - (parseFloat(b.performance?.[colonne]) || 0)) * multiplicateur;
+        }
+
+        const valeurA = String(a[colonne] ?? '').toLocaleLowerCase('fr-FR');
+        const valeurB = String(b[colonne] ?? '').toLocaleLowerCase('fr-FR');
+        return valeurA.localeCompare(valeurB, 'fr-FR') * multiplicateur;
+    });
+});
+
+const kpis = computed(() => [
+    {
+        label: 'Total Commerciaux',
+        valeur: commerciaux.value.length,
+        hint: 'Effectif enregistré',
+        icon: UsersRound,
+        tileClass: 'bg-indigo-50 text-indigo-600',
+    },
+    {
+        label: 'Actifs',
+        valeur: commerciaux.value.filter((commercial) => commercial.statut === 'actif').length,
+        hint: 'En service',
+        icon: CircleCheck,
+        tileClass: 'bg-emerald-50 text-emerald-600',
+    },
+    {
+        label: 'En congé',
+        valeur: commerciaux.value.filter((commercial) => commercial.statut === 'en_conge').length,
+        hint: 'Absents temporairement',
+        icon: CalendarDays,
+        tileClass: 'bg-amber-50 text-amber-600',
+    },
+    {
+        label: 'CA Total',
+        valeur: formatMontant(totalCA.value),
+        hint: "Chiffre d'affaires cumulé",
+        icon: Wallet,
+        tileClass: 'bg-sky-50 text-sky-600',
+    },
+    {
+        label: 'Réalisation',
+        valeur: realisationGlobale.value === null ? '—' : `${realisationGlobale.value}%`,
+        hint: realisationGlobale.value === null ? 'Définissez un objectif mensuel' : 'Objectif mensuel atteint',
+        icon: TrendingUp,
+        tileClass: 'bg-violet-50 text-violet-600',
+    },
+]);
 
 // Fonctions utilitaires
 const formatMontant = (montant) => {
     return new Intl.NumberFormat('fr-FR', {
         style: 'currency',
         currency: 'XAF',
-        minimumFractionDigits: 0
-    }).format(montant || 0)
-}
+        minimumFractionDigits: 0,
+    }).format(montant || 0);
+};
+
+const realisationCommercial = (commercial) => parseFloat(commercial?.performance?.realisation ?? commercial?.realisation_mensuelle) || 0;
+
+const caCommercial = (commercial) => parseFloat(commercial?.performance?.ca_total ?? commercial?.chiffre_affaires_actuel) || 0;
+
+const objectifCommercial = (commercial) => parseFloat(commercial?.performance?.objectif ?? commercial?.objectif_mensuel) || 0;
+
+const aUnObjectif = (commercial) => {
+    if (commercial?.performance) {
+        return commercial.performance.objectif_defini === true;
+    }
+
+    return objectifCommercial(commercial) > 0;
+};
+
+const nomCommercial = (commercial) => {
+    if (!commercial) {
+        return '—';
+    }
+
+    return commercial.nom_complet || `${commercial.nom || ''} ${commercial.prenom || ''}`.trim() || '—';
+};
+
+const initiales = (commercial) => {
+    return nomCommercial(commercial)
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((mot) => mot.charAt(0).toUpperCase())
+        .join('');
+};
+
+const statutLabel = (statut) => {
+    return statutOptions.find((option) => option.value === statut)?.label || statut || '—';
+};
 
 const getStatutBadgeClass = (statut) => {
     const classes = {
-        'actif': 'bg-green-100 text-green-800',
-        'inactif': 'bg-gray-100 text-gray-800',
-        'en_conge': 'bg-orange-100 text-orange-800',
-        'licencie': 'bg-red-100 text-red-800'
+        actif: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70',
+        inactif: 'bg-slate-100 text-slate-600 ring-1 ring-slate-200',
+        en_conge: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200/70',
+        licencie: 'bg-rose-50 text-rose-700 ring-1 ring-rose-200/70',
+    };
+    return classes[statut] || 'bg-slate-100 text-slate-600 ring-1 ring-slate-200';
+};
+
+const getPerformanceBarClass = (realisation) => {
+    const valeur = parseFloat(realisation) || 0;
+    if (valeur >= 80) {
+        return 'bg-emerald-500';
     }
-    return classes[statut] || 'bg-gray-100 text-gray-800'
+    if (valeur >= 50) {
+        return 'bg-amber-500';
+    }
+    return 'bg-rose-500';
+};
+
+const getPerformanceTextClass = (realisation) => {
+    const valeur = parseFloat(realisation) || 0;
+    if (valeur >= 80) {
+        return 'text-emerald-600';
+    }
+    if (valeur >= 50) {
+        return 'text-amber-600';
+    }
+    return 'text-rose-600';
+};
+
+function trierPar(colonne) {
+    if (tri.value.colonne === colonne) {
+        tri.value.direction = tri.value.direction === 'asc' ? 'desc' : 'asc';
+        return;
+    }
+
+    tri.value = { colonne, direction: 'asc' };
 }
+
+function iconTri(colonne) {
+    if (tri.value.colonne !== colonne) {
+        return ArrowUpDown;
+    }
+    return tri.value.direction === 'asc' ? ArrowUp : ArrowDown;
+}
+
+function reinitialiserFiltres() {
+    filtres.recherche = '';
+    filtres.statut = '';
+    filtres.palier = '';
+    filtres.periode = 'mois';
+    filtres.date_debut = '';
+    filtres.date_fin = '';
+    filtres.tri = 'realisation';
+    tri.value = { colonne: 'realisation', direction: 'desc' };
+    chargerPerformances();
+}
+
+function toggleActionsMenu(id, event) {
+    if (String(openActionsMenuId.value) === String(id)) {
+        closeActionsMenu();
+        return;
+    }
+
+    openActionsMenuId.value = id;
+    const rect = event?.currentTarget?.getBoundingClientRect?.();
+
+    if (!rect) {
+        return;
+    }
+
+    const largeurMenu = 256;
+    const marge = 8;
+    const hauteurEstimee = 320;
+    const left = Math.min(Math.max(marge, rect.right - largeurMenu), window.innerWidth - largeurMenu - marge);
+    const top = rect.bottom + hauteurEstimee > window.innerHeight ? Math.max(marge, rect.top - hauteurEstimee - 6) : rect.bottom + 6;
+
+    actionsMenuPosition.value = { top, left };
+}
+
+function closeActionsMenu() {
+    openActionsMenuId.value = null;
+}
+
+// Paramètres de période partagés entre la liste et le rapport
+const paramsPeriode = () => {
+    const params = { periode: filtres.periode };
+
+    if (filtres.periode === 'personnalise' && filtres.date_debut && filtres.date_fin) {
+        params.date_debut = filtres.date_debut;
+        params.date_fin = filtres.date_fin;
+    }
+
+    return params;
+};
+
+// Chargement des performances calculées à la volée
+const chargerPerformances = async () => {
+    if (filtres.periode === 'personnalise' && (!filtres.date_debut || !filtres.date_fin)) {
+        return;
+    }
+
+    try {
+        const response = await axiosInstance.get('/commerciaux/performances', {
+            params: { ...paramsPeriode(), tri: filtres.tri, ordre: 'desc' },
+        });
+        const payload = response.data?.data ?? (Array.isArray(response.data) ? response.data : []);
+
+        performanceMeta.value = {
+            total: response.data?.total ?? payload.length,
+            periode: response.data?.periode ?? null,
+        };
+
+        const parId = new Map(payload.map((ligne) => [String(ligne.id), ligne]));
+        commerciaux.value = commerciaux.value.map((commercial) => ({
+            ...commercial,
+            performance: parId.get(String(commercial.id)) ?? null,
+        }));
+    } catch (error) {
+        console.error('Erreur lors du chargement des performances:', error);
+    }
+};
 
 // Chargement des commerciaux
 const chargerCommerciaux = async () => {
+    isLoading.value = true;
     try {
-        const response = await axiosInstance.get('/commerciaux')
-        // Gérer à la fois les réponses paginées et les tableaux simples
+        const response = await axiosInstance.get('/commerciaux');
         if (response.data && Array.isArray(response.data)) {
             commerciaux.value = response.data;
         } else if (response.data && response.data.data && Array.isArray(response.data.data)) {
-            // Si c'est une réponse paginée
             commerciaux.value = response.data.data;
         } else {
             commerciaux.value = [];
         }
-        console.log('Commerciaux chargés:', commerciaux.value.length);
+
+        await chargerPerformances();
     } catch (error) {
         console.error('Erreur lors du chargement des commerciaux:', error);
-        commerciaux.value = []; // S'assurer que commerciaux.value reste un tableau
+        commerciaux.value = [];
+    } finally {
+        isLoading.value = false;
     }
-}
+};
 
 // Ouverture du formulaire
 const ouvrirFormulaire = (mode, commercial = null) => {
-    formMode.value = mode
-    selectedCommercial.value = commercial
+    formMode.value = mode;
+    selectedCommercial.value = commercial;
 
     if (mode === 'edition' && commercial) {
-        form.value = { ...commercial }
-    } else {
-        // Réinitialiser le formulaire pour un nouvel ajout
-        form.value = {
-            code: '',
-            nom: '',
-            prenom: '',
-            email: '',
-            telephone: '',
-            telephone_portable: '',
-            matricule: '',
-            date_embauche: '',
-            statut: 'actif',
-            poste: '',
-            departement: '',
-            superviseur: '',
-            adresse: '',
-            ville: '',
-            pays: 'Cameroun',
-            zone_geographique: '',
-            commission_base: 0,
-            commission_supplementaire: 0,
-            objectif_mensuel: 0,
-            objectif_annuel: 0,
-            chiffre_affaires_actuel: 0,
-            banque: '',
-            numero_compte: '',
-            code_banque: '',
-            numero_cni: '',
-            date_naissance: '',
-            lieu_naissance: '',
-            sexe: '',
-            notes: '',
-            competences: '',
-            langues_parlees: '',
-            vehicule_personnel: false,
-            permis_conduire: '',
-            contact_urgence_nom: '',
-            contact_urgence_telephone: '',
-            contact_urgence_relation: ''
-        }
+        form.value = { ...commercial };
+        delete form.value.performance;
 
-        // Générer automatiquement le code pour un nouvel ajout
-        genererCodeCommercial()
+        if (commercial.performance) {
+            form.value.chiffre_affaires_actuel = commercial.performance.ca_total;
+        }
+    } else {
+        form.value = nouveauFormulaire();
+        genererCodeCommercial();
     }
 
-    showModal.value = true
-}
+    showModal.value = true;
+};
 
 // Génération automatique du code commercial
 const genererCodeCommercial = async () => {
     try {
         const response = await axiosInstance.post('/comptabilite/generer-code-commercial', {
-            nom: form.value.nom || 'Commercial'
-        })
+            nom: form.value.nom || 'Commercial',
+        });
         if (response.data.code) {
-            form.value.code = response.data.code
+            form.value.code = response.data.code;
         }
     } catch (error) {
-        console.error('Erreur lors de la génération du code commercial:', error)
+        console.error('Erreur lors de la génération du code commercial:', error);
     }
-}
+};
 
 // Fermeture du modal
 const fermerModal = () => {
-    showModal.value = false
-    selectedCommercial.value = null
-}
+    showModal.value = false;
+    selectedCommercial.value = null;
+};
 
 // Validation du formulaire
 const validerFormulaire = () => {
-    const erreurs = []
+    const erreurs = [];
 
-    // Champs obligatoires
     if (!form.value.nom || form.value.nom.trim() === '') {
-        erreurs.push('Le nom du commercial est obligatoire')
+        erreurs.push('Le nom du commercial est obligatoire');
     }
 
     if (!form.value.email || form.value.email.trim() === '') {
-        erreurs.push('L\'email du commercial est obligatoire')
+        erreurs.push("L'email du commercial est obligatoire");
     }
 
-    // Validation du format email
     if (form.value.email && form.value.email.trim() !== '') {
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
         if (!emailRegex.test(form.value.email)) {
-            erreurs.push('L\'email doit être au format valide (ex: email@exemple.com)')
+            erreurs.push("L'email doit être au format valide (ex: email@exemple.com)");
         }
     }
 
-    // Validation des valeurs numériques
     if (form.value.commission_base && (form.value.commission_base < 0 || form.value.commission_base > 100)) {
-        erreurs.push('La commission de base doit être comprise entre 0 et 100%')
+        erreurs.push('La commission de base doit être comprise entre 0 et 100%');
     }
 
     if (form.value.commission_supplementaire && (form.value.commission_supplementaire < 0 || form.value.commission_supplementaire > 100)) {
-        erreurs.push('La commission supplémentaire doit être comprise entre 0 et 100%')
+        erreurs.push('La commission supplémentaire doit être comprise entre 0 et 100%');
     }
 
     if (form.value.objectif_mensuel && form.value.objectif_mensuel < 0) {
-        erreurs.push('L\'objectif mensuel ne peut pas être négatif')
+        erreurs.push("L'objectif mensuel ne peut pas être négatif");
     }
 
     if (form.value.objectif_annuel && form.value.objectif_annuel < 0) {
-        erreurs.push('L\'objectif annuel ne peut pas être négatif')
+        erreurs.push("L'objectif annuel ne peut pas être négatif");
     }
 
     if (form.value.chiffre_affaires_actuel && form.value.chiffre_affaires_actuel < 0) {
-        erreurs.push('Le chiffre d\'affaires ne peut pas être négatif')
+        erreurs.push("Le chiffre d'affaires ne peut pas être négatif");
     }
 
-    return erreurs
-}
+    return erreurs;
+};
 
 // Enregistrement
 const enregistrer = async () => {
     try {
-        // Validation côté client
-        const erreurs = validerFormulaire()
+        const erreurs = validerFormulaire();
         if (erreurs.length > 0) {
-            alert('Erreurs de validation:\n' + erreurs.join('\n'))
-            return
+            alert('Erreurs de validation:\n' + erreurs.join('\n'));
+            return;
         }
 
-        // Préparation des données
         const donnees = {
             ...form.value,
-            // Conversion des valeurs numériques
             commission_base: parseFloat(form.value.commission_base) || 0,
             commission_supplementaire: parseFloat(form.value.commission_supplementaire) || 0,
             objectif_mensuel: parseFloat(form.value.objectif_mensuel) || 0,
             objectif_annuel: parseFloat(form.value.objectif_annuel) || 0,
             chiffre_affaires_actuel: parseFloat(form.value.chiffre_affaires_actuel) || 0,
-            vehicule_personnel: Boolean(form.value.vehicule_personnel)
-        }
+            vehicule_personnel: Boolean(form.value.vehicule_personnel),
+        };
 
         if (formMode.value === 'add') {
-            await axiosInstance.post('/commerciaux', donnees)
+            await axiosInstance.post('/commerciaux', donnees);
         } else if (formMode.value === 'edition') {
-            await axiosInstance.put(`/commerciaux/${selectedCommercial.value.id}`, donnees)
+            await axiosInstance.put(`/commerciaux/${selectedCommercial.value.id}`, donnees);
         }
 
-        fermerModal()
-        chargerCommerciaux()
+        fermerModal();
+        chargerCommerciaux();
     } catch (error) {
-        console.error('Erreur lors de la sauvegarde:', error)
+        console.error('Erreur lors de la sauvegarde:', error);
         if (error.response && error.response.data && error.response.data.message) {
-            alert('Erreur: ' + error.response.data.message)
+            alert('Erreur: ' + error.response.data.message);
         } else {
-            alert('Erreur lors de la sauvegarde du commercial.')
+            alert('Erreur lors de la sauvegarde du commercial.');
         }
     }
-}
+};
 
 // Suppression
 const supprimerCommercial = async (id) => {
     if (confirm('Êtes-vous sûr de vouloir supprimer ce commercial ?')) {
         try {
-            await axiosInstance.delete(`/commerciaux/${id}`)
-            chargerCommerciaux()
+            await axiosInstance.delete(`/commerciaux/${id}`);
+            chargerCommerciaux();
         } catch (error) {
-            console.error('Erreur lors de la suppression:', error)
-            alert('Erreur lors de la suppression du commercial.')
+            console.error('Erreur lors de la suppression:', error);
+            alert('Erreur lors de la suppression du commercial.');
         }
     }
-}
+};
 
 // Export
 const exporter = (format) => {
-    window.open(getDownloadUrl(`/export/commerciaux.${format}`), '_blank')
-}
+    window.open(getDownloadUrl(`/export/commerciaux.${format}`), '_blank');
+};
 
-// Nouvelles méthodes pour les fonctionnalités avancées
+// Fonctionnalités avancées
 const ouvrirRapportCommissions = async () => {
     try {
-        const response = await axiosInstance.get('/commissions/rapport')
-        console.log('Rapport de commissions:', response.data)
-        // Ici vous pouvez ouvrir un modal pour afficher le rapport
-        alert('Rapport de commissions généré avec succès!')
+        await axiosInstance.get('/commissions/rapport');
+        alert('Rapport de commissions généré avec succès!');
     } catch (error) {
-        console.error('Erreur lors de la génération du rapport:', error)
-        alert('Erreur lors de la génération du rapport de commissions.')
+        console.error('Erreur lors de la génération du rapport:', error);
+        alert('Erreur lors de la génération du rapport de commissions.');
     }
-}
+};
 
 const ouvrirClassementPerformance = async () => {
     try {
-        const response = await axiosInstance.get('/commerciaux/classement-performance')
-        console.log('Classement de performance:', response.data)
-        // Ici vous pouvez ouvrir un modal pour afficher le classement
-        alert('Classement de performance généré avec succès!')
+        await axiosInstance.get('/commerciaux/classement-performance');
+        alert('Classement de performance généré avec succès!');
     } catch (error) {
-        console.error('Erreur lors de la génération du classement:', error)
-        alert('Erreur lors de la génération du classement.')
+        console.error('Erreur lors de la génération du classement:', error);
+        alert('Erreur lors de la génération du classement.');
     }
-}
+};
 
 const ouvrirStatistiquesAvancees = async () => {
     try {
-        const response = await axiosInstance.get('/commerciaux/statistiques-agence')
-        console.log('Statistiques avancées:', response.data)
-        // Ici vous pouvez ouvrir un modal pour afficher les statistiques
-        alert('Statistiques avancées générées avec succès!')
+        await axiosInstance.get('/commerciaux/statistiques-agence');
+        alert('Statistiques avancées générées avec succès!');
     } catch (error) {
-        console.error('Erreur lors de la génération des statistiques:', error)
-        alert('Erreur lors de la génération des statistiques.')
+        console.error('Erreur lors de la génération des statistiques:', error);
+        alert('Erreur lors de la génération des statistiques.');
     }
-}
+};
 
 const voirRapportPerformance = async (commercial) => {
     try {
-        const response = await axiosInstance.get(`/commerciaux/${commercial.id}/rapport-performance`)
-        performanceData.value = response.data
-        showPerformanceModal.value = true
+        const response = await axiosInstance.get(`/commerciaux/${commercial.id}/rapport-performance`, {
+            params: paramsPeriode(),
+        });
+        performanceData.value = response.data;
+        showPerformanceModal.value = true;
     } catch (error) {
-        console.error('Erreur lors de la récupération du rapport de performance:', error)
-        alert('Erreur lors de la récupération du rapport de performance.')
+        console.error('Erreur lors de la récupération du rapport de performance:', error);
+        alert('Erreur lors de la récupération du rapport de performance.');
     }
-}
+};
 
 const calculerCommissions = async (commercial) => {
     try {
-        const response = await axiosInstance.get(`/commissions/commercial/${commercial.id}`)
-        commissionsData.value = response.data
-        showCommissionsModal.value = true
+        const response = await axiosInstance.get(`/commissions/commercial/${commercial.id}`);
+        commissionsData.value = response.data;
+        showCommissionsModal.value = true;
     } catch (error) {
-        console.error('Erreur lors du calcul des commissions:', error)
-        alert('Erreur lors du calcul des commissions.')
+        console.error('Erreur lors du calcul des commissions:', error);
+        alert('Erreur lors du calcul des commissions.');
     }
-}
+};
 
 const toggleStatut = async (commercial) => {
     try {
-        const response = await axiosInstance.patch(`/commerciaux/${commercial.id}/toggle-statut`)
-        console.log('Statut mis à jour:', response.data)
-        chargerCommerciaux() // Recharger la liste
+        await axiosInstance.patch(`/commerciaux/${commercial.id}/toggle-statut`);
+        chargerCommerciaux();
     } catch (error) {
-        console.error('Erreur lors de la mise à jour du statut:', error)
-        alert('Erreur lors de la mise à jour du statut.')
+        console.error('Erreur lors de la mise à jour du statut:', error);
+        alert('Erreur lors de la mise à jour du statut.');
     }
-}
+};
 
 const fermerPerformanceModal = () => {
-    showPerformanceModal.value = false
-    performanceData.value = null
-}
+    showPerformanceModal.value = false;
+    performanceData.value = null;
+};
 
 const fermerCommissionsModal = () => {
-    showCommissionsModal.value = false
-    commissionsData.value = null
-}
+    showCommissionsModal.value = false;
+    commissionsData.value = null;
+};
 
 // Watcher pour générer automatiquement le code quand le nom change
 watch(
     () => form.value.nom,
-    async (newNom) => {
-        if (formMode.value === 'add' && newNom) {
+    async (nouveauNom) => {
+        if (formMode.value === 'add' && nouveauNom) {
             try {
                 const response = await axiosInstance.post('/comptabilite/generer-code-commercial', {
-                    nom: newNom
-                })
+                    nom: nouveauNom,
+                });
                 if (response.data.code) {
-                    form.value.code = response.data.code
+                    form.value.code = response.data.code;
                 }
             } catch (error) {
-                console.error('Erreur lors de la génération du code commercial:', error)
+                console.error('Erreur lors de la génération du code commercial:', error);
             }
         }
-    }
-)
+    },
+);
 
-// Méthodes pour la gestion des mots de passe
+// Synchronise le tri de la barre d'outils avec le tri du tableau
+watch(
+    () => filtres.tri,
+    (nouveauTri) => {
+        tri.value = { colonne: nouveauTri, direction: 'desc' };
+    },
+);
+
+// Gestion des mots de passe
 const ouvrirModalMotDePasse = (commercial) => {
-    currentUserForPassword.value = commercial
-    showPasswordModal.value = true
-}
+    currentUserForPassword.value = commercial;
+    showPasswordModal.value = true;
+};
 
 const handlePasswordSuccess = (data) => {
-    alert(`✅ Mot de passe réinitialisé avec succès pour ${data.user.name}\n\nNouveau mot de passe : ${data.password}\n\n(Le mot de passe a été copié dans le presse-papier)`)
-    showPasswordModal.value = false
-}
+    alert(
+        `✅ Mot de passe réinitialisé avec succès pour ${data.user.name}\n\nNouveau mot de passe : ${data.password}\n\n(Le mot de passe a été copié dans le presse-papier)`,
+    );
+    showPasswordModal.value = false;
+};
 
 // Initialisation
-onMounted(chargerCommerciaux)
+onMounted(chargerCommerciaux);
 </script>
-
-<style scoped>
-/* Styles personnalisés si nécessaire */
-</style>

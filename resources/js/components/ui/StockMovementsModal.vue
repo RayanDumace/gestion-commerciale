@@ -236,7 +236,9 @@
                                             <span class="font-medium">Quantité:</span>
                                             <span class="font-bold" :class="getQuantityClass(selectedMovement.type)">
                                                 {{ selectedMovement.type === 'entree' ? '+' : '-' }}{{ formatNumber(selectedMovement.quantite) }}
-                                                <span class="text-xs text-gray-500">({{ Math.floor(selectedMovement.quantite / 24) }} packs)</span>
+                                                <span v-if="resumeConditionnement(selectedMovement.quantite)" class="text-xs text-gray-500">
+                                                    ({{ resumeConditionnement(selectedMovement.quantite) }})
+                                                </span>
                                             </span>
                                         </div>
                                         <div class="flex justify-between">
@@ -280,8 +282,10 @@
 </template>
 
 <script setup lang="ts">
+import { trimDecimalZeros } from '@/lib/numberDisplay';
 import { ref, watch } from 'vue'
 import axiosInstance from '@/lib/axios'
+import { conditionnementArticle } from '@/lib/conditionnement'
 import { getDownloadUrl } from '@/utils/url';
 
 interface Props {
@@ -296,12 +300,12 @@ interface Emits {
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
 
-const movements = ref([])
+const movements = ref<any[]>([])
 const loadingMovements = ref(false)
 const movementFilter = ref('')
 const dateFilter = ref('')
 const showDetailsModal = ref(false)
-const selectedMovement = ref(null)
+const selectedMovement = ref<any>(null)
 
 // Fonctions pour gérer le modal de détails
 const showMovementDetails = (movement: any) => {
@@ -346,11 +350,19 @@ const loadMovements = async () => {
 
 const formatNumber = (value: any) => {
     if (value === null || value === undefined) return '0'
-    return parseFloat(value).toFixed(2)
+    return trimDecimalZeros(parseFloat(value).toFixed(2))
+}
+
+const resumeConditionnement = (quantite: number | string) => {
+    const conditionnement = conditionnementArticle(props.stock?.article)
+
+    if (conditionnement.multiplicateur <= 1) return null
+
+    return `${Math.floor(Number(quantite || 0) / conditionnement.multiplicateur)} ${conditionnement.conditionnement}`
 }
 
 const formatCurrency = (value: any) => {
-    if (value === null || value === undefined) return '0,00 FCFA'
+    if (value === null || value === undefined) return '0 FCFA'
     return new Intl.NumberFormat('fr-FR', {
         style: 'currency',
         currency: 'XOF'

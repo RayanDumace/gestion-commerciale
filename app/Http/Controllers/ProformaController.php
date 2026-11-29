@@ -2,30 +2,28 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Proforma;
-use App\Models\LigneProforma;
-use App\Models\BonCommande;
-use App\Models\LigneBonCommande;
-use App\Models\Facture;
-use App\Models\FactureVenteDirect;
-use App\Models\LigneFacture;
+use App\Models\Agence;
 use App\Models\Article;
 use App\Models\Client;
-use App\Models\Agence;
 use App\Models\Commercial;
-use App\Models\Vendeur;
-use App\Models\ModePaiement;
-use App\Models\SortieStock;
+use App\Models\Facture;
+use App\Models\FactureVenteDirect;
+use App\Models\LigneProforma;
 use App\Models\LigneSortieStock;
-use App\Models\TauxRemise;
+use App\Models\ModePaiement;
 use App\Models\ParametreFacturation;
+use App\Models\Proforma;
+use App\Models\SortieStock;
+use App\Models\TauxRemise;
+use App\Models\Vendeur;
+use App\Services\ConditionnementResolver;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
-use Barryvdh\DomPDF\Facade\Pdf;
 
 class ProformaController extends Controller
 {
@@ -36,14 +34,18 @@ class ProformaController extends Controller
 
     public function store(Request $request)
     {
+        if ($request->filled('client_uuid') && ! $request->filled('client_id')) {
+            $request->merge(['client_id' => \App\Services\UuidForeignKeyResolver::value($request, 'client', 'clients')]);
+        }
         try {
             // Log des données reçues pour debug
             Log::info('Données reçues pour facture manuelle', [
                 'client_type' => $request->client_type,
                 'client_id' => $request->client_id,
+                'client_uuid' => (\App\Services\UuidForeignKeyResolver::uuidForId('clients', $request->client_id) ?? $request->client_uuid),
                 'client_detail' => $request->client_detail,
                 'client_detail_type' => gettype($request->client_detail),
-                'all_data' => $request->all()
+                'all_data' => $request->all(),
             ]);
 
             DB::beginTransaction();
@@ -51,12 +53,18 @@ class ProformaController extends Controller
             // Validation des données
             $request->validate([
                 'client_type' => 'required|in:client,comptoir',
-                'client_id' => 'required_if:client_type,client|nullable|exists:clients,id',
+                'client_id' => 'required_without:client_uuid|nullable_if:client_type,client|nullable|exists:clients,id',
+                'client_uuid' => ('required_without:client_id|nullable|exists:clients,uuid' ?? \App\Services\UuidForeignKeyResolver::uuidForId('clients', $request->client_type === 'comptoir' ? null : $request->client_id)),
                 'client_detail' => 'required_if:client_type,comptoir|nullable|string',
-                'agence_id' => 'required', // Peut être un ID d'agence ou un nom de ville
-                'commercial_id' => 'nullable|exists:commerciaux,id',
+                'agence_id' => 'required',
+                // Peut être un ID d'agence ou un nom de ville
+                'commercial_id' => 'nullable|exists:commerciaux, id',
+
+                'commercial_uuid' => 'nullable|exists:commerciaux, uuid',
                 'acheteur' => 'nullable|string',
-                'vendeur_id' => 'nullable|exists:vendeurs,id',
+                'vendeur_id' => 'nullable|exists:vendeurs, id',
+
+                'vendeur_uuid' => 'nullable|exists:vendeurs, uuid',
                 'vendeur' => 'nullable|string',
                 'detailParLigne' => 'boolean',
                 'remise_global' => 'nullable|numeric|min:0|max:100',
@@ -69,14 +77,18 @@ class ProformaController extends Controller
                 'articles.*.nom' => 'required|string',
                 'articles.*.quantite' => 'required|numeric|min:0.01',
                 'articles.*.unite' => 'nullable|string',
-                'articles.*.type_unite' => 'nullable|in:piece,pack',
-                'articles.*.prix_pour' => 'nullable|in:piece,pack',
+                'articles.*.type_unite' => 'nullable|in:piece, pack',
+                'articles.*.prix_pour' => 'nullable|in:piece, pack',
                 'articles.*.prix_vente_ht' => 'required|numeric|min:0',
                 'articles.*.remise' => 'nullable|numeric|min:0|max:100',
                 'articles.*.taux_tva' => 'required|numeric|min:0',
                 'reference_externe' => 'nullable|string',
-                'remise_id' => 'nullable|exists:remises,id',
-                'motif_remise_id' => 'nullable|exists:motifs_remise,id',
+                'remise_id' => 'nullable|exists:remises, id',
+
+                'remise_uuid' => 'nullable|exists:remises, uuid',
+                'motif_remise_id' => 'nullable|exists:motifs_remise, id',
+
+                'motif_remise_uuid' => 'nullable|exists:motifs_remise, uuid',
                 'remise_info.justification' => 'nullable|string|max:1000',
                 'commentaire' => 'nullable|string|max:2000',
                 'articles.*.multiplicateur' => 'nullable|numeric|min:0.001',
@@ -84,7 +96,7 @@ class ProformaController extends Controller
 
             // Récupérer l'utilisateur connecté
             $user = auth()->user();
-            $authenticatableId = $user->authenticatable_id ?? $user->id;
+            $authenticatableId = $user->authenticatableIdentifier() ?? $user->getKey();
             $authenticatableType = $user->authenticatable_type ?? null;
 
             // Déterminer commercial_id et vendeur_id selon le type d'utilisateur
@@ -95,13 +107,13 @@ class ProformaController extends Controller
             if ($authenticatableType === 'App\\Models\\Commercial') {
                 // Si c'est un commercial, assigner uniquement commercial_id
                 $commercialId = $authenticatableId;
-                $commercial = Commercial::find($authenticatableId);
+                $commercial = \App\Services\UuidForeignKeyResolver::findModel(Commercial::class, $authenticatableId);
                 $nomVendeur = $commercial ? ($commercial->nom_complet ?? $commercial->nom ?? $user->name) : $user->name;
             } elseif ($authenticatableType === 'App\\Models\\Vendeur') {
                 // Si c'est un vendeur, assigner uniquement vendeur_id
                 $vendeurId = $authenticatableId;
-                $vendeur = Vendeur::find($authenticatableId);
-                $nomVendeur = $vendeur ? ($vendeur->prenom . ' ' . $vendeur->nom) : $user->name;
+                $vendeur = \App\Services\UuidForeignKeyResolver::findModel(Vendeur::class, $authenticatableId);
+                $nomVendeur = $vendeur ? ($vendeur->prenom.' '.$vendeur->nom) : $user->name;
             } else {
                 // Pour les autres types (caissier, etc.), laisser commercial_id à null
                 // L'utilisateur pourra sélectionner un commercial depuis le frontend si nécessaire
@@ -127,13 +139,19 @@ class ProformaController extends Controller
                 'client_id' => $request->client_type === 'comptoir' ? null : $request->client_id,
                 'client_detail' => $request->client_type === 'comptoir' ? $request->client_detail : null,
                 'agence_id' => $agenceId,
-                'commercial_id' => $commercialId, // ID dans la table commerciaux
-                'acheteur' => $request->acheteur ?? 'Non spécifié',
-                'vendeur_id' => $vendeurId, // ID dans la table vendeurs
-                'vendeur' => $nomVendeur, // Nom de l'utilisateur connecté
+                'agence_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('agences', $agenceId),
+                'commercial_id' => $commercialId,
+                'commercial_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('commerciaux', $commercialId),
+                // ID dans la table commerciaux, 'acheteur' => $request->acheteur ?? 'Non spécifié',
+                'vendeur_id' => $vendeurId,
+                'vendeur_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('vendeurs', $vendeurId),
+                // ID dans la table vendeurs, 'vendeur' => $nomVendeur,
+                // Nom de l'utilisateur connecté
                 'remise' => $request->remise_global ?? 0,
                 'remise_id' => $request->remise_id ?: null,
+                'remise_uuid' => $request->remise_uuid ?: \App\Services\UuidForeignKeyResolver::uuidForId('remises', $request->remise_id ?: null),
                 'motif_remise_id' => $request->motif_remise_id ?: null,
+                'motif_remise_uuid' => $request->motif_remise_uuid ?: \App\Services\UuidForeignKeyResolver::uuidForId('motifs_remise', $request->motif_remise_id ?: null),
                 'justification_remise' => $request->input('remise_info.justification'),
                 'escompte' => $request->escompte_global ?? 0,
                 'tva' => $request->tva_global ?? 0,
@@ -151,21 +169,26 @@ class ProformaController extends Controller
                 $proformaData['created_by'] = Auth::id(); // L'utilisateur connecté qui crée le document
             }
 
-            Log::info('Données du proforma', $proformaData);
+            Log::info('Données du proforma',
+                $proformaData);
 
             $proforma = Proforma::create($proformaData);
-            
+
             // Vérifier que created_by est bien enregistré
-            $createdByFromDb = DB::table('proformas')->where('id', $proforma->id)->value('created_by');
-            Log::info('Proforma créé avec succès', [
-                'id' => $proforma->id,
-                'code' => $proforma->code_proforma,
-                'created_by_in_data' => $proformaData['created_by'] ?? 'NOT SET',
-                'created_by_in_model' => $proforma->created_by,
-                'created_by_from_db' => $createdByFromDb,
-                'auth_id' => Auth::id(),
-                'has_column' => Schema::hasColumn('proformas', 'created_by'),
-            ]);
+            $createdByColumn = \App\Services\UuidForeignKeyResolver::hasColumn('proformas',
+                'created_by') ? 'created_by' : 'created_by_uuid';
+            $createdByFromDb = DB::table('proformas')->where('id',
+                $proforma->id)->value($createdByColumn);
+            Log::info('Proforma créé avec succès',
+                [
+                    'id' => $proforma->id,
+                    'code' => $proforma->code_proforma,
+                    'created_by_in_data' => $proformaData['created_by'] ?? 'NOT SET',
+                    'created_by_in_model' => $proforma->created_by,
+                    'created_by_from_db' => $createdByFromDb,
+                    'auth_id' => Auth::id(),
+                    'has_column' => Schema::hasColumn('proformas', 'created_by'),
+                ]);
 
             // Vérifier le mode de facturation (HT ou TTC)
             $facturationTTC = ParametreFacturation::isFacturationTTC();
@@ -175,7 +198,8 @@ class ProformaController extends Controller
             $precompteGlobal = $request->precompte_global ?? 0;
 
             // Créer les lignes de proforma
-            Log::info('Début création des lignes de proforma', ['nombre_articles' => count($request->articles)]);
+            Log::info('Début création des lignes de proforma',
+                ['nombre_articles' => count($request->articles)]);
             foreach ($request->articles as $index => $articleData) {
                 Log::info("Traitement article {$index}", ['nom' => $articleData['nom']]);
 
@@ -183,32 +207,32 @@ class ProformaController extends Controller
                 $article = Article::where('nom', $articleData['nom'])->first();
 
                 if ($article) {
-                    Log::info("Article trouvé", ['id' => $article->id, 'nom' => $article->nom]);
-                    
+                    Log::info('Article trouvé', ['id' => $article->id, 'nom' => $article->nom]);
+
                     // Calculer les totaux de la ligne selon le mode de facturation
                     $quantite = $articleData['quantite'];
                     $prixSaisi = $articleData['prix_vente_ht']; // Peut être HT ou TTC selon le paramètre
                     $remise = $articleData['remise'] ?? 0;
-                    
+
                     if ($facturationTTC) {
                         // Mode TTC : le prix saisi est TTC (inclut HT + TVA + Précompte)
                         $sousTotalTTC = $quantite * $prixSaisi;
                         $montantRemise = $sousTotalTTC * ($remise / 100);
                         $sousTotalTTCNet = $sousTotalTTC - $montantRemise;
-                        
+
                         // Calculer le HT à partir du TTC
                         // En mode TTC, le TTC inclut HT + TVA + Précompte
                         // Donc : HT = TTC / (1 + tauxTVA + tauxPrecompte)
                         $tauxTVA = $tvaGlobal / 100; // Utiliser la TVA globale
                         $tauxPrecompte = $precompteGlobal / 100;
                         $tauxTotal = 1 + $tauxTVA + $tauxPrecompte;
-                        
+
                         if ($tauxTotal > 1) {
                             $totalLigneHT = $sousTotalTTCNet / $tauxTotal;
                         } else {
                             $totalLigneHT = $sousTotalTTCNet;
                         }
-                        
+
                         $montantTVA = $totalLigneHT * $tauxTVA;
                         // En mode TTC, le total_ligne_ttc est le prix TTC saisi (déjà TTC complet)
                         $totalLigneTTC = $sousTotalTTCNet;
@@ -222,7 +246,7 @@ class ProformaController extends Controller
                         $totalLigneTTC = $totalLigneHT + $montantTVA;
                         $prixVenteHT = $prixSaisi; // Prix unitaire HT (saisi tel quel)
                     }
-                    
+
                     // Déterminer type_unite à partir de prix_pour si fourni, sinon utiliser type_unite, sinon 'pack' par défaut
                     $typeUnite = 'pack';
                     if (isset($articleData['prix_pour'])) {
@@ -230,50 +254,51 @@ class ProformaController extends Controller
                     } elseif (isset($articleData['type_unite'])) {
                         $typeUnite = $articleData['type_unite'];
                     }
-                    
+                    $conditionnement = $this->normaliserConditionnementArticle($articleData, $article, $typeUnite);
+
                     $ligneProforma = $proforma->lignes()->create([
-                        'article_id' => $article->id,
+                        'article_id' => $article->id, 'article_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('articles', $article->id),
                         'nom' => $article->nom,
                         'quantite' => $quantite,
                         'prix_vente_ht' => $prixVenteHT, // Toujours stocker le prix HT (calculé ou saisi)
                         'remise' => $remise,
                         'taux_tva' => $tvaGlobal, // Utiliser la TVA globale
-                        'unite' => $articleData['unite'] ?? $article->unite ?? 'Unité',
+                        'unite' => $conditionnement['unite'],
                         'type_unite' => $typeUnite,
-                        'multiplicateur' => $articleData['multiplicateur'] ?? 1,
+                        'multiplicateur' => $conditionnement['multiplicateur'],
                         'total_ligne_ht' => $totalLigneHT,
                         'total_ligne_ttc' => $totalLigneTTC,
                     ]);
-                    Log::info("Ligne de proforma créée", ['id' => $ligneProforma->id]);
+                    Log::info('Ligne de proforma créée', ['id' => $ligneProforma->id]);
                 } else {
-                    Log::warning("Article non trouvé", ['nom' => $articleData['nom']]);
+                    Log::warning('Article non trouvé', ['nom' => $articleData['nom']]);
                     // Pour les proformas, on peut créer des lignes même si l'article n'existe pas
                     // car c'est juste un devis en attente de validation
-                    
+
                     // Calculer les totaux de la ligne selon le mode de facturation
                     $quantite = $articleData['quantite'];
                     $prixSaisi = $articleData['prix_vente_ht']; // Peut être HT ou TTC selon le paramètre
                     $remise = $articleData['remise'] ?? 0;
-                    
+
                     if ($facturationTTC) {
                         // Mode TTC : le prix saisi est TTC (inclut HT + TVA + Précompte)
                         $sousTotalTTC = $quantite * $prixSaisi;
                         $montantRemise = $sousTotalTTC * ($remise / 100);
                         $sousTotalTTCNet = $sousTotalTTC - $montantRemise;
-                        
+
                         // Calculer le HT à partir du TTC
                         // En mode TTC, le TTC inclut HT + TVA + Précompte
                         // Donc : HT = TTC / (1 + tauxTVA + tauxPrecompte)
                         $tauxTVA = $tvaGlobal / 100; // Utiliser la TVA globale
                         $tauxPrecompte = $precompteGlobal / 100;
                         $tauxTotal = 1 + $tauxTVA + $tauxPrecompte;
-                        
+
                         if ($tauxTotal > 1) {
                             $totalLigneHT = $sousTotalTTCNet / $tauxTotal;
                         } else {
                             $totalLigneHT = $sousTotalTTCNet;
                         }
-                        
+
                         $montantTVA = $totalLigneHT * $tauxTVA;
                         // En mode TTC, le total_ligne_ttc est le prix TTC saisi (déjà TTC complet)
                         $totalLigneTTC = $sousTotalTTCNet;
@@ -287,17 +312,18 @@ class ProformaController extends Controller
                         $totalLigneTTC = $totalLigneHT + $montantTVA;
                         $prixVenteHT = $prixSaisi; // Prix unitaire HT (saisi tel quel)
                     }
-                    
-                    // Déterminer type_unite à partir de prix_pour si fourni, sinon utiliser type_unite, sinon 'pack' par défaut
+
+                    // Déterminer type_unite à partir de prix_pour si fourni, sinon utiliser type_unite,
+                    // sinon 'pack' par défaut
                     $typeUnite = 'pack';
                     if (isset($articleData['prix_pour'])) {
                         $typeUnite = $articleData['prix_pour']; // prix_pour peut être 'pack' ou 'piece'
                     } elseif (isset($articleData['type_unite'])) {
                         $typeUnite = $articleData['type_unite'];
                     }
-                    
+
                     $ligneProforma = $proforma->lignes()->create([
-                        'article_id' => null,
+                        'article_id' => null, 'article_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('articles', null),
                         'nom' => $articleData['nom'],
                         'quantite' => $quantite,
                         'prix_vente_ht' => $prixVenteHT, // Toujours stocker le prix HT (calculé ou saisi)
@@ -309,7 +335,7 @@ class ProformaController extends Controller
                         'total_ligne_ht' => $totalLigneHT,
                         'total_ligne_ttc' => $totalLigneTTC,
                     ]);
-                    Log::info("Ligne de proforma créée sans article", ['id' => $ligneProforma->id, 'nom' => $articleData['nom']]);
+                    Log::info('Ligne de proforma créée sans article', ['id' => $ligneProforma->id, 'nom' => $articleData['nom']]);
                 }
             }
             Log::info('Fin création des lignes de proforma', ['total_lignes' => $proforma->lignes()->count()]);
@@ -320,24 +346,24 @@ class ProformaController extends Controller
             if ($facturationTTC) {
                 // Mode TTC : calculer depuis les montants TTC des lignes
                 $totalTTCBrut = $proforma->lignes->sum('total_ligne_ttc');
-                
+
                 // Appliquer remise et escompte sur le TTC
                 $montantRemise = $totalTTCBrut * ($proforma->remise / 100);
                 $totalApresRemiseTTC = $totalTTCBrut - $montantRemise;
                 $montantEscompte = $totalApresRemiseTTC * ($proforma->escompte / 100);
                 $totalTTCNet = $totalApresRemiseTTC + $montantEscompte;
-                
+
                 // Calculer le HT à partir du TTC net
                 $tauxTVA = $proforma->tva / 100;
                 $tauxPrecompte = $proforma->precompte / 100;
                 $tauxTotal = 1 + $tauxTVA + $tauxPrecompte;
-                
+
                 if ($tauxTotal > 1) {
                     $totalHTNet = $totalTTCNet / $tauxTotal;
                 } else {
                     $totalHTNet = $totalTTCNet;
                 }
-                
+
                 // Calculer TVA et précompte sur le HT (pour affichage)
                 $montantTVA = $totalHTNet * $tauxTVA;
                 $montantPrecompte = $totalHTNet * $tauxPrecompte;
@@ -374,7 +400,7 @@ class ProformaController extends Controller
                 'montant_tva' => $montantTVA,
                 'montant_precompte' => $montantPrecompte,
                 'montant_ttc' => $totalTTC,
-                'total_ttc' => $totalTTC
+                'total_ttc' => $totalTTC,
             ]);
 
             DB::commit();
@@ -384,18 +410,18 @@ class ProformaController extends Controller
             $proforma->load([
                 'client',
                 'lignes.article',
-                'creePar' => function($query) {
+                'creePar' => function ($query) {
                     $query->with('authenticatable');
                 },
-                'validePar' => function($query) {
+                'validePar' => function ($query) {
                     $query->with('authenticatable');
                 },
-                'confirmePar' => function($query) {
+                'confirmePar' => function ($query) {
                     $query->with('authenticatable');
                 },
-                'annulePar' => function($query) {
+                'annulePar' => function ($query) {
                     $query->with('authenticatable');
-                }
+                },
             ]);
 
             $codeProforma = $proforma->code_proforma ?? $proforma->code_facture ?? 'N/A';
@@ -406,26 +432,30 @@ class ProformaController extends Controller
                 description: "Proforma créé ({$codeProforma})",
                 properties: ['code_proforma' => $codeProforma]
             );
-            
-            Log::info('Proforma après rechargement avec relations', [
-                'proforma_id' => $proforma->id,
-                'created_by' => $proforma->created_by,
-                'cree_par_nom' => $proforma->cree_par_nom,
-                'creePar_loaded' => $proforma->relationLoaded('creePar'),
-            ]);
-            
+
+            Log::info('Proforma après rechargement avec relations',
+                [
+                    'proforma_id' => $proforma->id, 'proforma_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('proformas', $proforma->id),
+                    'created_by' => $proforma->created_by, 'created_by_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', $proforma->created_by),
+                    'cree_par_nom' => $proforma->cree_par_nom,
+                    'creePar_loaded' => $proforma->relationLoaded('creePar'),
+                ]);
+
             return response()->json([
                 'message' => 'Proforma créé avec succès',
                 'code_facture' => $proforma->code_proforma, // Pour compatibilité frontend
-                'proforma' => $proforma
+                'proforma' => $proforma,
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Erreur lors de la création du proforma', [
-                'erreur' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
-            ]);
-            return response()->json(['error' => 'Erreur lors de la création du proforma'], 500);
+            Log::error('Erreur lors de la création du proforma',
+                [
+                    'erreur' => $e->getMessage(),
+                    'trace' => $e->getTraceAsString(),
+                ]);
+
+            return response()->json(['error' => 'Erreur lors de la création du proforma'],
+                500);
         }
     }
 
@@ -437,28 +467,28 @@ class ProformaController extends Controller
         try {
             // Charger les relations nécessaires
             $proforma->load(['lignes', 'client', 'agence']);
-            
+
             // Vérifier que le proforma est en attente ou brouillon
-            if (!in_array($proforma->statut, ['en_attente', 'brouillon'])) {
+            if (! in_array($proforma->statut, ['en_attente', 'brouillon'])) {
                 return response()->json([
-                    'error' => 'Seuls les proformas en attente peuvent être confirmés'
+                    'error' => 'Seuls les proformas en attente peuvent être confirmés',
                 ], 400);
             }
 
             // Vérifier que le proforma a des lignes
             if ($proforma->lignes->isEmpty()) {
                 return response()->json([
-                    'error' => 'Le proforma ne contient aucune ligne'
+                    'error' => 'Le proforma ne contient aucune ligne',
                 ], 400);
             }
 
             // Vérifier l'authentification
-            if (!Auth::check()) {
+            if (! Auth::check()) {
                 return response()->json([
-                    'error' => 'Utilisateur non authentifié'
+                    'error' => 'Utilisateur non authentifié',
                 ], 401);
             }
-            
+
             $userId = Auth::id();
 
             // Confirmer le proforma et créer le bon de commande
@@ -470,61 +500,68 @@ class ProformaController extends Controller
                 'client',
                 'lignes.article',
                 'bonCommande',
-                'creePar' => function($query) {
+                'creePar' => function ($query) {
                     $query->with('authenticatable');
                 },
-                'validePar' => function($query) {
+                'validePar' => function ($query) {
                     $query->with('authenticatable');
                 },
-                'confirmePar' => function($query) {
+                'confirmePar' => function ($query) {
                     $query->with('authenticatable');
                 },
-                'annulePar' => function($query) {
+                'annulePar' => function ($query) {
                     $query->with('authenticatable');
-                }
+                },
             ]);
 
-            Log::info('Proforma après confirmation et rechargement', [
-                'proforma_id' => $proforma->id,
-                'code_proforma' => $proforma->code_proforma,
-                'confirme_par' => $proforma->confirme_par,
-                'confirme_par_nom' => $proforma->confirme_par_nom,
-                'confirmePar_loaded' => $proforma->relationLoaded('confirmePar'),
-            ]);
+            Log::info('Proforma après confirmation et rechargement',
+                [
+                    'proforma_id' => $proforma->id, 'proforma_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('proformas', $proforma->id),
+                    'code_proforma' => $proforma->code_proforma,
+                    'confirme_par' => $proforma->confirme_par, 'confirme_par_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', $proforma->confirme_par),
+                    'confirme_par_nom' => $proforma->confirme_par_nom,
+                    'confirmePar_loaded' => $proforma->relationLoaded('confirmePar'),
+                ]);
 
             return response()->json([
                 'message' => 'Proforma confirmé avec succès',
                 'proforma' => $proforma,
                 'bon_commande' => $bonCommande->load(['client', 'lignes']),
-                'code_bon_commande' => $bonCommande->code_bon_commande
+                'code_bon_commande' => $bonCommande->code_bon_commande,
             ]);
 
         } catch (\Illuminate\Database\QueryException $e) {
-            Log::error('Erreur SQL lors de la confirmation du proforma', [
-                'proforma_id' => $proforma->id,
-                'erreur' => $e->getMessage(),
-                'sql' => $e->getSql() ?? 'N/A',
-                'bindings' => $e->getBindings() ?? [],
-                'trace' => $e->getTraceAsString()
-            ]);
+            Log::error('Erreur SQL lors de la confirmation du proforma',
+                [
+                    'proforma_id' => $proforma->id, 'proforma_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('proformas', $proforma->id),
+                    'erreur' => $e->getMessage(),
+                    'sql' => $e->getSql() ?? 'N/A',
+                    'bindings' => $e->getBindings() ?? [],
+                    'trace' => $e->getTraceAsString(),
+                ]);
+
             return response()->json([
                 'error' => 'Erreur lors de la confirmation du proforma',
-                'message' => 'Erreur de base de données: ' . $e->getMessage()
-            ], 500);
+                'message' => 'Erreur de base de données: '.$e->getMessage(),
+            ],
+                500);
         } catch (\Exception $e) {
-            Log::error('Erreur lors de la confirmation du proforma', [
-                'proforma_id' => $proforma->id,
-                'proforma_code' => $proforma->code_proforma ?? $proforma->code_facture ?? 'N/A',
-                'statut' => $proforma->statut,
-                'erreur' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
-                'file' => $e->getFile(),
-                'line' => $e->getLine()
-            ]);
+            Log::error('Erreur lors de la confirmation du proforma',
+                [
+                    'proforma_id' => $proforma->id, 'proforma_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('proformas', $proforma->id),
+                    'proforma_code' => $proforma->code_proforma ?? $proforma->code_facture ?? 'N/A',
+                    'statut' => $proforma->statut,
+                    'erreur' => $e->getMessage(),
+                    'trace' => $e->getTraceAsString(),
+                    'file' => $e->getFile(),
+                    'line' => $e->getLine(),
+                ]);
+
             return response()->json([
                 'error' => 'Erreur lors de la confirmation du proforma',
-                'message' => $e->getMessage()
-            ], 500);
+                'message' => $e->getMessage(),
+            ],
+                500);
         }
     }
 
@@ -534,21 +571,24 @@ class ProformaController extends Controller
     public function valider($id)
     {
         try {
-            Log::info('Tentative de validation du proforma', ['id' => $id]);
+            Log::info('Tentative de validation du proforma',
+                ['id' => $id]);
 
             DB::beginTransaction();
 
             $proforma = Proforma::with(['lignes.article'])->findOrFail($id);
 
-            Log::info('Proforma trouvé', [
-                'id' => $proforma->id,
-                'statut' => $proforma->statut,
-                'code_proforma' => $proforma->code_proforma
-            ]);
+            Log::info('Proforma trouvé',
+                [
+                    'id' => $proforma->id,
+                    'statut' => $proforma->statut,
+                    'code_proforma' => $proforma->code_proforma,
+                ]);
 
             // Vérifier que le proforma est confirmé (ou brouillon pour compatibilité)
-            if (!in_array($proforma->statut, ['confirme', 'brouillon'])) {
+            if (! in_array($proforma->statut, ['confirme', 'brouillon'])) {
                 Log::warning('Statut incorrect', ['statut' => $proforma->statut]);
+
                 return response()->json(['error' => 'Ce proforma ne peut pas être validé - Statut incorrect. Il doit d\'abord être confirmé.'], 400);
             }
 
@@ -556,48 +596,54 @@ class ProformaController extends Controller
             // La validation du stock se fera lors de la validation du bon de commande et de la livraison
             if ($proforma->bon_commande_id) {
                 Log::warning('Tentative de validation d\'un proforma déjà transformé en bon de commande', [
-                    'proforma_id' => $proforma->id,
-                    'bon_commande_id' => $proforma->bon_commande_id
+                    'proforma_id' => $proforma->id, 'proforma_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('proformas', $proforma->id),
+                    'bon_commande_id' => $proforma->bon_commande_id, 'bon_commande_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('bons_commande', $proforma->bon_commande_id),
                 ]);
+
                 return response()->json([
-                    'error' => 'Ce proforma a déjà été transformé en bon de commande. La validation du stock se fera lors de la validation du bon de commande et de la livraison pour éviter une double déduction.'
+                    'error' => 'Ce proforma a déjà été transformé en bon de commande. La validation du stock se fera lors de la validation du bon de commande et de la livraison pour éviter une double déduction.',
                 ], 400);
             }
 
             // Vérifier que l'agence existe, sinon utiliser l'agence par défaut
             $agence = Agence::find($proforma->agence_id);
-            if (!$agence) {
+            if (! $agence) {
                 // Utiliser l'agence par défaut (première agence disponible)
                 $agence = Agence::first();
-                if (!$agence) {
+                if (! $agence) {
                     return response()->json([
-                        'error' => "Aucune agence disponible dans le système"
+                        'error' => 'Aucune agence disponible dans le système',
                     ], 400);
                 }
-                Log::warning('Agence non trouvée pour le proforma, utilisation de l\'agence par défaut', [
-                    'proforma_id' => $proforma->id,
-                    'agence_demandee' => $proforma->agence_id,
-                    'agence_utilisee' => $agence->id
-                ]);
+                Log::warning('Agence non trouvée pour le proforma, utilisation de l\'agence par défaut',
+                    [
+                        'proforma_id' => $proforma->id, 'proforma_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('proformas', $proforma->id),
+                        'agence_demandee' => $proforma->agence_id,
+                        'agence_utilisee' => $agence->id,
+                    ]);
             }
 
             // Vérifier le stock disponible
             foreach ($proforma->lignes as $ligne) {
                 $article = $ligne->article;
-                if ($article && $article->stock_actuel < $ligne->quantite) {
+                $quantiteReelle = $ligne->type_unite === 'pack'
+                    ? $ligne->quantite * max(1,
+                        (float) $ligne->multiplicateur)
+                    : $ligne->quantite;
+                if ($article && $article->stock_actuel < $quantiteReelle) {
                     return response()->json([
-                        'error' => "Stock insuffisant pour l'article {$article->nom}. Stock disponible: {$article->stock_actuel}, Quantité demandée: {$ligne->quantite}"
+                        'error' => "Stock insuffisant pour l'article {$article->nom}. Stock disponible: {$article->stock_actuel}, Quantité demandée: {$ligne->quantite}",
                     ], 400);
                 }
             }
 
             // Créer la sortie de stock en utilisant l'agence trouvée
             $sortie = SortieStock::create([
-                'numero' => 'SD-' . $proforma->code_proforma,
+                'numero' => 'SD-'.$proforma->code_proforma,
                 'date_sortie' => now(),
                 'motif' => 'proforma',
-                'entrepot_id' => $agence->id, // Utiliser l'agence trouvée
-                'commentaire' => 'Sortie liée au proforma ' . $proforma->code_proforma,
+                'entrepot_id' => $agence->id, 'entrepot_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('agences', $agence->id), // Utiliser l'agence trouvée, 'entrepot_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('agences', $agence->id),
+                'commentaire' => 'Sortie liée au proforma '.$proforma->code_proforma,
             ]);
 
             // Créer les lignes de sortie de stock et mettre à jour le stock
@@ -606,12 +652,12 @@ class ProformaController extends Controller
                     // Calculer la quantité réelle en tenant compte du type d'unité
                     $quantiteReelle = $ligneProforma->quantite;
                     if ($ligneProforma->type_unite === 'pack') {
-                        $quantiteReelle = $ligneProforma->quantite * 24;
+                        $quantiteReelle = $ligneProforma->quantite * max(1, (float) $ligneProforma->multiplicateur);
                     }
-                    
+
                     LigneSortieStock::create([
-                        'sortie_stock_id' => $sortie->id,
-                        'article_id' => $ligneProforma->article_id,
+                        'sortie_stock_id' => $sortie->id, 'sortie_stock_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('sorties_stock', $sortie->id),
+                        'article_id' => $ligneProforma->article_id, 'article_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('articles', $ligneProforma->article_id),
                         'quantite' => $quantiteReelle, // Quantité en pièces
                     ]);
 
@@ -622,30 +668,32 @@ class ProformaController extends Controller
                         $article->update(['stock_actuel' => $nouveauStock]);
 
                         // Mettre à jour le stock dans la table stocks_par_agence
-                        $stockParEntrepot = \App\Models\StockParEntrepot::where('article_id', $ligneProforma->article_id)
-                            ->where('entrepot_id', $agence->id)
+                        $stockParEntrepot = \App\Models\StockParEntrepot::where('article_uuid',
+                            \App\Services\UuidForeignKeyResolver::uuidForId('articles', $ligneProforma->article_id))
+                            ->where('entrepot_uuid',
+                                \App\Services\UuidForeignKeyResolver::uuidForId('agences', $agence->id))
                             ->first();
 
                         if ($stockParEntrepot) {
                             $stockParEntrepot->retirerStock($quantiteReelle);
-                            
+
                             Log::info('Stock déduit pour validation proforma', [
-                                'proforma_id' => $proforma->id,
-                                'article_id' => $ligneProforma->article_id,
+                                'proforma_id' => $proforma->id, 'proforma_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('proformas', $proforma->id),
+                                'article_id' => $ligneProforma->article_id, 'article_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('articles', $ligneProforma->article_id),
                                 'quantite_commande' => $ligneProforma->quantite,
                                 'type_unite' => $ligneProforma->type_unite,
                                 'quantite_deduite' => $quantiteReelle,
-                                'stock_restant' => $stockParEntrepot->stock_actuel
+                                'stock_restant' => $stockParEntrepot->stock_actuel,
                             ]);
                         } else {
                             // Si l'article n'existe pas dans stocks_par_agence, le créer avec un stock négatif
                             \App\Models\StockParEntrepot::create([
-                                'article_id' => $ligneProforma->article_id,
-                                'entrepot_id' => $agence->id,
+                                'article_id' => $ligneProforma->article_id, 'article_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('articles', $ligneProforma->article_id),
+                                'entrepot_id' => $agence->id, 'entrepot_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('agences', $agence->id),
                                 'stock_actuel' => -$quantiteReelle,
                                 'stock_min' => $article->stock_min ?? 0,
                                 'stock_max' => $article->stock_max ?? 0,
-                                'seuil_alerte' => $article->seuil_alerte ?? 0
+                                'seuil_alerte' => $article->seuil_alerte ?? 0,
                             ]);
                         }
                     }
@@ -659,7 +707,7 @@ class ProformaController extends Controller
             //     $comptabilisationService->enregistrerEcritures($ecritures, $proforma->id);
             // } catch (\Exception $e) {
             //     Log::error('Erreur lors de la comptabilisation', [
-            //         'proforma_id' => $proforma->id,
+            //         'proforma_id' => $proforma->id, 'proforma_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('proformas', $proforma->id),
             //         'erreur' => $e->getMessage()
             //     ]);
             //     // Ne pas faire échouer la validation si la comptabilisation échoue
@@ -669,20 +717,21 @@ class ProformaController extends Controller
             $updateData = [
                 'statut' => 'validee',
                 'date_validation' => now(),
-                'converti' => true
+                'converti' => true,
             ];
-            
+
             // Ajouter valide_par si la colonne existe
             if (Schema::hasColumn('proformas', 'valide_par') && Auth::check()) {
                 $updateData['valide_par'] = Auth::id();
             }
-            
+
             $proforma->update($updateData);
-            
+
             // Vérifier que valide_par est bien enregistré
-            $valideParFromDb = DB::table('proformas')->where('id', $proforma->id)->value('valide_par');
+            $valideParColumn = \App\Services\UuidForeignKeyResolver::hasColumn('proformas', 'valide_par') ? 'valide_par' : 'valide_par_uuid';
+            $valideParFromDb = DB::table('proformas')->where('id', $proforma->id)->value($valideParColumn);
             Log::info('Proforma validé avec valide_par', [
-                'proforma_id' => $proforma->id,
+                'proforma_id' => $proforma->id, 'proforma_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('proformas', $proforma->id),
                 'code_proforma' => $proforma->code_proforma,
                 'valide_par_in_data' => $updateData['valide_par'] ?? 'NOT SET',
                 'valide_par_in_model' => $proforma->valide_par,
@@ -692,7 +741,7 @@ class ProformaController extends Controller
             ]);
 
             DB::commit();
-            
+
             // Recharger le proforma avec toutes les relations nécessaires pour l'affichage
             $proforma->refresh();
             $proforma->load([
@@ -700,20 +749,20 @@ class ProformaController extends Controller
                 'commercial',
                 'agence',
                 'lignes.article',
-                'creePar' => function($query) {
+                'creePar' => function ($query) {
                     $query->with('authenticatable');
                 },
-                'validePar' => function($query) {
+                'validePar' => function ($query) {
                     $query->with('authenticatable');
                 },
-                'confirmePar' => function($query) {
+                'confirmePar' => function ($query) {
                     $query->with('authenticatable');
                 },
-                'annulePar' => function($query) {
+                'annulePar' => function ($query) {
                     $query->with('authenticatable');
-                }
+                },
             ]);
-            
+
             Log::info('Proforma après validation et rechargement', [
                 'proforma_id' => $proforma->id,
                 'code_proforma' => $proforma->code_proforma,
@@ -724,14 +773,15 @@ class ProformaController extends Controller
 
             return response()->json([
                 'message' => 'Proforma validé avec succès',
-                'proforma' => $proforma
+                'proforma' => $proforma,
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Erreur lors de la validation du proforma', [
                 'facture_id' => $id,
-                'erreur' => $e->getMessage()
+                'erreur' => $e->getMessage(),
             ]);
+
             return response()->json(['error' => 'Erreur lors de la validation'], 500);
         }
     }
@@ -747,6 +797,7 @@ class ProformaController extends Controller
         }
 
         $modePaiement = ModePaiement::find($modePaiementId);
+
         return $modePaiement ? $modePaiement->libelle : 'Non spécifié';
     }
 
@@ -766,7 +817,7 @@ class ProformaController extends Controller
         // Récupérer le mode de paiement
         $modePaiement = ModePaiement::find($request->mode_paiement);
 
-        if (!$modePaiement) {
+        if (! $modePaiement) {
             // Mode de paiement non trouvé, utiliser une échéance par défaut
             return $dateFacture->addDays(7);
         }
@@ -783,6 +834,7 @@ class ProformaController extends Controller
 
         // Pour les autres modes, utiliser le délai configuré ou 7 jours par défaut
         $delai = $modePaiement->delai_echeance ?? 7;
+
         return $dateFacture->addDays($delai);
     }
 
@@ -791,34 +843,32 @@ class ProformaController extends Controller
      */
     public function consultation(Request $request)
     {
+        if ($request->filled('agence_uuid') && ! $request->filled('agence_id')) {
+            $request->merge(['agence_id' => \App\Services\UuidForeignKeyResolver::value($request, 'agence', 'agences')]);
+        }
         $query = Proforma::with([
-            'client', 
-            'commercial', 
-            'agence', 
-            'remiseSelectionnee',
-            'motifRemise',
-            'lignes.article',
-            'creePar' => function($query) {
+            'client:id,code,nom',
+            'creePar' => function ($query) {
                 $query->with('authenticatable');
             },
-            'validePar' => function($query) {
+            'validePar' => function ($query) {
                 $query->with('authenticatable');
             },
-            'confirmePar' => function($query) {
+            'confirmePar' => function ($query) {
                 $query->with('authenticatable');
             },
-            'annulePar' => function($query) {
+            'annulePar' => function ($query) {
                 $query->with('authenticatable');
-            }
+            },
         ])
             ->filterByAgency() // Filtre automatique par agence selon le rôle
             ->whereIn('statut', ['en_attente', 'brouillon', 'confirme', 'validee', 'annulee'])
             ->orderBy('created_at', 'desc');
-        
+
         // Exclure les agences en construction
         $validAgencyIds = \App\Models\Agence::getValidAgencyIds();
-        if (!empty($validAgencyIds)) {
-            $query->whereIn('agence_id', $validAgencyIds);
+        if (! empty($validAgencyIds)) {
+            $query->whereIn('agence_uuid', \App\Services\UuidForeignKeyResolver::uuidsForIds('agences', $validAgencyIds));
         } else {
             // Si aucune agence valide, ne rien retourner
             $query->whereRaw('1 = 0');
@@ -827,23 +877,24 @@ class ProformaController extends Controller
         // Filtres
         if ($request->filled('client')) {
             $query->where(function ($q) use ($request) {
-                $q->where('acheteur', 'like', '%' . $request->client . '%')
+                $q->where('acheteur', 'like', '%'.$request->client.'%')
                     ->orWhereHas('client', function ($clientQuery) use ($request) {
-                        $clientQuery->where('nom', 'like', '%' . $request->client . '%');
+                        $clientQuery->where('nom', 'like', '%'.$request->client.'%');
                     });
             });
         }
 
         if ($request->filled('code_facture')) {
-            $query->where('code_proforma', 'like', '%' . $request->code_facture . '%');
+            $query->where('code_proforma', 'like', '%'.$request->code_facture.'%');
         }
 
         // Si l'utilisateur est superviseur/super admin, permettre un filtre manuel par agence
         $user = auth()->user();
-        if ($user && $user->canViewAllAgencies() && $request->filled('agence_id')) {
+        $agenceId = \App\Services\UuidForeignKeyResolver::value($request, 'agence', 'agences') ?? $request->input('agence_id');
+        if ($user && $user->canViewAllAgencies() && $agenceId) {
             // Vérifier que l'agence n'est pas en construction (si l'option n'est pas activée)
-            if (in_array($request->agence_id, $validAgencyIds)) {
-                $query->where('agence_id', $request->agence_id);
+            if (in_array((int) $agenceId, array_map('intval', $validAgencyIds), true)) {
+                $query->where('agence_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $agenceId));
             }
         }
 
@@ -856,27 +907,84 @@ class ProformaController extends Controller
         }
 
         // Pagination
-        $perPage = $request->get('per_page', 15);
+        $perPage = min(max((int) $request->get('per_page', 15), 1), 100);
         $proformas = $query->paginate($perPage);
 
-        // Ajouter le champ code_facture et type_facture pour compatibilité frontend
-        $proformas->getCollection()->transform(function ($proforma) {
-            $proforma->code_facture = $proforma->code_proforma;
-            $proforma->type_facture = 'proforma'; // Ajouter le type pour l'affichage
-            return $proforma;
-        });
+        // Payload léger : les lignes et relations lourdes sont chargées via /details
+        $data = $proformas->getCollection()
+            ->map(fn (Proforma $proforma) => [
+                'id' => $proforma->id,
+                'code_proforma' => $proforma->code_proforma,
+                'code_facture' => $proforma->code_proforma,
+                'type_facture' => 'proforma',
+                'reference_externe' => $proforma->reference_externe,
+                'client' => $proforma->client ? [
+                    'id' => $proforma->client->id,
+                    'code' => $proforma->client->code,
+                    'nom' => $proforma->client->nom,
+                ] : null,
+                'client_detail' => $proforma->client_detail,
+                'acheteur' => $proforma->acheteur,
+                'agence_id' => $proforma->agence_id, 'agence_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('agences', $proforma->agence_id),
+                'commercial_id' => $proforma->commercial_id, 'commercial_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('commerciaux', $proforma->commercial_id),
+                'vendeur_id' => $proforma->vendeur_id, 'vendeur_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('vendeurs', $proforma->vendeur_id),
+                'vendeur' => $proforma->vendeur,
+                'total_ht' => $proforma->total_ht,
+                'montant_ht' => $proforma->montant_ht,
+                'montant_tva' => $proforma->montant_tva,
+                'montant_precompte' => $proforma->montant_precompte,
+                'total_ttc' => $proforma->total_ttc,
+                'montant_ttc' => $proforma->montant_ttc,
+                'remise' => $proforma->remise,
+                'escompte' => $proforma->escompte,
+                'tva' => $proforma->tva,
+                'precompte' => $proforma->precompte,
+                'acompte' => $proforma->acompte,
+                'statut' => $proforma->statut,
+                'converti' => $proforma->converti,
+                'bon_commande_id' => $proforma->bon_commande_id, 'bon_commande_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('bons_commande', $proforma->bon_commande_id),
+                'date_proforma' => $proforma->date_proforma,
+                'created_at' => $proforma->created_at,
+                'cree_par_nom' => $proforma->cree_par_nom,
+                'valide_par_nom' => $proforma->valide_par_nom,
+                'confirme_par_nom' => $proforma->confirme_par_nom,
+                'annule_par_nom' => $proforma->annule_par_nom,
+            ])
+            ->values();
 
         return response()->json([
-            'data' => $proformas->items(),
+            'data' => $data,
             'pagination' => [
                 'current_page' => $proformas->currentPage(),
                 'last_page' => $proformas->lastPage(),
                 'per_page' => $proformas->perPage(),
                 'total' => $proformas->total(),
                 'from' => $proformas->firstItem(),
-                'to' => $proformas->lastItem()
-            ]
+                'to' => $proformas->lastItem(),
+            ],
         ]);
+    }
+
+    /**
+     * Charger le détail complet d'un proforma pour l'affichage.
+     */
+    public function details(int $id)
+    {
+        $proforma = Proforma::with([
+            'client',
+            'agence',
+            'commercial',
+            'vendeur',
+            'modePaiement',
+            'remiseSelectionnee',
+            'motifRemise',
+            'lignes.article',
+        ])->findOrFail($id);
+
+        $proforma->setAttribute('code_facture', $proforma->code_proforma);
+        $proforma->setAttribute('type_facture', 'proforma');
+
+        return response()->json($proforma);
     }
 
     /**
@@ -884,28 +992,23 @@ class ProformaController extends Controller
      */
     public function stats()
     {
-        // Compter les proformas (tous statuts sauf annulés)
-        $proformasActifs = Proforma::whereNotIn('statut', ['annulee']);
-        $totalProformas = $proformasActifs->count();
+        $query = Proforma::query()->filterByAgency();
 
-        // Calculer le montant total des proformas actifs
-        $montantTotal = $proformasActifs->sum('total_ttc');
+        $validAgencyIds = Agence::getValidAgencyIds();
+        if (! empty($validAgencyIds)) {
+            $query->whereIn('agence_uuid', \App\Services\UuidForeignKeyResolver::uuidsForIds('agences', $validAgencyIds));
+        } else {
+            $query->whereRaw('1 = 0');
+        }
 
-        // Compter les proformas en attente
-        $enAttente = Proforma::whereIn('statut', ['en_attente', 'brouillon'])->count();
-
-        // Compter les proformas convertis
-        $convertis = Proforma::where('converti', true)->count();
-
-        // Montant des proformas convertis
-        $montantConvertis = Proforma::where('converti', true)->sum('total_ttc');
+        $proformasActifs = (clone $query)->whereNotIn('statut', ['annulee']);
 
         return response()->json([
-            'totalProformas' => $totalProformas,
-            'montantTotal' => $montantTotal,
-            'enAttente' => $enAttente,
-            'convertis' => $convertis,
-            'montantConvertis' => $montantConvertis
+            'totalProformas' => (clone $proformasActifs)->count(),
+            'montantTotal' => (float) (clone $proformasActifs)->sum('total_ttc'),
+            'enAttente' => (clone $query)->whereIn('statut', ['en_attente', 'brouillon'])->count(),
+            'convertis' => (clone $query)->where('converti', true)->count(),
+            'montantConvertis' => (float) (clone $query)->where('converti', true)->sum('total_ttc'),
         ]);
     }
 
@@ -914,9 +1017,12 @@ class ProformaController extends Controller
      */
     public function pdfListe(Request $request)
     {
+        if ($request->filled('agence_uuid') && ! $request->filled('agence_id')) {
+            $request->merge(['agence_id' => \App\Services\UuidForeignKeyResolver::value($request, 'agence', 'agences')]);
+        }
         try {
             // Vérifier l'authentification
-            if (!auth()->check()) {
+            if (! auth()->check()) {
                 return response()->json(['error' => 'Non authentifié'], 401);
             }
 
@@ -929,31 +1035,31 @@ class ProformaController extends Controller
             // Appliquer les filtres
             if ($request->filled('client')) {
                 $query->where(function ($q) use ($request) {
-                    $q->where('acheteur', 'like', '%' . $request->client . '%')
+                    $q->where('acheteur', 'like', '%'.$request->client.'%')
                         ->orWhereHas('client', function ($clientQuery) use ($request) {
-                            $clientQuery->where('nom', 'like', '%' . $request->client . '%');
+                            $clientQuery->where('nom', 'like', '%'.$request->client.'%');
                         });
                 });
             }
 
             if ($request->filled('code_facture')) {
-                $query->where('code_proforma', 'like', '%' . $request->code_facture . '%');
+                $query->where('code_proforma', 'like', '%'.$request->code_facture.'%');
             }
 
             if ($request->filled('commercial')) {
                 $query->whereHas('commercial', function ($q) use ($request) {
-                    $q->where('nom', 'like', '%' . $request->commercial . '%');
+                    $q->where('nom', 'like', '%'.$request->commercial.'%');
                 });
             }
 
             // Si l'utilisateur est superviseur/super admin, permettre un filtre manuel par agence
             $user = auth()->user();
             if ($user && $user->canViewAllAgencies() && $request->filled('agence_id')) {
-                $query->where('agence_id', $request->agence_id);
+                $query->where('agence_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $request->agence_id));
             }
 
             if ($request->filled('vendeur')) {
-                $query->where('vendeur', 'like', '%' . $request->vendeur . '%');
+                $query->where('vendeur', 'like', '%'.$request->vendeur.'%');
             }
 
             if ($request->filled('mode_paiement')) {
@@ -987,6 +1093,7 @@ class ProformaController extends Controller
             $proformas->transform(function ($proforma) {
                 $proforma->code_facture = $proforma->code_proforma;
                 $proforma->type_facture = 'proforma'; // Ajouter le type pour l'affichage
+
                 return $proforma;
             });
 
@@ -1016,24 +1123,24 @@ class ProformaController extends Controller
                 'filtres' => $request->all(),
                 'note' => $note,
                 'entreprise' => $entreprise,
-                'date_generation' => now()
+                'date_generation' => now(),
             ]);
 
             $pdf->setPaper('a4', 'landscape'); // Format paysage pour la liste
 
-            $filename = 'liste_proformas_' . date('Y-m-d_His') . '.pdf';
+            $filename = 'liste_proformas_'.date('Y-m-d_His').'.pdf';
 
             return $pdf->download($filename);
 
         } catch (\Exception $e) {
             Log::error('Erreur lors de la génération du PDF liste proformas', [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
 
             return response()->json([
                 'error' => 'Erreur lors de la génération du PDF',
-                'message' => $e->getMessage()
+                'message' => $e->getMessage(),
             ], 500);
         }
     }
@@ -1045,19 +1152,19 @@ class ProformaController extends Controller
             // Exclure les agences en construction selon les paramètres société
             // Ne pas inclure 'nom' car cette colonne n'existe pas dans la table
             $agences = Agence::excludeConstruction()->get([
-                'id',
+                'id', 'uuid',
                 'libelle',
                 'type_agence',
                 'ville',
-                'ville_id'
+                'ville_uuid',
             ]);
-            
+
             // Log pour debug
             \Log::info('Agences chargées pour Proforma', [
                 'count' => $agences->count(),
-                'first' => $agences->first()
+                'first' => $agences->first(),
             ]);
-            
+
             // Formater les données
             $agences = $agences->map(function ($agence) {
                 return [
@@ -1066,20 +1173,20 @@ class ProformaController extends Controller
                     'nom' => $agence->libelle, // Utiliser libelle comme nom
                     'type_agence' => $agence->type_agence ?? 'agence',
                     'ville' => $agence->ville,
-                    'ville_id' => $agence->ville_id, // Inclure l'ID de la ville pour la génération du code
+                    'ville_id' => $agence->ville_id, 'ville_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('villes', $agence->ville_id), // Inclure l'ID de la ville pour la génération du code, 'ville_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('villes', $agence->ville_id),
                 ];
             });
-            
+
             return response()->json($agences);
         } catch (\Exception $e) {
             \Log::error('Erreur lors du chargement des agences pour Proforma', [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
-            
+
             return response()->json([
                 'error' => 'Erreur lors du chargement des agences',
-                'message' => $e->getMessage()
+                'message' => $e->getMessage(),
             ], 500);
         }
     }
@@ -1096,25 +1203,26 @@ class ProformaController extends Controller
                 ->values()
                 ->sort()
                 ->values();
-            
+
             // Si aucun taux trouvé dans les proformas, utiliser des valeurs par défaut
             if ($tauxTVA->isEmpty()) {
                 $tauxTVA = collect([19.25, 5.5, 0]); // Taux TVA courants au Cameroun
             }
-            
+
             return response()->json($tauxTVA->map(function ($taux) {
                 return ['taux' => $taux];
             }));
         } catch (\Exception $e) {
             Log::error('Erreur lors de la récupération des taux de TVA', [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
+
             // Retourner des valeurs par défaut en cas d'erreur
             return response()->json([
                 ['taux' => 19.25],
                 ['taux' => 5.5],
-                ['taux' => 0]
+                ['taux' => 0],
             ]);
         }
     }
@@ -1145,13 +1253,13 @@ class ProformaController extends Controller
                         Log::warning('Erreur lors de la récupération des taux de remise depuis la table remises', [
                             'error' => $e->getMessage(),
                             'file' => $e->getFile(),
-                            'line' => $e->getLine()
+                            'line' => $e->getLine(),
                         ]);
                     }
                 }
             } catch (\Exception $e) {
                 Log::warning('Erreur lors de la vérification de la table remises', [
-                    'error' => $e->getMessage()
+                    'error' => $e->getMessage(),
                 ]);
             }
 
@@ -1174,7 +1282,7 @@ class ProformaController extends Controller
                     Log::warning('Erreur lors de la récupération des taux de remise depuis les proformas', [
                         'error' => $e->getMessage(),
                         'file' => $e->getFile(),
-                        'line' => $e->getLine()
+                        'line' => $e->getLine(),
                     ]);
                 }
             }
@@ -1190,8 +1298,9 @@ class ProformaController extends Controller
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
                 'file' => $e->getFile(),
-                'line' => $e->getLine()
+                'line' => $e->getLine(),
             ]);
+
             // Retourner un tableau vide avec un code 200 pour éviter l'erreur 500
             return response()->json([], 200);
         }
@@ -1200,6 +1309,7 @@ class ProformaController extends Controller
     public function getModesPaiement()
     {
         $modesPaiement = FactureVenteDirect::distinct()->pluck('mode_paiement')->filter()->values();
+
         return response()->json($modesPaiement->map(function ($mode) {
             return ['libelle' => $mode];
         }));
@@ -1209,30 +1319,31 @@ class ProformaController extends Controller
     {
         try {
             $query = Article::query();
-            
+
             // Filtrer les articles actifs
             if (\Schema::hasColumn('articles', 'actif')) {
                 $query->where('actif', true);
             }
-            
+
             $articles = $query->get(['id', 'nom', 'prix_detailant', 'prix_grossiste', 'unite']);
-            
+
             // Formater les articles avec le prix de vente HT (prix_detailant par défaut)
             $articles = $articles->map(function ($article) {
                 return [
                     'id' => $article->id,
                     'nom' => $article->nom,
                     'prix_vente_ht' => $article->prix_detailant ?? $article->prix_grossiste ?? 0,
-                    'unite' => $article->unite
+                    'unite' => $article->unite,
                 ];
             });
-            
+
             return response()->json($articles);
         } catch (\Exception $e) {
             Log::error('Erreur lors de la récupération des articles pour proforma', [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
+
             return response()->json(['error' => 'Erreur lors du chargement des articles'], 500);
         }
     }
@@ -1241,26 +1352,26 @@ class ProformaController extends Controller
     {
         try {
             $query = Client::with(['tauxTva', 'tauxPrecompte', 'ville']);
-            
+
             // Vérifier quelle colonne est utilisée pour le statut
             if (\Schema::hasColumn('clients', 'actif')) {
                 $query->where('actif', true);
             } elseif (\Schema::hasColumn('clients', 'statut')) {
                 $query->where('statut', 'actif');
             }
-            
+
             $clients = $query->get([
-                'id',
+                'id', 'uuid',
                 'nom',
                 'code',
                 'telephone',
                 'adresse',
-                'ville_id',
+                'ville_uuid',
                 'type',
-                'taux_tva_id',
-                'taux_precompte_id'
+                'taux_tva_uuid',
+                'taux_precompte_uuid',
             ]);
-            
+
             // Formater les données pour inclure les relations
             $clients = $clients->map(function ($client) {
                 return [
@@ -1283,13 +1394,14 @@ class ProformaController extends Controller
                     ] : null,
                 ];
             });
-            
+
             return response()->json($clients);
         } catch (\Exception $e) {
             Log::error('Erreur lors de la récupération des clients pour proforma', [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
+
             return response()->json(['error' => 'Erreur lors du chargement des clients'], 500);
         }
     }
@@ -1297,6 +1409,7 @@ class ProformaController extends Controller
     public function getCommerciaux()
     {
         $commerciaux = Commercial::where('statut', 'actif')->get(['id', 'nom']);
+
         return response()->json($commerciaux);
     }
 
@@ -1330,15 +1443,21 @@ class ProformaController extends Controller
                 'code_facture' => $proforma->code_proforma,
                 'client_type' => $proforma->client_id ? 'client' : 'comptoir',
                 'client_id' => $proforma->client_id,
+                'client_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('clients', $proforma->client_id),
                 'client_detail' => $proforma->client_detail,
                 'agence_id' => $proforma->agence_id,
+                'agence_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('agences', $proforma->agence_id),
                 'commercial_id' => $proforma->commercial_id,
+                'commercial_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('commerciaux', $proforma->commercial_id),
                 'acheteur' => $proforma->acheteur,
                 'vendeur_id' => $proforma->vendeur_id,
+                'vendeur_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('vendeurs', $proforma->vendeur_id),
                 'vendeur' => $proforma->vendeur,
                 'remise_global' => $proforma->remise,
                 'remise_id' => $proforma->remise_id,
+                'remise_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('remises', $proforma->remise_id),
                 'motif_remise_id' => $proforma->motif_remise_id,
+                'motif_remise_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('motifs_remise', $proforma->motif_remise_id),
                 'justification_remise' => $proforma->justification_remise,
                 'escompte_global' => $proforma->escompte,
                 'tva_global' => $proforma->tva,
@@ -1367,15 +1486,16 @@ class ProformaController extends Controller
                         'multiplicateur' => $ligne->multiplicateur ?? (($ligne->type_unite ?? 'pack') === 'piece' ? 1 : 0),
                         'stock_actuel' => $ligne->article && $ligne->article->type !== 'service' ? $ligne->article->stock_actuel : null,
                     ];
-                })
+                }),
             ];
 
             return response()->json($proformaData);
         } catch (\Exception $e) {
             Log::error('Erreur lors de la récupération du proforma', [
                 'erreur' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
+
             return response()->json(['error' => 'Erreur lors de la récupération du proforma'], 500);
         }
     }
@@ -1385,6 +1505,18 @@ class ProformaController extends Controller
      */
     public function update(Request $request, $id)
     {
+        if ($request->filled('agence_uuid') && ! $request->filled('agence_id')) {
+            $request->merge(['agence_id' => \App\Services\UuidForeignKeyResolver::value($request, 'agence', 'agences')]);
+        }
+        if ($request->filled('client_uuid') && ! $request->filled('client_id')) {
+            $request->merge(['client_id' => \App\Services\UuidForeignKeyResolver::value($request, 'client', 'clients')]);
+        }
+        if ($request->filled('commercial_uuid') && ! $request->filled('commercial_id')) {
+            $request->merge(['commercial_id' => \App\Services\UuidForeignKeyResolver::value($request, 'commercial', 'commerciaux')]);
+        }
+        if ($request->filled('vendeur_uuid') && ! $request->filled('vendeur_id')) {
+            $request->merge(['vendeur_id' => \App\Services\UuidForeignKeyResolver::value($request, 'vendeur', 'vendeurs')]);
+        }
         try {
             Log::info('Mise à jour du proforma', ['id' => $id, 'data' => $request->all()]);
 
@@ -1400,12 +1532,18 @@ class ProformaController extends Controller
             // Validation des données
             $request->validate([
                 'client_type' => 'required|in:client,comptoir',
-                'client_id' => 'required_if:client_type,client|nullable|exists:clients,id',
+                'client_id' => 'required_without:client_uuid|nullable_if:client_type,client|nullable|exists:clients,id',
+
+                'client_uuid' => 'required_without:client_id|nullable|exists:clients,uuid',
                 'client_detail' => 'required_if:client_type,comptoir|nullable|string',
                 'agence_id' => 'required', // Peut être un ID d'agence ou un nom de ville
                 'commercial_id' => 'nullable|exists:commerciaux,id',
+
+                'commercial_uuid' => 'nullable|exists:commerciaux,uuid',
                 'acheteur' => 'nullable|string',
                 'vendeur_id' => 'nullable|exists:vendeurs,id',
+
+                'vendeur_uuid' => 'nullable|exists:vendeurs,uuid',
                 'vendeur' => 'nullable|string',
                 'remise_global' => 'nullable|numeric|min:0|max:100',
                 'escompte_global' => 'nullable|numeric|min:0|max:100',
@@ -1422,14 +1560,18 @@ class ProformaController extends Controller
                 'articles.*.prix_vente_ht' => 'required|numeric|min:0',
                 'articles.*.multiplicateur' => 'nullable|numeric|min:0.001',
                 'remise_id' => 'nullable|exists:remises,id',
+
+                'remise_uuid' => 'nullable|exists:remises,uuid',
                 'motif_remise_id' => 'nullable|exists:motifs_remise,id',
+
+                'motif_remise_uuid' => 'nullable|exists:motifs_remise,uuid',
                 'remise_info.justification' => 'nullable|string|max:1000',
                 'commentaire' => 'nullable|string|max:2000',
             ]);
 
             // Récupérer les informations du vendeur
             $vendeur = Vendeur::find($request->vendeur_id);
-            $nomVendeur = $vendeur ? $vendeur->prenom . ' ' . $vendeur->nom : 'Non spécifié';
+            $nomVendeur = $vendeur ? $vendeur->prenom.' '.$vendeur->nom : 'Non spécifié';
 
             // Gérer agence_id : si c'est une chaîne (ville), mettre à null, sinon vérifier si c'est un ID valide
             $agenceId = null;
@@ -1440,15 +1582,21 @@ class ProformaController extends Controller
             // Mettre à jour les données du proforma
             $proforma->update([
                 'client_id' => $request->client_type === 'comptoir' ? null : $request->client_id,
+                'client_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('clients', $request->client_type === 'comptoir' ? null : $request->client_id),
                 'client_detail' => $request->client_type === 'comptoir' ? $request->client_detail : null,
                 'agence_id' => $agenceId,
+                'agence_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('agences', $agenceId),
                 'commercial_id' => $request->commercial_id,
+                'commercial_uuid' => (\App\Services\UuidForeignKeyResolver::uuidForId('commerciaux', $request->commercial_id) ?? $request->commercial_uuid),
                 'acheteur' => $request->acheteur ?? 'Non spécifié',
                 'vendeur_id' => $request->vendeur_id,
+                'vendeur_uuid' => (\App\Services\UuidForeignKeyResolver::uuidForId('vendeurs', $request->vendeur_id) ?? $request->vendeur_uuid),
                 'vendeur' => $nomVendeur,
                 'remise' => $request->remise_global ?? 0,
                 'remise_id' => $request->remise_id ?: null,
+                'remise_uuid' => (\App\Services\UuidForeignKeyResolver::uuidForId('remises', $request->remise_id ?: null) ?? $request->remise_uuid),
                 'motif_remise_id' => $request->motif_remise_id ?: null,
+                'motif_remise_uuid' => (\App\Services\UuidForeignKeyResolver::uuidForId('motifs_remise', $request->motif_remise_id ?: null) ?? $request->motif_remise_uuid),
                 'justification_remise' => $request->input('remise_info.justification'),
                 'escompte' => $request->escompte_global ?? 0,
                 'tva' => $request->tva_global ?? 0,
@@ -1460,7 +1608,7 @@ class ProformaController extends Controller
 
             Log::info('Proforma après update initial', [
                 'precompte' => $proforma->precompte,
-                'tva' => $proforma->tva
+                'tva' => $proforma->tva,
             ]);
 
             // Supprimer les anciennes lignes
@@ -1493,22 +1641,26 @@ class ProformaController extends Controller
                 }
 
                 if ($article) {
+                    $typeUnite = $articleData['prix_pour'] ?? $articleData['type_unite'] ?? 'piece';
+                    $conditionnement = $this->normaliserConditionnementArticle($articleData, $article, $typeUnite);
                     $proforma->lignes()->create([
                         'article_id' => $article->id,
+                        'article_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('articles', $article->id),
                         'nom' => $article->nom,
                         'quantite' => $quantite,
                         'prix_vente_ht' => $prixVenteHT,
                         'remise' => $remise,
                         'taux_tva' => $tauxTva,
-                        'unite' => $articleData['unite'] ?? $article->unite ?? 'Unité',
-                        'type_unite' => $articleData['type_unite'] ?? 'pack',
-                        'multiplicateur' => $articleData['multiplicateur'] ?? 1,
+                        'unite' => $conditionnement['unite'],
+                        'type_unite' => $typeUnite,
+                        'multiplicateur' => $conditionnement['multiplicateur'],
                         'total_ligne_ht' => $totalLigneHT,
                         'total_ligne_ttc' => $totalLigneTTC,
                     ]);
                 } else {
                     $proforma->lignes()->create([
                         'article_id' => null,
+                        'article_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('articles', null),
                         'nom' => $articleData['nom'],
                         'quantite' => $quantite,
                         'prix_vente_ht' => $prixVenteHT,
@@ -1559,7 +1711,7 @@ class ProformaController extends Controller
                 'montantTVA' => $montantTVA,
                 'precompte' => $proforma->precompte,
                 'montantPrecompte' => $montantPrecompte,
-                'totalTTC' => $totalTTC
+                'totalTTC' => $totalTTC,
             ]);
 
             $proforma->update([
@@ -1568,7 +1720,7 @@ class ProformaController extends Controller
                 'montant_tva' => $montantTVA,
                 'montant_precompte' => $montantPrecompte,
                 'montant_ttc' => $totalTTC,
-                'total_ttc' => $totalTTC
+                'total_ttc' => $totalTTC,
             ]);
 
             DB::commit();
@@ -1587,16 +1739,38 @@ class ProformaController extends Controller
             return response()->json([
                 'message' => 'Proforma mis à jour avec succès',
                 'code_facture' => $proforma->code_proforma,
-                'facture' => $proforma->load(['client', 'lignes.article'])
+                'facture' => $proforma->load(['client', 'lignes.article']),
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Erreur lors de la mise à jour du proforma', [
                 'erreur' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
+
             return response()->json(['error' => 'Erreur lors de la mise à jour du proforma'], 500);
         }
+    }
+
+    /**
+     * @param  array<string, mixed>  $articleData
+     * @return array{unite: string, multiplicateur: float}
+     */
+    private function normaliserConditionnementArticle(array $articleData, Article $article, string $typeUnite): array
+    {
+        if ($typeUnite !== 'pack' || $article->type === 'service') {
+            return [
+                'unite' => $article->type === 'service' ? ($articleData['unite'] ?? $article->unite ?? 'Service') : 'Pièce',
+                'multiplicateur' => 1.0,
+            ];
+        }
+
+        $conditionnement = app(ConditionnementResolver::class)->forArticle($article);
+
+        return [
+            'unite' => $conditionnement['conditionnement'],
+            'multiplicateur' => $conditionnement['multiplicateur'],
+        ];
     }
 
     /**
@@ -1614,29 +1788,32 @@ class ProformaController extends Controller
             Log::info('Proforma trouvé', [
                 'id' => $proforma->id,
                 'statut' => $proforma->statut,
-                'code_proforma' => $proforma->code_proforma
+                'code_proforma' => $proforma->code_proforma,
             ]);
 
             // Vérifier que le proforma peut être annulé
             // Empêcher l'annulation d'un proforma déjà annulé
             if (in_array($proforma->statut, ['annule', 'annulee', 'annulée'])) {
                 Log::warning('Tentative d\'annulation d\'un proforma déjà annulé', ['statut' => $proforma->statut]);
+
                 return response()->json(['error' => 'Ce proforma est déjà annulé'], 400);
             }
 
             // Empêcher l'annulation d'un proforma validé (le stock a déjà été déduit)
             if (in_array($proforma->statut, ['validee', 'validée'])) {
                 Log::warning('Tentative d\'annulation d\'un proforma validé', ['statut' => $proforma->statut]);
+
                 return response()->json([
-                    'error' => 'Un proforma validé ne peut pas être annulé. Le stock a déjà été déduit et les opérations comptables ont été créées.'
+                    'error' => 'Un proforma validé ne peut pas être annulé. Le stock a déjà été déduit et les opérations comptables ont été créées.',
                 ], 400);
             }
 
             // Permettre l'annulation uniquement pour les proformas en brouillon ou en attente
-            if (!in_array($proforma->statut, ['brouillon', 'en_attente'])) {
+            if (! in_array($proforma->statut, ['brouillon', 'en_attente'])) {
                 Log::warning('Statut incorrect pour annulation', ['statut' => $proforma->statut]);
+
                 return response()->json([
-                    'error' => 'Seuls les proformas en brouillon ou en attente peuvent être annulés'
+                    'error' => 'Seuls les proformas en brouillon ou en attente peuvent être annulés',
                 ], 400);
             }
 
@@ -1645,16 +1822,17 @@ class ProformaController extends Controller
                 'statut' => 'annulee',
                 'date_annulation' => now(),
             ];
-            
+
             // Ajouter annule_par si la colonne existe
             if (Schema::hasColumn('proformas', 'annule_par') && Auth::check()) {
                 $updateData['annule_par'] = Auth::id();
             }
-            
+
             $proforma->update($updateData);
-            
+
             // Vérifier que annule_par est bien enregistré
-            $annuleParFromDb = DB::table('proformas')->where('id', $proforma->id)->value('annule_par');
+            $annuleParColumn = \App\Services\UuidForeignKeyResolver::hasColumn('proformas', 'annule_par') ? 'annule_par' : 'annule_par_uuid';
+            $annuleParFromDb = DB::table('proformas')->where('id', $proforma->id)->value($annuleParColumn);
             Log::info('Proforma annulé avec succès', [
                 'id' => $proforma->id,
                 'code_proforma' => $proforma->code_proforma,
@@ -1666,7 +1844,7 @@ class ProformaController extends Controller
             ]);
 
             DB::commit();
-            
+
             // Recharger le proforma avec toutes les relations nécessaires pour l'affichage
             $proforma->refresh();
             $proforma->load([
@@ -1674,38 +1852,41 @@ class ProformaController extends Controller
                 'commercial',
                 'agence',
                 'lignes.article',
-                'creePar' => function($query) {
+                'creePar' => function ($query) {
                     $query->with('authenticatable');
                 },
-                'validePar' => function($query) {
+                'validePar' => function ($query) {
                     $query->with('authenticatable');
                 },
-                'confirmePar' => function($query) {
+                'confirmePar' => function ($query) {
                     $query->with('authenticatable');
                 },
-                'annulePar' => function($query) {
+                'annulePar' => function ($query) {
                     $query->with('authenticatable');
-                }
+                },
             ]);
-            
+
             Log::info('Proforma après annulation et rechargement', [
                 'proforma_id' => $proforma->id,
+                'proforma_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('proformas', $proforma->id),
                 'code_proforma' => $proforma->code_proforma,
                 'annule_par' => $proforma->annule_par,
+                'annule_par_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', $proforma->annule_par),
                 'annule_par_nom' => $proforma->annule_par_nom,
                 'annulePar_loaded' => $proforma->relationLoaded('annulePar'),
             ]);
 
             return response()->json([
                 'message' => 'Proforma annulé avec succès',
-                'proforma' => $proforma
+                'proforma' => $proforma,
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Erreur lors de l\'annulation du proforma', [
                 'erreur' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
+
             return response()->json(['error' => 'Erreur lors de l\'annulation du proforma'], 500);
         }
     }
@@ -1713,21 +1894,22 @@ class ProformaController extends Controller
     public function getVendeurs()
     {
         try {
-            $vendeurs = Vendeur::where(function($q) {
+            $vendeurs = Vendeur::where(function ($q) {
                 $q->where('statut', 'actif')
-                  ->orWhereNull('statut');
+                    ->orWhereNull('statut');
             })
-            ->where('actif', true)
-            ->orderBy('nom')
-            ->orderBy('prenom')
-            ->get(['id', 'nom', 'prenom']);
-            
+                ->where('actif', true)
+                ->orderBy('nom')
+                ->orderBy('prenom')
+                ->get(['id', 'nom', 'prenom']);
+
             return response()->json($vendeurs);
         } catch (\Exception $e) {
             Log::error('Erreur lors de la récupération des vendeurs pour proforma', [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
+
             return response()->json(['error' => 'Erreur lors du chargement des vendeurs'], 500);
         }
     }
@@ -1741,6 +1923,7 @@ class ProformaController extends Controller
         }
 
         $codes = $query->distinct()->pluck('code_facture')->filter()->values();
+
         return response()->json($codes->map(function ($code) {
             return ['code_facture' => $code];
         }));
@@ -1757,18 +1940,18 @@ class ProformaController extends Controller
                 'client',
                 'agence',
                 'commercial',
-                'lignes.article'
+                'lignes.article.categorie',
             ])->findOrFail($id);
 
             Log::info('Génération PDF proforma', [
-                'id' => $id, 
+                'id' => $id,
                 'code' => $proforma->code_proforma,
                 'statut' => $proforma->statut,
-                'converti' => $proforma->converti
+                'converti' => $proforma->converti,
             ]);
 
             // Générer un code document unique
-            $code_document = 'PROF-' . now()->format('Ymd-His') . '-' . strtoupper(substr(md5($proforma->code_proforma), 0, 6));
+            $code_document = 'PROF-'.now()->format('Ymd-His').'-'.strtoupper(substr(md5($proforma->code_proforma), 0, 6));
 
             // Récupérer les informations de l'entreprise
             $entreprise = \App\Models\ParametreSociete::first();
@@ -1783,7 +1966,7 @@ class ProformaController extends Controller
             // Générer le PDF
             $pdf = Pdf::loadView('pdf.proforma-detail', $data);
             $pdf->setPaper('A4', 'portrait');
-            
+
             // Configurer les marges directement via DomPDF (comme pour la liste de clients)
             $pdf->setOption('margin-top', '10mm');
             $pdf->setOption('margin-bottom', '10mm');
@@ -1791,14 +1974,15 @@ class ProformaController extends Controller
             $pdf->setOption('margin-right', '8mm');
 
             // Retourner le PDF pour téléchargement
-            return $pdf->download('proforma_' . $proforma->code_proforma . '.pdf');
+            return $pdf->download('proforma_'.$proforma->code_proforma.'.pdf');
 
         } catch (\Exception $e) {
             Log::error('Erreur lors de la génération du PDF proforma', [
                 'id' => $id,
                 'erreur' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
+
             return response()->json(['error' => 'Erreur lors de la génération du PDF'], 500);
         }
     }
@@ -1810,18 +1994,18 @@ class ProformaController extends Controller
     {
         try {
             $proforma = Proforma::findOrFail($id);
-            
+
             return response()->json([
-                'commentaire_impression' => $proforma->commentaire_impression
+                'commentaire_impression' => $proforma->commentaire_impression,
             ]);
         } catch (\Exception $e) {
             Log::error('Erreur lors de la récupération du commentaire d\'impression', [
                 'id' => $id,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
-            
+
             return response()->json([
-                'error' => 'Erreur lors de la récupération du commentaire'
+                'error' => 'Erreur lors de la récupération du commentaire',
             ], 500);
         }
     }
@@ -1833,23 +2017,23 @@ class ProformaController extends Controller
     {
         try {
             $proforma = Proforma::findOrFail($id);
-            
+
             $proforma->update([
-                'commentaire_impression' => $request->commentaire_impression
+                'commentaire_impression' => $request->commentaire_impression,
             ]);
-            
+
             return response()->json([
                 'message' => 'Commentaire d\'impression sauvegardé avec succès',
-                'proforma' => $proforma
+                'proforma' => $proforma,
             ]);
         } catch (\Exception $e) {
             Log::error('Erreur lors de la mise à jour du commentaire d\'impression', [
                 'id' => $id,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
-            
+
             return response()->json([
-                'error' => 'Erreur lors de la sauvegarde du commentaire'
+                'error' => 'Erreur lors de la sauvegarde du commentaire',
             ], 500);
         }
     }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Agence;
+use App\Services\UuidForeignKeyResolver;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -63,12 +64,12 @@ class ChiffreMensuelComptableController extends Controller
         $factures = $this->facturesPeriode($periode['debut'], $periode['fin'], $request);
 
         return response()->json($factures
-            ->groupBy('client_id')
+            ->groupBy('client_uuid')
             ->map(function (Collection $lignes) {
                 $premiere = $lignes->first();
 
                 return [
-                    'compte' => $premiere->client_code ?: ('CLT-' . $premiere->client_id),
+                    'compte' => $premiere->client_code ?: ('CLT-'.$premiere->client_id),
                     'libelle' => $premiere->client_nom ?: 'Client non renseigne',
                     'solde' => round($lignes->sum('ttc'), 2),
                     'montant_paye' => round($lignes->sum('paye'), 2),
@@ -166,17 +167,18 @@ class ChiffreMensuelComptableController extends Controller
 
     private function facturesPeriode(Carbon $debut, Carbon $fin, Request $request): Collection
     {
-        $agenceIds = $this->agenceIdsAutorisees($request);
-        if (empty($agenceIds)) {
+        $directAgenceIds = $this->agenceIdsAutorisees($request, 'facture_vente_directs');
+        $convertieAgenceIds = $this->agenceIdsAutorisees($request, 'factures');
+        if (empty($directAgenceIds) && empty($convertieAgenceIds)) {
             return collect();
         }
 
-        $directes = $this->baseFactures('facture_vente_directs', 'directe', $debut, $fin, $request, $agenceIds)->get();
-        $converties = $this->baseFactures('factures', 'convertie', $debut, $fin, $request, $agenceIds)->get();
+        $directes = $this->baseFactures('facture_vente_directs', 'directe', $debut, $fin, $request, $directAgenceIds)->get();
+        $converties = $this->baseFactures('factures', 'convertie', $debut, $fin, $request, $convertieAgenceIds)->get();
         $factures = $directes->concat($converties)->values();
 
-        $paiementsDirects = $this->paiementsParFacture('facture_vente_direct_id', $directes->pluck('id'));
-        $paiementsConverties = $this->paiementsParFacture('facture_id', $converties->pluck('id'));
+        $paiementsDirects = $this->paiementsParFacture('facture_vente_direct_uuid', 'facture_vente_directs', $directes->pluck('id'));
+        $paiementsConverties = $this->paiementsParFacture('facture_uuid', 'factures', $converties->pluck('id'));
         $avoirsDirects = $this->avoirsParFacture($directes->pluck('id'), 'facture_vente_direct');
         $avoirsConverties = $this->avoirsParFacture($converties->pluck('id'), 'facture');
 
@@ -203,22 +205,35 @@ class ChiffreMensuelComptableController extends Controller
 
     private function baseFactures(string $table, string $source, Carbon $debut, Carbon $fin, Request $request, array $agenceIds)
     {
-        return DB::table($table . ' as f')
-            ->leftJoin('clients as c', 'f.client_id', '=', 'c.id')
-            ->whereIn('f.agence_id', $agenceIds)
+        $clientColumn = UuidForeignKeyResolver::columnFor($table, 'client_uuid');
+        $agenceColumn = UuidForeignKeyResolver::columnFor($table, 'agence_uuid');
+        $commercialColumn = UuidForeignKeyResolver::columnFor($table, 'commercial_uuid');
+
+        return DB::table($table.' as f')
+            ->leftJoin('clients as c', 'f.'.$clientColumn, '=', 'c.'.UuidForeignKeyResolver::keyColumn('clients'))
+            ->whereIn('f.'.$agenceColumn, $agenceIds)
             ->whereIn('f.statut', ['validee', 'validée'])
             ->whereDate('f.date_facture', '>=', $debut->toDateString())
             ->whereDate('f.date_facture', '<=', $fin->toDateString())
-            ->when($request->filled('client_id'), fn ($q) => $q->where('f.client_id', $request->client_id))
-            ->when($request->filled('commercial_id'), fn ($q) => $q->where('f.commercial_id', $request->commercial_id))
+            ->when($request->filled('client_id'), fn ($q) => $q->where(
+                'f.'.$clientColumn,
+                UuidForeignKeyResolver::pivotValue($table, $clientColumn, 'clients', $request->client_id)
+            ))
+            ->when($request->filled('commercial_id'), fn ($q) => $q->where(
+                'f.'.$commercialColumn,
+                UuidForeignKeyResolver::pivotValue($table, $commercialColumn, 'commerciaux', $request->commercial_id)
+            ))
             ->selectRaw("
                 f.id,
                 ? as source,
                 f.code_facture,
                 f.date_facture,
-                f.client_id,
-                f.agence_id,
-                f.commercial_id,
+                f.{$clientColumn} as client_uuid,
+                f.{$agenceColumn} as agence_uuid,
+                f.{$commercialColumn} as commercial_uuid,
+                f.{$clientColumn} as client_id,
+                f.{$agenceColumn} as agence_id,
+                f.{$commercialColumn} as commercial_id,
                 f.mode_paiement,
                 f.statut,
                 COALESCE(c.code, '') as client_code,
@@ -231,17 +246,24 @@ class ChiffreMensuelComptableController extends Controller
             ", [$source]);
     }
 
-    private function paiementsParFacture(string $colonne, Collection $ids): Collection
+    private function paiementsParFacture(string $colonneUuid, string $tableFacture, Collection $ids): Collection
     {
         if ($ids->isEmpty()) {
             return collect();
         }
 
+        $colonne = UuidForeignKeyResolver::columnFor('paiements', $colonneUuid);
+        $valeurs = $this->valeursPourColonne('paiements', $colonneUuid, $tableFacture, $ids->unique()->values()->all());
+        if ($valeurs === []) {
+            return collect();
+        }
+
         return DB::table('paiements')
-            ->whereIn($colonne, $ids->unique()->values())
+            ->whereIn($colonne, $valeurs)
             ->select($colonne, DB::raw('SUM(COALESCE(montant, 0)) as total'))
             ->groupBy($colonne)
-            ->pluck('total', $colonne);
+            ->pluck('total', $colonne)
+            ->mapWithKeys(fn ($total, $cle) => [UuidForeignKeyResolver::idForUuid($tableFacture, $cle) => $total]);
     }
 
     private function avoirsParFacture(Collection $ids, string $type): Collection
@@ -263,8 +285,9 @@ class ChiffreMensuelComptableController extends Controller
 
     private function avoirsPeriode(Carbon $debut, Carbon $fin, Request $request): Collection
     {
-        $agenceIds = $this->agenceIdsAutorisees($request);
-        if (empty($agenceIds)) {
+        $directAgenceIds = $this->agenceIdsAutorisees($request, 'facture_vente_directs');
+        $convertieAgenceIds = $this->agenceIdsAutorisees($request, 'factures');
+        if (empty($directAgenceIds) && empty($convertieAgenceIds)) {
             return collect();
         }
 
@@ -274,7 +297,7 @@ class ChiffreMensuelComptableController extends Controller
             ->where(function ($query) {
                 $query->where('a.facture_type', 'facture_vente_direct')->orWhereNull('a.facture_type');
             })
-            ->whereIn('f.agence_id', $agenceIds)
+            ->whereIn('f.'.UuidForeignKeyResolver::columnFor('facture_vente_directs', 'agence_uuid'), $directAgenceIds)
             ->whereDate('a.date_avoir', '>=', $debut->toDateString())
             ->whereDate('a.date_avoir', '<=', $fin->toDateString())
             ->select('a.id');
@@ -285,7 +308,7 @@ class ChiffreMensuelComptableController extends Controller
             ->where(function ($query) {
                 $query->where('a.facture_type', 'facture')->orWhereNull('a.facture_type');
             })
-            ->whereIn('f.agence_id', $agenceIds)
+            ->whereIn('f.'.UuidForeignKeyResolver::columnFor('factures', 'agence_uuid'), $convertieAgenceIds)
             ->whereDate('a.date_avoir', '>=', $debut->toDateString())
             ->whereDate('a.date_avoir', '<=', $fin->toDateString())
             ->select('a.id');
@@ -293,20 +316,42 @@ class ChiffreMensuelComptableController extends Controller
         return $directs->union($convertis)->get();
     }
 
-    private function agenceIdsAutorisees(Request $request): array
+    private function agenceIdsAutorisees(Request $request, ?string $table = null): array
     {
-        $valides = Agence::getValidAgencyIds();
+        $valides = UuidForeignKeyResolver::ids('agences', Agence::getValidAgencyIds());
         $user = auth()->user();
 
-        if ($user && !$user->canViewAllAgencies()) {
-            $valides = array_values(array_intersect($valides, [(int) $user->getAgenceId()]));
+        if ($user && ! $user->canViewAllAgencies()) {
+            $agenceUtilisateur = UuidForeignKeyResolver::idForUuid('agences', $user->getAgenceId());
+            $valides = array_values(array_filter(
+                $valides,
+                fn ($id): bool => (int) $id === (int) $agenceUtilisateur
+            ));
         }
 
         if ($request->filled('agence_id')) {
-            $agenceId = (int) $request->agence_id;
-            return in_array($agenceId, $valides, true) ? [$agenceId] : [];
+            $agenceId = UuidForeignKeyResolver::idForUuid('agences', $request->agence_id);
+            $autorisee = in_array((int) $agenceId, array_map('intval', $valides), true);
+            $valides = $autorisee ? [$agenceId] : [];
         }
 
-        return $valides;
+        if ($table === null) {
+            return $valides;
+        }
+
+        return $this->valeursPourColonne($table, 'agence_uuid', 'agences', $valides);
+    }
+
+    /**
+     * @param  array<int, mixed>  $ids
+     * @return array<int, mixed>
+     */
+    private function valeursPourColonne(string $table, string $uuidColumn, string $refTable, array $ids): array
+    {
+        $column = UuidForeignKeyResolver::columnFor($table, $uuidColumn);
+
+        return str_ends_with($column, '_uuid')
+            ? UuidForeignKeyResolver::uuidsForIds($refTable, $ids)
+            : UuidForeignKeyResolver::ids($refTable, $ids);
     }
 }

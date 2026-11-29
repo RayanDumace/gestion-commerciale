@@ -46,7 +46,7 @@ class VerifierCohérenceSoldes extends Command
                     ->where('statut', 'valide')
                     ->sum('montant');
                 
-                $transfertsRecus = MouvementCaisse::where('caisse_destination_id', $caisse->id)
+                $transfertsRecus = MouvementCaisse::where('caisse_destination_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('caisses', $caisse->id))
                     ->where('type_mouvement', 'transfert')
                     ->where('statut', 'valide')
                     ->sum('montant');

@@ -2,10 +2,10 @@
 
 namespace App\Console\Commands;
 
-use App\Services\CategorieSyncService;
-use App\Models\CategorieMP;
-use App\Models\CategorieMarchandise;
 use App\Models\CategorieArticle;
+use App\Models\CategorieMarchandise;
+use App\Models\CategorieMP;
+use App\Services\CategorieSyncService;
 use Illuminate\Console\Command;
 
 class SyncCategoriesUrgentCommand extends Command
@@ -32,7 +32,7 @@ class SyncCategoriesUrgentCommand extends Command
         $this->info('🚨 Synchronisation urgente des catégories...');
 
         try {
-            $syncService = new CategorieSyncService();
+            $syncService = new CategorieSyncService;
 
             // 1. Synchroniser toutes les catégories MP
             $this->info('📦 Synchronisation des catégories MP...');
@@ -72,11 +72,11 @@ class SyncCategoriesUrgentCommand extends Command
 
             // 4. Vérifier les correspondances
             $this->info("\n🔍 Vérification des correspondances :");
-            
+
             // Vérifier les catégories MP
             $categoriesMP = CategorieMP::all();
             foreach ($categoriesMP as $catMP) {
-                $catArticle = CategorieArticle::where('categorie_mp_id', $catMP->id)->first();
+                $catArticle = CategorieArticle::where('categorie_mp_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('categories_mp', $catMP->id))->first();
                 if ($catArticle) {
                     $this->info("  ✓ MP '{$catMP->libelle}' → Article '{$catArticle->libelle}' (ID: {$catArticle->id})");
                 } else {
@@ -87,7 +87,7 @@ class SyncCategoriesUrgentCommand extends Command
             // Vérifier les catégories marchandises
             $categoriesMarchandises = CategorieMarchandise::all();
             foreach ($categoriesMarchandises as $catMarch) {
-                $catArticle = CategorieArticle::where('categorie_marchandise_id', $catMarch->id)->first();
+                $catArticle = CategorieArticle::where('categorie_marchandise_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('categorie_marchandises', $catMarch->id))->first();
                 if ($catArticle) {
                     $this->info("  ✓ Marchandise '{$catMarch->libelle}' → Article '{$catArticle->libelle}' (ID: {$catArticle->id})");
                 } else {
@@ -98,8 +98,9 @@ class SyncCategoriesUrgentCommand extends Command
             $this->info("\n✅ Synchronisation terminée ! Le problème de clé étrangère devrait être résolu.");
 
         } catch (\Exception $e) {
-            $this->error("❌ Erreur lors de la synchronisation : " . $e->getMessage());
-            $this->error("Trace : " . $e->getTraceAsString());
+            $this->error('❌ Erreur lors de la synchronisation : '.$e->getMessage());
+            $this->error('Trace : '.$e->getTraceAsString());
+
             return 1;
         }
 

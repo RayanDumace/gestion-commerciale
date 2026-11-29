@@ -16,6 +16,13 @@
         .text-center { text-align: center; }
         @page { margin: 10mm 25mm 20mm 25mm; }
     </style>
+    <style>
+        table.table th, table.table td,
+        table.items-table th, table.items-table td {
+            text-align: center !important;
+            vertical-align: middle !important;
+        }
+    </style>
 </head>
 <body>
 @php
@@ -112,22 +119,21 @@
                 <td style="padding: 5px; border: 1px solid #000; font-size: 8px;"><strong>{{ $ligneArticle->article->nom ?? $ligneArticle->nom ?? 'N/A' }}</strong></td>
                 @php
                     $quantite = $ligneArticle->pivot->quantite ?? $ligneArticle->quantite ?? 0;
-                    // Déterminer le type d'unité: utiliser type_unite si disponible, sinon prix_pour, sinon 'piece' par défaut
-                    $typeUnite = $ligneArticle->pivot->type_unite ?? $ligneArticle->type_unite ?? $ligneArticle->pivot->prix_pour ?? $ligneArticle->prix_pour ?? 'piece';
-                    $multiplicateur = floatval($ligneArticle->pivot->multiplicateur ?? $ligneArticle->multiplicateur ?? ($typeUnite === 'pack' ? 24 : 1));
+                    $typeUnite = \App\Support\DocumentUnitFormatter::type($ligneArticle);
+                    $multiplicateur = \App\Support\DocumentUnitFormatter::multiplicateur($ligneArticle);
                     $quantitePieces = ($typeUnite === 'pack' && $multiplicateur > 1) ? ($quantite * $multiplicateur) : null;
-                    $uniteAffichage = $typeUnite === 'pack' ? 'pack' : 'pièce';
+                    $uniteAffichage = \App\Support\DocumentUnitFormatter::unitePourQuantite($ligneArticle, (float) $quantite);
                 @endphp
                 <td style="padding: 5px; border: 1px solid #000; font-size: 7px; text-align: center; font-weight: bold;">
                     <div>
                         <strong>{{ number_format($quantite, 0, ',', ' ') }}</strong>
                         <span style="font-size: 6px; color: #64748b;">
-                            {{ $uniteAffichage }}{{ $quantite > 1 ? 's' : '' }}
+                            {{ $uniteAffichage }}
                         </span>
                     </div>
                     @if($quantitePieces)
                         <div style="font-size: 5px; color: #94a3b8;">
-                            ({{ number_format($quantitePieces, 0, ',', ' ') }} pièces)
+                            {{ \App\Support\DocumentUnitFormatter::conversion($ligneArticle, (float) $quantite) }}
                         </div>
                     @endif
                 </td>

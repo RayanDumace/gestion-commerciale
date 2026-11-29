@@ -2,10 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\NormalizesSyncColumns;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use Illuminate\Database\Eloquent\Model;
 
 class BillingFormat extends Model
 {
+    use HasSyncUuid, NormalizesSyncColumns, SyncsUuidForeignKeys;
+
     protected $table = 'billing_formats';
 
     protected $fillable = [
@@ -97,5 +102,13 @@ class BillingFormat extends Model
             round($wMm * self::MM_TO_PT, 2),
             round($hMm * self::MM_TO_PT, 2),
         ];
+    }
+
+    /**
+     * @return array<string, array{uuid: string, table: string}>
+     */
+    protected function uuidForeignKeyMap(): array
+    {
+        return [];
     }
 }

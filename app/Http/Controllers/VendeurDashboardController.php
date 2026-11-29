@@ -2,15 +2,15 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Log;
 use App\Models\BonCommande;
 use App\Models\FactureVenteDirect;
 use App\Models\Proforma;
 use App\Models\Vendeur;
+use App\Services\UuidForeignKeyResolver;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class VendeurDashboardController extends Controller
 {
@@ -23,24 +23,24 @@ class VendeurDashboardController extends Controller
             $user = Auth::user();
 
             // Vérifier que l'utilisateur est un vendeur
-            if (!$user || $user->authenticatable_type !== 'App\Models\Vendeur') {
+            if (! $user || $user->authenticatable_type !== 'App\Models\Vendeur') {
                 return response()->json([
-                    'error' => 'Accès réservé aux vendeurs'
+                    'error' => 'Accès réservé aux vendeurs',
                 ], 403);
             }
 
-            $vendeurId = $user->authenticatable_id;
-            $vendeur = Vendeur::with('agence')->find($vendeurId);
+            $vendeurId = $user->authenticatableIdentifier();
+            $vendeur = \App\Services\UuidForeignKeyResolver::findModel(Vendeur::class, $vendeurId, ['agence']);
 
-            if (!$vendeur) {
+            if (! $vendeur) {
                 return response()->json([
-                    'error' => 'Vendeur non trouvé'
+                    'error' => 'Vendeur non trouvé',
                 ], 404);
             }
 
             // Statistiques du jour
             $debutJour = Carbon::today();
-            $facturesJour = FactureVenteDirect::where('vendeur_id', $vendeurId)
+            $facturesJour = FactureVenteDirect::where(...$this->filtreVendeur('facture_vente_directs', $vendeurId))
                 ->whereDate('created_at', $debutJour)
                 ->get();
 
@@ -49,7 +49,7 @@ class VendeurDashboardController extends Controller
 
             // Statistiques du mois
             $debutMois = Carbon::now()->startOfMonth();
-            $facturesMois = FactureVenteDirect::where('vendeur_id', $vendeurId)
+            $facturesMois = FactureVenteDirect::where(...$this->filtreVendeur('facture_vente_directs', $vendeurId))
                 ->where('created_at', '>=', $debutMois)
                 ->get();
 
@@ -57,24 +57,24 @@ class VendeurDashboardController extends Controller
             $montant_mois = $facturesMois->where('statut', 'validée')->sum('total_ttc');
 
             // Répartition par statut
-            $toutesFactures = FactureVenteDirect::where('vendeur_id', $vendeurId)->get();
+            $toutesFactures = FactureVenteDirect::where(...$this->filtreVendeur('facture_vente_directs', $vendeurId))->get();
 
             $repartition_statuts = [
                 'brouillon' => $toutesFactures->where('statut', 'brouillon')->count(),
                 'en_attente' => $toutesFactures->where('statut', 'en_attente')->count(),
                 'validée' => $toutesFactures->where('statut', 'validée')->count(),
-                'annulée' => $toutesFactures->where('statut', 'annulée')->count()
+                'annulée' => $toutesFactures->where('statut', 'annulée')->count(),
             ];
 
             // Documents confirmés (en attente) - factures + proformas + bons de commande
-            $proformas_en_attente_count = Proforma::where('vendeur_id', $vendeurId)
+            $proformas_en_attente_count = Proforma::where(...$this->filtreVendeur('proformas', $vendeurId))
                 ->where('statut', 'en_attente')
                 ->count();
-            $bons_commande_en_attente_count = BonCommande::where('vendeur_id', $vendeurId)
+            $bons_commande_en_attente_count = BonCommande::where(...$this->filtreVendeur('bons_commande', $vendeurId))
                 ->whereIn('statut', ['en_attente', 'brouillon'])
                 ->count();
-            $factures_confirmees = $toutesFactures->where('statut', 'en_attente')->count() 
-                + $proformas_en_attente_count 
+            $factures_confirmees = $toutesFactures->where('statut', 'en_attente')->count()
+                + $proformas_en_attente_count
                 + $bons_commande_en_attente_count;
 
             // Factures validées (total)
@@ -82,7 +82,7 @@ class VendeurDashboardController extends Controller
             $montant_total = $toutesFactures->where('statut', 'validée')->sum('total_ttc');
 
             // Listes des documents en brouillon (factures, proformas, bons de commande)
-            $factures_brouillons = FactureVenteDirect::where('vendeur_id', $vendeurId)
+            $factures_brouillons = FactureVenteDirect::where(...$this->filtreVendeur('facture_vente_directs', $vendeurId))
                 ->where('statut', 'brouillon')
                 ->orderBy('created_at', 'desc')
                 ->limit(5)
@@ -95,11 +95,11 @@ class VendeurDashboardController extends Controller
                         'total_ttc' => $facture->total_ttc,
                         'created_at' => $facture->created_at,
                         'statut' => $facture->statut,
-                        'type' => 'facture'
+                        'type' => 'facture',
                     ];
                 });
 
-            $proformas_brouillons = Proforma::where('vendeur_id', $vendeurId)
+            $proformas_brouillons = Proforma::where(...$this->filtreVendeur('proformas', $vendeurId))
                 ->where('statut', 'brouillon')
                 ->orderBy('created_at', 'desc')
                 ->limit(5)
@@ -114,11 +114,11 @@ class VendeurDashboardController extends Controller
                         'date_validite' => $proforma->date_validite,
                         'mode_paiement' => $proforma->mode_paiement,
                         'statut' => $proforma->statut,
-                        'type' => 'proforma'
+                        'type' => 'proforma',
                     ];
                 });
 
-            $bons_commande_brouillons = BonCommande::where('vendeur_id', $vendeurId)
+            $bons_commande_brouillons = BonCommande::where(...$this->filtreVendeur('bons_commande', $vendeurId))
                 ->where('statut', 'brouillon')
                 ->orderBy('created_at', 'desc')
                 ->limit(5)
@@ -132,7 +132,7 @@ class VendeurDashboardController extends Controller
                         'created_at' => $bonCommande->created_at,
                         'date_livraison_souhaitee' => $bonCommande->date_livraison_souhaitee,
                         'statut' => $bonCommande->statut,
-                        'type' => 'bon_commande'
+                        'type' => 'bon_commande',
                     ];
                 });
 
@@ -144,7 +144,7 @@ class VendeurDashboardController extends Controller
                 ->values();
 
             // TOUTES les factures vente directe (peu importe le statut)
-            $toutes_factures = FactureVenteDirect::where('vendeur_id', $vendeurId)
+            $toutes_factures = FactureVenteDirect::where(...$this->filtreVendeur('facture_vente_directs', $vendeurId))
                 ->orderBy('created_at', 'desc')
                 ->limit(10)
                 ->get()
@@ -156,12 +156,12 @@ class VendeurDashboardController extends Controller
                         'total_ttc' => $facture->total_ttc,
                         'created_at' => $facture->created_at,
                         'statut' => $facture->statut,
-                        'type' => 'facture'
+                        'type' => 'facture',
                     ];
                 });
 
             // TOUS les proformas (peu importe le statut)
-            $tous_proformas = Proforma::where('vendeur_id', $vendeurId)
+            $tous_proformas = Proforma::where(...$this->filtreVendeur('proformas', $vendeurId))
                 ->orderBy('created_at', 'desc')
                 ->limit(10)
                 ->get()
@@ -176,12 +176,12 @@ class VendeurDashboardController extends Controller
                         'date_validite' => $proforma->date_validite,
                         'mode_paiement' => $proforma->mode_paiement,
                         'statut' => $proforma->statut,
-                        'type' => 'proforma'
+                        'type' => 'proforma',
                     ];
                 });
 
             // TOUS les bons de commande (peu importe le statut)
-            $tous_bons_commande = BonCommande::where('vendeur_id', $vendeurId)
+            $tous_bons_commande = BonCommande::where(...$this->filtreVendeur('bons_commande', $vendeurId))
                 ->orderBy('created_at', 'desc')
                 ->limit(10)
                 ->get()
@@ -195,7 +195,7 @@ class VendeurDashboardController extends Controller
                         'date_bon_commande' => $bonCommande->date_bon_commande,
                         'date_livraison_souhaitee' => $bonCommande->date_livraison_souhaitee,
                         'statut' => $bonCommande->statut,
-                        'type' => 'bon_commande'
+                        'type' => 'bon_commande',
                     ];
                 });
 
@@ -208,17 +208,23 @@ class VendeurDashboardController extends Controller
 
             // Récupérer toutes les factures validées des 30 derniers jours
             $date30JoursAvant = Carbon::now()->subDays(30);
-            $dernieres_validees = FactureVenteDirect::where('vendeur_id', $vendeurId)
+            $dernieres_validees = FactureVenteDirect::where(...$this->filtreVendeur('facture_vente_directs', $vendeurId))
                 ->where('statut', 'validée')
                 ->where('created_at', '>=', $date30JoursAvant)
                 ->orderBy('created_at', 'desc')
                 ->get();
 
             // Top 10 articles vendus ce mois
+            $colonneFactureLigne = UuidForeignKeyResolver::columnFor('ligne_facture_vente_directs', 'facture_vente_direct_uuid');
+            $colonneArticleLigne = UuidForeignKeyResolver::columnFor('ligne_facture_vente_directs', 'article_uuid');
+            $cleFacture = $this->cleReference($colonneFactureLigne, 'facture_vente_directs');
+            $cleArticle = $this->cleReference($colonneArticleLigne, 'articles');
+            [$colonneVendeur, $valeurVendeur] = $this->filtreVendeur('facture_vente_directs', $vendeurId);
+
             $topArticles = DB::table('ligne_facture_vente_directs')
-                ->join('facture_vente_directs', 'ligne_facture_vente_directs.facture_vente_direct_id', '=', 'facture_vente_directs.id')
-                ->join('articles', 'ligne_facture_vente_directs.article_id', '=', 'articles.id')
-                ->where('facture_vente_directs.vendeur_id', $vendeurId)
+                ->join('facture_vente_directs', 'ligne_facture_vente_directs.'.$colonneFactureLigne, '=', 'facture_vente_directs.'.$cleFacture)
+                ->join('articles', 'ligne_facture_vente_directs.'.$colonneArticleLigne, '=', 'articles.'.$cleArticle)
+                ->where('facture_vente_directs.'.$colonneVendeur, $valeurVendeur)
                 ->where('facture_vente_directs.statut', 'validée')
                 ->where('facture_vente_directs.created_at', '>=', $debutMois)
                 ->select(
@@ -226,7 +232,7 @@ class VendeurDashboardController extends Controller
                     DB::raw('SUM(ligne_facture_vente_directs.quantite) as quantite_totale'),
                     DB::raw('SUM(ligne_facture_vente_directs.quantite * ligne_facture_vente_directs.prix_vente_ht) as montant_total')
                 )
-                ->groupBy('articles.id', 'articles.nom')
+                ->groupBy('articles.'.$cleArticle, 'articles.nom')
                 ->orderBy('montant_total', 'desc')
                 ->limit(10)
                 ->get();
@@ -235,7 +241,7 @@ class VendeurDashboardController extends Controller
             $ventes_par_jour = [];
             for ($i = 6; $i >= 0; $i--) {
                 $date = Carbon::today()->subDays($i);
-                $facturesJour = FactureVenteDirect::where('vendeur_id', $vendeurId)
+                $facturesJour = FactureVenteDirect::where(...$this->filtreVendeur('facture_vente_directs', $vendeurId))
                     ->where('statut', 'validée')
                     ->whereDate('created_at', $date)
                     ->get();
@@ -244,19 +250,18 @@ class VendeurDashboardController extends Controller
                     'date' => $date->format('d/m'),
                     'date_complete' => $date->format('Y-m-d'),
                     'nombre_factures' => $facturesJour->count(),
-                    'montant' => $facturesJour->sum('total_ttc')
+                    'montant' => $facturesJour->sum('total_ttc'),
                 ];
             }
-
 
             return response()->json([
                 'vendeur' => [
                     'id' => $vendeur->id,
-                    'nom_complet' => ($vendeur->prenom ?? '') . ' ' . ($vendeur->nom ?? ''),
+                    'nom_complet' => ($vendeur->prenom ?? '').' '.($vendeur->nom ?? ''),
                     'agence' => $vendeur->agence ? [
                         'id' => $vendeur->agence->id,
-                        'libelle' => $vendeur->agence->libelle ?? null
-                    ] : null
+                        'libelle' => $vendeur->agence->libelle ?? null,
+                    ] : null,
                 ],
                 'statistiques' => [
                     'factures_jour' => $factures_jour,
@@ -271,21 +276,42 @@ class VendeurDashboardController extends Controller
                     'dernieres_validees' => $dernieres_validees,
                     'top_articles' => $topArticles,
                     'ventes_par_jour' => $ventes_par_jour,
-                    'repartition_statuts' => $repartition_statuts
-                ]
+                    'repartition_statuts' => $repartition_statuts,
+                ],
             ]);
 
         } catch (\Exception $e) {
             Log::error('Erreur lors du chargement du tableau de bord vendeur', [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
 
             return response()->json([
                 'error' => 'Erreur lors du chargement des données',
-                'message' => $e->getMessage()
+                'message' => $e->getMessage(),
             ], 500);
         }
     }
-}
 
+    /**
+     * @return array{0: string, 1: mixed}
+     */
+    private function filtreVendeur(string $table, mixed $vendeurId): array
+    {
+        $column = UuidForeignKeyResolver::columnFor($table, 'vendeur_uuid');
+        $value = str_ends_with($column, '_uuid')
+            ? UuidForeignKeyResolver::keyValue('vendeurs', $vendeurId)
+            : $vendeurId;
+
+        return [$column, $value];
+    }
+
+    private function cleReference(string $localColumn, string $referencedTable): string
+    {
+        if (! str_ends_with($localColumn, '_uuid')) {
+            return 'id';
+        }
+
+        return UuidForeignKeyResolver::keyColumn($referencedTable);
+    }
+}

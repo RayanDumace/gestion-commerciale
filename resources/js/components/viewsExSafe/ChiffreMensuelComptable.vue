@@ -1,473 +1,444 @@
 <template>
-    <div class="space-y-6">
-        <!-- En-tête avec filtres -->
-        <div class="flex items-center justify-between">
-            <h2 class="text-2xl font-bold">Chiffre Mensuel Comptable</h2>
-            <div class="flex items-center gap-4">
-                <!-- Filtre mois/année -->
-                <div class="flex items-center gap-2">
-                    <label class="text-sm font-medium">Période :</label>
-                    <select v-model="filtres.mois" class="border rounded px-3 py-1 text-sm">
-                        <option value="1">Janvier</option>
-                        <option value="2">Février</option>
-                        <option value="3">Mars</option>
-                        <option value="4">Avril</option>
-                        <option value="5">Mai</option>
-                        <option value="6">Juin</option>
-                        <option value="7">Juillet</option>
-                        <option value="8">Août</option>
-                        <option value="9">Septembre</option>
-                        <option value="10">Octobre</option>
-                        <option value="11">Novembre</option>
-                        <option value="12">Décembre</option>
-                    </select>
-                    <select v-model="filtres.annee" class="border rounded px-3 py-1 text-sm">
-                        <option v-for="annee in anneesDisponibles" :key="annee" :value="annee">{{ annee }}</option>
-                    </select>
-                </div>
-
-                <!-- Filtre agence -->
-                <div class="flex items-center gap-2">
-                    <label class="text-sm font-medium">Agence :</label>
-                    <select v-model="filtres.agence_id" class="border rounded px-3 py-1 text-sm">
-                        <option value="">Toutes les agences</option>
-                        <option v-for="agence in agences" :key="agence.id" :value="agence.id">
-                            {{ agence.libelle }}
-                        </option>
-                    </select>
-                </div>
-
-                <Button @click="chargerDonnees" :disabled="chargement">
-                    <RefreshCw v-if="chargement" class="w-4 h-4 mr-2 animate-spin" />
-                    <RefreshCw v-else class="w-4 h-4 mr-2" />
+    <div class="min-h-screen space-y-6 bg-gray-50 p-4">
+        <!-- En-tête -->
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+                <h2 class="text-2xl font-bold text-blue-800">Chiffre mensuel comptable</h2>
+                <p class="text-sm text-gray-600">Analyse financière du chiffre d'affaires facturé (ventes directes et factures converties)</p>
+                <p v-if="rapport.periode?.libelle" class="mt-1 text-xs text-gray-500">Période analysée : {{ rapport.periode?.libelle }}</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <button
+                    type="button"
+                    class="rounded-lg bg-blue-600 px-4 py-2 text-white shadow transition hover:bg-blue-700 disabled:bg-gray-400"
+                    :disabled="chargement"
+                    @click="chargerDonnees"
+                >
+                    <RefreshCw class="mr-2 inline-block h-4 w-4" :class="chargement ? 'animate-spin' : ''" />
                     Actualiser
-                </Button>
+                </button>
+                <button
+                    type="button"
+                    :disabled="!rapport.kpis"
+                    class="rounded-lg bg-red-600 px-4 py-2 text-white shadow transition hover:bg-red-700 disabled:bg-gray-400"
+                    @click="exporter('pdf')"
+                >
+                    📄 PDF
+                </button>
+                <button
+                    type="button"
+                    :disabled="!rapport.kpis"
+                    class="rounded-lg bg-green-600 px-4 py-2 text-white shadow transition hover:bg-green-700 disabled:bg-gray-400"
+                    @click="exporter('xlsx')"
+                >
+                    📊 Excel
+                </button>
+                <button
+                    type="button"
+                    :disabled="!rapport.kpis"
+                    class="rounded-lg bg-emerald-600 px-4 py-2 text-white shadow transition hover:bg-emerald-700 disabled:bg-gray-400"
+                    @click="exporter('csv')"
+                >
+                    🧾 CSV
+                </button>
             </div>
         </div>
 
+        <!-- Filtres -->
+        <div class="rounded-lg bg-white p-5 shadow">
+            <div class="mb-4 flex items-center justify-between">
+                <h3 class="text-lg font-semibold text-blue-700">🔍 Filtres d'analyse</h3>
+                <button type="button" class="text-sm text-blue-600 hover:underline" @click="reinitialiserFiltres">Réinitialiser</button>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+                <div>
+                    <label class="mb-1 block text-sm font-medium text-gray-700">Mois</label>
+                    <select v-model="filtres.mois" class="w-full rounded border p-2 text-sm" @change="chargerDonnees">
+                        <option v-for="mois in moisListe" :key="mois.valeur" :value="mois.valeur">{{ mois.libelle }}</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="mb-1 block text-sm font-medium text-gray-700">Année</label>
+                    <select v-model="filtres.annee" class="w-full rounded border p-2 text-sm" @change="chargerDonnees">
+                        <option v-for="annee in anneesDisponibles" :key="annee" :value="annee">{{ annee }}</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="mb-1 block text-sm font-medium text-gray-700">Agence</label>
+                    <select v-model="filtres.agence_id" class="w-full rounded border p-2 text-sm" @change="chargerDonnees">
+                        <option value="">Toutes les agences</option>
+                        <option v-for="agence in agences" :key="agence.id" :value="agence.id">{{ agence.libelle }}</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="mb-1 block text-sm font-medium text-gray-700">Commercial</label>
+                    <select v-model="filtres.commercial_id" class="w-full rounded border p-2 text-sm" @change="chargerDonnees">
+                        <option value="">Tous les commerciaux</option>
+                        <option v-for="commercial in commerciaux" :key="commercial.id" :value="commercial.id">
+                            {{ commercial.nom }}
+                        </option>
+                    </select>
+                </div>
+                <div>
+                    <label class="mb-1 block text-sm font-medium text-gray-700">Vendeur</label>
+                    <select v-model="filtres.vendeur_id" class="w-full rounded border p-2 text-sm" @change="chargerDonnees">
+                        <option value="">Tous les vendeurs</option>
+                        <option v-for="vendeur in vendeurs" :key="vendeur.id" :value="vendeur.id">{{ vendeur.prenom }} {{ vendeur.nom }}</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="mb-1 block text-sm font-medium text-gray-700">Client</label>
+                    <select v-model="filtres.client_id" class="w-full rounded border p-2 text-sm" @change="chargerDonnees">
+                        <option value="">Tous les clients</option>
+                        <option v-for="client in clients" :key="client.id" :value="client.id">{{ client.nom }}</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="mb-1 block text-sm font-medium text-gray-700">Catégorie</label>
+                    <select v-model="filtres.categorie_id" class="w-full rounded border p-2 text-sm" @change="chargerDonnees">
+                        <option value="">Toutes les catégories</option>
+                        <option v-for="categorie in categories" :key="categorie.id" :value="categorie.id">
+                            {{ categorie.libelle }}
+                        </option>
+                    </select>
+                </div>
+                <div>
+                    <label class="mb-1 block text-sm font-medium text-gray-700">Produit</label>
+                    <select v-model="filtres.produit_id" class="w-full rounded border p-2 text-sm" @change="chargerDonnees">
+                        <option value="">Tous les produits</option>
+                        <option v-for="produit in produits" :key="produit.id" :value="produit.id">{{ produit.code }} - {{ produit.nom }}</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="mb-1 block text-sm font-medium text-gray-700">Mode de paiement</label>
+                    <select v-model="filtres.mode_paiement" class="w-full rounded border p-2 text-sm" @change="chargerDonnees">
+                        <option value="">Tous les modes</option>
+                        <option v-for="mode in modesPaiement" :key="mode.id" :value="mode.libelle">{{ mode.libelle }}</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="mb-1 block text-sm font-medium text-gray-700">Type de facture</label>
+                    <select v-model="filtres.type_facture" class="w-full rounded border p-2 text-sm" @change="chargerDonnees">
+                        <option value="">Tous les types</option>
+                        <option value="vente_directe">Vente directe</option>
+                        <option value="sur_commande">Facture convertie</option>
+                    </select>
+                </div>
+            </div>
+
+            <p v-if="erreur" class="mt-4 rounded bg-red-50 p-3 text-sm text-red-700">{{ erreur }}</p>
+        </div>
+
         <!-- Indicateurs clés -->
-        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-            <Card>
-                <CardHeader>
-                    <CardTitle class="text-sm">Chiffre d'Affaires HT</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <div class="text-2xl font-bold text-blue-600">
-                        {{ formatMontant(indicateurs.ca_ht) }}
-                    </div>
-                    <div class="text-sm text-gray-500 mt-1">
-                        <span :class="indicateurs.evolution_ca >= 0 ? 'text-green-600' : 'text-red-600'">
-                            {{ indicateurs.evolution_ca >= 0 ? '+' : '' }}{{ indicateurs.evolution_ca }}% vs mois
-                            précédent
+        <div v-if="kpis" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <div v-for="indicateur in indicateurs" :key="indicateur.libelle" class="rounded-lg bg-white p-4 shadow">
+                <p class="text-sm font-medium text-gray-500">{{ indicateur.libelle }}</p>
+                <p class="mt-2 text-2xl font-bold" :class="indicateur.couleur">{{ indicateur.valeur }}</p>
+                <p class="mt-1 text-xs text-gray-500">{{ indicateur.detail }}</p>
+            </div>
+        </div>
+
+        <!-- Synthèse automatique -->
+        <div v-if="rapport.synthese?.length" class="rounded-lg border-l-4 border-blue-500 bg-white p-5 shadow">
+            <h3 class="mb-2 text-lg font-semibold text-blue-700">💡 Lecture financière</h3>
+            <ul class="list-inside list-disc space-y-1 text-sm text-gray-700">
+                <li v-for="(phrase, index) in rapport.synthese" :key="index">{{ phrase }}</li>
+            </ul>
+        </div>
+
+        <!-- Graphiques -->
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <div class="rounded-lg bg-white p-5 shadow">
+                <h3 class="mb-4 font-semibold text-blue-700">📈 Évolution du CA (TTC, encaissements, créances)</h3>
+                <div class="h-72"><canvas ref="graphiqueEvolution"></canvas></div>
+            </div>
+            <div class="rounded-lg bg-white p-5 shadow">
+                <h3 class="mb-4 font-semibold text-blue-700">🏢 Répartition du CA par agence</h3>
+                <div class="h-72"><canvas ref="graphiqueRepartition"></canvas></div>
+            </div>
+        </div>
+
+        <!-- Classements -->
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <div class="rounded-lg bg-white p-5 shadow">
+                <h3 class="mb-4 font-semibold text-green-700">👥 Top clients</h3>
+                <div
+                    v-for="(client, index) in rapport.classements?.client?.slice(0, 10)"
+                    :key="client.cle"
+                    class="flex items-center justify-between border-b border-gray-100 py-2 last:border-0"
+                >
+                    <div class="flex items-center gap-2">
+                        <span class="flex h-6 w-6 items-center justify-center rounded-full bg-blue-100 text-xs font-bold text-blue-700">
+                            {{ index + 1 }}
                         </span>
+                        <span class="text-sm">{{ client.libelle }}</span>
                     </div>
-                </CardContent>
-            </Card>
+                    <div class="text-right">
+                        <div class="text-sm font-semibold">{{ formatMontant(client.ca_ttc) }}</div>
+                        <div class="text-xs text-gray-500">{{ formatNombre(client.part_du_ca, 1) }} %</div>
+                    </div>
+                </div>
+                <p v-if="!rapport.classements?.client?.length" class="text-sm text-gray-500">Aucune donnée</p>
+            </div>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle class="text-sm">TVA Collectée</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <div class="text-2xl font-bold text-green-600">
-                        {{ formatMontant(indicateurs.tva_collectee) }}
+            <div class="rounded-lg bg-white p-5 shadow">
+                <h3 class="mb-4 font-semibold text-purple-700">📦 Top produits</h3>
+                <div
+                    v-for="(produit, index) in rapport.classements?.produit?.slice(0, 10)"
+                    :key="produit.cle"
+                    class="flex items-center justify-between border-b border-gray-100 py-2 last:border-0"
+                >
+                    <div class="flex items-center gap-2">
+                        <span class="flex h-6 w-6 items-center justify-center rounded-full bg-purple-100 text-xs font-bold text-purple-700">
+                            {{ index + 1 }}
+                        </span>
+                        <span class="text-sm">{{ produit.libelle }}</span>
                     </div>
-                    <div class="text-sm text-gray-500 mt-1">
-                        {{ indicateurs.nombre_factures }} factures
+                    <div class="text-right">
+                        <div class="text-sm font-semibold">{{ formatMontant(produit.ca_ttc) }}</div>
+                        <div class="text-xs text-gray-500">{{ formatNombre(produit.part_du_ca, 1) }} %</div>
                     </div>
-                </CardContent>
-            </Card>
-
-            <Card>
-                <CardHeader>
-                    <CardTitle class="text-sm">Précompte</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <div class="text-2xl font-bold text-cyan-700">
-                        {{ formatMontant(indicateurs.precompte) }}
-                    </div>
-                    <div class="text-sm text-gray-500 mt-1">
-                        Sur {{ indicateurs.nombre_factures }} factures
-                    </div>
-                </CardContent>
-            </Card>
-
-            <Card>
-                <CardHeader>
-                    <CardTitle class="text-sm">Chiffre d'Affaires TTC</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <div class="text-2xl font-bold text-purple-600">
-                        {{ formatMontant(indicateurs.ca_ttc) }}
-                    </div>
-                    <div class="text-sm text-gray-500 mt-1">
-                        Moyenne: {{ formatMontant(indicateurs.moyenne_par_facture) }}
-                    </div>
-                </CardContent>
-            </Card>
-
-            <Card>
-                <CardHeader>
-                    <CardTitle class="text-sm">Équilibre Comptable</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <div class="text-2xl font-bold" :class="indicateurs.equilibre ? 'text-green-600' : 'text-red-600'">
-                        {{ indicateurs.equilibre ? '✓ Équilibré' : '✗ Déséquilibré' }}
-                    </div>
-                    <div class="text-sm text-gray-500 mt-1">
-                        Différence: {{ formatMontant(indicateurs.difference_equilibre) }}
-                    </div>
-                </CardContent>
-            </Card>
-
-            <Card>
-                <CardHeader>
-                    <CardTitle class="text-sm">Avoirs Validés</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <div class="text-2xl font-bold text-rose-600">
-                        {{ formatMontant(indicateurs.montant_avoirs) }}
-                    </div>
-                    <div class="text-sm text-gray-500 mt-1">
-                        {{ indicateurs.nombre_avoirs }} avoirs
-                    </div>
-                </CardContent>
-            </Card>
-
-            <Card>
-                <CardHeader>
-                    <CardTitle class="text-sm">Montant Payé</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <div class="text-2xl font-bold text-emerald-600">
-                        {{ formatMontant(indicateurs.montant_paye) }}
-                    </div>
-                    <div class="text-sm text-gray-500 mt-1">
-                        Factures soldées: {{ indicateurs.factures_soldees }}
-                    </div>
-                </CardContent>
-            </Card>
-
-            <Card>
-                <CardHeader>
-                    <CardTitle class="text-sm">Reste à Payer</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <div class="text-2xl font-bold text-amber-600">
-                        {{ formatMontant(indicateurs.reste_a_payer) }}
-                    </div>
-                    <div class="text-sm text-gray-500 mt-1">
-                        Non soldées: {{ indicateurs.factures_non_soldees }}
-                    </div>
-                </CardContent>
-            </Card>
+                </div>
+                <p v-if="!rapport.classements?.produit?.length" class="text-sm text-gray-500">Aucune donnée</p>
+            </div>
         </div>
 
-        <!-- Graphique d'évolution -->
-        <Card>
-            <CardHeader>
-                <CardTitle>Évolution du Chiffre d'Affaires (12 derniers mois)</CardTitle>
-            </CardHeader>
-            <CardContent>
-                <div class="h-64">
-                    <canvas ref="graphiqueEvolution"></canvas>
-                </div>
-            </CardContent>
-        </Card>
-
-        <!-- Répartition par type de compte -->
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <Card>
-                <CardHeader>
-                    <CardTitle>Répartition par Type de Compte</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <div class="space-y-4">
-                        <div v-for="(total, type) in repartitionParType" :key="type"
-                            class="flex items-center justify-between">
-                            <div class="flex items-center gap-2">
-                                <div class="w-3 h-3 rounded-full" :class="getCouleurType(type)"></div>
-                                <span class="text-sm font-medium">{{ formatTypeCompte(type) }}</span>
-                            </div>
-                            <div class="text-right">
-                                <div class="font-semibold">{{ formatMontant(total) }}</div>
-                                <div class="text-xs text-gray-500">
-                                    {{ totalRepartition > 0 ? ((total / totalRepartition) * 100).toFixed(1) : '0.0' }}%
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </CardContent>
-            </Card>
-
-            <Card>
-                <CardHeader>
-                    <CardTitle>Top Comptes Clients</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <div class="space-y-3">
-                        <div v-for="(client, index) in topClients" :key="client.compte"
-                            class="flex items-center justify-between">
-                            <div class="flex items-center gap-2">
-                                <div
-                                    class="w-6 h-6 rounded-full bg-blue-100 text-blue-600 text-xs font-bold flex items-center justify-center">
-                                    {{ index + 1 }}
-                                </div>
-                                <div>
-                                    <div class="text-sm font-medium">{{ client.libelle }}</div>
-                                    <div class="text-xs text-gray-500">{{ client.compte }}</div>
-                                </div>
-                            </div>
-                            <div class="text-right">
-                                <div class="font-semibold">{{ formatMontant(client.solde) }}</div>
-                                <div class="text-xs text-gray-500">{{ client.nombre_factures }} factures</div>
-                            </div>
-                        </div>
-                    </div>
-                </CardContent>
-            </Card>
+        <!-- Écritures comptables -->
+        <div class="rounded-lg bg-white p-5 shadow">
+            <div class="mb-4 flex items-center justify-between">
+                <h3 class="font-semibold text-blue-700">📒 Écritures comptables</h3>
+                <span class="text-xs text-gray-500">{{ rapport.ecritures?.length || 0 }} écritures</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-gray-200 text-sm">
+                    <thead class="bg-gray-50 text-xs text-gray-500 uppercase">
+                        <tr>
+                            <th class="px-3 py-2 text-left">Date</th>
+                            <th class="px-3 py-2 text-left">N° pièce</th>
+                            <th class="px-3 py-2 text-left">Source</th>
+                            <th class="px-3 py-2 text-left">Client</th>
+                            <th class="px-3 py-2 text-right">TTC</th>
+                            <th class="px-3 py-2 text-right">Avoirs</th>
+                            <th class="px-3 py-2 text-right">Encaissé</th>
+                            <th class="px-3 py-2 text-right">Reste</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        <tr v-for="ecriture in rapport.ecritures" :key="ecriture.id" class="hover:bg-gray-50">
+                            <td class="px-3 py-2">{{ ecriture.date }}</td>
+                            <td class="px-3 py-2 font-medium">{{ ecriture.numero }}</td>
+                            <td class="px-3 py-2">{{ ecriture.source }}</td>
+                            <td class="px-3 py-2">{{ ecriture.client }}</td>
+                            <td class="px-3 py-2 text-right">{{ formatMontant(ecriture.ttc) }}</td>
+                            <td class="px-3 py-2 text-right text-rose-600">{{ formatMontant(ecriture.avoirs) }}</td>
+                            <td class="px-3 py-2 text-right text-emerald-600">{{ formatMontant(ecriture.paye) }}</td>
+                            <td class="px-3 py-2 text-right text-amber-600">{{ formatMontant(ecriture.reste) }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <p v-if="!rapport.ecritures?.length" class="p-6 text-center text-sm text-gray-500">Aucune écriture pour ces filtres</p>
+            </div>
         </div>
-
-        <!-- Tableau détaillé des écritures du mois -->
-        <Card>
-            <CardHeader>
-                <CardTitle>Écritures Comptables du Mois</CardTitle>
-            </CardHeader>
-            <CardContent>
-                <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-gray-200">
-                        <thead class="bg-gray-50">
-                            <tr>
-                                <th
-                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    Date
-                                </th>
-                                <th
-                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    N° Écriture
-                                </th>
-                                <th
-                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    Compte
-                                </th>
-                                <th
-                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    Libellé
-                                </th>
-                                <th
-                                    class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    Débit
-                                </th>
-                                <th
-                                    class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    Crédit
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody class="bg-white divide-y divide-gray-200">
-                            <template v-for="(ecriture, index) in ecrituresMois" :key="index">
-                                <tr :class="index % 2 === 0 ? 'bg-white' : 'bg-gray-50'">
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                                        {{ formatDate(ecriture.date_ecriture) }}
-                                    </td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                                        {{ ecriture.numero_ecriture }}
-                                    </td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-blue-600">
-                                        {{ ecriture.compte }}
-                                    </td>
-                                    <td class="px-6 py-4 text-sm text-gray-900">
-                                        <div>
-                                            <div class="font-medium">{{ ecriture.libelle_ecriture }}</div>
-                                            <div class="text-gray-500 text-xs">{{ ecriture.libelle_ligne }}</div>
-                                        </div>
-                                    </td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-right">
-                                        <span v-if="ecriture.debit > 0" class="text-green-600 font-medium">
-                                            {{ formatMontant(ecriture.debit) }}
-                                        </span>
-                                        <span v-else class="text-gray-400">-</span>
-                                    </td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-right">
-                                        <span v-if="ecriture.credit > 0" class="text-red-600 font-medium">
-                                            {{ formatMontant(ecriture.credit) }}
-                                        </span>
-                                        <span v-else class="text-gray-400">-</span>
-                                    </td>
-                                </tr>
-                            </template>
-                        </tbody>
-                    </table>
-                </div>
-            </CardContent>
-        </Card>
     </div>
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { RefreshCw } from 'lucide-vue-next'
-import axiosInstance from '@/lib/axios'
+import {
+    creerGraphiqueEvolution,
+    creerGraphiqueRepartition,
+    detruireGraphiques,
+    formatMontant,
+    formatNombre,
+    formatVariation,
+    parametresAnalyse,
+} from '@/composables/useChiffreAffaireAnalyse';
+import { useDataRefresh } from '@/composables/useDataRefresh';
+import axiosInstance from '@/lib/axios';
+import { getDownloadUrl } from '@/utils/url';
+import { RefreshCw } from 'lucide-vue-next';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 
-// Réactivité
-const chargement = ref(false)
-const agences = ref([])
-const ecrituresMois = ref([])
-const evolutionMensuelle = ref([])
+const MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
 
-// Filtres
+const moisListe = MOIS.map((libelle, index) => ({ valeur: index + 1, libelle }));
+const anneesDisponibles = computed(() => {
+    const anneeActuelle = new Date().getFullYear();
+
+    return Array.from({ length: 6 }, (_, index) => anneeActuelle - 5 + index);
+});
+
+const chargement = ref(false);
+const erreur = ref('');
+const agences = ref([]);
+const commerciaux = ref([]);
+const vendeurs = ref([]);
+const clients = ref([]);
+const categories = ref([]);
+const produits = ref([]);
+const modesPaiement = ref([]);
+const graphiqueEvolution = ref(null);
+const graphiqueRepartition = ref(null);
+const graphiques = ref([]);
+
 const filtres = ref({
     mois: new Date().getMonth() + 1,
     annee: new Date().getFullYear(),
-    agence_id: ''
-})
+    agence_id: '',
+    agence_uuid: null,
+    commercial_id: '',
+    commercial_uuid: null,
+    vendeur_id: '',
+    vendeur_uuid: null,
+    client_id: '',
+    client_uuid: null,
+    categorie_id: '',
+    produit_id: '',
+    mode_paiement: '',
+    type_facture: '',
+});
 
-// Indicateurs
-const indicateurs = ref({
-    ca_ht: 0,
-    ca_ttc: 0,
-    tva_collectee: 0,
-    precompte: 0,
-    montant_avoirs: 0,
-    montant_paye: 0,
-    reste_a_payer: 0,
-    nombre_factures: 0,
-    nombre_avoirs: 0,
-    factures_soldees: 0,
-    factures_non_soldees: 0,
-    moyenne_par_facture: 0,
-    evolution_ca: 0,
-    equilibre: true,
-    difference_equilibre: 0
-})
+const rapport = ref({});
+const kpis = computed(() => rapport.value.kpis || null);
 
-// Répartition par type
-const repartitionParType = ref({
-    factures_ttc: 0,
-    avoirs_valides: 0,
-    montant_paye: 0,
-    reste_a_payer: 0
-})
+const indicateurs = computed(() => {
+    const valeurs = kpis.value || {};
 
-// Top clients
-const topClients = ref([])
+    return [
+        {
+            libelle: "Chiffre d'affaires HT",
+            valeur: formatMontant(valeurs.ca_ht),
+            couleur: 'text-blue-600',
+            detail: `${formatVariation(valeurs.evolution?.ca_ht)} vs période précédente`,
+        },
+        {
+            libelle: 'TVA collectée',
+            valeur: formatMontant(valeurs.tva),
+            couleur: 'text-green-600',
+            detail: `${valeurs.nombre_factures || 0} factures`,
+        },
+        { libelle: 'Précompte', valeur: formatMontant(valeurs.precompte), couleur: 'text-cyan-700', detail: 'Sur les factures validées' },
+        {
+            libelle: "Chiffre d'affaires TTC",
+            valeur: formatMontant(valeurs.ca_ttc),
+            couleur: 'text-purple-600',
+            detail: `Panier moyen : ${formatMontant(valeurs.panier_moyen)}`,
+        },
+        {
+            libelle: 'CA net après avoirs',
+            valeur: formatMontant(valeurs.ca_net_ttc),
+            couleur: 'text-indigo-600',
+            detail: `${valeurs.nombre_avoirs || 0} avoirs validés`,
+        },
+        {
+            libelle: 'Encaissements',
+            valeur: formatMontant(valeurs.encaissements),
+            couleur: 'text-emerald-600',
+            detail: `${formatNombre(valeurs.taux_recouvrement, 1)} % du facturé`,
+        },
+        {
+            libelle: 'Créances restantes',
+            valeur: formatMontant(valeurs.creances),
+            couleur: 'text-amber-600',
+            detail: `${valeurs.factures_non_soldees || 0} factures non soldées`,
+        },
+        { libelle: 'Avoirs validés', valeur: formatMontant(valeurs.avoirs), couleur: 'text-rose-600', detail: 'Déduits du CA TTC' },
+        {
+            libelle: 'Équilibre comptable',
+            valeur: valeurs.equilibre ? '✓ Équilibré' : '✗ Écart',
+            couleur: valeurs.equilibre ? 'text-green-600' : 'text-red-600',
+            detail: `Différence : ${formatMontant(valeurs.difference_equilibre)}`,
+        },
+    ];
+});
 
-// Années disponibles
-const anneesDisponibles = computed(() => {
-    const annees = []
-    const anneeActuelle = new Date().getFullYear()
-    for (let i = anneeActuelle - 2; i <= anneeActuelle; i++) {
-        annees.push(i)
-    }
-    return annees
-})
-
-// Total répartition
-const totalRepartition = computed(() => {
-    return Object.values(repartitionParType.value).reduce((sum, val) => sum + val, 0)
-})
-
-// Méthodes
 const chargerDonnees = async () => {
-    chargement.value = true
+    chargement.value = true;
+    erreur.value = '';
+
     try {
-        const params = {
-            mois: filtres.value.mois,
-            annee: filtres.value.annee,
-            agence_id: filtres.value.agence_id || null
-        }
+        const response = await axiosInstance.get('/rapports/chiffre-affaire/analyse', {
+            params: parametresAnalyse(filtres.value),
+        });
 
-        const [indicateursRes, repartitionRes, topClientsRes, ecrituresRes, evolutionRes] = await Promise.all([
-            axiosInstance.get('/chiffre-mensuel-comptable/indicateurs', { params }),
-            axiosInstance.get('/chiffre-mensuel-comptable/repartition', { params }),
-            axiosInstance.get('/chiffre-mensuel-comptable/top-clients', { params }),
-            axiosInstance.get('/chiffre-mensuel-comptable/ecritures', { params }),
-            axiosInstance.get('/chiffre-mensuel-comptable/evolution', { params })
-        ])
+        rapport.value = response.data;
 
-        indicateurs.value = indicateursRes.data
-        repartitionParType.value = repartitionRes.data
-        topClients.value = topClientsRes.data
-        ecrituresMois.value = ecrituresRes.data
-        evolutionMensuelle.value = evolutionRes.data
-
-        // Mettre à jour le graphique
-        if (evolutionMensuelle.value.length > 0) {
-            creerGraphique()
-        }
-
+        await nextTick();
+        dessinerGraphiques();
     } catch (error) {
-        console.error('Erreur lors du chargement des données:', error)
+        erreur.value = "Impossible de charger l'analyse financière. Vérifiez vos filtres et réessayez.";
     } finally {
-        chargement.value = false
+        chargement.value = false;
     }
-}
+};
 
-const chargerAgences = async () => {
+const dessinerGraphiques = () => {
+    detruireGraphiques(graphiques.value);
+    graphiques.value = [];
+
+    const evolution = creerGraphiqueEvolution(graphiqueEvolution.value, rapport.value.evolution || []);
+    const repartition = creerGraphiqueRepartition(graphiqueRepartition.value, (rapport.value.classements?.agence || []).slice(0, 8));
+
+    graphiques.value = [evolution, repartition].filter(Boolean);
+};
+
+const chargerReferences = async () => {
+    const [agencesRes, commerciauxRes, vendeursRes, clientsRes, categoriesRes, produitsRes, modesRes] = await Promise.all([
+        axiosInstance.get('/agences'),
+        axiosInstance.get('/commerciaux'),
+        axiosInstance.get('/vendeurs'),
+        axiosInstance.get('/clients'),
+        axiosInstance.get('/categories'),
+        axiosInstance.get('/articles'),
+        axiosInstance.get('/mode-paiements'),
+    ]);
+
+    agences.value = agencesRes.data;
+    commerciaux.value = commerciauxRes.data;
+    vendeurs.value = (vendeursRes.data || []).filter((vendeur) => vendeur.actif !== false);
+    clients.value = clientsRes.data;
+    categories.value = categoriesRes.data;
+    produits.value = produitsRes.data;
+    modesPaiement.value = (modesRes.data || []).filter((mode) => mode.actif !== false);
+};
+
+const reinitialiserFiltres = () => {
+    filtres.value = {
+        mois: new Date().getMonth() + 1,
+        annee: new Date().getFullYear(),
+        agence_id: '',
+        agence_uuid: null,
+        commercial_id: '',
+        commercial_uuid: null,
+        vendeur_id: '',
+        vendeur_uuid: null,
+        client_id: '',
+        client_uuid: null,
+        categorie_id: '',
+        produit_id: '',
+        mode_paiement: '',
+        type_facture: '',
+    };
+    chargerDonnees();
+};
+
+const exporter = (format) => {
+    const params = new URLSearchParams(parametresAnalyse(filtres.value));
+    window.open(getDownloadUrl(`/rapports/chiffre-affaire/exporter/${format}?${params.toString()}`), '_blank');
+};
+
+useDataRefresh(['factures', 'avoirs', 'reglements', 'clients', 'agences', 'commerciaux', 'vendeurs', 'articles', 'categories-articles'], async () => {
+    await chargerDonnees();
+});
+
+onMounted(async () => {
+    await chargerDonnees();
     try {
-        const response = await axiosInstance.get('/agences')
-        agences.value = response.data
+        await chargerReferences();
     } catch (error) {
-        console.error('Erreur lors du chargement des agences:', error)
+        erreur.value = "Les listes de filtres n'ont pas pu être chargées.";
     }
-}
+});
 
-const formatMontant = (montant) => {
-    if (montant === null || montant === undefined || isNaN(montant)) {
-        return '0 FCFA'
-    }
-
-    return new Intl.NumberFormat('fr-FR', {
-        style: 'currency',
-        currency: 'XAF',
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0
-    }).format(montant)
-}
-
-const formatDate = (date) => {
-    return new Date(date).toLocaleDateString('fr-FR')
-}
-
-const getCouleurType = (type) => {
-    const couleurs = {
-        actif: 'bg-blue-500',
-        passif: 'bg-red-500',
-        charge: 'bg-orange-500',
-        produit: 'bg-green-500',
-        factures_ttc: 'bg-purple-500',
-        avoirs_valides: 'bg-rose-500',
-        montant_paye: 'bg-emerald-500',
-        reste_a_payer: 'bg-amber-500'
-    }
-    return couleurs[type] || 'bg-gray-500'
-}
-
-const formatTypeCompte = (type) => {
-    const libelles = {
-        factures_ttc: 'Factures TTC',
-        avoirs_valides: 'Avoirs validés',
-        montant_paye: 'Montant payé',
-        reste_a_payer: 'Reste à payer',
-        actif: 'Actif',
-        passif: 'Passif',
-        charge: 'Charge',
-        produit: 'Produit'
-    }
-    return libelles[type] || type
-}
-
-const creerGraphique = () => {
-    // Ici on pourrait utiliser Chart.js ou une autre librairie
-    // Pour l'instant, on affiche juste les données
-    console.log('Données d\'évolution:', evolutionMensuelle.value)
-}
-
-// Lifecycle
-onMounted(() => {
-    chargerAgences()
-    chargerDonnees()
-})
+onBeforeUnmount(() => detruireGraphiques(graphiques.value));
 </script>

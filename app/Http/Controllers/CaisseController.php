@@ -2,99 +2,112 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Caisse;
-use App\Models\Agence;
-use App\Models\Caissier;
 use App\Http\Requests\CaisseRequest;
+use App\Models\Agence;
+use App\Models\Caisse;
+use App\Models\Caissier;
+use App\Services\CaisseAccessService;
+use App\Services\UuidForeignKeyResolver;
 use Illuminate\Http\Request;
 
 class CaisseController extends Controller
 {
+    private function resolveCaisse(mixed $identifiant): ?Caisse
+    {
+        return UuidForeignKeyResolver::findModel(Caisse::class, $identifiant);
+    }
+
     /**
      * Afficher la liste des caisses
      */
     public function index(Request $request)
     {
-        $query = Caisse::with(['agence', 'caissier'])
-            ->filterByAgency(); // Filtre automatique par agence selon le rôle
-        
-        // Exclure les caisses des agences en construction
+        if ($request->filled('agence_uuid') && ! $request->filled('agence_id')) {
+            $request->merge(['agence_id' => \App\Services\UuidForeignKeyResolver::value($request, 'agence', 'agences')]);
+        }
+        $query = Caisse::with(['agence', 'caissier', 'caissiers'])
+            ->filterByAgency();
+
         $validAgencyIds = Agence::getValidAgencyIds();
-        if (!empty($validAgencyIds)) {
-            $query->whereIn('agence_id', $validAgencyIds);
+        if (! empty($validAgencyIds)) {
+            $query->whereIn('agence_uuid', \App\Services\UuidForeignKeyResolver::uuidsForIds('agences', $validAgencyIds));
         } else {
-            // Si aucune agence valide, ne rien retourner
             $query->whereRaw('1 = 0');
         }
 
-        // Filtres
-        if ($request->has('recherche') && $request->recherche) {
+        $user = $request->user() ?? auth()->user();
+        $access = app(CaisseAccessService::class);
+        if ($access->isRestricted($user)) {
+            $access->applyAssignedCaisseScope($query, $user);
+        }
+
+        if ($request->filled('recherche')) {
             $recherche = $request->recherche;
             $query->where('nom_caisse', 'like', "%{$recherche}%");
         }
 
-        if ($request->has('statut') && $request->statut) {
+        if ($request->filled('statut')) {
             $query->where('statut', $request->statut);
         }
 
-        // Si l'utilisateur est superviseur/super admin, permettre un filtre manuel par agence
         if ($request->filled('agence_id')) {
-            // Vérifier que l'agence n'est pas en construction (si l'option n'est pas activée)
-            if (in_array((int) $request->agence_id, array_map('intval', $validAgencyIds), true)) {
-                $query->where('agence_id', (int) $request->agence_id);
+            $agenceId = (int) $request->agence_id;
+            if (in_array($agenceId, array_map('intval', $validAgencyIds), true)) {
+                $query->where('agence_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $agenceId));
             }
         }
 
-        if ($request->has('type') && $request->type) {
+        if ($request->filled('type')) {
             $query->where('type', $request->type);
         }
 
-        $caisses = $query->orderBy('created_at', 'desc')->get();
-
-        // Formater les données pour le frontend
-        $caisses = $caisses->map(function ($caisse) {
-            // Calculer le solde des mouvements (encaissements - décaissements validés)
+        $caisses = $query->orderBy('created_at', 'desc')->get()->map(function (Caisse $caisse) {
             $encaissements = $caisse->mouvements()
                 ->whereIn('type_mouvement', ['encaissement', 'entree'])
                 ->where('statut', 'valide')
                 ->sum('montant');
-            
+
             $decaissements = $caisse->mouvements()
                 ->whereIn('type_mouvement', ['decaissement', 'sortie', 'avance'])
                 ->where('statut', 'valide')
                 ->sum('montant');
-            
-            // Ajouter les transferts reçus
-            $transfertsRecus = \App\Models\MouvementCaisse::where('caisse_destination_id', $caisse->id)
+
+            $transfertsRecus = \App\Models\MouvementCaisse::where('caisse_destination_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('caisses', $caisse->id))
                 ->where('type_mouvement', 'transfert')
                 ->where('statut', 'valide')
                 ->sum('montant');
-            
-            // Soustraire les transferts émis
+
             $transfertsEmis = $caisse->mouvements()
                 ->where('type_mouvement', 'transfert')
                 ->where('statut', 'valide')
                 ->sum('montant');
-            
+
             $soldeMouvements = $encaissements - $decaissements + $transfertsRecus - $transfertsEmis;
-            
+            $caissiers = $caisse->caissiers->map(fn (Caissier $caissier) => [
+                'id' => $caissier->id,
+                'nom' => $caissier->nom_complet,
+                'is_principale' => (bool) ($caissier->pivot?->is_principale),
+            ])->values();
+
             return [
                 'id' => $caisse->id,
                 'nom' => $caisse->nom_caisse,
                 'description' => $caisse->description,
-                'agence_id' => $caisse->agence_id,
+                'agence_id' => $caisse->agence_id, 'agence_uuid' => $caisse->agence_uuid ?: \App\Services\UuidForeignKeyResolver::uuidForId('agences', $caisse->agence_id),
                 'agence' => $caisse->agence ? $caisse->agence->libelle : 'N/A',
-                'caissier_id' => $caisse->caissier_id,
-                'caissier' => $caisse->caissier ? $caisse->caissier->nom_complet : 'Non assigné',
+                'caissier_id' => $caisse->caissier_id, 'caissier_uuid' => $caisse->caissier_uuid ?: \App\Services\UuidForeignKeyResolver::uuidForId('caissiers', $caisse->caissier_id),
+                'caissier' => $caissiers->pluck('nom')->implode(', ') ?: ($caisse->caissier ? $caisse->caissier->nom_complet : 'Non assigné'),
+                'caissier_ids' => $caissiers->pluck('id')->values()->all(),
+                'caissiers' => $caissiers->all(),
                 'type' => $caisse->type,
                 'statut' => $caisse->statut,
-                'solde' => number_format((float)$caisse->solde_actuel, 0, ',', ' ') . ' FCFA',
+                'solde' => number_format((float) $caisse->solde_actuel, 0, ',', ' ').' FCFA',
                 'solde_actuel' => $caisse->solde_actuel,
                 'solde_initial' => $caisse->solde_initial,
-                'solde_initial_formate' => number_format((float)$caisse->solde_initial, 0, ',', ' ') . ' FCFA',
+                'solde_initial_formate' => number_format((float) $caisse->solde_initial, 0, ',', ' ').' FCFA',
                 'solde_mouvements' => $soldeMouvements,
-                'solde_mouvements_formate' => number_format((float)$soldeMouvements, 0, ',', ' ') . ' FCFA',
-                'limite' => $caisse->limite_journaliere !== null ? number_format((float)$caisse->limite_journaliere, 0, ',', ' ') . ' FCFA' : 'Aucune limite',
+                'solde_mouvements_formate' => number_format((float) $soldeMouvements, 0, ',', ' ').' FCFA',
+                'limite' => $caisse->limite_journaliere !== null ? number_format((float) $caisse->limite_journaliere, 0, ',', ' ').' FCFA' : 'Aucune limite',
                 'limite_journaliere' => $caisse->limite_journaliere,
                 'created_at' => $caisse->created_at->format('d/m/Y'),
             ];
@@ -113,32 +126,38 @@ class CaisseController extends Controller
     public function store(CaisseRequest $request)
     {
         try {
-            $data = $request->validated();
+            $user = $request->user() ?? auth()->user();
+            $access = app(CaisseAccessService::class);
+            if ($access->isRestricted($user)) {
+                return response()->json(['success' => false, 'message' => 'Action non autorisée.'], 403);
+            }
 
-            // Si le solde initial n'est pas fourni, utiliser le solde actuel
-            if (!isset($data['solde_initial']) && isset($data['solde_actuel'])) {
+            $data = $request->validated();
+            [$caissierIds, $legacyCaissierId] = $this->extraireCaissiers($data);
+
+            if (! isset($data['solde_initial']) && isset($data['solde_actuel'])) {
                 $data['solde_initial'] = $data['solde_actuel'];
             }
 
-            // S'assurer que solde_actuel = solde_initial au départ
-            if (isset($data['solde_initial']) && !isset($data['solde_actuel'])) {
+            if (isset($data['solde_initial']) && ! isset($data['solde_actuel'])) {
                 $data['solde_actuel'] = $data['solde_initial'];
             } elseif (isset($data['solde_initial']) && isset($data['solde_actuel'])) {
-                // Si les deux sont fournis, utiliser solde_initial comme base
                 $data['solde_actuel'] = $data['solde_initial'];
             }
 
+            $data['caissier_id'] = $legacyCaissierId;
             $caisse = Caisse::create($data);
+            $this->syncCaissiers($caisse, $caissierIds);
 
             return response()->json([
                 'success' => true,
                 'message' => 'Caisse créée avec succès!',
-                'caisse' => $caisse->load(['agence', 'caissier']),
+                'caisse' => $caisse->load(['agence', 'caissier', 'caissiers']),
             ], 201);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors de la création de la caisse: ' . $e->getMessage(),
+                'message' => 'Erreur lors de la création de la caisse: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -149,26 +168,46 @@ class CaisseController extends Controller
     public function show($id)
     {
         try {
-            $caisse = Caisse::with(['agence', 'caissier', 'mouvements' => function($query) {
+            $caisse = $this->resolveCaisse($id);
+
+            if ($caisse === null) {
+                return response()->json(['success' => false, 'message' => 'Caisse non trouvée'], 404);
+            }
+
+            $caisse->load(['agence', 'caissier', 'caissiers', 'mouvements' => function ($query) {
                 $query->orderBy('date_operation', 'desc')->limit(10);
-            }])->findOrFail($id);
+            }]);
+
+            $user = request()->user() ?? auth()->user();
+            $access = app(CaisseAccessService::class);
+            if (! $access->canAccessCaisse($user, $caisse->id)) {
+                return response()->json(['success' => false, 'message' => 'Accès non autorisé à cette caisse.'], 403);
+            }
+
+            $caissiers = $caisse->caissiers->map(fn (Caissier $caissier) => [
+                'id' => $caissier->id,
+                'nom' => $caissier->nom_complet,
+                'is_principale' => (bool) ($caissier->pivot?->is_principale),
+            ])->values();
 
             $data = [
                 'id' => $caisse->id,
                 'nom' => $caisse->nom_caisse,
                 'nom_caisse' => $caisse->nom_caisse,
                 'description' => $caisse->description,
-                'agence_id' => $caisse->agence_id,
+                'agence_id' => $caisse->agence_id, 'agence_uuid' => $caisse->agence_uuid ?: \App\Services\UuidForeignKeyResolver::uuidForId('agences', $caisse->agence_id),
                 'agence' => $caisse->agence ? $caisse->agence->libelle : 'N/A',
-                'caissier_id' => $caisse->caissier_id,
-                'caissier' => $caisse->caissier ? $caisse->caissier->nom_complet : 'Non assigné',
+                'caissier_id' => $caisse->caissier_id, 'caissier_uuid' => $caisse->caissier_uuid ?: \App\Services\UuidForeignKeyResolver::uuidForId('caissiers', $caisse->caissier_id),
+                'caissier' => $caissiers->pluck('nom')->implode(', ') ?: ($caisse->caissier ? $caisse->caissier->nom_complet : 'Non assigné'),
+                'caissier_ids' => $caissiers->pluck('id')->values()->all(),
+                'caissiers' => $caissiers->all(),
                 'type' => $caisse->type,
                 'statut' => $caisse->statut,
-                'solde' => number_format((float)$caisse->solde_actuel, 0, ',', ' ') . ' FCFA',
+                'solde' => number_format((float) $caisse->solde_actuel, 0, ',', ' ').' FCFA',
                 'solde_initial' => $caisse->solde_initial,
-                'solde_initial_formate' => number_format((float)$caisse->solde_initial, 0, ',', ' ') . ' FCFA',
+                'solde_initial_formate' => number_format((float) $caisse->solde_initial, 0, ',', ' ').' FCFA',
                 'solde_actuel' => $caisse->solde_actuel,
-                'limite' => $caisse->limite_journaliere !== null ? number_format((float)$caisse->limite_journaliere, 0, ',', ' ') . ' FCFA' : 'Aucune limite',
+                'limite' => $caisse->limite_journaliere !== null ? number_format((float) $caisse->limite_journaliere, 0, ',', ' ').' FCFA' : 'Aucune limite',
                 'limite_journaliere' => $caisse->limite_journaliere,
                 'total_entrees' => $caisse->total_entrees,
                 'total_sorties' => $caisse->total_sorties,
@@ -196,20 +235,32 @@ class CaisseController extends Controller
     public function update(CaisseRequest $request, $id)
     {
         try {
-            $caisse = Caisse::findOrFail($id);
+            $caisse = $this->resolveCaisse($id);
+
+            if ($caisse === null) {
+                return response()->json(['success' => false, 'message' => 'Caisse non trouvée'], 404);
+            }
+
+            $user = $request->user() ?? auth()->user();
+            $access = app(CaisseAccessService::class);
+            if (! $access->canAccessCaisse($user, $caisse->id)) {
+                return response()->json(['success' => false, 'message' => 'Accès non autorisé à cette caisse.'], 403);
+            }
+            if ($access->isRestricted($user)) {
+                return response()->json(['success' => false, 'message' => 'Action non autorisée.'], 403);
+            }
+
             $data = $request->validated();
-            
-            // Si le solde_initial est modifié, recalculer le solde_actuel
-            $soldeInitialModifie = isset($data['solde_initial']) && 
-                                   (float)$data['solde_initial'] !== (float)$caisse->solde_initial;
-            
-            // Ne pas permettre la modification directe du solde_actuel
-            // Il doit toujours être calculé à partir de solde_initial + mouvements
+            [$caissierIds, $legacyCaissierId] = $this->extraireCaissiers($data);
+
+            $soldeInitialModifie = isset($data['solde_initial']) &&
+                                   (float) $data['solde_initial'] !== (float) $caisse->solde_initial;
+
             unset($data['solde_actuel']);
-            
+            $data['caissier_id'] = $legacyCaissierId;
             $caisse->update($data);
-            
-            // Si le solde initial a été modifié, recalculer le solde actuel
+            $this->syncCaissiers($caisse, $caissierIds);
+
             if ($soldeInitialModifie) {
                 $caisse->recalculerSoldeActuel();
             }
@@ -217,12 +268,12 @@ class CaisseController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Caisse modifiée avec succès!',
-                'caisse' => $caisse->load(['agence', 'caissier']),
+                'caisse' => $caisse->load(['agence', 'caissier', 'caissiers']),
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors de la modification de la caisse: ' . $e->getMessage(),
+                'message' => 'Erreur lors de la modification de la caisse: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -233,9 +284,21 @@ class CaisseController extends Controller
     public function destroy($id)
     {
         try {
-            $caisse = Caisse::findOrFail($id);
+            $caisse = $this->resolveCaisse($id);
 
-            // Vérifier si la caisse a des mouvements
+            if ($caisse === null) {
+                return response()->json(['success' => false, 'message' => 'Caisse non trouvée'], 404);
+            }
+
+            $user = request()->user() ?? auth()->user();
+            $access = app(CaisseAccessService::class);
+            if (! $access->canAccessCaisse($user, $caisse->id)) {
+                return response()->json(['success' => false, 'message' => 'Accès non autorisé à cette caisse.'], 403);
+            }
+            if ($access->isRestricted($user)) {
+                return response()->json(['success' => false, 'message' => 'Action non autorisée.'], 403);
+            }
+
             if ($caisse->mouvements()->count() > 0) {
                 return response()->json([
                     'success' => false,
@@ -252,7 +315,7 @@ class CaisseController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors de la suppression de la caisse: ' . $e->getMessage(),
+                'message' => 'Erreur lors de la suppression de la caisse: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -263,20 +326,25 @@ class CaisseController extends Controller
     public function statistiques()
     {
         try {
-            // Exclure les caisses des agences en construction
             $validAgencyIds = Agence::getValidAgencyIds();
             $caissesQuery = Caisse::query();
-            if (!empty($validAgencyIds)) {
-                $caissesQuery->whereIn('agence_id', $validAgencyIds);
+            if (! empty($validAgencyIds)) {
+                $caissesQuery->whereIn('agence_uuid', \App\Services\UuidForeignKeyResolver::uuidsForIds('agences', $validAgencyIds));
             } else {
                 $caissesQuery->whereRaw('1 = 0');
             }
-            
+
+            $user = request()->user() ?? auth()->user();
+            $access = app(CaisseAccessService::class);
+            if ($access->isRestricted($user)) {
+                $access->applyAssignedCaisseScope($caissesQuery, $user);
+            }
+
             $stats = [
                 'total_caisses' => (clone $caissesQuery)->count(),
                 'caisses_actives' => (clone $caissesQuery)->where('statut', 'active')->count(),
                 'total_pieces' => 0, // À implémenter si nécessaire
-                'valeur_totale' => number_format((clone $caissesQuery)->sum('solde_actuel'), 0, ',', ' ') . ' FCFA',
+                'valeur_totale' => number_format((clone $caissesQuery)->sum('solde_actuel'), 0, ',', ' ').' FCFA',
                 'caisses_principales' => (clone $caissesQuery)->where('type', 'principale')->count(),
                 'caisses_secondaires' => (clone $caissesQuery)->where('type', 'secondaire')->count(),
                 'caisses_mobiles' => (clone $caissesQuery)->where('type', 'mobile')->count(),
@@ -298,22 +366,27 @@ class CaisseController extends Controller
     public function agences()
     {
         try {
-            // Exclure les agences en construction selon les paramètres société
             $query = Agence::where('type_agence', 'agence')
                 ->excludeConstruction();
-            
-            $agences = $query->get();
 
-            // Enrichir chaque agence avec l'ID de la ville et ajouter l'alias 'nom'
-            $agences = $agences->map(function ($agence) {
+            $user = request()->user() ?? auth()->user();
+            $access = app(CaisseAccessService::class);
+            if ($access->isRestricted($user)) {
+                $ids = $access->assignedCaisseIds($user);
+                if (empty($ids)) {
+                    return response()->json([]);
+                }
+                $agenceIds = Caisse::whereIn('id', $ids)->pluck('agence_uuid')->filter()->unique()->values()->all();
+                $query->whereIn('id', $agenceIds);
+            }
+
+            $agences = $query->get()->map(function ($agence) {
                 if ($agence->ville) {
                     $ville = \App\Models\Ville::where('nom', $agence->ville)->first();
                     $agence->ville_id = $ville ? $ville->id : null;
                 } else {
                     $agence->ville_id = null;
                 }
-
-                // Ajouter l'alias 'nom' pour le frontend
                 $agence->nom = $agence->libelle;
 
                 return $agence;
@@ -334,34 +407,46 @@ class CaisseController extends Controller
      */
     public function caissiers(Request $request)
     {
+        if ($request->filled('agence_uuid') && ! $request->filled('agence_id')) {
+            $request->merge(['agence_id' => \App\Services\UuidForeignKeyResolver::value($request, 'agence', 'agences')]);
+        }
         try {
             $query = Caissier::where('statut', 'actif');
-            
-            // Exclure les caissiers des agences en construction
+
             $validAgencyIds = Agence::getValidAgencyIds();
-            if (!empty($validAgencyIds)) {
-                $query->whereIn('agence_id', $validAgencyIds);
+            if (! empty($validAgencyIds)) {
+                $query->whereIn('agence_uuid', \App\Services\UuidForeignKeyResolver::uuidsForIds('agences', $validAgencyIds));
             } else {
                 $query->whereRaw('1 = 0');
             }
 
-            // Filtrer par agence si le paramètre est fourni
-            if ($request->has('agence_id') && $request->agence_id) {
-                // Vérifier que l'agence n'est pas en construction
-                if (in_array($request->agence_id, $validAgencyIds)) {
-                    $query->where('agence_id', $request->agence_id);
+            $user = $request->user() ?? auth()->user();
+            $access = app(CaisseAccessService::class);
+            if ($access->isRestricted($user)) {
+                $caissier = $access->resolveCaissier($user);
+                if ($caissier) {
+                    $query->where('id', $caissier->id);
+                } else {
+                    $query->whereRaw('1 = 0');
+                }
+            } elseif ($request->filled('agence_id')) {
+                $agenceId = (int) $request->agence_id;
+                if (in_array($agenceId, array_map('intval', $validAgencyIds), true)) {
+                    $query->where('agence_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $agenceId));
                 }
             }
 
-            $caissiers = $query->select('id', 'nom', 'prenom', 'agence_id')
+            $caissiers = $query->select(\App\Services\UuidForeignKeyResolver::selectColumns('caissiers', ['id', 'nom', 'prenom', 'agence_id', 'agence_uuid']))
                 ->get()
-                ->map(function($caissier) {
+                ->map(function ($caissier) {
                     return [
                         'id' => $caissier->id,
                         'nom' => $caissier->nom_complet,
-                        'agence_id' => $caissier->agence_id
+                        'agence_id' => $caissier->agence_id,
+                        'agence_uuid' => $caissier->agence_uuid ?: \App\Services\UuidForeignKeyResolver::uuidForId('agences', $caissier->agence_id),
                     ];
                 });
+
             return response()->json($caissiers);
         } catch (\Exception $e) {
             return response()->json([
@@ -377,52 +462,71 @@ class CaisseController extends Controller
      */
     public function caissesActives(Request $request)
     {
+        if ($request->filled('agence_uuid') && ! $request->filled('agence_id')) {
+            $request->merge(['agence_id' => \App\Services\UuidForeignKeyResolver::value($request, 'agence', 'agences')]);
+        }
         try {
-            $query = Caisse::with('agence')->where('statut', 'active');
-            
-            // Exclure les caisses des agences en construction
+            $query = Caisse::with('agence:id,libelle')
+                ->where('statut', 'active')
+                ->withSum(['mouvements as total_encaissements' => fn ($mouvements) => $mouvements
+                    ->whereIn('type_mouvement', ['encaissement', 'entree'])
+                    ->where('statut', 'valide')], 'montant')
+                ->withSum(['mouvements as total_decaissements' => fn ($mouvements) => $mouvements
+                    ->whereIn('type_mouvement', ['decaissement', 'sortie', 'avance'])
+                    ->where('statut', 'valide')], 'montant')
+                ->withSum(['mouvements as total_transferts_emis' => fn ($mouvements) => $mouvements
+                    ->where('type_mouvement', 'transfert')
+                    ->where('statut', 'valide')], 'montant')
+                ->withSum(['mouvementsDestination as total_transferts_recus' => fn ($mouvements) => $mouvements
+                    ->where('type_mouvement', 'transfert')
+                    ->where('statut', 'valide')], 'montant');
+
             $validAgencyIds = Agence::getValidAgencyIds();
-            if (!empty($validAgencyIds)) {
-                $query->whereIn('agence_id', $validAgencyIds);
+            if (! empty($validAgencyIds)) {
+                $query->whereIn('agence_uuid', \App\Services\UuidForeignKeyResolver::uuidsForIds('agences', $validAgencyIds));
             } else {
                 $query->whereRaw('1 = 0');
             }
-            
-            // Filtre automatique par agence selon le rôle
-            $user = auth()->user();
-            if ($user && !$user->canViewAllAgencies()) {
+
+            $user = $request->user() ?? auth()->user();
+            $access = app(CaisseAccessService::class);
+            if ($access->isRestricted($user)) {
+                $access->applyAssignedCaisseScope($query, $user);
+            } elseif ($user && ! $user->canViewAllAgencies()) {
                 $agenceId = $user->getAgenceId();
                 if ($agenceId && in_array($agenceId, $validAgencyIds)) {
-                    $query->where('agence_id', $agenceId);
+                    $query->where('agence_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $agenceId));
                 } else {
                     $query->whereRaw('1 = 0');
                 }
-            } elseif ($request->has('agence_id') && $request->agence_id) {
-                // Filtrer par agence si le paramètre est fourni (pour les super admins)
-                // Vérifier que l'agence n'est pas en construction
-                if (in_array($request->agence_id, $validAgencyIds)) {
-                    $query->where('agence_id', $request->agence_id);
+            } elseif ($request->filled('agence_id')) {
+                $agenceId = (int) $request->input('agence_id');
+                if (in_array($agenceId, array_map('intval', $validAgencyIds), true)) {
+                    $query->where('agence_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $agenceId));
                 }
             }
 
             $caisses = $query->orderBy('type', 'asc')
                 ->orderBy('nom_caisse', 'asc')
                 ->get()
-                ->map(function($caisse) {
-                    // Calculer le solde final (solde calculé actuel)
-                    $soldeFinal = (float)$caisse->solde_calcule;
-                    
+                ->map(function ($caisse) {
+                    $soldeFinal = (float) $caisse->solde_initial
+                        + (float) ($caisse->total_encaissements ?? 0)
+                        - (float) ($caisse->total_decaissements ?? 0)
+                        + (float) ($caisse->total_transferts_recus ?? 0)
+                        - (float) ($caisse->total_transferts_emis ?? 0);
+
                     return [
                         'id' => $caisse->id,
                         'nom' => $caisse->nom_caisse,
                         'nom_caisse' => $caisse->nom_caisse,
                         'type' => $caisse->type,
                         'agence' => $caisse->agence ? $caisse->agence->libelle : 'N/A',
-                        'agence_id' => $caisse->agence_id,
+                        'agence_id' => $caisse->agence_id, 'agence_uuid' => $caisse->agence_uuid ?: \App\Services\UuidForeignKeyResolver::uuidForId('agences', $caisse->agence_id),
                         'solde_actuel' => $caisse->solde_actuel,
                         'solde_final' => $soldeFinal,
-                        'solde_final_formatted' => number_format($soldeFinal, 0, ',', ' ') . ' FCFA',
-                        'libelle_complet' => $caisse->nom_caisse . ' (' . ucfirst($caisse->type) . ')',
+                        'solde_final_formatted' => number_format($soldeFinal, 0, ',', ' ').' FCFA',
+                        'libelle_complet' => $caisse->nom_caisse.' ('.ucfirst($caisse->type).')',
                     ];
                 });
 
@@ -441,8 +545,18 @@ class CaisseController extends Controller
     public function historiqueMouvements($id, Request $request)
     {
         try {
-            $caisse = Caisse::findOrFail($id);
-            
+            $caisse = $this->resolveCaisse($id);
+
+            if ($caisse === null) {
+                return response()->json(['success' => false, 'message' => 'Caisse non trouvée'], 404);
+            }
+
+            $user = $request->user() ?? auth()->user();
+            $access = app(CaisseAccessService::class);
+            if (! $access->canAccessCaisse($user, $caisse->id)) {
+                return response()->json(['success' => false, 'message' => 'Accès non autorisé à cette caisse.'], 403);
+            }
+
             // Récupérer tous les mouvements validés, triés par date (du plus ancien au plus récent)
             $mouvements = $caisse->mouvements()
                 ->where('statut', 'valide')
@@ -452,7 +566,7 @@ class CaisseController extends Controller
                 ->get();
 
             // Calculer le solde cumulé pour chaque mouvement
-            $soldeCumule = (float)$caisse->solde_initial;
+            $soldeCumule = (float) $caisse->solde_initial;
             $historique = $mouvements->map(function ($mouvement) use (&$soldeCumule) {
                 // Calculer l'impact sur le solde
                 $impact = 0;
@@ -474,11 +588,11 @@ class CaisseController extends Controller
                     'type_mouvement' => $mouvement->type_mouvement,
                     'type_libelle' => $this->getTypeMouvementLibelle($mouvement->type_mouvement),
                     'montant' => $mouvement->montant,
-                    'montant_formate' => number_format((float)$mouvement->montant, 0, ',', ' ') . ' FCFA',
+                    'montant_formate' => number_format((float) $mouvement->montant, 0, ',', ' ').' FCFA',
                     'impact' => $impact,
-                    'impact_formate' => ($impact >= 0 ? '+' : '') . number_format($impact, 0, ',', ' ') . ' FCFA',
+                    'impact_formate' => ($impact >= 0 ? '+' : '').number_format($impact, 0, ',', ' ').' FCFA',
                     'solde_cumule' => $soldeCumule,
-                    'solde_cumule_formate' => number_format($soldeCumule, 0, ',', ' ') . ' FCFA',
+                    'solde_cumule_formate' => number_format($soldeCumule, 0, ',', ' ').' FCFA',
                     'description' => $mouvement->description,
                     'motif' => $mouvement->motif,
                     'caissier' => $mouvement->caissier ? $mouvement->caissier->nom_complet : 'N/A',
@@ -491,7 +605,7 @@ class CaisseController extends Controller
 
             return response()->json([
                 'success' => true,
-                'caisse_id' => $caisse->id,
+                'caisse_id' => $caisse->id, 'caisse_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('caisses', $caisse->id),
                 'caisse_nom' => $caisse->nom_caisse,
                 'solde_initial' => $caisse->solde_initial,
                 'solde_actuel' => $caisse->solde_actuel,
@@ -503,7 +617,7 @@ class CaisseController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors du chargement de l\'historique: ' . $e->getMessage(),
+                'message' => 'Erreur lors du chargement de l\'historique: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -525,4 +639,67 @@ class CaisseController extends Controller
         return $libelles[$type] ?? ucfirst($type);
     }
 
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{0: array<int, int>, 1: int|null}
+     */
+    private function extraireCaissiers(array &$data): array
+    {
+        $ids = [];
+        if (array_key_exists('caissier_ids', $data)) {
+            $ids = collect($data['caissier_ids'] ?? [])
+                ->filter(fn ($id) => $id !== null && $id !== '')
+                ->map(fn ($id) => UuidForeignKeyResolver::idForUuid('caissiers', $id))
+                ->filter(fn ($id) => $id !== null)
+                ->unique()
+                ->values()
+                ->all();
+        } elseif (array_key_exists('caissier_id', $data) && $data['caissier_id']) {
+            $ids = [UuidForeignKeyResolver::idForUuid('caissiers', $data['caissier_id'])];
+        }
+
+        unset($data['caissier_ids']);
+
+        $legacy = $data['caissier_id'] ?? null;
+        $legacy = $legacy !== null && $legacy !== '' ? UuidForeignKeyResolver::idForUuid('caissiers', $legacy) : null;
+        if ($legacy !== null && ! in_array($legacy, $ids, true)) {
+            $ids[] = $legacy;
+        }
+        if ($legacy === null && count($ids) === 1) {
+            $legacy = $ids[0];
+        }
+
+        return [$ids, $legacy];
+    }
+
+    /**
+     * @param  array<int, mixed>  $caissierIds
+     */
+    private function syncCaissiers(Caisse $caisse, array $caissierIds): void
+    {
+        $sync = [];
+        foreach ($caissierIds as $caissierId) {
+            $uuid = UuidForeignKeyResolver::pivotValue('caissier_caisse', 'caissier_uuid', 'caissiers', $caissierId);
+            $caissier = UuidForeignKeyResolver::findModel(Caissier::class, $caissierId);
+            $current = $uuid !== null && $caissier
+                ? $caisse->caissiers()->where('caissiers.uuid', $caissier->uuid)->first()
+                : null;
+
+            $sync[$uuid ?? $caissierId] = UuidForeignKeyResolver::pivotAttributes('caissier_caisse', [
+                'caisse_id' => $caisse->id,
+                'caisse_uuid' => UuidForeignKeyResolver::uuidForId('caisses', $caisse->id),
+                'caissier_id' => $caissier?->id,
+                'caissier_uuid' => $caissier?->uuid,
+                'is_principale' => (bool) ($current?->pivot?->is_principale),
+            ]);
+        }
+        $caisse->caissiers()->sync($sync);
+
+        // Si la colonne legacy pointe vers un caissier non attribué, la vider.
+        $legacyIds = array_map(fn (mixed $id): int => (int) UuidForeignKeyResolver::idForUuid('caissiers', $id), $caissierIds);
+        if ($caisse->caissier_id && ! in_array((int) $caisse->caissier_id, $legacyIds, true)) {
+            $caisse->caissier_id = null;
+            $caisse->saveQuietly();
+        }
+    }
 }

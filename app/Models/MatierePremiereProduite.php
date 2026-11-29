@@ -2,14 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class MatierePremiereProduite extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory, HasSyncUuid, SoftDeletes, SyncsUuidForeignKeys;
 
     protected $table = 'matieres_premieres_produites';
 
@@ -34,8 +36,10 @@ class MatierePremiereProduite extends Model
         'machine',
         'statut_qualite',
         'notes_qualite',
-        'date_production'
-    ];
+        'date_production',
+
+        'matiere_premiere_uuid',
+        'ordre_production_m_p_uuid', ];
 
     protected $casts = [
         'quantite_produite' => 'decimal:2',
@@ -48,23 +52,23 @@ class MatierePremiereProduite extends Model
         'temps_prevue_heures' => 'decimal:2',
         'ecart_temps' => 'decimal:2',
         'qualite' => 'decimal:2',
-        'date_production' => 'datetime'
+        'date_production' => 'datetime',
     ];
 
     // Relations
     public function ordreProduction()
     {
-        return $this->belongsTo(OrdreProductionMP::class, 'ordre_production_m_p_id');
+        return $this->belongsTo(OrdreProductionMP::class, 'ordre_production_m_p_uuid', 'uuid');
     }
 
     public function matierePremiere()
     {
-        return $this->belongsTo(MatierePremiere::class, 'matiere_premiere_id');
+        return $this->belongsTo(MatierePremiere::class, 'matiere_premiere_uuid', 'uuid');
     }
 
     public function ecrituresComptables(): HasMany
     {
-        return $this->hasMany(EcritureComptableProduction::class, 'matiere_premiere_produite_id');
+        return $this->hasMany(EcritureComptableProduction::class, 'matiere_premiere_produite_uuid', 'uuid');
     }
 
     // Scopes
@@ -88,20 +92,24 @@ class MatierePremiereProduite extends Model
         return $query->whereDate('date_production', $date);
     }
 
-    public function scopeParMatierePremiere($query, $matierePremiereId)
+    public function scopeParMatierePremiere($query, $matierePremiere)
     {
-        return $query->where('matiere_premiere_id', $matierePremiereId);
+        if (is_string($matierePremiere) && preg_match('/^[0-9a-f-]{36}$/i', $matierePremiere)) {
+            return $query->where('matiere_premiere_uuid', $matierePremiere);
+        }
+
+        return $query->where('matiere_premiere_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('matieres_premieres', $matierePremiere));
     }
 
     // Accesseurs
     public function getRendementPourcentageAttribute()
     {
-        return $this->rendement ? number_format($this->rendement, 1) . '%' : '-';
+        return $this->rendement ? number_format($this->rendement, 1).'%' : '-';
     }
 
     public function getQualitePourcentageAttribute()
     {
-        return $this->qualite ? number_format($this->qualite, 1) . '%' : '-';
+        return $this->qualite ? number_format($this->qualite, 1).'%' : '-';
     }
 
     public function getStatutQualiteLabelAttribute()
@@ -109,8 +117,9 @@ class MatierePremiereProduite extends Model
         $labels = [
             'conforme' => 'Conforme',
             'non_conforme' => 'Non conforme',
-            'a_controler' => 'À contrôler'
+            'a_controler' => 'À contrôler',
         ];
+
         return $labels[$this->statut_qualite] ?? $this->statut_qualite;
     }
 
@@ -119,8 +128,9 @@ class MatierePremiereProduite extends Model
         $classes = [
             'conforme' => 'bg-green-100 text-green-800',
             'non_conforme' => 'bg-red-100 text-red-800',
-            'a_controler' => 'bg-yellow-100 text-yellow-800'
+            'a_controler' => 'bg-yellow-100 text-yellow-800',
         ];
+
         return $classes[$this->statut_qualite] ?? 'bg-gray-100 text-gray-800';
     }
 
@@ -128,12 +138,14 @@ class MatierePremiereProduite extends Model
     public function calculerEcartQuantite()
     {
         $this->ecart_quantite = $this->quantite_produite - $this->quantite_prevue;
+
         return $this->ecart_quantite;
     }
 
     public function calculerEcartTemps()
     {
         $this->ecart_temps = $this->temps_production_heures - $this->temps_prevue_heures;
+
         return $this->ecart_temps;
     }
 
@@ -142,6 +154,7 @@ class MatierePremiereProduite extends Model
         if ($this->quantite_prevue > 0) {
             $this->rendement = ($this->quantite_produite / $this->quantite_prevue) * 100;
         }
+
         return $this->rendement;
     }
 
@@ -150,12 +163,13 @@ class MatierePremiereProduite extends Model
         if ($this->cout_unitaire && $this->quantite_produite) {
             $this->cout_total = $this->cout_unitaire * $this->quantite_produite;
         }
+
         return $this->cout_total;
     }
 
     public function genererNumero()
     {
-        $derniereProduction = self::where('numero_production', 'like', 'PROD' . date('Y') . '%')
+        $derniereProduction = self::where('numero_production', 'like', 'PROD'.date('Y').'%')
             ->orderBy('numero_production', 'desc')
             ->first();
 
@@ -167,6 +181,14 @@ class MatierePremiereProduite extends Model
             $sequence = $derniereSequence + 1;
         }
 
-        return 'PROD' . $annee . str_pad($sequence, 4, '0', STR_PAD_LEFT);
+        return 'PROD'.$annee.str_pad($sequence, 4, '0', STR_PAD_LEFT);
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'matiere_premiere_id' => ['uuid' => 'matiere_premiere_uuid', 'table' => 'matieres_premieres'],
+            'ordre_production_m_p_id' => ['uuid' => 'ordre_production_m_p_uuid', 'table' => 'ordre_production_m_p_s'],
+        ];
     }
 }

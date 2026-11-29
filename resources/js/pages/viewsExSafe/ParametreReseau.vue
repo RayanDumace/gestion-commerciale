@@ -376,20 +376,37 @@
         </div>
 
         <!-- Modal de détails de migration -->
-        <div v-if="showMigrationDetailsModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm" @click="showMigrationDetailsModal = false">
-            <div class="relative z-10 w-full max-w-4xl max-h-[90vh] rounded-xl bg-white shadow-2xl overflow-hidden" @click.stop>
+        <div
+            v-if="showMigrationDetailsModal"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm"
+            @click="showMigrationDetailsModal = false"
+        >
+            <div class="relative z-10 max-h-[90vh] w-full max-w-4xl overflow-hidden rounded-xl bg-white shadow-2xl" @click.stop>
                 <!-- Header -->
-                <div class="flex items-center justify-between border-b border-gray-200 px-6 py-4 bg-gray-50">
+                <div class="flex items-center justify-between border-b border-gray-200 bg-gray-50 px-6 py-4">
                     <div class="flex items-center gap-3">
                         <div class="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100">
                             <svg class="h-6 w-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="2"
+                                    d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                                />
                             </svg>
                         </div>
                         <div>
                             <h3 class="text-lg font-semibold text-gray-900">Détails de la migration</h3>
                             <p class="text-sm text-gray-500" v-if="selectedMigration">
-                                {{ new Date(selectedMigration.date_execution).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) }}
+                                {{
+                                    new Date(selectedMigration.date_execution).toLocaleDateString('fr-FR', {
+                                        day: '2-digit',
+                                        month: '2-digit',
+                                        year: 'numeric',
+                                        hour: '2-digit',
+                                        minute: '2-digit',
+                                    })
+                                }}
                             </p>
                         </div>
                     </div>
@@ -405,20 +422,34 @@
                 </div>
 
                 <!-- Content -->
-                <div class="px-6 py-4 overflow-y-auto max-h-[calc(90vh-140px)]">
+                <div class="max-h-[calc(90vh-140px)] overflow-y-auto px-6 py-4">
                     <div v-if="selectedMigration" class="space-y-6">
                         <!-- Informations générales -->
                         <div class="grid grid-cols-2 gap-4">
                             <div>
                                 <label class="text-sm font-medium text-gray-500">Date d'exécution</label>
                                 <p class="mt-1 text-sm text-gray-900">
-                                    {{ new Date(selectedMigration.date_execution).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) }}
+                                    {{
+                                        new Date(selectedMigration.date_execution).toLocaleDateString('fr-FR', {
+                                            day: '2-digit',
+                                            month: '2-digit',
+                                            year: 'numeric',
+                                            hour: '2-digit',
+                                            minute: '2-digit',
+                                        })
+                                    }}
                                 </p>
                             </div>
                             <div>
                                 <label class="text-sm font-medium text-gray-500">Date des données</label>
                                 <p class="mt-1 text-sm text-gray-900">
-                                    {{ new Date(selectedMigration.date_migration).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) }}
+                                    {{
+                                        new Date(selectedMigration.date_migration).toLocaleDateString('fr-FR', {
+                                            day: '2-digit',
+                                            month: '2-digit',
+                                            year: 'numeric',
+                                        })
+                                    }}
                                 </p>
                             </div>
                             <div>
@@ -430,9 +461,15 @@
                                             'bg-red-100 text-red-800': selectedMigration.statut === 'echec',
                                             'bg-yellow-100 text-yellow-800': selectedMigration.statut === 'en_cours',
                                         }"
-                                        class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full"
+                                        class="inline-flex rounded-full px-2 text-xs leading-5 font-semibold"
                                     >
-                                        {{ selectedMigration.statut === 'reussie' ? 'Réussie' : selectedMigration.statut === 'echec' ? 'Échec' : 'En cours' }}
+                                        {{
+                                            selectedMigration.statut === 'reussie'
+                                                ? 'Réussie'
+                                                : selectedMigration.statut === 'echec'
+                                                  ? 'Échec'
+                                                  : 'En cours'
+                                        }}
                                     </span>
                                 </p>
                             </div>
@@ -440,7 +477,11 @@
                                 <label class="text-sm font-medium text-gray-500">Durée</label>
                                 <p class="mt-1 text-sm text-gray-900">
                                     <span v-if="selectedMigration.debut_migration && selectedMigration.fin_migration">
-                                        {{ Math.round((new Date(selectedMigration.fin_migration) - new Date(selectedMigration.debut_migration)) / 1000) }}s
+                                        {{
+                                            Math.round(
+                                                (new Date(selectedMigration.fin_migration) - new Date(selectedMigration.debut_migration)) / 1000,
+                                            )
+                                        }}s
                                     </span>
                                     <span v-else>-</span>
                                 </p>
@@ -449,21 +490,23 @@
 
                         <!-- Tables migrées -->
                         <div>
-                            <h4 class="text-base font-semibold text-gray-900 mb-3">Tables migrées</h4>
+                            <h4 class="mb-3 text-base font-semibold text-gray-900">Tables migrées</h4>
                             <div v-if="getMigrationTables(selectedMigration).length > 0" class="overflow-x-auto">
                                 <table class="min-w-full divide-y divide-gray-200">
                                     <thead class="bg-gray-50">
                                         <tr>
-                                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Table</th>
-                                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Enregistrements</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Table</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">
+                                                Enregistrements
+                                            </th>
                                         </tr>
                                     </thead>
-                                    <tbody class="bg-white divide-y divide-gray-200">
+                                    <tbody class="divide-y divide-gray-200 bg-white">
                                         <tr v-for="table in getMigrationTables(selectedMigration)" :key="table.table">
-                                            <td class="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
+                                            <td class="px-4 py-3 text-sm font-medium whitespace-nowrap text-gray-900">
                                                 {{ table.table }}
                                             </td>
-                                            <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
+                                            <td class="px-4 py-3 text-sm whitespace-nowrap text-gray-500">
                                                 {{ table.records || 0 }}
                                             </td>
                                         </tr>
@@ -478,16 +521,14 @@
                                     </tfoot>
                                 </table>
                             </div>
-                            <div v-else class="text-center py-4 text-sm text-gray-500">
-                                Aucune table migrée
-                            </div>
+                            <div v-else class="py-4 text-center text-sm text-gray-500">Aucune table migrée</div>
                         </div>
 
                         <!-- Erreurs éventuelles -->
                         <div v-if="selectedMigration.erreurs && Array.isArray(selectedMigration.erreurs) && selectedMigration.erreurs.length > 0">
-                            <h4 class="text-base font-semibold text-red-900 mb-3">Erreurs</h4>
-                            <div class="bg-red-50 border border-red-200 rounded-lg p-4">
-                                <ul class="list-disc list-inside space-y-2 text-sm text-red-800">
+                            <h4 class="mb-3 text-base font-semibold text-red-900">Erreurs</h4>
+                            <div class="rounded-lg border border-red-200 bg-red-50 p-4">
+                                <ul class="list-inside list-disc space-y-2 text-sm text-red-800">
                                     <li v-for="(error, index) in selectedMigration.erreurs" :key="index">
                                         <span v-if="error.table" class="font-medium">{{ error.table }}:</span>
                                         {{ error.error || error }}
@@ -499,11 +540,11 @@
                 </div>
 
                 <!-- Footer -->
-                <div class="flex items-center justify-end gap-3 border-t border-gray-200 px-6 py-4 bg-gray-50">
+                <div class="flex items-center justify-end gap-3 border-t border-gray-200 bg-gray-50 px-6 py-4">
                     <button
                         type="button"
                         @click="showMigrationDetailsModal = false"
-                        class="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+                        class="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:outline-none"
                     >
                         Fermer
                     </button>
@@ -542,24 +583,21 @@
                 <!-- Content -->
                 <div class="px-6 py-4">
                     <p class="text-sm text-gray-600">
-                        Cette action va migrer les données d'opérations (proformas, factures, bons de commande, etc.) de votre base SQLite vers MySQL depuis la dernière migration.
+                        Cette action va migrer les données d'opérations (proformas, factures, bons de commande, etc.) de votre base SQLite vers MySQL
+                        depuis la dernière migration.
                     </p>
-                    
+
                     <div v-if="lastMigrationDate" class="mt-4 rounded-lg border border-blue-200 bg-blue-50 p-4">
-                        <p class="text-sm font-medium text-blue-900">
-                            <strong>Dernière migration :</strong> {{ formatDate(lastMigrationDate) }}
-                        </p>
-                        <p class="mt-1 text-xs text-blue-700">
-                            Les données depuis cette date seront migrées.
-                        </p>
+                        <p class="text-sm font-medium text-blue-900"><strong>Dernière migration :</strong> {{ formatDate(lastMigrationDate) }}</p>
+                        <p class="mt-1 text-xs text-blue-700">Les données depuis cette date seront migrées.</p>
                     </div>
-                    
+
                     <div v-else class="mt-4 rounded-lg border border-yellow-200 bg-yellow-50 p-4">
                         <p class="text-sm font-medium text-yellow-900">
                             <strong>Première migration :</strong> Toutes les données d'opérations seront migrées.
                         </p>
                     </div>
-                    
+
                     <div v-if="hasMigrationToday" class="mt-4 rounded-lg border border-orange-200 bg-orange-50 p-4">
                         <p class="text-sm font-medium text-orange-900">
                             <strong>⚠️ Attention :</strong> Une migration a déjà été effectuée aujourd'hui. Elle sera écrasée.
@@ -572,7 +610,7 @@
                     <button
                         type="button"
                         @click="showMigrationModal = false"
-                        class="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+                        class="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:outline-none"
                     >
                         Annuler
                     </button>
@@ -580,11 +618,15 @@
                         type="button"
                         @click="migrateData"
                         :disabled="migrating"
-                        class="inline-flex items-center rounded-md border border-transparent bg-orange-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-orange-700 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 disabled:opacity-50"
+                        class="inline-flex items-center rounded-md border border-transparent bg-orange-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-orange-700 focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 focus:outline-none disabled:opacity-50"
                     >
                         <svg v-if="migrating" class="mr-2 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                            <path
+                                class="opacity-75"
+                                fill="currentColor"
+                                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                            ></path>
                         </svg>
                         {{ migrating ? 'Migration en cours...' : 'Confirmer la migration' }}
                     </button>
@@ -593,29 +635,33 @@
         </div>
 
         <!-- Historique des migrations -->
-        <div v-if="form.type === 'mysql' && config.type === 'sqlite'" class="mt-8 bg-white shadow rounded-lg p-6">
-            <div class="flex items-center justify-between mb-4">
+        <div v-if="form.type === 'mysql' && config.type === 'sqlite'" class="mt-8 rounded-lg bg-white p-6 shadow">
+            <div class="mb-4 flex items-center justify-between">
                 <h3 class="text-lg font-medium text-gray-900">Historique des migrations</h3>
                 <button
                     type="button"
                     @click="loadMigrationHistory"
                     :disabled="loadingHistory"
-                    class="inline-flex items-center px-3 py-2 border border-gray-300 shadow-sm text-sm leading-4 font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50"
+                    class="inline-flex items-center rounded-md border border-gray-300 bg-white px-3 py-2 text-sm leading-4 font-medium text-gray-700 shadow-sm hover:bg-gray-50 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:outline-none disabled:opacity-50"
                 >
                     <svg v-if="loadingHistory" class="mr-2 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        <path
+                            class="opacity-75"
+                            fill="currentColor"
+                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                        ></path>
                     </svg>
                     Actualiser
                 </button>
             </div>
 
-            <div v-if="loadingHistory" class="text-center py-8">
-                <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+            <div v-if="loadingHistory" class="py-8 text-center">
+                <div class="inline-block h-8 w-8 animate-spin rounded-full border-b-2 border-blue-600"></div>
                 <p class="mt-2 text-sm text-gray-500">Chargement de l'historique...</p>
             </div>
 
-            <div v-else-if="migrationHistory.length === 0" class="text-center py-8">
+            <div v-else-if="migrationHistory.length === 0" class="py-8 text-center">
                 <p class="text-sm text-gray-500">Aucune migration effectuée</p>
             </div>
 
@@ -623,25 +669,25 @@
                 <table class="min-w-full divide-y divide-gray-200">
                     <thead class="bg-gray-50">
                         <tr>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date exécution</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date données</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Statut</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Tables</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Enregistrements</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Durée</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Date exécution</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Date données</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Statut</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Tables</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Enregistrements</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Durée</th>
                         </tr>
                     </thead>
-                    <tbody class="bg-white divide-y divide-gray-200">
-                        <tr 
-                            v-for="migration in migrationHistory" 
+                    <tbody class="divide-y divide-gray-200 bg-white">
+                        <tr
+                            v-for="migration in migrationHistory"
                             :key="migration.id"
                             @click="openMigrationDetails(migration)"
-                            class="cursor-pointer hover:bg-gray-50 transition-colors"
+                            class="cursor-pointer transition-colors hover:bg-gray-50"
                         >
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                            <td class="px-6 py-4 text-sm whitespace-nowrap text-gray-900">
                                 {{ new Date(migration.date_execution).toLocaleDateString('fr-FR') }}
                             </td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                            <td class="px-6 py-4 text-sm whitespace-nowrap text-gray-900">
                                 {{ new Date(migration.date_migration).toLocaleDateString('fr-FR') }}
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
@@ -651,18 +697,18 @@
                                         'bg-red-100 text-red-800': migration.statut === 'echec',
                                         'bg-yellow-100 text-yellow-800': migration.statut === 'en_cours',
                                     }"
-                                    class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full"
+                                    class="inline-flex rounded-full px-2 text-xs leading-5 font-semibold"
                                 >
                                     {{ migration.statut === 'reussie' ? 'Réussie' : migration.statut === 'echec' ? 'Échec' : 'En cours' }}
                                 </span>
                             </td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            <td class="px-6 py-4 text-sm whitespace-nowrap text-gray-500">
                                 {{ migration.nombre_tables || 0 }}
                             </td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            <td class="px-6 py-4 text-sm whitespace-nowrap text-gray-500">
                                 {{ migration.nombre_enregistrements || 0 }}
                             </td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            <td class="px-6 py-4 text-sm whitespace-nowrap text-gray-500">
                                 <span v-if="migration.debut_migration && migration.fin_migration">
                                     {{ Math.round((new Date(migration.fin_migration) - new Date(migration.debut_migration)) / 1000) }}s
                                 </span>
@@ -1052,7 +1098,6 @@ const testConnection = async () => {
 };
 
 const saveConfig = async (forceSave = false) => {
-    console.log('saveConfig appelé avec forceSave:', forceSave, 'form.type:', form.type);
     saving.value = true;
     message.value = '';
 
@@ -1104,7 +1149,6 @@ const saveConfig = async (forceSave = false) => {
                     // Le test a échoué, demander confirmation
                     pendingSaveData.value = dataToSave;
                     connectionTestError.value = testResponse.data.message || 'Erreur de connexion';
-                    console.log('Test échoué (dans try), affichage de la modal de confirmation');
                     showConfirmSaveModal.value = true;
                     saving.value = false;
                     return;
@@ -1128,8 +1172,6 @@ const saveConfig = async (forceSave = false) => {
                 }
 
                 connectionTestError.value = errorMsg;
-                console.log('Test échoué (dans catch), affichage de la modal de confirmation:', errorMsg);
-                console.log('Données à sauvegarder:', pendingSaveData.value);
                 // Forcer l'affichage de la modal
                 showConfirmSaveModal.value = true;
                 saving.value = false;
@@ -1222,7 +1264,7 @@ const loadMigrationHistory = async () => {
             migrationHistory.value = response.data.history || [];
         }
     } catch (error: any) {
-        console.error('Erreur lors du chargement de l\'historique:', error);
+        console.error("Erreur lors du chargement de l'historique:", error);
     } finally {
         loadingHistory.value = false;
     }
@@ -1254,110 +1296,85 @@ const formatDate = (dateString: string | null): string => {
 
 const openMigrationDetails = (migration: any) => {
     selectedMigration.value = migration;
-    console.log('🔍 Migration data (raw):', migration);
-    console.log('🔍 Migration data (parsed):', {
-        tables_migrees: migration.tables_migrees,
-        tables_migrees_type: typeof migration.tables_migrees,
-        tables_migrees_is_array: Array.isArray(migration.tables_migrees),
-        details: migration.details,
-        details_type: typeof migration.details,
-        nombre_enregistrements: migration.nombre_enregistrements
-    });
     showMigrationDetailsModal.value = true;
 };
 
-const getMigrationTables = (migration: any): Array<{table: string, records: number}> => {
+const getMigrationTables = (migration: any): Array<{ table: string; records: number }> => {
     if (!migration) return [];
-    
-    console.log('🔍 getMigrationTables - migration data:', {
-        tables_migrees: migration.tables_migrees,
-        details: migration.details,
-        nombre_enregistrements: migration.nombre_enregistrements
-    });
-    
+
     // Vérifier d'abord si tables_migrees est un tableau d'objets {table, records}
     if (Array.isArray(migration.tables_migrees) && migration.tables_migrees.length > 0) {
         const firstItem = migration.tables_migrees[0];
-        console.log('🔍 First item type:', typeof firstItem, 'Value:', firstItem);
-        
+
         // Vérifier si c'est un tableau d'objets
         if (typeof firstItem === 'object' && firstItem !== null && !Array.isArray(firstItem)) {
             // Vérifier si l'objet a les propriétés table et records
             if ('table' in firstItem || 'records' in firstItem) {
                 const result = migration.tables_migrees.map((item: any) => {
                     const tableName = item.table || item.name || String(item);
-                    const recordCount = typeof item.records === 'number' ? item.records : (typeof item.count === 'number' ? item.count : 0);
-                    console.log('🔍 Mapping item:', { tableName, recordCount, item });
+                    const recordCount = typeof item.records === 'number' ? item.records : typeof item.count === 'number' ? item.count : 0;
                     return {
                         table: tableName,
-                        records: recordCount
+                        records: recordCount,
                     };
                 });
-                console.log('🔍 Returning result from tables_migrees (objects):', result);
                 return result;
             }
         }
         // Si c'est un tableau de strings (noms de tables)
         if (typeof firstItem === 'string') {
-            console.log('🔍 tables_migrees is array of strings');
             return migration.tables_migrees.map((table: string) => ({ table, records: 0 }));
         }
     }
-    
+
     // Si c'est dans details.table_details
     if (migration.details && typeof migration.details === 'object') {
         if (Array.isArray(migration.details.table_details)) {
             const result = migration.details.table_details.map((item: any) => {
                 const tableName = item.table || item.name || String(item);
-                const recordCount = typeof item.records === 'number' ? item.records : (typeof item.count === 'number' ? item.count : 0);
+                const recordCount = typeof item.records === 'number' ? item.records : typeof item.count === 'number' ? item.count : 0;
                 return {
                     table: tableName,
-                    records: recordCount
+                    records: recordCount,
                 };
             });
-            console.log('🔍 Returning result from details.table_details:', result);
             return result;
         }
     }
-    
-    console.log('🔍 No tables found, returning empty array');
+
     return [];
 };
 
 const getTotalRecords = (migration: any): number => {
     if (!migration) return 0;
-    
+
     // Si on a nombre_enregistrements directement
     if (migration.nombre_enregistrements) {
         return migration.nombre_enregistrements;
     }
-    
+
     // Sinon, calculer depuis les tables
     const tables = getMigrationTables(migration);
     return tables.reduce((total, table) => total + (table.records || 0), 0);
 };
 
 const openMigrationModal = () => {
-    console.log('🔵 openMigrationModal appelée');
     try {
         // Initialiser les valeurs par défaut AVANT d'ouvrir la modal
         lastMigrationDate.value = null;
         hasMigrationToday.value = false;
-        
-        console.log('🔵 Ouverture de la modal');
+
         // Ouvrir la modal immédiatement
         showMigrationModal.value = true;
-        console.log('🔵 showMigrationModal.value =', showMigrationModal.value);
-        
+
         // Charger les données de manière asynchrone sans bloquer (avec un délai pour laisser la modal s'afficher)
         setTimeout(() => {
-            console.log('🔵 Chargement des données de migration');
             loadLastMigrationDate().catch((error: any) => {
                 console.error('❌ Erreur lors du chargement des données de migration:', error);
             });
         }, 200);
     } catch (error: any) {
-        console.error('❌ Erreur lors de l\'ouverture de la modal:', error);
+        console.error("❌ Erreur lors de l'ouverture de la modal:", error);
         // Ouvrir quand même la modal même en cas d'erreur
         showMigrationModal.value = true;
     }
@@ -1374,13 +1391,13 @@ const migrateData = async () => {
         if (response.data.success) {
             message.value = response.data.message || 'Migration réussie';
             messageType.value = 'success';
-            
+
             // Recharger l'historique après migration
             try {
                 await loadMigrationHistory();
                 await loadLastMigrationDate();
             } catch (error: any) {
-                console.error('Erreur lors du rechargement de l\'historique:', error);
+                console.error("Erreur lors du rechargement de l'historique:", error);
             }
         } else {
             message.value = response.data.message || 'Erreur lors de la migration';
@@ -1508,12 +1525,11 @@ onMounted(async () => {
     // Charger l'historique des migrations
     await loadLastMigrationDate();
     await loadMigrationHistory();
-    
+
     // Charger la configuration actuelle depuis l'API
     axiosInstance
         .get('/api/database-settings')
         .then((response) => {
-            console.log("Configuration chargée depuis l'API:", response.data);
             if (response.data.success && response.data.config) {
                 const loadedConfig = response.data.config;
 
@@ -1522,7 +1538,7 @@ onMounted(async () => {
                 const configType = loadedConfig.config_type || loadedConfig.type || 'sqlite';
                 // Utiliser actual_type (ou type qui est maintenant le type réel) pour l'affichage du statut
                 const actualType = loadedConfig.actual_type || loadedConfig.type || 'sqlite';
-                
+
                 form.type = configType;
 
                 // Pour MySQL, charger les valeurs sauvegardées
@@ -1597,8 +1613,6 @@ onMounted(async () => {
                     charset: form.charset,
                     collation: form.collation,
                 });
-
-                console.log('Formulaire mis à jour avec:', form);
             } else {
                 console.warn('Aucune configuration trouvée, utilisation des valeurs par défaut');
             }

@@ -2,14 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\SyncsUuidForeignKeys;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 class Ville extends Model
 {
-    use HasFactory;
+    use HasFactory, HasSyncUuid, SyncsUuidForeignKeys;
 
     protected $table = 'villes';
 
@@ -34,8 +35,10 @@ class Ville extends Model
         'conditions_livraison',
         'restrictions_livraison',
         'horaires_livraison',
-        'actif'
-    ];
+        'actif',
+
+        'updated_by_uuid',
+        'created_by_uuid', ];
 
     protected $casts = [
         'zone_livraison' => 'boolean',
@@ -43,7 +46,7 @@ class Ville extends Model
         'langues_officielles' => 'array',
         'horaires_livraison' => 'array',
         'conditions_livraison' => 'array',
-        'restrictions_livraison' => 'array'
+        'restrictions_livraison' => 'array',
     ];
 
     protected $attributes = [
@@ -52,7 +55,7 @@ class Ville extends Model
         'actif' => true,
         'langues_officielles' => '["français"]',
         'zone_horaire' => 'GMT+0',
-        'monnaie' => 'FCFA'
+        'monnaie' => 'FCFA',
     ];
 
     /**
@@ -60,14 +63,13 @@ class Ville extends Model
      */
     public function agences(): HasMany
     {
-        return $this->hasMany(Agence::class, 'ville_id');
+        return $this->hasMany(Agence::class, 'ville_uuid', 'uuid');
     }
 
     public function clients(): HasMany
     {
-        return $this->hasMany(Client::class, 'ville_id');
+        return $this->hasMany(Client::class, 'ville_uuid', 'uuid');
     }
-
 
     /**
      * Scope pour les villes actives
@@ -85,7 +87,6 @@ class Ville extends Model
         return $query->where('zone_livraison', true);
     }
 
-
     /**
      * Scope pour filtrer par pays
      */
@@ -101,9 +102,9 @@ class Ville extends Model
     {
         return $query->where(function ($q) use ($terme) {
             $q->where('nom', 'like', "%{$terme}%")
-              ->orWhere('code', 'like', "%{$terme}%")
-              ->orWhere('code_postal', 'like', "%{$terme}%")
-              ->orWhere('pays', 'like', "%{$terme}%");
+                ->orWhere('code', 'like', "%{$terme}%")
+                ->orWhere('code_postal', 'like', "%{$terme}%")
+                ->orWhere('pays', 'like', "%{$terme}%");
         });
     }
 
@@ -116,8 +117,16 @@ class Ville extends Model
 
         static::creating(function ($ville) {
             if (empty($ville->code)) {
-                $ville->code = strtoupper(substr($ville->nom, 0, 3)) . rand(100, 999);
+                $ville->code = strtoupper(substr($ville->nom, 0, 3)).rand(100, 999);
             }
         });
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'updated_by' => ['uuid' => 'updated_by_uuid', 'table' => 'users'],
+            'created_by' => ['uuid' => 'created_by_uuid', 'table' => 'users'],
+        ];
     }
 }

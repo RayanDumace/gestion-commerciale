@@ -2,13 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class MouvementStockProduction extends Model
 {
-    use HasFactory;
+    use HasFactory, HasSyncUuid, SyncsUuidForeignKeys;
 
     protected $table = 'mouvements_stock_production';
 
@@ -26,8 +28,11 @@ class MouvementStockProduction extends Model
         'motif',
         'description',
         'utilisateur_id',
-        'date_mouvement'
-    ];
+        'date_mouvement',
+
+        'utilisateur_uuid',
+        'entrepot_uuid',
+        'article_uuid', ];
 
     protected $casts = [
         'quantite' => 'decimal:3',
@@ -40,17 +45,17 @@ class MouvementStockProduction extends Model
 
     public function article(): BelongsTo
     {
-        return $this->belongsTo(Article::class, 'article_id');
+        return $this->belongsTo(Article::class, 'article_uuid', 'uuid');
     }
 
     // public function entrepot(): BelongsTo
     // {
-    //     return $this->belongsTo(Entrepot::class, 'entrepot_id');
+    //     return $this->belongsTo(Entrepot::class, 'entrepot_uuid', 'uuid');
     // }
 
     public function utilisateur(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'utilisateur_id');
+        return $this->belongsTo(User::class, 'utilisateur_uuid', 'uuid');
     }
 
     public function getTypeMouvementLabel()
@@ -72,5 +77,14 @@ class MouvementStockProduction extends Model
     public function isSortie()
     {
         return $this->type_mouvement === 'sortie';
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'utilisateur_id' => ['uuid' => 'utilisateur_uuid', 'table' => 'users'],
+            'entrepot_id' => ['uuid' => 'entrepot_uuid', 'table' => 'agences'],
+            'article_id' => ['uuid' => 'article_uuid', 'table' => 'articles'],
+        ];
     }
 }

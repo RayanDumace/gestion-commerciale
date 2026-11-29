@@ -244,6 +244,13 @@
             color: #2563eb;
         }
     </style>
+    <style>
+        table.table th, table.table td,
+        table.items-table th, table.items-table td {
+            text-align: center !important;
+            vertical-align: middle !important;
+        }
+    </style>
 </head>
 <body>
 @php
@@ -286,7 +293,10 @@
                             Tél: {{ $document->client->telephone }}<br>
                         @endif
                         @if($document->client && $document->client->nui)
-                            NUI: {{ $document->client->nui }}
+                            NUI: {{ $document->client->nui }}<br>
+                        @endif
+                        @if($document->client && $document->client->rcc)
+                            RCC: {{ $document->client->rcc }}
                         @endif
                     </div>
                 </div>
@@ -316,9 +326,8 @@
                         @forelse($lignes as $ligne)
                             @php
                                 $quantite = $ligne->quantite ?? 0;
-                                // Déterminer le type d'unité: utiliser type_unite si disponible, sinon prix_pour, sinon 'piece' par défaut
-                                $typeUnite = $ligne->type_unite ?? $ligne->prix_pour ?? 'piece';
-                                $multiplicateur = floatval($ligne->multiplicateur ?? 1);
+                                $typeUnite = \App\Support\DocumentUnitFormatter::type($ligne);
+                                $multiplicateur = \App\Support\DocumentUnitFormatter::multiplicateur($ligne);
                                 $prixUnitaire = $ligne->prix_vente_ht ?? 0;
                                 // Le montant HT est déjà calculé et stocké, pas besoin de recalculer avec le multiplicateur
                                 $ligneHT = $ligne->montant_ht ?? $ligne->total_ligne_ht ?? ($quantite * $prixUnitaire);
@@ -332,7 +341,7 @@
                                 
                                 // Calculer le nombre de pièces pour l'affichage (si c'est un pack)
                                 $quantitePieces = ($typeUnite === 'pack' && $multiplicateur > 1) ? ($quantite * $multiplicateur) : null;
-                                $uniteAffichage = $typeUnite === 'pack' ? 'pack' : 'pièce';
+                                $uniteAffichage = \App\Support\DocumentUnitFormatter::unitePourQuantite($ligne, (float) $quantite);
                             @endphp
                             <tr>
                                 <td>{{ $index++ }}</td>
@@ -346,12 +355,12 @@
                                     <div>
                                         <strong>{{ number_format($quantite, 0, ',', ' ') }}</strong>
                                         <span style="font-size: 8px; color: #64748b;">
-                                            {{ $uniteAffichage }}{{ $quantite > 1 ? 's' : '' }}
+                                            {{ $uniteAffichage }}
                                         </span>
                                     </div>
                                     @if($quantitePieces)
                                         <div style="font-size: 8px; color: #94a3b8; margin-top: 2px;">
-                                            ({{ number_format($quantitePieces, 0, ',', ' ') }} pièces)
+                                            {{ \App\Support\DocumentUnitFormatter::conversion($ligne, (float) $quantite) }}
                                         </div>
                                     @endif
                                 </td>
@@ -412,14 +421,14 @@
                         @if($montantRemise > 0)
                         <div class="totals-row">
                             <div class="totals-label">
-                                {{ $typeRemise === 'montant_fixe' ? 'Remise fixe' : 'Remise (' . number_format($tauxRemise, 2, ',', ' ') . '%)' }}
+                                {{ $typeRemise === 'montant_fixe' ? 'Remise fixe' : 'Remise (' . \App\Support\NumberDisplay::format($tauxRemise, 2, ',', ' ') . '%)' }}
                             </div>
                             <div class="totals-value">- {{ number_format($montantRemise, 0, ',', ' ') }} FCFA</div>
                         </div>
                         @endif
                         @if($montantEscompte > 0)
                         <div class="totals-row">
-                            <div class="totals-label">Escompte ({{ number_format($tauxEscompte, 2, ',', ' ') }}%)</div>
+                            <div class="totals-label">Escompte ({{ \App\Support\NumberDisplay::format($tauxEscompte, 2, ',', ' ') }}%)</div>
                             <div class="totals-value">+ {{ number_format($montantEscompte, 0, ',', ' ') }} FCFA</div>
                         </div>
                         @endif

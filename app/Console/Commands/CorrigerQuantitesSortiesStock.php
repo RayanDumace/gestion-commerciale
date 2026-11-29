@@ -2,11 +2,10 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
-use App\Models\SortieStock;
-use App\Models\LigneSortieStock;
 use App\Models\FactureVenteDirect;
-use App\Models\LigneFactureVenteDirect;
+use App\Models\SortieStock;
+use App\Services\ConditionnementResolver;
+use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -26,6 +25,12 @@ class CorrigerQuantitesSortiesStock extends Command
      */
     protected $description = 'Corrige les quantités incorrectes dans les lignes de sortie de stock liées aux factures de vente directe';
 
+    public function __construct(
+        private readonly ConditionnementResolver $conditionnementResolver,
+    ) {
+        parent::__construct();
+    }
+
     /**
      * Execute the console command.
      */
@@ -39,7 +44,7 @@ class CorrigerQuantitesSortiesStock extends Command
 
         if ($this->option('facture')) {
             $codeFacture = $this->option('facture');
-            $query->where('numero', 'SD-' . $codeFacture);
+            $query->where('numero', 'SD-'.$codeFacture);
             $this->info("📋 Correction pour la facture : {$codeFacture}");
         }
 
@@ -47,6 +52,7 @@ class CorrigerQuantitesSortiesStock extends Command
 
         if ($sorties->isEmpty()) {
             $this->warn('⚠️  Aucune sortie de stock trouvée.');
+
             return 0;
         }
 
@@ -60,15 +66,16 @@ class CorrigerQuantitesSortiesStock extends Command
             foreach ($sorties as $sortie) {
                 // Extraire le code de facture du numéro de sortie (SD-FV0107251228080216 -> FV0107251228080216)
                 $codeFacture = str_replace('SD-', '', $sortie->numero);
-                
+
                 // Trouver la facture correspondante
                 $facture = FactureVenteDirect::where('code_facture', $codeFacture)
                     ->with('lignes')
                     ->first();
 
-                if (!$facture) {
+                if (! $facture) {
                     $this->warn("⚠️  Facture non trouvée pour : {$codeFacture}");
                     $erreurs++;
+
                     continue;
                 }
 
@@ -77,34 +84,32 @@ class CorrigerQuantitesSortiesStock extends Command
                 // Pour chaque ligne de sortie, trouver la ligne de facture correspondante
                 foreach ($sortie->lignes as $ligneSortie) {
                     // Trouver la ligne de facture correspondante par article_id
-                    $ligneFacture = $facture->lignes->firstWhere('article_id', $ligneSortie->article_id);
+                    $ligneFacture = $facture->lignes->firstWhere('article_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('articles', $ligneSortie->article_id));
 
-                    if (!$ligneFacture) {
+                    if (! $ligneFacture) {
                         $this->warn("  ⚠️  Ligne de facture non trouvée pour l'article ID : {$ligneSortie->article_id}");
                         $erreurs++;
+
                         continue;
                     }
 
                     // Calculer la quantité réelle correcte
                     $prixPour = $ligneFacture->prix_pour ?? 'pack';
-                    $multiplicateur = floatval($ligneFacture->multiplicateur ?? 1);
-                    
                     if ($prixPour === 'pack') {
-                        // Si le multiplicateur est 1 (défaut), utiliser 24 (1 pack = 24 pièces)
-                        $multiplicateurPack = ($multiplicateur == 1) ? 24 : $multiplicateur;
+                        $multiplicateurPack = $this->conditionnementResolver
+                            ->forArticle($ligneSortie->article)['multiplicateur'];
                         $quantiteReelle = $ligneFacture->quantite * $multiplicateurPack;
                     } else {
-                        // Prix pour 1 pièce, multiplicateur × quantité = nombre de pièces
-                        $quantiteReelle = $ligneFacture->quantite * $multiplicateur;
+                        $quantiteReelle = $ligneFacture->quantite;
                     }
 
                     // Vérifier si la quantité doit être corrigée
                     if (abs($ligneSortie->quantite - $quantiteReelle) > 0.01) {
                         $ancienneQuantite = $ligneSortie->quantite;
-                        
+
                         // Mettre à jour la quantité
                         $ligneSortie->update(['quantite' => $quantiteReelle]);
-                        
+
                         $this->info("  ✅ Article '{$ligneSortie->article->nom}' : {$ancienneQuantite} → {$quantiteReelle} pièces");
                         $corrigees++;
                     } else {
@@ -123,13 +128,13 @@ class CorrigerQuantitesSortiesStock extends Command
             return 0;
         } catch (\Exception $e) {
             DB::rollBack();
-            $this->error("❌ Erreur lors de la correction : " . $e->getMessage());
+            $this->error('❌ Erreur lors de la correction : '.$e->getMessage());
             Log::error('Erreur correction quantités sorties stock', [
                 'erreur' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
+
             return 1;
         }
     }
 }
-

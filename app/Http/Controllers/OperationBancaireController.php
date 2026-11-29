@@ -24,7 +24,7 @@ class OperationBancaireController extends Controller
 
         // Filtres
         if ($request->filled('compte_bancaire_id')) {
-            $query->where('compte_bancaire_id', $request->compte_bancaire_id);
+            $query->where('compte_bancaire_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('comptes_bancaires', \App\Services\UuidForeignKeyResolver::value($request, 'compte_bancaire', 'comptes_bancaires') ?? $request->input('compte_bancaire_id')));
         }
 
         if ($request->filled('type_operation')) {
@@ -86,7 +86,9 @@ class OperationBancaireController extends Controller
     {
         try {
             $validated = $request->validate([
-                'compte_bancaire_id' => 'required|exists:comptes_bancaires,id',
+                'compte_bancaire_id' => 'required_without:compte_bancaire_uuid|nullable|exists:comptes_bancaires,id',
+
+                'compte_bancaire_uuid' => 'required_without:compte_bancaire_id|nullable|exists:comptes_bancaires,uuid',
                 'type_operation' => 'required|in:credit,debit,versement,retrait,virement_entrant,virement_sortant',
                 'montant' => 'required|numeric|min:0.01',
                 'devise' => 'required|string|max:3',
@@ -95,7 +97,11 @@ class OperationBancaireController extends Controller
                 'libelle' => 'required|string|max:200',
                 'reference' => 'nullable|string|max:100',
                 'categorie' => 'required|in:salaires,fournisseurs,clients,impots,charges,divers',
-                'notes' => 'nullable|string|max:500'
+                'notes' => 'nullable|string|max:500',
+            ]);
+
+            $validated = \App\Services\UuidForeignKeyResolver::resolve($validated, [
+                'compte_bancaire' => 'comptes_bancaires',
             ]);
 
             $validated['statut'] = 'en_cours';
@@ -110,7 +116,7 @@ class OperationBancaireController extends Controller
             if ($operation->isCredit()) {
                 $compte->crediter($operation->montant);
             } else {
-                if (!$compte->debiter($operation->montant)) {
+                if (! $compte->debiter($operation->montant)) {
                     throw new \Exception('Solde insuffisant pour cette opération');
                 }
             }
@@ -121,14 +127,15 @@ class OperationBancaireController extends Controller
                 'operation_id' => $operation->id,
                 'compte_id' => $operation->compte_bancaire_id,
                 'montant' => $operation->montant,
-                'user_id' => auth()->id()
+                'user_id' => auth()->id(),
+                'user_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', auth()->id()),
             ]);
 
             if ($request->wantsJson()) {
                 return response()->json([
                     'success' => true,
                     'message' => 'Opération bancaire créée avec succès',
-                    'operation' => $operation->load('compteBancaire.banque')
+                    'operation' => $operation->load('compteBancaire.banque'),
                 ], 201);
             }
 
@@ -142,7 +149,7 @@ class OperationBancaireController extends Controller
                 return response()->json([
                     'success' => false,
                     'message' => 'Erreur lors de la création de l\'opération',
-                    'errors' => $e->getMessage()
+                    'errors' => $e->getMessage(),
                 ], 422);
             }
 
@@ -184,7 +191,9 @@ class OperationBancaireController extends Controller
     {
         try {
             $validated = $request->validate([
-                'compte_bancaire_id' => 'required|exists:comptes_bancaires,id',
+                'compte_bancaire_id' => 'required_without:compte_bancaire_uuid|nullable|exists:comptes_bancaires,id',
+
+                'compte_bancaire_uuid' => 'required_without:compte_bancaire_id|nullable|exists:comptes_bancaires,uuid',
                 'type_operation' => 'required|in:credit,debit,versement,retrait,virement_entrant,virement_sortant',
                 'montant' => 'required|numeric|min:0.01',
                 'devise' => 'required|string|max:3',
@@ -193,7 +202,11 @@ class OperationBancaireController extends Controller
                 'libelle' => 'required|string|max:200',
                 'reference' => 'nullable|string|max:100',
                 'categorie' => 'required|in:salaires,fournisseurs,clients,impots,charges,divers',
-                'notes' => 'nullable|string|max:500'
+                'notes' => 'nullable|string|max:500',
+            ]);
+
+            $validated = \App\Services\UuidForeignKeyResolver::resolve($validated, [
+                'compte_bancaire' => 'comptes_bancaires',
             ]);
 
             $validated['date_valeur'] = $validated['date_valeur'] ?? $validated['date_operation'];
@@ -216,7 +229,7 @@ class OperationBancaireController extends Controller
             if ($operationBancaire->isCredit()) {
                 $nouveauCompte->crediter($operationBancaire->montant);
             } else {
-                if (!$nouveauCompte->debiter($operationBancaire->montant)) {
+                if (! $nouveauCompte->debiter($operationBancaire->montant)) {
                     throw new \Exception('Solde insuffisant pour cette opération');
                 }
             }
@@ -225,14 +238,15 @@ class OperationBancaireController extends Controller
 
             Log::info('Opération bancaire modifiée', [
                 'operation_id' => $operationBancaire->id,
-                'user_id' => auth()->id()
+                'user_id' => auth()->id(),
+                'user_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', auth()->id()),
             ]);
 
             if ($request->wantsJson()) {
                 return response()->json([
                     'success' => true,
                     'message' => 'Opération bancaire mise à jour avec succès',
-                    'operation' => $operationBancaire
+                    'operation' => $operationBancaire,
                 ]);
             }
 
@@ -246,7 +260,7 @@ class OperationBancaireController extends Controller
                 return response()->json([
                     'success' => false,
                     'message' => 'Erreur lors de la modification',
-                    'errors' => $e->getMessage()
+                    'errors' => $e->getMessage(),
                 ], 422);
             }
 
@@ -276,13 +290,14 @@ class OperationBancaireController extends Controller
 
             Log::info('Opération bancaire supprimée', [
                 'operation_id' => $operationBancaire->id,
-                'user_id' => auth()->id()
+                'user_id' => auth()->id(),
+                'user_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', auth()->id()),
             ]);
 
             if (request()->wantsJson()) {
                 return response()->json([
                     'success' => true,
-                    'message' => 'Opération bancaire supprimée avec succès'
+                    'message' => 'Opération bancaire supprimée avec succès',
                 ]);
             }
 
@@ -295,7 +310,7 @@ class OperationBancaireController extends Controller
             if (request()->wantsJson()) {
                 return response()->json([
                     'success' => false,
-                    'message' => $e->getMessage()
+                    'message' => $e->getMessage(),
                 ], 422);
             }
 
@@ -313,14 +328,15 @@ class OperationBancaireController extends Controller
 
             Log::info('Opération bancaire validée', [
                 'operation_id' => $operationBancaire->id,
-                'user_id' => auth()->id()
+                'user_id' => auth()->id(),
+                'user_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', auth()->id()),
             ]);
 
             if (request()->wantsJson()) {
                 return response()->json([
                     'success' => true,
                     'message' => 'Opération bancaire validée avec succès',
-                    'statut' => $operationBancaire->statut
+                    'statut' => $operationBancaire->statut,
                 ]);
             }
 
@@ -331,7 +347,7 @@ class OperationBancaireController extends Controller
             if (request()->wantsJson()) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Erreur lors de la validation'
+                    'message' => 'Erreur lors de la validation',
                 ], 422);
             }
 
@@ -349,14 +365,15 @@ class OperationBancaireController extends Controller
 
             Log::info('Opération bancaire rejetée', [
                 'operation_id' => $operationBancaire->id,
-                'user_id' => auth()->id()
+                'user_id' => auth()->id(),
+                'user_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', auth()->id()),
             ]);
 
             if (request()->wantsJson()) {
                 return response()->json([
                     'success' => true,
                     'message' => 'Opération bancaire rejetée avec succès',
-                    'statut' => $operationBancaire->statut
+                    'statut' => $operationBancaire->statut,
                 ]);
             }
 
@@ -367,7 +384,7 @@ class OperationBancaireController extends Controller
             if (request()->wantsJson()) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Erreur lors du rejet'
+                    'message' => 'Erreur lors du rejet',
                 ], 422);
             }
 
@@ -386,7 +403,7 @@ class OperationBancaireController extends Controller
             'versement' => 'Versement',
             'retrait' => 'Retrait',
             'virement_entrant' => 'Virement Entrant',
-            'virement_sortant' => 'Virement Sortant'
+            'virement_sortant' => 'Virement Sortant',
         ];
     }
 
@@ -401,7 +418,7 @@ class OperationBancaireController extends Controller
             'clients' => 'Clients',
             'impots' => 'Impôts et Taxes',
             'charges' => 'Charges',
-            'divers' => 'Divers'
+            'divers' => 'Divers',
         ];
     }
 
@@ -414,7 +431,7 @@ class OperationBancaireController extends Controller
             'FCFA' => 'FCFA (Franc CFA)',
             'EUR' => 'EUR (Euro)',
             'USD' => 'USD (Dollar US)',
-            'GBP' => 'GBP (Livre Sterling)'
+            'GBP' => 'GBP (Livre Sterling)',
         ];
     }
 }

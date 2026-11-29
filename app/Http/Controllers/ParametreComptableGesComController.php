@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\ParametreComptableGesCom;
 use App\Models\CompteStandard;
+use App\Models\ParametreComptableGesCom;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
 
 class ParametreComptableGesComController extends Controller
 {
@@ -23,14 +23,15 @@ class ParametreComptableGesComController extends Controller
                 'success' => true,
                 'data' => [
                     'parametres' => $parametres,
-                    'parametres_actifs' => $parametresActifs
-                ]
+                    'parametres_actifs' => $parametresActifs,
+                ],
             ]);
         } catch (\Exception $e) {
-            Log::error('Erreur lors de la récupération des paramètres comptables GesCom: ' . $e->getMessage());
+            Log::error('Erreur lors de la récupération des paramètres comptables GesCom: '.$e->getMessage());
+
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors de la récupération des paramètres'
+                'message' => 'Erreur lors de la récupération des paramètres',
             ], 500);
         }
     }
@@ -43,22 +44,23 @@ class ParametreComptableGesComController extends Controller
         try {
             $parametres = ParametreComptableGesCom::getParametresActifs();
 
-            if (!$parametres) {
+            if (! $parametres) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Aucun paramètre actif trouvé'
+                    'message' => 'Aucun paramètre actif trouvé',
                 ], 404);
             }
 
             return response()->json([
                 'success' => true,
-                'data' => $parametres
+                'data' => $parametres,
             ]);
         } catch (\Exception $e) {
-            Log::error('Erreur lors de la récupération des paramètres actifs: ' . $e->getMessage());
+            Log::error('Erreur lors de la récupération des paramètres actifs: '.$e->getMessage());
+
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors de la récupération des paramètres actifs'
+                'message' => 'Erreur lors de la récupération des paramètres actifs',
             ], 500);
         }
     }
@@ -92,18 +94,22 @@ class ParametreComptableGesComController extends Controller
                 'format_export' => 'required|in:pdf,excel,csv,txt',
                 'export_avec_totaux' => 'boolean',
                 'export_avec_filtres' => 'boolean',
-                'actif' => 'boolean'
+                'actif' => 'boolean',
             ]);
 
             if ($validator->fails()) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Erreurs de validation',
-                    'errors' => $validator->errors()
+                    'errors' => $validator->errors(),
                 ], 422);
             }
 
             $data = $validator->validated();
+
+            $data = \App\Services\UuidForeignKeyResolver::resolve($data, [
+                'plan_standard' => 'plans_comptables_standards',
+            ]);
 
             // Si ces paramètres doivent être actifs, désactiver les autres
             if ($data['actif'] ?? false) {
@@ -117,13 +123,14 @@ class ParametreComptableGesComController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Paramètres créés avec succès',
-                'data' => $parametres
+                'data' => $parametres,
             ], 201);
         } catch (\Exception $e) {
-            Log::error('Erreur lors de la création des paramètres comptables GesCom: ' . $e->getMessage());
+            Log::error('Erreur lors de la création des paramètres comptables GesCom: '.$e->getMessage());
+
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors de la création des paramètres'
+                'message' => 'Erreur lors de la création des paramètres',
             ], 500);
         }
     }
@@ -134,16 +141,22 @@ class ParametreComptableGesComController extends Controller
     public function show($id)
     {
         try {
-            $parametres = ParametreComptableGesCom::findOrFail($id);
+            $parametres = \App\Services\UuidForeignKeyResolver::findModel(ParametreComptableGesCom::class, $id);
+            if (! $parametres) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Paramètres non trouvés',
+                ], 404);
+            }
 
             return response()->json([
                 'success' => true,
-                'data' => $parametres
+                'data' => $parametres,
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Paramètres non trouvés'
+                'message' => 'Paramètres non trouvés',
             ], 404);
         }
     }
@@ -154,7 +167,13 @@ class ParametreComptableGesComController extends Controller
     public function update(Request $request, $id)
     {
         try {
-            $parametres = ParametreComptableGesCom::findOrFail($id);
+            $parametres = \App\Services\UuidForeignKeyResolver::findModel(ParametreComptableGesCom::class, $id);
+            if (! $parametres) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Paramètres non trouvés',
+                ], 404);
+            }
 
             $validator = Validator::make($request->all(), [
                 'compte_ventes' => 'sometimes|required|string|max:20',
@@ -179,14 +198,14 @@ class ParametreComptableGesComController extends Controller
                 'format_export' => 'sometimes|required|in:pdf,excel,csv,txt',
                 'export_avec_totaux' => 'sometimes|boolean',
                 'export_avec_filtres' => 'sometimes|boolean',
-                'actif' => 'sometimes|boolean'
+                'actif' => 'sometimes|boolean',
             ]);
 
             if ($validator->fails()) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Erreurs de validation',
-                    'errors' => $validator->errors()
+                    'errors' => $validator->errors(),
                 ], 422);
             }
 
@@ -204,13 +223,14 @@ class ParametreComptableGesComController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Paramètres mis à jour avec succès',
-                'data' => $parametres
+                'data' => $parametres,
             ]);
         } catch (\Exception $e) {
-            Log::error('Erreur lors de la mise à jour des paramètres comptables GesCom: ' . $e->getMessage());
+            Log::error('Erreur lors de la mise à jour des paramètres comptables GesCom: '.$e->getMessage());
+
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors de la mise à jour des paramètres'
+                'message' => 'Erreur lors de la mise à jour des paramètres',
             ], 500);
         }
     }
@@ -221,13 +241,19 @@ class ParametreComptableGesComController extends Controller
     public function destroy($id)
     {
         try {
-            $parametres = ParametreComptableGesCom::findOrFail($id);
+            $parametres = \App\Services\UuidForeignKeyResolver::findModel(ParametreComptableGesCom::class, $id);
+            if (! $parametres) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Paramètres non trouvés',
+                ], 404);
+            }
 
             // Empêcher la suppression des paramètres actifs
             if ($parametres->actif) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Impossible de supprimer les paramètres actifs'
+                    'message' => 'Impossible de supprimer les paramètres actifs',
                 ], 400);
             }
 
@@ -237,13 +263,14 @@ class ParametreComptableGesComController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => 'Paramètres supprimés avec succès'
+                'message' => 'Paramètres supprimés avec succès',
             ]);
         } catch (\Exception $e) {
-            Log::error('Erreur lors de la suppression des paramètres comptables GesCom: ' . $e->getMessage());
+            Log::error('Erreur lors de la suppression des paramètres comptables GesCom: '.$e->getMessage());
+
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors de la suppression des paramètres'
+                'message' => 'Erreur lors de la suppression des paramètres',
             ], 500);
         }
     }
@@ -254,7 +281,13 @@ class ParametreComptableGesComController extends Controller
     public function activer($id)
     {
         try {
-            $parametres = ParametreComptableGesCom::findOrFail($id);
+            $parametres = \App\Services\UuidForeignKeyResolver::findModel(ParametreComptableGesCom::class, $id);
+            if (! $parametres) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Paramètres non trouvés',
+                ], 404);
+            }
 
             ParametreComptableGesCom::activerParametres($id);
 
@@ -262,13 +295,14 @@ class ParametreComptableGesComController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => 'Paramètres activés avec succès'
+                'message' => 'Paramètres activés avec succès',
             ]);
         } catch (\Exception $e) {
-            Log::error('Erreur lors de l\'activation des paramètres comptables GesCom: ' . $e->getMessage());
+            Log::error('Erreur lors de l\'activation des paramètres comptables GesCom: '.$e->getMessage());
+
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors de l\'activation des paramètres'
+                'message' => 'Erreur lors de l\'activation des paramètres',
             ], 500);
         }
     }
@@ -281,10 +315,10 @@ class ParametreComptableGesComController extends Controller
         try {
             $parametres = ParametreComptableGesCom::getParametresActifs();
 
-            if (!$parametres) {
+            if (! $parametres) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Aucun paramètre actif trouvé'
+                    'message' => 'Aucun paramètre actif trouvé',
                 ], 404);
             }
 
@@ -294,14 +328,15 @@ class ParametreComptableGesComController extends Controller
                 'success' => true,
                 'data' => [
                     'numero' => $numero,
-                    'prochain_numero' => $parametres->prochain_numero
-                ]
+                    'prochain_numero' => $parametres->prochain_numero,
+                ],
             ]);
         } catch (\Exception $e) {
-            Log::error('Erreur lors de la génération du prochain numéro: ' . $e->getMessage());
+            Log::error('Erreur lors de la génération du prochain numéro: '.$e->getMessage());
+
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors de la génération du numéro'
+                'message' => 'Erreur lors de la génération du numéro',
             ], 500);
         }
     }
@@ -318,23 +353,23 @@ class ParametreComptableGesComController extends Controller
                 'ecriture.lignes' => 'required|array|min:2',
                 'ecriture.lignes.*.compte' => 'required|string',
                 'ecriture.lignes.*.debit' => 'required|numeric|min:0',
-                'ecriture.lignes.*.credit' => 'required|numeric|min:0'
+                'ecriture.lignes.*.credit' => 'required|numeric|min:0',
             ]);
 
             if ($validator->fails()) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Erreurs de validation',
-                    'errors' => $validator->errors()
+                    'errors' => $validator->errors(),
                 ], 422);
             }
 
             $parametres = ParametreComptableGesCom::getParametresActifs();
 
-            if (!$parametres) {
+            if (! $parametres) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Aucun paramètre actif trouvé'
+                    'message' => 'Aucun paramètre actif trouvé',
                 ], 404);
             }
 
@@ -344,14 +379,15 @@ class ParametreComptableGesComController extends Controller
                 'success' => true,
                 'data' => [
                     'valide' => empty($erreurs),
-                    'erreurs' => $erreurs
-                ]
+                    'erreurs' => $erreurs,
+                ],
             ]);
         } catch (\Exception $e) {
-            Log::error('Erreur lors de la validation de l\'écriture: ' . $e->getMessage());
+            Log::error('Erreur lors de la validation de l\'écriture: '.$e->getMessage());
+
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors de la validation de l\'écriture'
+                'message' => 'Erreur lors de la validation de l\'écriture',
             ], 500);
         }
     }
@@ -363,23 +399,23 @@ class ParametreComptableGesComController extends Controller
     {
         try {
             $validator = Validator::make($request->all(), [
-                'montant' => 'required|numeric'
+                'montant' => 'required|numeric',
             ]);
 
             if ($validator->fails()) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Erreurs de validation',
-                    'errors' => $validator->errors()
+                    'errors' => $validator->errors(),
                 ], 422);
             }
 
             $parametres = ParametreComptableGesCom::getParametresActifs();
 
-            if (!$parametres) {
+            if (! $parametres) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Aucun paramètre actif trouvé'
+                    'message' => 'Aucun paramètre actif trouvé',
                 ], 404);
             }
 
@@ -391,14 +427,15 @@ class ParametreComptableGesComController extends Controller
                 'data' => [
                     'montant_formate' => $montantFormate,
                     'devise' => $devise,
-                    'montant_complet' => $montantFormate . ' ' . $devise
-                ]
+                    'montant_complet' => $montantFormate.' '.$devise,
+                ],
             ]);
         } catch (\Exception $e) {
-            Log::error('Erreur lors du formatage du montant: ' . $e->getMessage());
+            Log::error('Erreur lors du formatage du montant: '.$e->getMessage());
+
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors du formatage du montant'
+                'message' => 'Erreur lors du formatage du montant',
             ], 500);
         }
     }
@@ -425,18 +462,19 @@ class ParametreComptableGesComController extends Controller
                     ->get(['numero', 'libelle']),
                 'banque' => CompteStandard::where('numero', 'like', '52%')
                     ->orderBy('numero')
-                    ->get(['numero', 'libelle'])
+                    ->get(['numero', 'libelle']),
             ];
 
             return response()->json([
                 'success' => true,
-                'data' => $comptesParType
+                'data' => $comptesParType,
             ]);
         } catch (\Exception $e) {
-            Log::error('Erreur lors de la récupération des comptes standards: ' . $e->getMessage());
+            Log::error('Erreur lors de la récupération des comptes standards: '.$e->getMessage());
+
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors de la récupération des comptes standards'
+                'message' => 'Erreur lors de la récupération des comptes standards',
             ], 500);
         }
     }
@@ -451,13 +489,14 @@ class ParametreComptableGesComController extends Controller
 
             return response()->json([
                 'success' => true,
-                'data' => $comptes
+                'data' => $comptes,
             ]);
         } catch (\Exception $e) {
-            Log::error('Erreur lors de la récupération de tous les comptes standards: ' . $e->getMessage());
+            Log::error('Erreur lors de la récupération de tous les comptes standards: '.$e->getMessage());
+
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors de la récupération des comptes standards'
+                'message' => 'Erreur lors de la récupération des comptes standards',
             ], 500);
         }
     }
@@ -469,21 +508,23 @@ class ParametreComptableGesComController extends Controller
     {
         try {
             $validator = Validator::make($request->all(), [
-                'plan_standard_id' => 'required|exists:plans_comptables_standards,id',
+                'plan_standard_id' => 'required_without:plan_standard_uuid|nullable|exists:plans_comptables_standards,id',
+
+                'plan_standard_uuid' => 'required_without:plan_standard_id|nullable|exists:plans_comptables_standards,uuid',
                 'numero' => 'required|string|max:20|unique:comptes_standards,numero',
                 'libelle' => 'required|string|max:255',
                 'type' => 'required|in:actif,passif,charge,produit,tresorerie',
                 'niveau' => 'required|integer|min:1|max:10',
                 'parent_numero' => 'nullable|string|max:20|exists:comptes_standards,numero',
                 'collectif' => 'boolean',
-                'obligatoire' => 'boolean'
+                'obligatoire' => 'boolean',
             ]);
 
             if ($validator->fails()) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Erreurs de validation',
-                    'errors' => $validator->errors()
+                    'errors' => $validator->errors(),
                 ], 422);
             }
 
@@ -494,13 +535,14 @@ class ParametreComptableGesComController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Compte standard créé avec succès',
-                'data' => $compte
+                'data' => $compte,
             ], 201);
         } catch (\Exception $e) {
-            Log::error('Erreur lors de la création du compte standard: ' . $e->getMessage());
+            Log::error('Erreur lors de la création du compte standard: '.$e->getMessage());
+
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors de la création du compte standard'
+                'message' => 'Erreur lors de la création du compte standard',
             ], 500);
         }
     }
@@ -513,29 +555,31 @@ class ParametreComptableGesComController extends Controller
         try {
             $compte = CompteStandard::where('numero', $numero)->first();
 
-            if (!$compte) {
+            if (! $compte) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Compte standard non trouvé'
+                    'message' => 'Compte standard non trouvé',
                 ], 404);
             }
 
             $validator = Validator::make($request->all(), [
-                'plan_standard_id' => 'required|exists:plans_comptables_standards,id',
-                'numero' => 'required|string|max:20|unique:comptes_standards,numero,' . $compte->id . ',id',
+                'plan_standard_id' => 'required_without:plan_standard_uuid|nullable|exists:plans_comptables_standards,id',
+
+                'plan_standard_uuid' => 'required_without:plan_standard_id|nullable|exists:plans_comptables_standards,uuid',
+                'numero' => 'required|string|max:20|unique:comptes_standards,numero,'.$compte->id.',id',
                 'libelle' => 'required|string|max:255',
                 'type' => 'required|in:actif,passif,charge,produit,tresorerie',
                 'niveau' => 'required|integer|min:1|max:10',
                 'parent_numero' => 'nullable|string|max:20|exists:comptes_standards,numero',
                 'collectif' => 'boolean',
-                'obligatoire' => 'boolean'
+                'obligatoire' => 'boolean',
             ]);
 
             if ($validator->fails()) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Erreurs de validation',
-                    'errors' => $validator->errors()
+                    'errors' => $validator->errors(),
                 ], 422);
             }
 
@@ -546,13 +590,14 @@ class ParametreComptableGesComController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Compte standard modifié avec succès',
-                'data' => $compte
+                'data' => $compte,
             ]);
         } catch (\Exception $e) {
-            Log::error('Erreur lors de la modification du compte standard: ' . $e->getMessage());
+            Log::error('Erreur lors de la modification du compte standard: '.$e->getMessage());
+
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors de la modification du compte standard'
+                'message' => 'Erreur lors de la modification du compte standard',
             ], 500);
         }
     }
@@ -565,10 +610,10 @@ class ParametreComptableGesComController extends Controller
         try {
             $compte = CompteStandard::where('numero', $numero)->first();
 
-            if (!$compte) {
+            if (! $compte) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Compte standard non trouvé'
+                    'message' => 'Compte standard non trouvé',
                 ], 404);
             }
 
@@ -577,7 +622,7 @@ class ParametreComptableGesComController extends Controller
             if ($comptesEnfants > 0) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Impossible de supprimer ce compte car il a des comptes enfants'
+                    'message' => 'Impossible de supprimer ce compte car il a des comptes enfants',
                 ], 400);
             }
 
@@ -587,15 +632,15 @@ class ParametreComptableGesComController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => 'Compte standard supprimé avec succès'
+                'message' => 'Compte standard supprimé avec succès',
             ]);
         } catch (\Exception $e) {
-            Log::error('Erreur lors de la suppression du compte standard: ' . $e->getMessage());
+            Log::error('Erreur lors de la suppression du compte standard: '.$e->getMessage());
+
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors de la suppression du compte standard'
+                'message' => 'Erreur lors de la suppression du compte standard',
             ], 500);
         }
     }
-
 }

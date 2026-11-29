@@ -288,7 +288,7 @@
                                     <span class="font-semibold">+ {{ formaterPrix(calculTVA) }} FCFA</span>
                                 </div>
                                 <div v-if="calculPrecompte > 0" class="flex justify-between text-purple-600">
-                                    <span>Précompte ({{ form.precompte_global }}%) :</span>
+                                    <span>Précompte ({{ displayNumber(form.precompte_global) }}%) :</span>
                                     <span class="font-semibold">+ {{ formaterPrix(calculPrecompte) }} FCFA</span>
                                 </div>
                                 <div class="border-t border-gray-200 pt-2"></div>
@@ -331,6 +331,7 @@
 </template>
 
 <script setup>
+import { displayNumber } from '@/lib/numberDisplay';
 // TODO: Importer le script complet depuis FactureVenteDirect.vue
 // Ce template est une structure de démonstration
 </script>

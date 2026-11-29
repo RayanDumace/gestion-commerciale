@@ -2,13 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class StockProduction extends Model
 {
-    use HasFactory;
+    use HasFactory, HasSyncUuid, SyncsUuidForeignKeys;
 
     protected $table = 'stock_production';
 
@@ -25,8 +27,10 @@ class StockProduction extends Model
         'valeur_stock',
         'date_derniere_entree',
         'date_derniere_sortie',
-        'notes'
-    ];
+        'notes',
+
+        'entrepot_uuid',
+        'article_uuid', ];
 
     protected $casts = [
         'quantite_disponible' => 'decimal:3',
@@ -42,12 +46,12 @@ class StockProduction extends Model
 
     public function article(): BelongsTo
     {
-        return $this->belongsTo(Article::class, 'article_id');
+        return $this->belongsTo(Article::class, 'article_uuid', 'uuid');
     }
 
     // public function entrepot(): BelongsTo
     // {
-    //     return $this->belongsTo(Entrepot::class, 'entrepot_id');
+    //     return $this->belongsTo(Entrepot::class, 'entrepot_uuid', 'uuid');
     // }
 
     public function getEstEnAlerteAttribute()
@@ -68,5 +72,13 @@ class StockProduction extends Model
     public function getStockTotalAttribute()
     {
         return $this->quantite_totale;
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'entrepot_id' => ['uuid' => 'entrepot_uuid', 'table' => 'agences'],
+            'article_id' => ['uuid' => 'article_uuid', 'table' => 'articles'],
+        ];
     }
 }

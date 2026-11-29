@@ -2,70 +2,119 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\MouvementStock;
-use App\Models\SortieStock;
 use App\Models\EntreeStock;
-use App\Models\LigneSortieStock;
-use App\Models\LigneEntreeStock;
+use App\Models\MouvementStock;
 use App\Models\ParametreSociete;
-use Illuminate\Support\Facades\Log;
-
+use App\Models\SortieStock;
+use App\Support\StockPayload;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Log;
 
 class MouvementStockController extends Controller
 {
     //
-    public function index(Request $request)
+    public function index(Request $request): JsonResponse
     {
-        // Log des paramètres reçus
-        Log::info('MouvementStockController - Paramètres reçus', [
-            'type' => $request->type,
-            'date_debut' => $request->date_debut,
-            'date_fin' => $request->date_fin,
-            'article_id' => $request->article_id,
-            'entrepot_id' => $request->entrepot_id,
-            'qte_min' => $request->qte_min,
-            'qte_max' => $request->qte_max,
-            'recherche' => $request->recherche,
-            'numero_bon' => $request->numero_bon,
-            'all_params' => $request->all()
+        if ($request->filled('article_uuid') && ! $request->filled('article_id')) {
+            $request->merge(['article_id' => \App\Services\UuidForeignKeyResolver::value($request, 'article', 'articles')]);
+        }
+        if ($request->filled('entrepot_uuid') && ! $request->filled('entrepot_id')) {
+            $request->merge(['entrepot_id' => \App\Services\UuidForeignKeyResolver::value($request, 'entrepot', 'agences')]);
+        }
+        $mouvements = $this->buildMouvements($request);
+
+        $total = $mouvements->count();
+        $stats = [
+            'total' => $total,
+            'entrees' => $mouvements->where('type', 'entree')->count(),
+            'sorties' => $mouvements->where('type', 'sortie')->count(),
+            'articles_uniques' => $mouvements->pluck('article_uuid')->filter()->unique()->count(),
+            'qte_entrees' => (float) $mouvements->where('type', 'entree')->sum(fn (array $mouvement): float => (float) $mouvement['quantite']),
+            'qte_sorties' => (float) $mouvements->where('type', 'sortie')->sum(fn (array $mouvement): float => (float) $mouvement['quantite']),
+        ];
+
+        $perPage = max(1, min((int) $request->integer('per_page', 10), 500));
+        $lastPage = max(1, (int) ceil($total / $perPage));
+        $page = min(max(1, (int) $request->integer('page', 1)), $lastPage);
+
+        $data = $mouvements->slice(($page - 1) * $perPage, $perPage)->values();
+
+        return response()->json([
+            'data' => $data,
+            'meta' => [
+                'current_page' => $page,
+                'last_page' => $lastPage,
+                'per_page' => $perPage,
+                'total' => $total,
+                'from' => $data->isEmpty() ? 0 : (($page - 1) * $perPage) + 1,
+                'to' => $data->isEmpty() ? 0 : (($page - 1) * $perPage) + $data->count(),
+            ],
+            'stats' => $stats,
         ]);
+    }
+
+    /**
+     * Retourne l'identifiant UUID quand le schéma le porte, sinon l'identifiant local.
+     */
+    private function identite(string $table, mixed $id, mixed $uuid): mixed
+    {
+        if ($uuid) {
+            return $uuid;
+        }
+
+        return \App\Services\UuidForeignKeyResolver::uuidForId($table, $id);
+    }
+
+    /**
+     * Construire la liste complète des mouvements filtrés, sous forme de tableaux légers.
+     */
+    private function buildMouvements(Request $request): Collection
+    {
+        StockPayload::reset();
+
+        $articleUuidFiltre = $request->article_id
+            ? \App\Services\UuidForeignKeyResolver::uuidForId('articles', $request->article_id)
+            : null;
 
         $mouvements = collect();
 
         // Récupérer les mouvements de stock directs
-        $queryMouvements = MouvementStock::with(['article', 'agence'])
+        $queryMouvements = MouvementStock::with(['article.categorie', 'agence'])
             ->filterByAgency('agence_id'); // Filtre automatique par agence selon le rôle
-        
+
         // Exclure les agences en construction
         $validAgencyIds = \App\Models\Agence::getValidAgencyIds();
-        if (!empty($validAgencyIds)) {
-            $queryMouvements->whereIn('agence_id', $validAgencyIds);
+        if (! empty($validAgencyIds)) {
+            $queryMouvements->whereIn('agence_uuid', \App\Services\UuidForeignKeyResolver::uuidsForIds('agences', $validAgencyIds));
         } else {
             // Si aucune agence valide, ne rien retourner
             $queryMouvements->whereRaw('1 = 0');
         }
 
-        if ($request->type) {
+        if ($request->type === 'entree') {
+            $queryMouvements->whereIn('type', ['entree', 'entrée']);
+        } elseif ($request->type) {
             $queryMouvements->where('type', $request->type);
         }
 
         if ($request->date_debut && $request->date_fin) {
-            $queryMouvements->whereBetween('created_at', [$request->date_debut . ' 00:00:00', $request->date_fin . ' 23:59:59']);
+            $queryMouvements->whereBetween('created_at', [$request->date_debut.' 00:00:00', $request->date_fin.' 23:59:59']);
         }
 
         if ($request->article_id) {
-            $queryMouvements->where('article_id', $request->article_id);
+            $queryMouvements->where('article_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('articles', $request->article_id));
         }
 
         // Filtre par entrepôt (pour l'export, permettre même si l'utilisateur n'est pas superviseur)
         $user = auth()->user();
         if ($request->entrepot_id) {
             if ($user && $user->canViewAllAgencies()) {
-                $queryMouvements->where('agence_id', $request->entrepot_id);
+                $queryMouvements->where('agence_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $request->entrepot_id));
             } else {
                 // Le filtre automatique par agence est déjà appliqué, on ajoute juste une vérification
-                $queryMouvements->where('agence_id', $request->entrepot_id);
+                $queryMouvements->where('agence_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $request->entrepot_id));
             }
         }
 
@@ -79,17 +128,17 @@ class MouvementStockController extends Controller
 
         // Recherche par numéro de bon
         if ($request->numero_bon) {
-            $queryMouvements->where('numero', 'LIKE', '%' . $request->numero_bon . '%');
+            $queryMouvements->where('numero', 'LIKE', '%'.$request->numero_bon.'%');
         }
 
         // Recherche globale pour les mouvements directs
         if ($request->recherche) {
             $recherche = $request->recherche;
             $queryMouvements->where(function ($q) use ($recherche) {
-                $q->where('numero', 'LIKE', '%' . $recherche . '%')
-                  ->orWhereHas('article', function ($q2) use ($recherche) {
-                      $q2->where('nom', 'LIKE', '%' . $recherche . '%');
-                  });
+                $q->where('numero', 'LIKE', '%'.$recherche.'%')
+                    ->orWhereHas('article', function ($q2) use ($recherche) {
+                        $q2->where('nom', 'LIKE', '%'.$recherche.'%');
+                    });
             });
         }
 
@@ -102,7 +151,7 @@ class MouvementStockController extends Controller
             ->where('motif', 'Livraison Client')
             ->pluck('numero')
             ->toArray();
-        
+
         // Convertir les numéros de sortie BS en numéros de mouvement LIV correspondants
         // Format: BS0210260131075952 -> LIV-LI0210260131075952
         // Le code de livraison est créé avec str_replace('BL', 'LI', $bordereau->numero_bordereau)
@@ -114,35 +163,71 @@ class MouvementStockController extends Controller
             // BS0210260131075952 -> LIV-LI0210260131075952
             if (str_starts_with($numeroSortie, 'BS')) {
                 $suffixe = substr($numeroSortie, 2); // Enlever "BS"
-                $numerosMouvementsAExclure[] = 'LIV-LI' . $suffixe;
+                $numerosMouvementsAExclure[] = 'LIV-LI'.$suffixe;
             }
         }
 
         // Convertir en format uniforme
+        // Les retours d'avoir créent à la fois un mouvement direct ("entrée") et une entrée de stock.
+        // On exclut le mouvement direct lorsqu'une entrée de stock validée couvre le même numéro et le même article.
+        $articlesEntreesValidees = [];
+        $numerosEntreesDirectes = $mouvementsDirects
+            ->filter(fn (MouvementStock $mouvement): bool => in_array($mouvement->type, ['entrée', 'entree'], true))
+            ->pluck('numero')
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        if (! empty($numerosEntreesDirectes)) {
+            $entreesValidees = EntreeStock::with('lignes:id,entree_stock_uuid,article_uuid')
+                ->where('statut', 'validee')
+                ->whereIn('numero', $numerosEntreesDirectes)
+                ->get(['id', 'uuid', 'numero']);
+
+            foreach ($entreesValidees as $entreeValidee) {
+                foreach ($entreeValidee->lignes as $ligneEntreeValidee) {
+                    $articlesEntreesValidees[$entreeValidee->numero][$this->identite('articles', $ligneEntreeValidee->article_id, $ligneEntreeValidee->article_uuid)] = true;
+                }
+            }
+        }
+
         foreach ($mouvementsDirects as $mouvement) {
             // Exclure les mouvements "LIV-" qui ont une sortie correspondante
             if (str_starts_with($mouvement->numero, 'LIV-') && in_array($mouvement->numero, $numerosMouvementsAExclure)) {
                 continue; // Ignorer ce mouvement car il est déjà représenté par une sortie de stock
             }
-            
+
+            // Exclure les mouvements d'entrée déjà représentés par une entrée de stock validée
+            $articleUuid = $this->identite('articles', $mouvement->article_id, $mouvement->article_uuid);
+            if (in_array($mouvement->type, ['entrée', 'entree'], true)
+                && isset($articlesEntreesValidees[$mouvement->numero][$articleUuid])) {
+                continue;
+            }
+
             $mouvements->push([
-                'id' => 'm_' . $mouvement->id,
-                'type' => $mouvement->type,
-                'date' => $mouvement->created_at,
+                'id' => 'm_'.$mouvement->id,
+                'type' => in_array($mouvement->type, ['entrée', 'entree'], true) ? 'entree' : 'sortie',
+                'date' => StockPayload::date($mouvement->created_at),
                 'numero' => $mouvement->numero,
-                'article' => $mouvement->article,
+                'article' => StockPayload::article($mouvement->article),
                 'article_id' => $mouvement->article_id,
-                'quantite' => $mouvement->quantite,
-                'prix_unitaire' => $mouvement->prix_unitaire,
-                'montant_ht' => $mouvement->montant_total_ht,
-                'taux_tva' => $mouvement->article->taux_tva ?? null,
-                'entrepot' => $mouvement->agence,
-                'source' => 'mouvement_direct'
+                'article_uuid' => $articleUuid,
+                'quantite' => (float) $mouvement->quantite,
+                'prix_unitaire' => (float) $mouvement->prix_unitaire,
+                'montant_ht' => (float) $mouvement->montant_total_ht,
+                'taux_tva' => $mouvement->article?->taux_tva,
+                'entrepot' => StockPayload::agence($mouvement->agence),
+                'entrepot_id' => $mouvement->agence_id,
+                'entrepot_uuid' => $this->identite('agences', $mouvement->agence_id, $mouvement->agence_uuid),
+                'motif' => null,
+                'client' => null,
+                'source' => 'mouvement_direct',
             ]);
         }
 
         // Récupérer les sorties de stock avec leurs lignes
-        $querySorties = SortieStock::with(['lignes.article', 'entrepot'])
+        $querySorties = SortieStock::with(['lignes.article.categorie', 'entrepot'])
             ->filterByAgency('entrepot_id'); // Filtre automatique par agence selon le rôle
 
         // Vérifier si on doit inclure les sorties
@@ -156,34 +241,34 @@ class MouvementStockController extends Controller
             $querySorties->where('statut', 'validee');
 
             if ($request->date_debut && $request->date_fin) {
-                $querySorties->whereBetween('created_at', [$request->date_debut . ' 00:00:00', $request->date_fin . ' 23:59:59']);
+                $querySorties->whereBetween('created_at', [$request->date_debut.' 00:00:00', $request->date_fin.' 23:59:59']);
             }
 
             // Filtre par entrepôt (pour l'export, permettre même si l'utilisateur n'est pas superviseur)
             if ($request->entrepot_id) {
                 if ($user && $user->canViewAllAgencies()) {
-                    $querySorties->where('entrepot_id', $request->entrepot_id);
+                    $querySorties->where('entrepot_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $request->entrepot_id));
                 } else {
                     // Le filtre automatique par agence est déjà appliqué, on ajoute juste une vérification
-                    $querySorties->where('entrepot_id', $request->entrepot_id);
+                    $querySorties->where('entrepot_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $request->entrepot_id));
                 }
             }
 
             // Recherche par numéro de bon pour les sorties
             if ($request->numero_bon) {
-                $querySorties->where('numero', 'LIKE', '%' . $request->numero_bon . '%');
+                $querySorties->where('numero', 'LIKE', '%'.$request->numero_bon.'%');
             }
 
             // Recherche globale pour les sorties (n° bon, motif)
             if ($request->recherche) {
                 $recherche = $request->recherche;
                 $querySorties->where(function ($q) use ($recherche) {
-                    $q->where('numero', 'LIKE', '%' . $recherche . '%')
-                      ->orWhere('motif', 'LIKE', '%' . $recherche . '%')
-                      ->orWhere('client', 'LIKE', '%' . $recherche . '%')
-                      ->orWhereHas('lignes.article', function ($q2) use ($recherche) {
-                          $q2->where('nom', 'LIKE', '%' . $recherche . '%');
-                      });
+                    $q->where('numero', 'LIKE', '%'.$recherche.'%')
+                        ->orWhere('motif', 'LIKE', '%'.$recherche.'%')
+                        ->orWhere('client', 'LIKE', '%'.$recherche.'%')
+                        ->orWhereHas('lignes.article', function ($q2) use ($recherche) {
+                            $q2->where('nom', 'LIKE', '%'.$recherche.'%');
+                        });
                 });
             }
 
@@ -201,36 +286,16 @@ class MouvementStockController extends Controller
                         $querySorties->where('client', $client->nom);
                     }
                 } else {
-                    $querySorties->where('client', 'LIKE', '%' . $request->client . '%');
+                    $querySorties->where('client', 'LIKE', '%'.$request->client.'%');
                 }
             }
 
             $sorties = $querySorties->latest()->get();
 
-            Log::info('MouvementStockController - Sorties récupérées', [
-                'nombre_sorties' => $sorties->count(),
-                'sorties_ids' => $sorties->pluck('id')->toArray(),
-                'sorties_details' => $sorties->map(function ($sortie) {
-                    return [
-                        'id' => $sortie->id,
-                        'numero' => $sortie->numero,
-                        'lignes_count' => $sortie->lignes->count(),
-                        'lignes' => $sortie->lignes->map(function ($ligne) {
-                            return [
-                                'id' => $ligne->id,
-                                'article_id' => $ligne->article_id,
-                                'quantite' => $ligne->quantite,
-                                'article_nom' => $ligne->article->nom ?? 'N/A'
-                            ];
-                        })->toArray()
-                    ];
-                })->toArray()
-            ]);
-
             foreach ($sorties as $sortie) {
                 foreach ($sortie->lignes as $ligne) {
-                    // Filtrer par article_id si spécifié
-                    if ($request->article_id && $ligne->article_id != $request->article_id) {
+                    // Filtrer par article si spécifié
+                    if ($articleUuidFiltre !== null && $this->identite('articles', $ligne->article_id, $ligne->article_uuid) !== $articleUuidFiltre) {
                         continue;
                     }
 
@@ -243,26 +308,30 @@ class MouvementStockController extends Controller
                     }
 
                     $mouvements->push([
-                        'id' => 's_' . $sortie->id . '_' . $ligne->id,
+                        'id' => 's_'.$sortie->id.'_'.$ligne->id,
                         'type' => 'sortie',
-                        'date' => $sortie->created_at,
+                        'date' => StockPayload::date($sortie->created_at),
                         'numero' => $sortie->numero,
-                        'article' => $ligne->article,
+                        'article' => StockPayload::article($ligne->article),
                         'article_id' => $ligne->article_id,
-                        'quantite' => $ligne->quantite,
-                        'prix_unitaire' => $ligne->article->prix_vente_ht ?? null,
-                        'montant_ht' => ($ligne->article->prix_vente_ht ?? 0) * $ligne->quantite,
-                        'taux_tva' => $ligne->article->taux_tva ?? null,
-                        'entrepot' => $sortie->entrepot,
-                        'client' => $sortie->client ?? null,
-                        'source' => 'sortie_stock'
+                        'article_uuid' => $this->identite('articles', $ligne->article_id, $ligne->article_uuid),
+                        'quantite' => (float) $ligne->quantite,
+                        'prix_unitaire' => (float) ($ligne->article?->prix_vente_ht ?? 0),
+                        'montant_ht' => (float) ($ligne->article?->prix_vente_ht ?? 0) * (float) $ligne->quantite,
+                        'taux_tva' => $ligne->article?->taux_tva,
+                        'entrepot' => StockPayload::agence($sortie->entrepot),
+                        'entrepot_id' => $sortie->entrepot_id,
+                        'entrepot_uuid' => $this->identite('agences', $sortie->entrepot_id, $sortie->entrepot_uuid),
+                        'motif' => $sortie->motif,
+                        'client' => $sortie->client,
+                        'source' => 'sortie_stock',
                     ]);
                 }
             }
         }
 
         // Récupérer les entrées de stock avec leurs lignes
-        $queryEntrees = EntreeStock::with(['lignes.article', 'entrepot'])
+        $queryEntrees = EntreeStock::with(['lignes.article.categorie', 'entrepot'])
             ->filterByAgency('entrepot_id'); // Filtre automatique par agence selon le rôle
 
         // Vérifier si on doit inclure les entrées
@@ -283,27 +352,27 @@ class MouvementStockController extends Controller
             // Filtre par entrepôt (pour l'export, permettre même si l'utilisateur n'est pas superviseur)
             if ($request->entrepot_id) {
                 if ($user && $user->canViewAllAgencies()) {
-                    $queryEntrees->where('entrepot_id', $request->entrepot_id);
+                    $queryEntrees->where('entrepot_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $request->entrepot_id));
                 } else {
                     // Le filtre automatique par agence est déjà appliqué, on ajoute juste une vérification
-                    $queryEntrees->where('entrepot_id', $request->entrepot_id);
+                    $queryEntrees->where('entrepot_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $request->entrepot_id));
                 }
             }
 
             // Recherche par numéro de bon pour les entrées
             if ($request->numero_bon) {
-                $queryEntrees->where('numero', 'LIKE', '%' . $request->numero_bon . '%');
+                $queryEntrees->where('numero', 'LIKE', '%'.$request->numero_bon.'%');
             }
 
             // Recherche globale pour les entrées (n° bon, motif)
             if ($request->recherche) {
                 $recherche = $request->recherche;
                 $queryEntrees->where(function ($q) use ($recherche) {
-                    $q->where('numero', 'LIKE', '%' . $recherche . '%')
-                      ->orWhere('motif', 'LIKE', '%' . $recherche . '%')
-                      ->orWhereHas('lignes.article', function ($q2) use ($recherche) {
-                          $q2->where('nom', 'LIKE', '%' . $recherche . '%');
-                      });
+                    $q->where('numero', 'LIKE', '%'.$recherche.'%')
+                        ->orWhere('motif', 'LIKE', '%'.$recherche.'%')
+                        ->orWhereHas('lignes.article', function ($q2) use ($recherche) {
+                            $q2->where('nom', 'LIKE', '%'.$recherche.'%');
+                        });
                 });
             }
 
@@ -311,8 +380,8 @@ class MouvementStockController extends Controller
 
             foreach ($entrees as $entree) {
                 foreach ($entree->lignes as $ligne) {
-                    // Filtrer par article_id si spécifié
-                    if ($request->article_id && $ligne->article_id != $request->article_id) {
+                    // Filtrer par article si spécifié
+                    if ($articleUuidFiltre !== null && $this->identite('articles', $ligne->article_id, $ligne->article_uuid) !== $articleUuidFiltre) {
                         continue;
                     }
 
@@ -325,18 +394,23 @@ class MouvementStockController extends Controller
                     }
 
                     $mouvements->push([
-                        'id' => 'e_' . $entree->id . '_' . $ligne->id,
+                        'id' => 'e_'.$entree->id.'_'.$ligne->id,
                         'type' => 'entree',
-                        'date' => $entree->created_at,
+                        'date' => StockPayload::date($entree->created_at),
                         'numero' => $entree->numero,
-                        'article' => $ligne->article,
+                        'article' => StockPayload::article($ligne->article),
                         'article_id' => $ligne->article_id,
-                        'quantite' => $ligne->quantite,
-                        'prix_unitaire' => $ligne->prix_unitaire ?? null,
-                        'montant_ht' => $ligne->montant_total_ht,
-                        'taux_tva' => $ligne->article->taux_tva ?? null,
-                        'entrepot' => $entree->entrepot,
-                        'source' => 'entree_stock'
+                        'article_uuid' => $this->identite('articles', $ligne->article_id, $ligne->article_uuid),
+                        'quantite' => (float) $ligne->quantite,
+                        'prix_unitaire' => (float) ($ligne->prix_achat ?? 0),
+                        'montant_ht' => (float) $ligne->montant_total_ht,
+                        'taux_tva' => $ligne->article?->taux_tva,
+                        'entrepot' => StockPayload::agence($entree->entrepot),
+                        'entrepot_id' => $entree->entrepot_id,
+                        'entrepot_uuid' => $this->identite('agences', $entree->entrepot_id, $entree->entrepot_uuid),
+                        'motif' => $entree->motif,
+                        'client' => null,
+                        'source' => 'entree_stock',
                     ]);
                 }
             }
@@ -344,78 +418,86 @@ class MouvementStockController extends Controller
 
         // Appliquer le filtrage par recherche globale côté serveur si nécessaire
         if ($request->recherche) {
-            $search = strtolower($request->recherche);
-            $mouvements = $mouvements->filter(function ($mouvement) use ($search) {
-                return (
-                    (isset($mouvement['numero']) && stripos($mouvement['numero'], $search) !== false) ||
-                    (isset($mouvement['article']['nom']) && stripos($mouvement['article']['nom'], $search) !== false) ||
-                    (isset($mouvement['motif']) && stripos($mouvement['motif'], $search) !== false)
-                );
+            $search = strtolower((string) $request->recherche);
+            $mouvements = $mouvements->filter(function (array $mouvement) use ($search): bool {
+                return
+                    (isset($mouvement['numero']) && stripos((string) $mouvement['numero'], $search) !== false) ||
+                    (isset($mouvement['article']['nom']) && stripos((string) $mouvement['article']['nom'], $search) !== false) ||
+                    (isset($mouvement['motif']) && stripos((string) $mouvement['motif'], $search) !== false);
             });
         }
 
+        // Calculer les soldes cumulés par entrepôt et article, avant le tri d'affichage
+        $mouvements = $this->calculerSoldes($mouvements->values());
+
         // Tri
-        $sortBy = $request->get('sort_by', 'date');
-        $sortDirection = $request->get('sort_direction', 'desc');
-        
-        // Appliquer le tri
-        $resultat = $mouvements->sort(function ($a, $b) use ($sortBy, $sortDirection) {
-            $aValue = null;
-            $bValue = null;
-            
-            switch ($sortBy) {
-                case 'type':
-                    $aValue = $a['type'] ?? '';
-                    $bValue = $b['type'] ?? '';
-                    break;
-                case 'date':
-                    $aValue = isset($a['date']) ? strtotime($a['date']) : 0;
-                    $bValue = isset($b['date']) ? strtotime($b['date']) : 0;
-                    break;
-                case 'numero':
-                    $aValue = $a['numero'] ?? '';
-                    $bValue = $b['numero'] ?? '';
-                    break;
-                case 'article':
-                    $aValue = $a['article']['nom'] ?? '';
-                    $bValue = $b['article']['nom'] ?? '';
-                    break;
-                case 'quantite':
-                    $aValue = floatval($a['quantite'] ?? 0);
-                    $bValue = floatval($b['quantite'] ?? 0);
-                    break;
-                case 'montant_ht':
-                    $aValue = floatval($a['montant_ht'] ?? 0);
-                    $bValue = floatval($b['montant_ht'] ?? 0);
-                    break;
-                case 'entrepot':
-                    $aValue = $a['entrepot']['libelle'] ?? '';
-                    $bValue = $b['entrepot']['libelle'] ?? '';
-                    break;
-                case 'client':
-                    $aValue = $a['client'] ?? '';
-                    $bValue = $b['client'] ?? '';
-                    break;
-                default:
-                    $aValue = isset($a['date']) ? strtotime($a['date']) : 0;
-                    $bValue = isset($b['date']) ? strtotime($b['date']) : 0;
-            }
-            
-            if ($aValue < $bValue) {
-                return $sortDirection === 'asc' ? -1 : 1;
-            }
-            if ($aValue > $bValue) {
-                return $sortDirection === 'asc' ? 1 : -1;
-            }
-            return 0;
+        $sortBy = (string) $request->get('sort_by', 'date');
+        $sortDirection = $request->get('sort_direction', 'desc') === 'asc' ? 'asc' : 'desc';
+
+        return $mouvements->sort(function (array $a, array $b) use ($sortBy, $sortDirection): int {
+            $aValue = match ($sortBy) {
+                'type' => $a['type'] ?? '',
+                'date' => $a['date'] ?? '',
+                'numero' => $a['numero'] ?? '',
+                'article' => $a['article']['nom'] ?? '',
+                'quantite' => (float) ($a['quantite'] ?? 0),
+                'montant_ht' => (float) ($a['montant_ht'] ?? 0),
+                'taux_tva' => (float) ($a['taux_tva'] ?? 0),
+                'entrepot' => $a['entrepot']['libelle'] ?? '',
+                'client' => $a['client'] ?? '',
+                default => $a['date'] ?? '',
+            };
+
+            $bValue = match ($sortBy) {
+                'type' => $b['type'] ?? '',
+                'date' => $b['date'] ?? '',
+                'numero' => $b['numero'] ?? '',
+                'article' => $b['article']['nom'] ?? '',
+                'quantite' => (float) ($b['quantite'] ?? 0),
+                'montant_ht' => (float) ($b['montant_ht'] ?? 0),
+                'taux_tva' => (float) ($b['taux_tva'] ?? 0),
+                'entrepot' => $b['entrepot']['libelle'] ?? '',
+                'client' => $b['client'] ?? '',
+                default => $b['date'] ?? '',
+            };
+
+            $comparaison = $aValue <=> $bValue;
+
+            return $sortDirection === 'asc' ? $comparaison : -$comparaison;
         })->values();
+    }
 
-        Log::info('MouvementStockController - Résultat final', [
-            'nombre_mouvements' => $resultat->count(),
-            'mouvements_ids' => $resultat->pluck('id')->toArray()
-        ]);
+    /**
+     * Ajouter à chaque mouvement le solde cumulé de son couple entrepôt/article.
+     *
+     * @param  Collection<int, array<string, mixed>>  $mouvements
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function calculerSoldes(Collection $mouvements): Collection
+    {
+        $chronologique = $mouvements->sort(function (array $a, array $b): int {
+            $comparaison = strcmp((string) ($a['date'] ?? ''), (string) ($b['date'] ?? ''));
 
-        return $resultat;
+            return $comparaison !== 0 ? $comparaison : strcmp((string) ($a['id'] ?? ''), (string) ($b['id'] ?? ''));
+        });
+
+        $soldesParCle = [];
+        $soldesParMouvement = [];
+
+        foreach ($chronologique as $mouvement) {
+            $cle = ($mouvement['entrepot_uuid'] ?? 'inconnu').'_'.($mouvement['article_uuid'] ?? 'inconnu');
+            $quantite = (float) ($mouvement['quantite'] ?? 0);
+            $solde = ($soldesParCle[$cle] ?? 0.0) + ($mouvement['type'] === 'entree' ? $quantite : -$quantite);
+
+            $soldesParCle[$cle] = $solde;
+            $soldesParMouvement[$mouvement['id']] = $solde;
+        }
+
+        return $mouvements->map(function (array $mouvement) use ($soldesParMouvement): array {
+            $mouvement['solde'] = $soldesParMouvement[$mouvement['id']] ?? 0.0;
+
+            return $mouvement;
+        });
     }
 
     /**
@@ -423,9 +505,15 @@ class MouvementStockController extends Controller
      */
     public function export(Request $request, $format)
     {
+        if ($request->filled('article_uuid') && ! $request->filled('article_id')) {
+            $request->merge(['article_id' => \App\Services\UuidForeignKeyResolver::value($request, 'article', 'articles')]);
+        }
+        if ($request->filled('entrepot_uuid') && ! $request->filled('entrepot_id')) {
+            $request->merge(['entrepot_id' => \App\Services\UuidForeignKeyResolver::value($request, 'entrepot', 'agences')]);
+        }
         try {
             // Vérifier l'authentification
-            if (!auth()->check()) {
+            if (! auth()->check()) {
                 return response()->json(['error' => 'Non authentifié'], 401);
             }
 
@@ -434,22 +522,22 @@ class MouvementStockController extends Controller
                 'format' => $format,
                 'all_params' => $request->all(),
                 'type' => $request->type,
-                'article_id' => $request->article_id,
+                'article_id' => $request->article_id, 'article_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('articles', $request->article_id),
                 'date_debut' => $request->date_debut,
                 'date_fin' => $request->date_fin,
             ]);
 
-            // Récupérer les mouvements filtrés via la méthode index
-            $mouvements = $this->index($request);
+            // Récupérer les mouvements filtrés via la méthode de construction
+            $mouvements = $this->buildMouvements($request);
 
             // Préparer les filtres pour l'affichage
             $filtres = [
                 'type' => $request->type,
                 'date_debut' => $request->date_debut,
                 'date_fin' => $request->date_fin,
-                'article_id' => $request->article_id,
+                'article_id' => $request->article_id, 'article_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('articles', $request->article_id),
                 'article_nom' => null,
-                'entrepot_id' => $request->entrepot_id,
+                'entrepot_id' => $request->entrepot_id, 'entrepot_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('agences', $request->entrepot_id),
                 'entrepot_nom' => null,
                 'qte_min' => $request->qte_min,
                 'qte_max' => $request->qte_max,
@@ -487,13 +575,13 @@ class MouvementStockController extends Controller
                     properties: [
                         'format' => $format,
                         'total_mouvements' => $mouvements->count(),
-                        'exported_at' => now()->toISOString()
+                        'exported_at' => now()->toISOString(),
                     ]
                 );
 
                 // Générer le code avec l'ID du log créé
                 $codeDocument = $log->code;
-                
+
                 // Mettre à jour le log avec le code_document dans les properties
                 $properties = $log->properties ?? [];
                 $properties['code_document'] = $codeDocument;
@@ -506,131 +594,261 @@ class MouvementStockController extends Controller
                     'stats' => $stats,
                     'entreprise' => $entreprise,
                     'code_document' => $codeDocument,
-                    'filtres' => $filtres
+                    'filtres' => $filtres,
                 ]);
 
                 $pdf->setPaper('a4', 'portrait');
-                $filename = 'mouvements_stock_' . $codeDocument . '.pdf';
+                $filename = 'mouvements_stock_'.$codeDocument.'.pdf';
+
                 return $pdf->download($filename);
             }
 
-        if ($format === 'csv') {
-            // Créer d'abord le log pour avoir l'ID correct
-            $log = \App\Models\ActivityLog::log(
-                action: 'exported',
-                user: auth()->user(),
-                description: "Export des mouvements de stock ($format)",
-                properties: [
-                    'format' => $format,
-                    'total_mouvements' => $mouvements->count(),
-                    'exported_at' => now()->toISOString()
-                ]
-            );
+            if ($format === 'csv') {
+                // Créer d'abord le log pour avoir l'ID correct
+                $log = \App\Models\ActivityLog::log(
+                    action: 'exported',
+                    user: auth()->user(),
+                    description: "Export des mouvements de stock ($format)",
+                    properties: [
+                        'format' => $format,
+                        'total_mouvements' => $mouvements->count(),
+                        'exported_at' => now()->toISOString(),
+                    ]
+                );
 
-            // Générer le code avec l'ID du log créé
-            $codeDocument = $log->code;
-            
-            // Mettre à jour le log avec le code_document dans les properties
-            $properties = $log->properties ?? [];
-            $properties['code_document'] = $codeDocument;
-            $log->update(['properties' => $properties]);
+                // Générer le code avec l'ID du log créé
+                $codeDocument = $log->code;
 
-            $filename = 'mouvements_stock_' . $codeDocument . '.csv';
+                // Mettre à jour le log avec le code_document dans les properties
+                $properties = $log->properties ?? [];
+                $properties['code_document'] = $codeDocument;
+                $log->update(['properties' => $properties]);
 
-            $callback = function () use ($mouvements, $codeDocument, $filtres) {
-                $file = fopen('php://output', 'w');
+                $filename = 'mouvements_stock_'.$codeDocument.'.csv';
 
-                // Mentions légales
-                $mentionsLegales = [
-                    "============================================",
-                    "BOZA INVESTMENT",
-                    "MOUVEMENTS DE STOCK",
-                    "============================================",
-                    "",
-                    "CODE DU DOCUMENT : " . $codeDocument,
-                    "",
-                    "Logiciel : Exceltax Safe X I - Système de Gestion d'Entreprise Intégré",
-                    "Version 1.0 - (c) " . date('Y') . " Exceltax Safe X I",
-                    "",
-                    "Ce document est généré automatiquement par BOZA INVESTMENT",
-                    "Toute reproduction ou modification non autorisée est interdite",
-                    "============================================",
-                    "",
-                ];
+                $callback = function () use ($mouvements, $codeDocument, $filtres) {
+                    $file = fopen('php://output', 'w');
 
-                foreach ($mentionsLegales as $ligne) {
-                    fputcsv($file, [$ligne], ';');
-                }
+                    // Mentions légales
+                    $mentionsLegales = [
+                        '============================================',
+                        'BOZA INVESTMENT',
+                        'MOUVEMENTS DE STOCK',
+                        '============================================',
+                        '',
+                        'CODE DU DOCUMENT : '.$codeDocument,
+                        '',
+                        "Logiciel : Exceltax Safe X I - Système de Gestion d'Entreprise Intégré",
+                        'Version 1.0 - (c) '.date('Y').' Exceltax Safe X I',
+                        '',
+                        'Ce document est généré automatiquement par BOZA INVESTMENT',
+                        'Toute reproduction ou modification non autorisée est interdite',
+                        '============================================',
+                        '',
+                    ];
+
+                    foreach ($mentionsLegales as $ligne) {
+                        fputcsv($file, [$ligne], ';');
+                    }
+
+                    // Afficher les filtres appliqués
+                    $hasFiltres = false;
+                    $filtresTexte = [];
+                    if (! empty($filtres['type'])) {
+                        $filtresTexte[] = 'Type : '.($filtres['type'] === 'entree' ? 'Entrée' : 'Sortie');
+                        $hasFiltres = true;
+                    }
+                    if (! empty($filtres['article_nom'])) {
+                        $filtresTexte[] = 'Article : '.$filtres['article_nom'];
+                        $hasFiltres = true;
+                    }
+                    if (! empty($filtres['entrepot_nom'])) {
+                        $filtresTexte[] = 'Entrepôt : '.$filtres['entrepot_nom'];
+                        $hasFiltres = true;
+                    }
+                    if (! empty($filtres['date_debut']) || ! empty($filtres['date_fin'])) {
+                        $periode = 'Période : ';
+                        if (! empty($filtres['date_debut']) && ! empty($filtres['date_fin'])) {
+                            $periode .= 'du '.\Carbon\Carbon::parse($filtres['date_debut'])->format('d/m/Y').' au '.\Carbon\Carbon::parse($filtres['date_fin'])->format('d/m/Y');
+                        } elseif (! empty($filtres['date_debut'])) {
+                            $periode .= 'à partir du '.\Carbon\Carbon::parse($filtres['date_debut'])->format('d/m/Y');
+                        } else {
+                            $periode .= "jusqu'au ".\Carbon\Carbon::parse($filtres['date_fin'])->format('d/m/Y');
+                        }
+                        $filtresTexte[] = $periode;
+                        $hasFiltres = true;
+                    }
+                    if (! empty($filtres['recherche'])) {
+                        $filtresTexte[] = 'Recherche : "'.$filtres['recherche'].'"';
+                        $hasFiltres = true;
+                    }
+                    if (! empty($filtres['numero_bon'])) {
+                        $filtresTexte[] = 'N° Bon : '.$filtres['numero_bon'];
+                        $hasFiltres = true;
+                    }
+                    if (! empty($filtres['qte_min']) || ! empty($filtres['qte_max'])) {
+                        $qte = 'Quantité : ';
+                        if (! empty($filtres['qte_min']) && ! empty($filtres['qte_max'])) {
+                            $qte .= 'de '.$filtres['qte_min'].' à '.$filtres['qte_max'];
+                        } elseif (! empty($filtres['qte_min'])) {
+                            $qte .= '>= '.$filtres['qte_min'];
+                        } else {
+                            $qte .= '<= '.$filtres['qte_max'];
+                        }
+                        $filtresTexte[] = $qte;
+                        $hasFiltres = true;
+                    }
+
+                    if ($hasFiltres) {
+                        fputcsv($file, ['CRITÈRES DE FILTRAGE APPLIQUÉS :'], ';');
+                        foreach ($filtresTexte as $filtre) {
+                            fputcsv($file, ['  • '.$filtre], ';');
+                        }
+                        fputcsv($file, [''], ';');
+                    }
+
+                    fputcsv($file, ['LISTE DES MOUVEMENTS'], ';');
+                    fputcsv($file, [''], ';');
+
+                    fprintf($file, chr(0xEF).chr(0xBB).chr(0xBF));
+
+                    fputcsv($file, [
+                        'Type', 'Date', 'N° Bon', 'Article',
+                        'Quantité', 'Entrepôt', 'Solde',
+                    ], ';');
+
+                    // Calculer les soldes cumulés
+                    $solde = 0;
+                    foreach ($mouvements as $mouvement) {
+                        // Calculer le solde cumulé
+                        if ($mouvement['type'] === 'entree') {
+                            $solde += $mouvement['quantite'];
+                        } else {
+                            $solde -= $mouvement['quantite'];
+                        }
+
+                        fputcsv($file, [
+                            $mouvement['type'] === 'entree' ? 'Entrée' : 'Sortie',
+                            \Carbon\Carbon::parse($mouvement['date'])->format('d/m/Y H:i'),
+                            $mouvement['numero'],
+                            $mouvement['article']['nom'] ?? '-',
+                            \App\Support\DocumentUnitFormatter::quantiteDeStock($mouvement, (float) $mouvement['quantite']),
+                            $mouvement['entrepot']['libelle'] ?? '-',
+                            \App\Support\DocumentUnitFormatter::quantiteDeStock($mouvement, (float) $solde),
+                        ], ';');
+                    }
+
+                    fclose($file);
+                };
+
+                return response()->stream($callback, 200, [
+                    'Content-Type' => 'text/csv; charset=UTF-8',
+                    'Content-Disposition' => "attachment; filename=$filename",
+                    'Cache-Control' => 'no-cache, no-store, must-revalidate',
+                    'Pragma' => 'no-cache',
+                    'Expires' => '0',
+                ]);
+            }
+
+            if ($format === 'txt') {
+                // Créer d'abord le log pour avoir l'ID correct
+                $log = \App\Models\ActivityLog::log(
+                    action: 'exported',
+                    user: auth()->user(),
+                    description: "Export des mouvements de stock ($format)",
+                    properties: [
+                        'format' => $format,
+                        'total_mouvements' => $mouvements->count(),
+                        'exported_at' => now()->toISOString(),
+                    ]
+                );
+
+                // Générer le code avec l'ID du log créé
+                $codeDocument = $log->code;
+
+                // Mettre à jour le log avec le code_document dans les properties
+                $properties = $log->properties ?? [];
+                $properties['code_document'] = $codeDocument;
+                $log->update(['properties' => $properties]);
+
+                $filename = 'mouvements_stock_'.$codeDocument.'.txt';
+
+                $content = str_repeat('=', 80)."\n";
+                $content .= "BOZA INVESTMENT\n";
+                $content .= "MOUVEMENTS DE STOCK\n";
+                $content .= str_repeat('=', 80)."\n\n";
+                $content .= 'CODE DU DOCUMENT : '.$codeDocument."\n\n";
+                $content .= "Logiciel : Exceltax Safe X I - Système de Gestion d'Entreprise Intégré\n";
+                $content .= 'Version 1.0 - (c) '.date('Y')." Exceltax Safe X I\n\n";
+                $content .= "Ce document est généré automatiquement par BOZA INVESTMENT\n";
+                $content .= "Toute reproduction ou modification non autorisée est interdite\n";
+                $content .= str_repeat('=', 80)."\n\n";
 
                 // Afficher les filtres appliqués
                 $hasFiltres = false;
                 $filtresTexte = [];
-                if (!empty($filtres['type'])) {
-                    $filtresTexte[] = "Type : " . ($filtres['type'] === 'entree' ? 'Entrée' : 'Sortie');
+                if (! empty($filtres['type'])) {
+                    $filtresTexte[] = 'Type : '.($filtres['type'] === 'entree' ? 'Entrée' : 'Sortie');
                     $hasFiltres = true;
                 }
-                if (!empty($filtres['article_nom'])) {
-                    $filtresTexte[] = "Article : " . $filtres['article_nom'];
+                if (! empty($filtres['article_nom'])) {
+                    $filtresTexte[] = 'Article : '.$filtres['article_nom'];
                     $hasFiltres = true;
                 }
-                if (!empty($filtres['entrepot_nom'])) {
-                    $filtresTexte[] = "Entrepôt : " . $filtres['entrepot_nom'];
+                if (! empty($filtres['entrepot_nom'])) {
+                    $filtresTexte[] = 'Entrepôt : '.$filtres['entrepot_nom'];
                     $hasFiltres = true;
                 }
-                if (!empty($filtres['date_debut']) || !empty($filtres['date_fin'])) {
-                    $periode = "Période : ";
-                    if (!empty($filtres['date_debut']) && !empty($filtres['date_fin'])) {
-                        $periode .= "du " . \Carbon\Carbon::parse($filtres['date_debut'])->format('d/m/Y') . " au " . \Carbon\Carbon::parse($filtres['date_fin'])->format('d/m/Y');
-                    } elseif (!empty($filtres['date_debut'])) {
-                        $periode .= "à partir du " . \Carbon\Carbon::parse($filtres['date_debut'])->format('d/m/Y');
+                if (! empty($filtres['date_debut']) || ! empty($filtres['date_fin'])) {
+                    $periode = 'Période : ';
+                    if (! empty($filtres['date_debut']) && ! empty($filtres['date_fin'])) {
+                        $periode .= 'du '.\Carbon\Carbon::parse($filtres['date_debut'])->format('d/m/Y').' au '.\Carbon\Carbon::parse($filtres['date_fin'])->format('d/m/Y');
+                    } elseif (! empty($filtres['date_debut'])) {
+                        $periode .= 'à partir du '.\Carbon\Carbon::parse($filtres['date_debut'])->format('d/m/Y');
                     } else {
-                        $periode .= "jusqu'au " . \Carbon\Carbon::parse($filtres['date_fin'])->format('d/m/Y');
+                        $periode .= "jusqu'au ".\Carbon\Carbon::parse($filtres['date_fin'])->format('d/m/Y');
                     }
                     $filtresTexte[] = $periode;
                     $hasFiltres = true;
                 }
-                if (!empty($filtres['recherche'])) {
-                    $filtresTexte[] = "Recherche : \"" . $filtres['recherche'] . "\"";
+                if (! empty($filtres['recherche'])) {
+                    $filtresTexte[] = 'Recherche : "'.$filtres['recherche'].'"';
                     $hasFiltres = true;
                 }
-                if (!empty($filtres['numero_bon'])) {
-                    $filtresTexte[] = "N° Bon : " . $filtres['numero_bon'];
+                if (! empty($filtres['numero_bon'])) {
+                    $filtresTexte[] = 'N° Bon : '.$filtres['numero_bon'];
                     $hasFiltres = true;
                 }
-                if (!empty($filtres['qte_min']) || !empty($filtres['qte_max'])) {
-                    $qte = "Quantité : ";
-                    if (!empty($filtres['qte_min']) && !empty($filtres['qte_max'])) {
-                        $qte .= "de " . $filtres['qte_min'] . " à " . $filtres['qte_max'];
-                    } elseif (!empty($filtres['qte_min'])) {
-                        $qte .= ">= " . $filtres['qte_min'];
+                if (! empty($filtres['qte_min']) || ! empty($filtres['qte_max'])) {
+                    $qte = 'Quantité : ';
+                    if (! empty($filtres['qte_min']) && ! empty($filtres['qte_max'])) {
+                        $qte .= 'de '.$filtres['qte_min'].' à '.$filtres['qte_max'];
+                    } elseif (! empty($filtres['qte_min'])) {
+                        $qte .= '>= '.$filtres['qte_min'];
                     } else {
-                        $qte .= "<= " . $filtres['qte_max'];
+                        $qte .= '<= '.$filtres['qte_max'];
                     }
                     $filtresTexte[] = $qte;
                     $hasFiltres = true;
                 }
 
                 if ($hasFiltres) {
-                    fputcsv($file, ["CRITÈRES DE FILTRAGE APPLIQUÉS :"], ';');
+                    $content .= "CRITÈRES DE FILTRAGE APPLIQUÉS :\n";
                     foreach ($filtresTexte as $filtre) {
-                        fputcsv($file, ["  • " . $filtre], ';');
+                        $content .= '  • '.$filtre."\n";
                     }
-                    fputcsv($file, [""], ';');
+                    $content .= "\n";
                 }
 
-                fputcsv($file, ["LISTE DES MOUVEMENTS"], ';');
-                fputcsv($file, [""], ';');
-
-                fprintf($file, chr(0xEF) . chr(0xBB) . chr(0xBF));
-
-                fputcsv($file, [
-                    'Type', 'Date', 'N° Bon', 'Article',
-                    'Quantité', 'Entrepôt', 'Solde'
-                ], ';');
+                $content .= "STATISTIQUES :\n";
+                $content .= 'Total mouvements : '.$stats['total']."\n";
+                $content .= 'Entrées : '.$stats['entrees'].' | Qté : '.$stats['qte_entrees']."\n";
+                $content .= 'Sorties : '.$stats['sorties'].' | Qté : '.$stats['qte_sorties']."\n\n";
+                $content .= str_repeat('=', 80)."\n\n";
 
                 // Calculer les soldes cumulés
                 $solde = 0;
-                foreach ($mouvements as $mouvement) {
+                foreach ($mouvements as $index => $mouvement) {
                     // Calculer le solde cumulé
                     if ($mouvement['type'] === 'entree') {
                         $solde += $mouvement['quantite'];
@@ -638,169 +856,41 @@ class MouvementStockController extends Controller
                         $solde -= $mouvement['quantite'];
                     }
 
-                    fputcsv($file, [
-                        $mouvement['type'] === 'entree' ? 'Entrée' : 'Sortie',
-                        \Carbon\Carbon::parse($mouvement['date'])->format('d/m/Y H:i'),
-                        $mouvement['numero'],
-                        $mouvement['article']['nom'] ?? '-',
-                        $mouvement['quantite'] . ' pcs (' . floor($mouvement['quantite'] / 24) . ' packs)',
-                        $mouvement['entrepot']['libelle'] ?? '-',
-                        $solde . ' pcs (' . floor($solde / 24) . ' packs)'
-                    ], ';');
+                    $content .= ($index + 1).'. ['.strtoupper($mouvement['type']).'] '.$mouvement['numero']."\n";
+                    $content .= str_repeat('-', 80)."\n";
+                    $content .= '   Date             : '.\Carbon\Carbon::parse($mouvement['date'])->format('d/m/Y H:i')."\n";
+                    $content .= '   Article          : '.($mouvement['article']['nom'] ?? '-')."\n";
+                    $content .= '   Quantité         : '.\App\Support\DocumentUnitFormatter::quantiteDeStock($mouvement, (float) $mouvement['quantite'])."\n";
+                    $content .= '   Entrepôt         : '.($mouvement['entrepot']['libelle'] ?? '-')."\n";
+                    $content .= '   Solde cumulé     : '.\App\Support\DocumentUnitFormatter::quantiteDeStock($mouvement, (float) $solde)."\n";
+                    $content .= "\n";
                 }
 
-                fclose($file);
-            };
+                $content .= str_repeat('=', 80)."\n";
+                $content .= "                     Fin du rapport - BOZA INVESTMENT\n";
+                $content .= "                     Logiciel : Exceltax Safe X I\n";
+                $content .= str_repeat('=', 80)."\n";
 
-            return response()->stream($callback, 200, [
-                'Content-Type' => 'text/csv; charset=UTF-8',
-                'Content-Disposition' => "attachment; filename=$filename",
-                'Cache-Control' => 'no-cache, no-store, must-revalidate',
-                'Pragma' => 'no-cache',
-                'Expires' => '0'
-            ]);
-        }
-
-        if ($format === 'txt') {
-            // Créer d'abord le log pour avoir l'ID correct
-            $log = \App\Models\ActivityLog::log(
-                action: 'exported',
-                user: auth()->user(),
-                description: "Export des mouvements de stock ($format)",
-                properties: [
-                    'format' => $format,
-                    'total_mouvements' => $mouvements->count(),
-                    'exported_at' => now()->toISOString()
-                ]
-            );
-
-            // Générer le code avec l'ID du log créé
-            $codeDocument = $log->code;
-            
-            // Mettre à jour le log avec le code_document dans les properties
-            $properties = $log->properties ?? [];
-            $properties['code_document'] = $codeDocument;
-            $log->update(['properties' => $properties]);
-
-            $filename = 'mouvements_stock_' . $codeDocument . '.txt';
-
-            $content = str_repeat('=', 80) . "\n";
-            $content .= "BOZA INVESTMENT\n";
-            $content .= "MOUVEMENTS DE STOCK\n";
-            $content .= str_repeat('=', 80) . "\n\n";
-            $content .= "CODE DU DOCUMENT : " . $codeDocument . "\n\n";
-            $content .= "Logiciel : Exceltax Safe X I - Système de Gestion d'Entreprise Intégré\n";
-            $content .= "Version 1.0 - (c) " . date('Y') . " Exceltax Safe X I\n\n";
-            $content .= "Ce document est généré automatiquement par BOZA INVESTMENT\n";
-            $content .= "Toute reproduction ou modification non autorisée est interdite\n";
-            $content .= str_repeat('=', 80) . "\n\n";
-            
-            // Afficher les filtres appliqués
-            $hasFiltres = false;
-            $filtresTexte = [];
-            if (!empty($filtres['type'])) {
-                $filtresTexte[] = "Type : " . ($filtres['type'] === 'entree' ? 'Entrée' : 'Sortie');
-                $hasFiltres = true;
+                return response($content, 200, [
+                    'Content-Type' => 'text/plain; charset=UTF-8',
+                    'Content-Disposition' => "attachment; filename=$filename",
+                    'Cache-Control' => 'no-cache, no-store, must-revalidate',
+                    'Pragma' => 'no-cache',
+                    'Expires' => '0',
+                ]);
             }
-            if (!empty($filtres['article_nom'])) {
-                $filtresTexte[] = "Article : " . $filtres['article_nom'];
-                $hasFiltres = true;
-            }
-            if (!empty($filtres['entrepot_nom'])) {
-                $filtresTexte[] = "Entrepôt : " . $filtres['entrepot_nom'];
-                $hasFiltres = true;
-            }
-            if (!empty($filtres['date_debut']) || !empty($filtres['date_fin'])) {
-                $periode = "Période : ";
-                if (!empty($filtres['date_debut']) && !empty($filtres['date_fin'])) {
-                    $periode .= "du " . \Carbon\Carbon::parse($filtres['date_debut'])->format('d/m/Y') . " au " . \Carbon\Carbon::parse($filtres['date_fin'])->format('d/m/Y');
-                } elseif (!empty($filtres['date_debut'])) {
-                    $periode .= "à partir du " . \Carbon\Carbon::parse($filtres['date_debut'])->format('d/m/Y');
-                } else {
-                    $periode .= "jusqu'au " . \Carbon\Carbon::parse($filtres['date_fin'])->format('d/m/Y');
-                }
-                $filtresTexte[] = $periode;
-                $hasFiltres = true;
-            }
-            if (!empty($filtres['recherche'])) {
-                $filtresTexte[] = "Recherche : \"" . $filtres['recherche'] . "\"";
-                $hasFiltres = true;
-            }
-            if (!empty($filtres['numero_bon'])) {
-                $filtresTexte[] = "N° Bon : " . $filtres['numero_bon'];
-                $hasFiltres = true;
-            }
-            if (!empty($filtres['qte_min']) || !empty($filtres['qte_max'])) {
-                $qte = "Quantité : ";
-                if (!empty($filtres['qte_min']) && !empty($filtres['qte_max'])) {
-                    $qte .= "de " . $filtres['qte_min'] . " à " . $filtres['qte_max'];
-                } elseif (!empty($filtres['qte_min'])) {
-                    $qte .= ">= " . $filtres['qte_min'];
-                } else {
-                    $qte .= "<= " . $filtres['qte_max'];
-                }
-                $filtresTexte[] = $qte;
-                $hasFiltres = true;
-            }
-
-            if ($hasFiltres) {
-                $content .= "CRITÈRES DE FILTRAGE APPLIQUÉS :\n";
-                foreach ($filtresTexte as $filtre) {
-                    $content .= "  • " . $filtre . "\n";
-                }
-                $content .= "\n";
-            }
-            
-            $content .= "STATISTIQUES :\n";
-            $content .= "Total mouvements : " . $stats['total'] . "\n";
-            $content .= "Entrées : " . $stats['entrees'] . " | Qté : " . $stats['qte_entrees'] . "\n";
-            $content .= "Sorties : " . $stats['sorties'] . " | Qté : " . $stats['qte_sorties'] . "\n\n";
-            $content .= str_repeat('=', 80) . "\n\n";
-
-            // Calculer les soldes cumulés
-            $solde = 0;
-            foreach ($mouvements as $index => $mouvement) {
-                // Calculer le solde cumulé
-                if ($mouvement['type'] === 'entree') {
-                    $solde += $mouvement['quantite'];
-                } else {
-                    $solde -= $mouvement['quantite'];
-                }
-
-                $content .= ($index + 1) . ". [" . strtoupper($mouvement['type']) . "] " . $mouvement['numero'] . "\n";
-                $content .= str_repeat('-', 80) . "\n";
-                $content .= "   Date             : " . \Carbon\Carbon::parse($mouvement['date'])->format('d/m/Y H:i') . "\n";
-                $content .= "   Article          : " . ($mouvement['article']['nom'] ?? '-') . "\n";
-                $content .= "   Quantité         : " . $mouvement['quantite'] . " pcs (" . floor($mouvement['quantite'] / 24) . " packs)\n";
-                $content .= "   Entrepôt         : " . ($mouvement['entrepot']['libelle'] ?? '-') . "\n";
-                $content .= "   Solde cumulé     : " . $solde . " pcs (" . floor($solde / 24) . " packs)\n";
-                $content .= "\n";
-            }
-
-            $content .= str_repeat('=', 80) . "\n";
-            $content .= "                     Fin du rapport - BOZA INVESTMENT\n";
-            $content .= "                     Logiciel : Exceltax Safe X I\n";
-            $content .= str_repeat('=', 80) . "\n";
-
-            return response($content, 200, [
-                'Content-Type' => 'text/plain; charset=UTF-8',
-                'Content-Disposition' => "attachment; filename=$filename",
-                'Cache-Control' => 'no-cache, no-store, must-revalidate',
-                'Pragma' => 'no-cache',
-                'Expires' => '0'
-            ]);
-        }
 
             return response()->json(['error' => 'Format invalide'], 400);
         } catch (\Exception $e) {
-            \Log::error('Erreur export mouvements de stock: ' . $e->getMessage(), [
+            \Log::error('Erreur export mouvements de stock: '.$e->getMessage(), [
                 'format' => $format ?? 'unknown',
                 'user_id' => auth()->id(),
-                'trace' => $e->getTraceAsString()
+                'user_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', auth()->id()),
+                'trace' => $e->getTraceAsString(),
             ]);
-            
+
             return response()->json([
-                'error' => 'Erreur lors de l\'export: ' . $e->getMessage()
+                'error' => 'Erreur lors de l\'export: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -812,7 +902,7 @@ class MouvementStockController extends Controller
     {
         try {
             // Vérifier l'authentification
-            if (!auth()->check()) {
+            if (! auth()->check()) {
                 return response()->json(['error' => 'Non authentifié'], 401);
             }
 
@@ -833,7 +923,7 @@ class MouvementStockController extends Controller
 
                 if ($mouvementStock) {
                     // Créer un objet mouvement factice pour le template
-                    $mouvement = (object)[
+                    $mouvement = (object) [
                         'id' => $mouvementStock->id,
                         'numero' => $mouvementStock->numero,
                         'type' => ($mouvementStock->type === 'entrée' || $mouvementStock->type === 'entree') ? 'entree' : 'sortie',
@@ -843,18 +933,19 @@ class MouvementStockController extends Controller
                         'motif' => 'Livraison Client',
                         'entrepot' => $mouvementStock->agence,
                         'entrepot_id' => $mouvementStock->agence_id,
-                        'lignes' => collect([(object)[
+                        'entrepot_uuid' => $mouvementStock->agence_uuid,
+                        'lignes' => collect([(object) [
                             'id' => $mouvementStock->id,
                             'article' => $mouvementStock->article,
                             'quantite' => $mouvementStock->quantite,
                             'prix_achat' => $mouvementStock->prix_unitaire ?? 0,
                             'prix_vente_ht' => $mouvementStock->prix_unitaire ?? 0,
                             'montant_total_ht' => $mouvementStock->montant_total_ht ?? 0,
-                            'unite' => 'pcs'
+                            'unite' => 'pcs',
                         ]]),
                         'statut' => 'validee',
                         'created_at' => $mouvementStock->created_at,
-                        'updated_at' => $mouvementStock->updated_at
+                        'updated_at' => $mouvementStock->updated_at,
                     ];
                     $article = $mouvementStock->article;
                     $ligne = $mouvement->lignes->first();
@@ -882,7 +973,7 @@ class MouvementStockController extends Controller
                 }
             }
 
-            if (!$mouvement) {
+            if (! $mouvement) {
                 return response()->json(['error' => 'Mouvement non trouvé'], 404);
             }
 
@@ -894,25 +985,25 @@ class MouvementStockController extends Controller
                 properties: [
                     'type' => $type,
                     'numero' => $numero,
-                    'exported_at' => now()->toISOString()
+                    'exported_at' => now()->toISOString(),
                 ]
             );
 
             // Générer le code avec l'ID du log créé
             $codeDocument = $log->code;
-            
+
             // Mettre à jour le log avec le code_document dans les properties
             $properties = $log->properties ?? [];
             $properties['code_document'] = $codeDocument;
             $log->update(['properties' => $properties]);
 
             // Ajouter le type au mouvement pour le template
-            if (!isset($mouvement->type) || !$mouvement->type) {
+            if (! isset($mouvement->type) || ! $mouvement->type) {
                 $mouvement->type = $type;
             }
-            
+
             // Ajouter la date au mouvement pour le template (utiliser date_entree ou date_sortie selon le type)
-            if (!isset($mouvement->date) || !$mouvement->date) {
+            if (! isset($mouvement->date) || ! $mouvement->date) {
                 if ($type === 'entree' || $mouvement->type === 'entree') {
                     $mouvement->date = $mouvement->date_entree ?? $mouvement->created_at;
                 } else {
@@ -922,15 +1013,15 @@ class MouvementStockController extends Controller
 
             // Préparer les données pour le template
             // Si c'est un mouvement de stock direct (LIV-), utiliser les données du mouvement
-            if (str_starts_with($numero, 'LIV-') && isset($mouvement->lignes) && $mouvement->lignes->isNotEmpty() && !$ligne) {
+            if (str_starts_with($numero, 'LIV-') && isset($mouvement->lignes) && $mouvement->lignes->isNotEmpty() && ! $ligne) {
                 $ligne = $mouvement->lignes->first();
             }
-            
+
             // Si on n'a pas de ligne mais qu'on a des lignes dans le mouvement, prendre la première
-            if (!$ligne && isset($mouvement->lignes) && $mouvement->lignes->isNotEmpty()) {
+            if (! $ligne && isset($mouvement->lignes) && $mouvement->lignes->isNotEmpty()) {
                 $ligne = $mouvement->lignes->first();
             }
-            
+
             $quantite = $ligne ? ($ligne->quantite ?? 0) : 0;
             $montant_ht = $ligne ? ($ligne->montant_total_ht ?? (($ligne->prix_achat ?? $ligne->prix_vente_ht ?? 0) * ($ligne->quantite ?? 0))) : 0;
             $prix_unitaire = $ligne ? ($ligne->prix_unitaire ?? ($ligne->prix_achat ?? $ligne->prix_vente_ht ?? 0)) : 0;
@@ -953,22 +1044,24 @@ class MouvementStockController extends Controller
                 'article' => $article ?? null,
                 'data' => $data,
                 'entreprise' => $entreprise,
-                'code_document' => $codeDocument
+                'code_document' => $codeDocument,
             ]);
 
             $pdf->setPaper('a4', 'portrait');
-            $filename = 'fiche_' . ($type === 'entree' ? 'entree' : 'sortie') . '_' . $codeDocument . '.pdf';
+            $filename = 'fiche_'.($type === 'entree' ? 'entree' : 'sortie').'_'.$codeDocument.'.pdf';
+
             return $pdf->download($filename);
         } catch (\Exception $e) {
-            \Log::error('Erreur export fiche mouvement: ' . $e->getMessage(), [
+            \Log::error('Erreur export fiche mouvement: '.$e->getMessage(), [
                 'type' => $type ?? 'unknown',
                 'numero' => $numero ?? 'unknown',
                 'user_id' => auth()->id(),
-                'trace' => $e->getTraceAsString()
+                'user_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', auth()->id()),
+                'trace' => $e->getTraceAsString(),
             ]);
-            
+
             return response()->json([
-                'error' => 'Erreur lors de l\'export: ' . $e->getMessage()
+                'error' => 'Erreur lors de l\'export: '.$e->getMessage(),
             ], 500);
         }
     }

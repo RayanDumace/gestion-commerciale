@@ -10,6 +10,9 @@ class MatierePremiereProduiteController extends Controller
 {
     public function index(Request $request)
     {
+        if ($request->filled('matiere_premiere_uuid') && ! $request->filled('matiere_premiere_id')) {
+            $request->merge(['matiere_premiere_id' => \App\Services\UuidForeignKeyResolver::value($request, 'matiere_premiere', 'matieres_premieres')]);
+        }
         try {
             $query = MatierePremiereProduite::with(['ordreProduction', 'matierePremiere']);
 
@@ -22,8 +25,10 @@ class MatierePremiereProduiteController extends Controller
                 $query->whereDate('date_production', '<=', $request->date_fin);
             }
 
-            if ($request->has('matiere_premiere_id')) {
-                $query->where('matiere_premiere_id', $request->matiere_premiere_id);
+            if ($request->filled('matiere_premiere_uuid')) {
+                $query->where('matiere_premiere_uuid', $request->matiere_premiere_uuid);
+            } elseif ($request->filled('matiere_premiere_id')) {
+                $query->where('matiere_premiere_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('matieres_premieres', $request->matiere_premiere_id));
             }
 
             if ($request->has('statut_qualite')) {
@@ -31,19 +36,24 @@ class MatierePremiereProduiteController extends Controller
             }
 
             if ($request->has('operateur')) {
-                $query->where('operateur', 'like', '%' . $request->operateur . '%');
+                $query->where('operateur', 'like', '%'.$request->operateur.'%');
             }
 
             // Tri
-            $sortBy = $request->get('sort_by', 'date_production');
-            $sortOrder = $request->get('sort_order', 'desc');
+            $sortableColumns = \App\Services\UuidForeignKeyResolver::existingColumns('matieres_premieres_produites', [
+                'date_production', 'numero_production', 'quantite_produite', 'qualite', 'cout_total', 'created_at',
+            ]);
+            $requestedSort = $request->get('sort_by', 'date_production');
+            $sortBy = in_array($requestedSort, $sortableColumns, true) ? $requestedSort : 'date_production';
+            $sortOrder = strtolower((string) $request->get('sort_order', 'desc')) === 'asc' ? 'asc' : 'desc';
             $query->orderBy($sortBy, $sortOrder);
 
             $productions = $query->paginate(20);
 
             return response()->json($productions);
         } catch (\Exception $e) {
-            Log::error('Erreur lors de la récupération des productions: ' . $e->getMessage());
+            Log::error('Erreur lors de la récupération des productions: '.$e->getMessage());
+
             return response()->json(['message' => 'Erreur lors de la récupération des productions'], 500);
         }
     }
@@ -76,23 +86,30 @@ class MatierePremiereProduiteController extends Controller
             ];
 
             // Statistiques par matière première
+            $groupColumn = \Illuminate\Support\Facades\Schema::hasColumn('matieres_premieres_produites', 'matiere_premiere_uuid')
+                ? 'matiere_premiere_uuid'
+                : 'matiere_premiere_id';
             $stats_par_mp = $query->with('matierePremiere')
-                ->selectRaw('matiere_premiere_id, COUNT(*) as nb_productions, SUM(quantite_produite) as total_produit, AVG(rendement) as rendement_moyen')
-                ->groupBy('matiere_premiere_id')
+                ->selectRaw($groupColumn.', COUNT(*) as nb_productions, SUM(quantite_produite) as total_produit, AVG(rendement) as rendement_moyen')
+                ->groupBy($groupColumn)
                 ->get();
 
             return response()->json([
                 'statistiques_generales' => $stats,
-                'statistiques_par_matiere_premiere' => $stats_par_mp
+                'statistiques_par_matiere_premiere' => $stats_par_mp,
             ]);
         } catch (\Exception $e) {
-            Log::error('Erreur lors du calcul des statistiques: ' . $e->getMessage());
+            Log::error('Erreur lors du calcul des statistiques: '.$e->getMessage());
+
             return response()->json(['message' => 'Erreur lors du calcul des statistiques'], 500);
         }
     }
 
     public function export(Request $request)
     {
+        if ($request->filled('matiere_premiere_uuid') && ! $request->filled('matiere_premiere_id')) {
+            $request->merge(['matiere_premiere_id' => \App\Services\UuidForeignKeyResolver::value($request, 'matiere_premiere', 'matieres_premieres')]);
+        }
         try {
             $query = MatierePremiereProduite::with(['ordreProduction', 'matierePremiere']);
 
@@ -105,16 +122,18 @@ class MatierePremiereProduiteController extends Controller
                 $query->whereDate('date_production', '<=', $request->date_fin);
             }
 
-            if ($request->has('matiere_premiere_id')) {
-                $query->where('matiere_premiere_id', $request->matiere_premiere_id);
+            if ($request->filled('matiere_premiere_uuid')) {
+                $query->where('matiere_premiere_uuid', $request->matiere_premiere_uuid);
+            } elseif ($request->filled('matiere_premiere_id')) {
+                $query->where('matiere_premiere_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('matieres_premieres', $request->matiere_premiere_id));
             }
 
             $productions = $query->get();
 
-            $filename = 'productions_mp_' . date('Y-m-d_H-i-s') . '.csv';
+            $filename = 'productions_mp_'.date('Y-m-d_H-i-s').'.csv';
             $headers = [
                 'Content-Type' => 'text/csv',
-                'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+                'Content-Disposition' => 'attachment; filename="'.$filename.'"',
             ];
 
             $callback = function () use ($productions) {
@@ -140,7 +159,7 @@ class MatierePremiereProduiteController extends Controller
                     'Atelier',
                     'Machine',
                     'Date Production',
-                    'Observations'
+                    'Observations',
                 ]);
 
                 // Données
@@ -148,7 +167,7 @@ class MatierePremiereProduiteController extends Controller
                     fputcsv($file, [
                         $production->numero_production,
                         $production->ordreProduction->numero ?? '',
-                        $production->matierePremiere->libelle ?? '',
+                        $production->matierePremiere->nom ?? $production->matierePremiere->libelle ?? '',
                         $production->quantite_produite,
                         $production->quantite_prevue,
                         $production->ecart_quantite,
@@ -164,7 +183,7 @@ class MatierePremiereProduiteController extends Controller
                         $production->atelier,
                         $production->machine,
                         $production->date_production->format('d/m/Y H:i'),
-                        $production->observations
+                        $production->observations,
                     ]);
                 }
 
@@ -173,7 +192,8 @@ class MatierePremiereProduiteController extends Controller
 
             return response()->stream($callback, 200, $headers);
         } catch (\Exception $e) {
-            Log::error('Erreur lors de l\'export des productions: ' . $e->getMessage());
+            Log::error('Erreur lors de l\'export des productions: '.$e->getMessage());
+
             return response()->json(['message' => 'Erreur lors de l\'export'], 500);
         }
     }

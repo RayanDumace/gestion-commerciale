@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\TypeAvoir;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class TypeAvoirController extends Controller
@@ -20,7 +20,7 @@ class TypeAvoirController extends Controller
 
         return response()->json([
             'data' => $typesAvoir,
-            'success' => true
+            'success' => true,
         ]);
     }
 
@@ -30,6 +30,7 @@ class TypeAvoirController extends Controller
     public function show(TypeAvoir $typeAvoir): JsonResponse
     {
         $typeAvoir->load(['createur', 'modificateur']);
+
         return response()->json($typeAvoir);
     }
 
@@ -55,7 +56,7 @@ class TypeAvoirController extends Controller
             'couleur' => 'nullable|string|max:7',
             'icone' => 'nullable|string|max:50',
             'parametres_specifiques' => 'nullable|array',
-            'notes_internes' => 'nullable|string'
+            'notes_internes' => 'nullable|string',
         ]);
 
         $data = $request->all();
@@ -66,7 +67,7 @@ class TypeAvoirController extends Controller
 
         return response()->json([
             'data' => $typeAvoir,
-            'message' => 'Type d\'avoir créé avec succès'
+            'message' => 'Type d\'avoir créé avec succès',
         ], 201);
     }
 
@@ -76,7 +77,7 @@ class TypeAvoirController extends Controller
     public function update(Request $request, TypeAvoir $typeAvoir): JsonResponse
     {
         $request->validate([
-            'code' => 'required|string|max:20|unique:types_avoir,code,' . $typeAvoir->id,
+            'code' => 'required|string|max:20|unique:types_avoir,code,'.$typeAvoir->id,
             'libelle' => 'required|string|max:255',
             'description' => 'nullable|string',
             'categorie' => 'required|in:retour_produit,erreur_facturation,remise_commerciale,erreur_prix,autre',
@@ -92,7 +93,7 @@ class TypeAvoirController extends Controller
             'couleur' => 'nullable|string|max:7',
             'icone' => 'nullable|string|max:50',
             'parametres_specifiques' => 'nullable|array',
-            'notes_internes' => 'nullable|string'
+            'notes_internes' => 'nullable|string',
         ]);
 
         $data = $request->all();
@@ -102,7 +103,7 @@ class TypeAvoirController extends Controller
 
         return response()->json([
             'data' => $typeAvoir,
-            'message' => 'Type d\'avoir mis à jour avec succès'
+            'message' => 'Type d\'avoir mis à jour avec succès',
         ]);
     }
 
@@ -114,14 +115,14 @@ class TypeAvoirController extends Controller
         // Vérifier s'il y a des avoirs associés
         if ($typeAvoir->avoirs()->count() > 0) {
             return response()->json([
-                'message' => 'Impossible de supprimer ce type d\'avoir car il est utilisé par des avoirs existants'
+                'message' => 'Impossible de supprimer ce type d\'avoir car il est utilisé par des avoirs existants',
             ], 422);
         }
 
         $typeAvoir->delete();
 
         return response()->json([
-            'message' => 'Type d\'avoir supprimé avec succès'
+            'message' => 'Type d\'avoir supprimé avec succès',
         ]);
     }
 
@@ -131,15 +132,16 @@ class TypeAvoirController extends Controller
     public function toggleStatut(TypeAvoir $typeAvoir): JsonResponse
     {
         $typeAvoir->update([
-            'actif' => !$typeAvoir->actif,
-            'updated_by' => Auth::id()
+            'actif' => ! $typeAvoir->actif,
+            'updated_by' => Auth::id(),
+            'updated_by_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', Auth::id()),
         ]);
 
         $message = $typeAvoir->actif ? 'Type d\'avoir activé' : 'Type d\'avoir désactivé';
 
         return response()->json([
             'data' => $typeAvoir,
-            'message' => $message . ' avec succès'
+            'message' => $message.' avec succès',
         ]);
     }
 
@@ -154,7 +156,7 @@ class TypeAvoirController extends Controller
 
         return response()->json([
             'data' => $typesAvoir,
-            'success' => true
+            'success' => true,
         ]);
     }
 
@@ -172,7 +174,7 @@ class TypeAvoirController extends Controller
 
         return response()->json([
             'data' => $typesAvoir,
-            'success' => true
+            'success' => true,
         ]);
     }
 
@@ -182,32 +184,34 @@ class TypeAvoirController extends Controller
     public function valider(Request $request): JsonResponse
     {
         $request->validate([
-            'type_avoir_id' => 'required|exists:types_avoir,id',
+            'type_avoir_id' => 'required_without:type_avoir_uuid|nullable|exists:types_avoir,id',
+
+            'type_avoir_uuid' => 'required_without:type_avoir_id|nullable|exists:types_avoir,uuid',
             'montant' => 'required|numeric|min:0',
-            'jours_depuis_facture' => 'required|integer|min:0'
+            'jours_depuis_facture' => 'required|integer|min:0',
         ]);
 
-        $typeAvoir = TypeAvoir::findOrFail($request->type_avoir_id);
+        $typeAvoir = TypeAvoir::findOrFail(\App\Services\UuidForeignKeyResolver::value($request, 'type_avoir', 'type_avoirs') ?? $request->input('type_avoir_id'));
 
         $validation = [
             'valide' => true,
-            'erreurs' => []
+            'erreurs' => [],
         ];
 
         // Vérification du montant
-        if (!$typeAvoir->estValidePourMontant($request->montant)) {
+        if (! $typeAvoir->estValidePourMontant($request->montant)) {
             $validation['valide'] = false;
             $validation['erreurs'][] = 'Montant hors limites autorisées';
         }
 
         // Vérification du délai
-        if (!$typeAvoir->estValidePourDelai($request->jours_depuis_facture)) {
+        if (! $typeAvoir->estValidePourDelai($request->jours_depuis_facture)) {
             $validation['valide'] = false;
             $validation['erreurs'][] = 'Délai dépassé pour ce type d\'avoir';
         }
 
         // Vérification si actif
-        if (!$typeAvoir->actif) {
+        if (! $typeAvoir->actif) {
             $validation['valide'] = false;
             $validation['erreurs'][] = 'Type d\'avoir inactif';
         }
@@ -227,7 +231,7 @@ class TypeAvoirController extends Controller
                 ->groupBy('categorie')
                 ->get(),
             'exige_justificatif' => TypeAvoir::exigeJustificatif()->count(),
-            'exige_autorisation' => TypeAvoir::exigeAutorisation()->count()
+            'exige_autorisation' => TypeAvoir::exigeAutorisation()->count(),
         ];
 
         return response()->json($stats);
@@ -239,14 +243,14 @@ class TypeAvoirController extends Controller
     public function genererCode(Request $request): JsonResponse
     {
         $request->validate([
-            'libelle' => 'required|string|max:255'
+            'libelle' => 'required|string|max:255',
         ]);
 
         $libelle = $request->libelle;
         $prefix = strtoupper(substr($libelle, 0, 3));
 
         // Trouver le prochain numéro
-        $dernierType = TypeAvoir::where('code', 'like', $prefix . '%')
+        $dernierType = TypeAvoir::where('code', 'like', $prefix.'%')
             ->orderBy('code', 'desc')
             ->first();
 
@@ -256,10 +260,10 @@ class TypeAvoirController extends Controller
             $numero = 1;
         }
 
-        $code = $prefix . str_pad($numero, 3, '0', STR_PAD_LEFT);
+        $code = $prefix.str_pad($numero, 3, '0', STR_PAD_LEFT);
 
         return response()->json([
-            'code' => $code
+            'code' => $code,
         ]);
     }
 }

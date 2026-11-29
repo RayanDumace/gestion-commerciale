@@ -8,15 +8,16 @@ use App\Models\Client;
 use App\Models\Commercial;
 use App\Models\Vendeur;
 use App\Services\ImportCatalogService;
+use App\Services\UuidForeignKeyResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use PhpOffice\PhpSpreadsheet\IOFactory;
-use Illuminate\Database\Query\Expression;
 
 class ImportController extends Controller
 {
@@ -97,14 +98,6 @@ class ImportController extends Controller
                 ], 400);
             }
 
-            // Limiter le nombre de lignes pour éviter les timeouts
-            if (count($data) > 1000) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Le fichier contient trop de lignes (maximum 1000 lignes autorisées)',
-                ], 400);
-            }
-
             // Traitement selon le mode
             if ($mode === 'replace') {
                 \Log::info("Mode REPLACE activé pour la table: {$type}");
@@ -181,21 +174,21 @@ class ImportController extends Controller
                 case 'users':
                     // Récupérer tous les utilisateurs avec tous les identifiants possibles
                     $data = DB::table('users')
-                        ->select('id', 'email', 'name', 'username', 'created_at')
+                        ->select(UuidForeignKeyResolver::selectColumns($table, ['id', 'uuid', 'email', 'name', 'username', 'created_at']))
                         ->orderBy('id')
                         ->get()
-                        ->map(function($user) {
+                        ->map(function ($user) {
                             $identifiers = [];
-                            if (!empty($user->email)) {
+                            if (! empty($user->email)) {
                                 $identifiers[] = "Email: {$user->email}";
                             }
-                            if (!empty($user->name)) {
+                            if (! empty($user->name)) {
                                 $identifiers[] = "Nom: {$user->name}";
                             }
-                            if (!empty($user->username)) {
+                            if (! empty($user->username)) {
                                 $identifiers[] = "Username: {$user->username}";
                             }
-                            
+
                             return [
                                 'id' => $user->id,
                                 'email' => $user->email ?? null,
@@ -209,19 +202,19 @@ class ImportController extends Controller
 
                 case 'roles':
                     $data = DB::table('roles')
-                        ->select('id', 'name', 'display_name', 'level', 'description')
+                        ->select(UuidForeignKeyResolver::selectColumns($table, ['id', 'uuid', 'name', 'display_name', 'level', 'description']))
                         ->orderBy('level')
                         ->orderBy('id')
                         ->get()
-                        ->map(function($role) {
+                        ->map(function ($role) {
                             $identifiers = [];
-                            if (!empty($role->name)) {
+                            if (! empty($role->name)) {
                                 $identifiers[] = "Name: {$role->name}";
                             }
-                            if (!empty($role->display_name)) {
+                            if (! empty($role->display_name)) {
                                 $identifiers[] = "Display: {$role->display_name}";
                             }
-                            
+
                             return [
                                 'id' => $role->id,
                                 'name' => $role->name,
@@ -235,23 +228,23 @@ class ImportController extends Controller
 
                 case 'permissions':
                     $data = DB::table('permissions')
-                        ->select('id', 'name', 'display_name', 'module', 'resource', 'action', 'description')
+                        ->select(UuidForeignKeyResolver::selectColumns($table, ['id', 'uuid', 'name', 'display_name', 'module', 'resource', 'action', 'description']))
                         ->orderBy('module')
                         ->orderBy('resource')
                         ->orderBy('action')
                         ->get()
-                        ->map(function($permission) {
+                        ->map(function ($permission) {
                             $identifiers = [];
-                            if (!empty($permission->name)) {
+                            if (! empty($permission->name)) {
                                 $identifiers[] = "Name: {$permission->name}";
                             }
-                            if (!empty($permission->display_name)) {
+                            if (! empty($permission->display_name)) {
                                 $identifiers[] = "Display: {$permission->display_name}";
                             }
-                            if (!empty($permission->module) && !empty($permission->resource) && !empty($permission->action)) {
+                            if (! empty($permission->module) && ! empty($permission->resource) && ! empty($permission->action)) {
                                 $identifiers[] = "Module/Resource/Action: {$permission->module}/{$permission->resource}/{$permission->action}";
                             }
-                            
+
                             return [
                                 'id' => $permission->id,
                                 'name' => $permission->name,
@@ -267,19 +260,19 @@ class ImportController extends Controller
 
                 case 'categorie_articles':
                     $data = DB::table('categorie_articles')
-                        ->select('id', 'code', 'libelle', 'description', 'conditionnement', 'taux_tva', 'actif', 'created_at')
+                        ->select(UuidForeignKeyResolver::selectColumns($table, ['id', 'uuid', 'code', 'libelle', 'description', 'conditionnement', 'taux_tva', 'actif', 'created_at']))
                         ->orderBy('code')
                         ->orderBy('id')
                         ->get()
-                        ->map(function($categorie) {
+                        ->map(function ($categorie) {
                             $identifiers = [];
-                            if (!empty($categorie->code)) {
+                            if (! empty($categorie->code)) {
                                 $identifiers[] = "Code: {$categorie->code}";
                             }
-                            if (!empty($categorie->libelle)) {
+                            if (! empty($categorie->libelle)) {
                                 $identifiers[] = "Libellé: {$categorie->libelle}";
                             }
-                            
+
                             return [
                                 'id' => $categorie->id,
                                 'code' => $categorie->code ?? null,
@@ -296,28 +289,28 @@ class ImportController extends Controller
 
                 case 'agences':
                     $data = DB::table('agences')
-                        ->select('id', 'libelle', 'identifiant', 'ville', 'localisation', 'tel_1', 'created_at')
+                        ->select(UuidForeignKeyResolver::selectColumns($table, ['id', 'uuid', 'libelle', 'identifiant', 'ville', 'ville_uuid', 'localisation', 'localisation_uuid', 'tel_1', 'created_at']))
                         ->orderBy('libelle')
                         ->orderBy('id')
                         ->get()
-                        ->map(function($agence) {
+                        ->map(function ($agence) {
                             $identifiers = [];
-                            if (!empty($agence->libelle)) {
+                            if (! empty($agence->libelle)) {
                                 $identifiers[] = "Libellé: {$agence->libelle}";
                             }
-                            if (!empty($agence->identifiant)) {
+                            if (! empty($agence->identifiant)) {
                                 $identifiers[] = "Identifiant: {$agence->identifiant}";
                             }
-                            if (!empty($agence->ville)) {
+                            if (! empty($agence->ville)) {
                                 $identifiers[] = "Ville: {$agence->ville}";
                             }
-                            
+
                             return [
                                 'id' => $agence->id,
                                 'libelle' => $agence->libelle ?? null,
                                 'identifiant' => $agence->identifiant ?? null,
                                 'ville' => $agence->ville ?? null,
-                                'localisation' => $agence->localisation ?? null,
+                                'localisation' => $agence->localisation ?? null, 'localisation_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('agences', $agence->localisation ?? null),
                                 'tel_1' => $agence->tel_1 ?? null,
                                 'identifiers' => implode(' | ', $identifiers ?: ['Aucun identifiant']),
                                 'created_at' => $agence->created_at,
@@ -327,26 +320,26 @@ class ImportController extends Controller
 
                 case 'caissiers':
                     $data = DB::table('caissiers')
-                        ->select('id', 'nom', 'prenom', 'matricule', 'email', 'telephone', 'statut', 'agence_id', 'created_at')
+                        ->select(UuidForeignKeyResolver::selectColumns($table, ['id', 'uuid', 'nom', 'prenom', 'matricule', 'email', 'telephone', 'statut', 'agence_id', 'agence_uuid', 'created_at']))
                         ->orderBy('nom')
                         ->orderBy('prenom')
                         ->orderBy('id')
                         ->get()
-                        ->map(function($caissier) {
+                        ->map(function ($caissier) {
                             $identifiers = [];
-                            if (!empty($caissier->matricule)) {
+                            if (! empty($caissier->matricule)) {
                                 $identifiers[] = "Matricule: {$caissier->matricule}";
                             }
-                            if (!empty($caissier->email)) {
+                            if (! empty($caissier->email)) {
                                 $identifiers[] = "Email: {$caissier->email}";
                             }
-                            if (!empty($caissier->nom)) {
+                            if (! empty($caissier->nom)) {
                                 $identifiers[] = "Nom: {$caissier->nom}";
                             }
-                            if (!empty($caissier->prenom)) {
+                            if (! empty($caissier->prenom)) {
                                 $identifiers[] = "Prénom: {$caissier->prenom}";
                             }
-                            
+
                             return [
                                 'id' => $caissier->id,
                                 'nom' => $caissier->nom ?? null,
@@ -355,7 +348,7 @@ class ImportController extends Controller
                                 'email' => $caissier->email ?? null,
                                 'telephone' => $caissier->telephone ?? null,
                                 'statut' => $caissier->statut ?? null,
-                                'agence_id' => $caissier->agence_id ?? null,
+                                'agence_id' => $caissier->agence_id ?? null, 'agence_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('agences', $caissier->agence_id ?? null),
                                 'identifiers' => implode(' | ', $identifiers ?: ['Aucun identifiant']),
                                 'created_at' => $caissier->created_at,
                             ];
@@ -364,22 +357,22 @@ class ImportController extends Controller
 
                 case 'villes':
                     $data = DB::table('villes')
-                        ->select('id', 'code', 'nom', 'pays', 'code_postal', 'created_at')
+                        ->select(UuidForeignKeyResolver::selectColumns($table, ['id', 'uuid', 'code', 'nom', 'pays', 'code_postal', 'created_at']))
                         ->orderBy('nom')
                         ->orderBy('id')
                         ->get()
-                        ->map(function($ville) {
+                        ->map(function ($ville) {
                             $identifiers = [];
-                            if (!empty($ville->code)) {
+                            if (! empty($ville->code)) {
                                 $identifiers[] = "Code: {$ville->code}";
                             }
-                            if (!empty($ville->nom)) {
+                            if (! empty($ville->nom)) {
                                 $identifiers[] = "Nom: {$ville->nom}";
                             }
-                            if (!empty($ville->pays)) {
+                            if (! empty($ville->pays)) {
                                 $identifiers[] = "Pays: {$ville->pays}";
                             }
-                            
+
                             return [
                                 'id' => $ville->id,
                                 'code' => $ville->code ?? null,
@@ -394,22 +387,22 @@ class ImportController extends Controller
 
                 case 'taux_tvas':
                     $data = DB::table('taux_tvas')
-                        ->select('id', 'code', 'libelle', 'taux_tva', 'type_tva', 'actif', 'created_at')
+                        ->select(UuidForeignKeyResolver::selectColumns($table, ['id', 'uuid', 'code', 'libelle', 'taux_tva', 'type_tva', 'actif', 'created_at']))
                         ->orderBy('code')
                         ->orderBy('id')
                         ->get()
-                        ->map(function($taux) {
+                        ->map(function ($taux) {
                             $identifiers = [];
-                            if (!empty($taux->code)) {
+                            if (! empty($taux->code)) {
                                 $identifiers[] = "Code: {$taux->code}";
                             }
-                            if (!empty($taux->libelle)) {
+                            if (! empty($taux->libelle)) {
                                 $identifiers[] = "Libellé: {$taux->libelle}";
                             }
-                            if (!empty($taux->taux_tva)) {
+                            if (! empty($taux->taux_tva)) {
                                 $identifiers[] = "Taux: {$taux->taux_tva}%";
                             }
-                            
+
                             return [
                                 'id' => $taux->id,
                                 'code' => $taux->code ?? null,
@@ -425,27 +418,27 @@ class ImportController extends Controller
 
                 case 'taux_precomptes':
                     $data = DB::table('taux_precomptes')
-                        ->select('id', 'code', 'libelle', 'taux', 'actif', 'created_at')
+                        ->select(UuidForeignKeyResolver::selectColumns($table, ['id', 'uuid', 'code', 'libelle', 'taux', 'taux_precompte', 'actif', 'created_at']))
                         ->orderBy('code')
                         ->orderBy('id')
                         ->get()
-                        ->map(function($taux) {
+                        ->map(function ($taux) {
                             $identifiers = [];
-                            if (!empty($taux->code)) {
+                            if (! empty($taux->code)) {
                                 $identifiers[] = "Code: {$taux->code}";
                             }
-                            if (!empty($taux->libelle)) {
+                            if (! empty($taux->libelle)) {
                                 $identifiers[] = "Libellé: {$taux->libelle}";
                             }
-                            if (!empty($taux->taux)) {
+                            if (! empty($taux->taux)) {
                                 $identifiers[] = "Taux: {$taux->taux}%";
                             }
-                            
+
                             return [
                                 'id' => $taux->id,
                                 'code' => $taux->code ?? null,
                                 'libelle' => $taux->libelle ?? null,
-                                'taux' => $taux->taux ?? null,
+                                'taux' => $taux->taux ?? ($taux->taux_precompte ?? null),
                                 'actif' => $taux->actif ?? true,
                                 'identifiers' => implode(' | ', $identifiers ?: ['Aucun identifiant']),
                                 'created_at' => $taux->created_at,
@@ -455,19 +448,19 @@ class ImportController extends Controller
 
                 case 'mode_paiements':
                     $data = DB::table('mode_paiements')
-                        ->select('id', 'libelle', 'description', 'actif', 'created_at')
+                        ->select(UuidForeignKeyResolver::selectColumns($table, ['id', 'uuid', 'libelle', 'description', 'actif', 'created_at']))
                         ->orderBy('libelle')
                         ->orderBy('id')
                         ->get()
-                        ->map(function($modePaiement) {
+                        ->map(function ($modePaiement) {
                             $identifiers = [];
-                            if (!empty($modePaiement->libelle)) {
+                            if (! empty($modePaiement->libelle)) {
                                 $identifiers[] = "Libellé: {$modePaiement->libelle}";
                             }
-                            if (!empty($modePaiement->description)) {
+                            if (! empty($modePaiement->description)) {
                                 $identifiers[] = "Description: {$modePaiement->description}";
                             }
-                            
+
                             return [
                                 'id' => $modePaiement->id,
                                 'libelle' => $modePaiement->libelle ?? null,
@@ -481,22 +474,22 @@ class ImportController extends Controller
 
                 case 'transporteurs':
                     $data = DB::table('transporteurs')
-                        ->select('id', 'nom', 'telephone', 'email', 'actif', 'created_at')
+                        ->select(UuidForeignKeyResolver::selectColumns($table, ['id', 'uuid', 'nom', 'telephone', 'email', 'actif', 'created_at']))
                         ->orderBy('nom')
                         ->orderBy('id')
                         ->get()
-                        ->map(function($transporteur) {
+                        ->map(function ($transporteur) {
                             $identifiers = [];
-                            if (!empty($transporteur->nom)) {
+                            if (! empty($transporteur->nom)) {
                                 $identifiers[] = "Nom: {$transporteur->nom}";
                             }
-                            if (!empty($transporteur->telephone)) {
+                            if (! empty($transporteur->telephone)) {
                                 $identifiers[] = "Téléphone: {$transporteur->telephone}";
                             }
-                            if (!empty($transporteur->email)) {
+                            if (! empty($transporteur->email)) {
                                 $identifiers[] = "Email: {$transporteur->email}";
                             }
-                            
+
                             return [
                                 'id' => $transporteur->id,
                                 'nom' => $transporteur->nom ?? null,
@@ -511,22 +504,22 @@ class ImportController extends Controller
 
                 case 'fournisseurs':
                     $data = DB::table('fournisseurs')
-                        ->select('id', 'code', 'nom', 'telephone', 'email', 'actif', 'created_at')
+                        ->select(UuidForeignKeyResolver::selectColumns($table, ['id', 'uuid', 'code', 'nom', 'telephone', 'email', 'actif', 'created_at']))
                         ->orderBy('nom')
                         ->orderBy('id')
                         ->get()
-                        ->map(function($fournisseur) {
+                        ->map(function ($fournisseur) {
                             $identifiers = [];
-                            if (!empty($fournisseur->code)) {
+                            if (! empty($fournisseur->code)) {
                                 $identifiers[] = "Code: {$fournisseur->code}";
                             }
-                            if (!empty($fournisseur->nom)) {
+                            if (! empty($fournisseur->nom)) {
                                 $identifiers[] = "Nom: {$fournisseur->nom}";
                             }
-                            if (!empty($fournisseur->telephone)) {
+                            if (! empty($fournisseur->telephone)) {
                                 $identifiers[] = "Téléphone: {$fournisseur->telephone}";
                             }
-                            
+
                             return [
                                 'id' => $fournisseur->id,
                                 'code' => $fournisseur->code ?? null,
@@ -542,26 +535,26 @@ class ImportController extends Controller
 
                 case 'commerciaux':
                     $data = DB::table('commerciaux')
-                        ->select('id', 'code', 'nom', 'prenom', 'email', 'telephone', 'statut', 'created_at')
+                        ->select(UuidForeignKeyResolver::selectColumns($table, ['id', 'uuid', 'code', 'nom', 'prenom', 'email', 'telephone', 'statut', 'created_at']))
                         ->orderBy('nom')
                         ->orderBy('prenom')
                         ->orderBy('id')
                         ->get()
-                        ->map(function($commercial) {
+                        ->map(function ($commercial) {
                             $identifiers = [];
-                            if (!empty($commercial->code)) {
+                            if (! empty($commercial->code)) {
                                 $identifiers[] = "Code: {$commercial->code}";
                             }
-                            if (!empty($commercial->nom)) {
+                            if (! empty($commercial->nom)) {
                                 $identifiers[] = "Nom: {$commercial->nom}";
                             }
-                            if (!empty($commercial->prenom)) {
+                            if (! empty($commercial->prenom)) {
                                 $identifiers[] = "Prénom: {$commercial->prenom}";
                             }
-                            if (!empty($commercial->email)) {
+                            if (! empty($commercial->email)) {
                                 $identifiers[] = "Email: {$commercial->email}";
                             }
-                            
+
                             return [
                                 'id' => $commercial->id,
                                 'code' => $commercial->code ?? null,
@@ -578,22 +571,22 @@ class ImportController extends Controller
 
                 case 'vendeurs':
                     $data = DB::table('vendeurs')
-                        ->select('id', 'code', 'nom', 'prenom', 'email', 'telephone', 'statut', 'created_at')
+                        ->select(UuidForeignKeyResolver::selectColumns($table, ['id', 'uuid', 'code', 'nom', 'prenom', 'email', 'telephone', 'statut', 'created_at']))
                         ->orderBy('nom')
                         ->orderBy('id')
                         ->get()
-                        ->map(function($vendeur) {
+                        ->map(function ($vendeur) {
                             $identifiers = [];
-                            if (!empty($vendeur->code)) {
+                            if (! empty($vendeur->code)) {
                                 $identifiers[] = "Code: {$vendeur->code}";
                             }
-                            if (!empty($vendeur->nom)) {
+                            if (! empty($vendeur->nom)) {
                                 $identifiers[] = "Nom: {$vendeur->nom}";
                             }
-                            if (!empty($vendeur->prenom)) {
+                            if (! empty($vendeur->prenom)) {
                                 $identifiers[] = "Prénom: {$vendeur->prenom}";
                             }
-                            
+
                             return [
                                 'id' => $vendeur->id,
                                 'code' => $vendeur->code ?? null,
@@ -610,22 +603,22 @@ class ImportController extends Controller
 
                 case 'clients':
                     $data = DB::table('clients')
-                        ->select('id', 'code', 'nom', 'telephone', 'email', 'created_at')
+                        ->select(UuidForeignKeyResolver::selectColumns($table, ['id', 'uuid', 'code', 'nom', 'telephone', 'email', 'created_at']))
                         ->orderBy('nom')
                         ->orderBy('id')
                         ->get()
-                        ->map(function($client) {
+                        ->map(function ($client) {
                             $identifiers = [];
-                            if (!empty($client->code)) {
+                            if (! empty($client->code)) {
                                 $identifiers[] = "Code: {$client->code}";
                             }
-                            if (!empty($client->nom)) {
+                            if (! empty($client->nom)) {
                                 $identifiers[] = "Nom: {$client->nom}";
                             }
-                            if (!empty($client->telephone)) {
+                            if (! empty($client->telephone)) {
                                 $identifiers[] = "Téléphone: {$client->telephone}";
                             }
-                            
+
                             return [
                                 'id' => $client->id,
                                 'code' => $client->code ?? null,
@@ -643,6 +636,14 @@ class ImportController extends Controller
                         'message' => "Table '{$table}' non supportée pour le mapping. Tables supportées: users, roles, permissions, categorie_articles, agences, caissiers, villes, taux_tvas, taux_precomptes, mode_paiements, transporteurs, fournisseurs, commerciaux, vendeurs, clients",
                     ], 400);
             }
+
+            $data = $data->map(function (array $row) use ($table): array {
+                if (empty($row['uuid'])) {
+                    $row['uuid'] = UuidForeignKeyResolver::keyValue($table, $row['id'] ?? null);
+                }
+
+                return $row;
+            });
 
             return response()->json([
                 'success' => true,
@@ -727,8 +728,7 @@ class ImportController extends Controller
             $spreadsheet = $reader->load($file->getPathname());
             $worksheet = $spreadsheet->getActiveSheet();
 
-            // Limiter le nombre de lignes lues
-            $highestRow = min($worksheet->getHighestRow(), 1001); // Maximum 1000 lignes + en-tête
+            $highestRow = $worksheet->getHighestDataRow();
 
             $data = [];
             $headers = [];
@@ -836,7 +836,7 @@ class ImportController extends Controller
     {
         try {
             $content = file_get_contents($file->getPathname());
-            
+
             // Patterns plus flexibles pour différents formats SQL
             $patterns = [
                 // Pattern standard avec point-virgule
@@ -846,7 +846,7 @@ class ImportController extends Controller
                 // Pattern avec backticks ou guillemets doubles autour du nom de table
                 '/INSERT\s+INTO\s+[`"](?<table>[a-zA-Z0-9_\-]+)[`"]\s*\((?<columns>[^)]+)\)\s*VALUES\s*(?<values>.+?);/ims',
             ];
-            
+
             $rows = [];
             $targetTable = strtolower($table);
 
@@ -855,7 +855,7 @@ class ImportController extends Controller
 
                 foreach ($matches as $match) {
                     $matchedTable = strtolower(trim($match['table']));
-                    
+
                     if ($matchedTable !== $targetTable) {
                         continue;
                     }
@@ -864,9 +864,9 @@ class ImportController extends Controller
                         fn ($column) => trim(str_replace(['`', '"'], '', $column)),
                         explode(',', $match['columns'])
                     );
-                    
+
                     // Filtrer les colonnes vides
-                    $columns = array_filter($columns, fn($col) => $col !== '');
+                    $columns = array_filter($columns, fn ($col) => $col !== '');
 
                     // Nettoyer la partie valeurs - enlever le point-virgule final si présent
                     $valuesPart = trim($match['values']);
@@ -883,9 +883,9 @@ class ImportController extends Controller
                         }
                     }
                 }
-                
+
                 // Si on a trouvé des lignes, on arrête (évite les doublons)
-                if (!empty($rows)) {
+                if (! empty($rows)) {
                     break;
                 }
             }
@@ -920,12 +920,14 @@ class ImportController extends Controller
             if ($escapeNext) {
                 $buffer .= $char;
                 $escapeNext = false;
+
                 continue;
             }
 
             if ($char === '\\' && ($inSingleQuote || $inDoubleQuote)) {
                 $escapeNext = true;
                 $buffer .= $char;
+
                 continue;
             }
 
@@ -933,6 +935,7 @@ class ImportController extends Controller
             if ($char === "'" && $next === "'" && $inSingleQuote) {
                 $buffer .= "''";
                 $i++;
+
                 continue;
             }
 
@@ -940,6 +943,7 @@ class ImportController extends Controller
             if ($char === '"' && $next === '"' && $inDoubleQuote) {
                 $buffer .= '""';
                 $i++;
+
                 continue;
             }
 
@@ -947,6 +951,7 @@ class ImportController extends Controller
             if ($char === "'" && ! $inDoubleQuote) {
                 $inSingleQuote = ! $inSingleQuote;
                 $buffer .= $char;
+
                 continue;
             }
 
@@ -954,12 +959,14 @@ class ImportController extends Controller
             if ($char === '"' && ! $inSingleQuote) {
                 $inDoubleQuote = ! $inDoubleQuote;
                 $buffer .= $char;
+
                 continue;
             }
 
             // Si on est dans une chaîne, ajouter le caractère
             if ($inSingleQuote || $inDoubleQuote) {
                 $buffer .= $char;
+
                 continue;
             }
 
@@ -973,12 +980,13 @@ class ImportController extends Controller
                     $depth++;
                     $buffer .= $char;
                 }
+
                 continue;
             }
 
             if ($char === ')') {
                 $depth--;
-                
+
                 if ($depth === 0) {
                     // Ne pas inclure la parenthèse fermante dans le buffer
                     // Le buffer contient déjà tout entre les parenthèses
@@ -1011,7 +1019,7 @@ class ImportController extends Controller
     private function parseSqlValues(string $valueSet): array
     {
         $valueSet = trim($valueSet);
-        
+
         // Enlever les parenthèses extérieures si présentes (peut y en avoir plusieurs)
         while (str_starts_with($valueSet, '(') && str_ends_with($valueSet, ')')) {
             // Vérifier qu'on n'enlève pas des parenthèses qui font partie d'une valeur
@@ -1030,7 +1038,7 @@ class ImportController extends Controller
                     }
                 }
             }
-            
+
             if ($shouldRemove && $depth === 0) {
                 $valueSet = substr($valueSet, 1, -1);
                 $valueSet = trim($valueSet);
@@ -1054,12 +1062,14 @@ class ImportController extends Controller
             if ($escapeNext) {
                 $current .= $char;
                 $escapeNext = false;
+
                 continue;
             }
 
             if ($char === '\\' && ($inSingleQuote || $inDoubleQuote)) {
                 $escapeNext = true;
                 $current .= $char;
+
                 continue;
             }
 
@@ -1067,6 +1077,7 @@ class ImportController extends Controller
             if ($char === "'" && $next === "'" && $inSingleQuote) {
                 $current .= "'";
                 $i++;
+
                 continue;
             }
 
@@ -1074,6 +1085,7 @@ class ImportController extends Controller
             if ($char === '"' && $next === '"' && $inDoubleQuote) {
                 $current .= '"';
                 $i++;
+
                 continue;
             }
 
@@ -1081,6 +1093,7 @@ class ImportController extends Controller
             if ($char === "'" && ! $inDoubleQuote) {
                 $inSingleQuote = ! $inSingleQuote;
                 $current .= $char;
+
                 continue;
             }
 
@@ -1088,6 +1101,7 @@ class ImportController extends Controller
             if ($char === '"' && ! $inSingleQuote) {
                 $inDoubleQuote = ! $inDoubleQuote;
                 $current .= $char;
+
                 continue;
             }
 
@@ -1095,6 +1109,7 @@ class ImportController extends Controller
             if ($char === ',' && ! $inSingleQuote && ! $inDoubleQuote) {
                 $values[] = $this->normalizeSqlValue($current);
                 $current = '';
+
                 continue;
             }
 
@@ -1140,7 +1155,7 @@ class ImportController extends Controller
             $trimmed = substr($trimmed, 1, -1);
             $trimmed = trim($trimmed);
         }
-        
+
         // Remplacer les guillemets échappés
         $trimmed = str_replace(["''", '""'], ["'", '"'], $trimmed);
 
@@ -1164,11 +1179,11 @@ class ImportController extends Controller
     private function clearExistingData(string $type): void
     {
         $isSqlite = DB::getDriverName() === 'sqlite';
-        
-        \Log::info("clearExistingData appelé pour la table: {$type}, driver: " . ($isSqlite ? 'sqlite' : 'mysql'));
+
+        \Log::info("clearExistingData appelé pour la table: {$type}, driver: ".($isSqlite ? 'sqlite' : 'mysql'));
         $countBefore = DB::table($type)->count();
         \Log::info("Nombre d'enregistrements avant vidage de {$type}: {$countBefore}");
-        
+
         switch ($type) {
             case 'categorie_articles':
                 // En mode replace, supprimer toutes les catégories (les articles seront aussi supprimés ou mis à jour)
@@ -1258,7 +1273,7 @@ class ImportController extends Controller
                 DB::table($type)->truncate();
                 break;
         }
-        
+
         $countAfter = DB::table($type)->count();
         \Log::info("Nombre d'enregistrements après vidage de {$type}: {$countAfter}");
         if ($countAfter > 0) {
@@ -1281,23 +1296,10 @@ class ImportController extends Controller
         foreach ($data as $index => $row) {
             try {
                 $mappedData = $this->mapRowData($row, $mapping, $metadata);
-                
+
                 // Appliquer le mapping des IDs si fourni (après le mapping des colonnes)
-                if (!empty($idMapping)) {
+                if (! empty($idMapping)) {
                     $mappedData = $this->applyIdMappingToMappedData($mappedData, $idMapping, $type);
-                }
-                
-                // DEBUG pour roles - ÉCRIRE DIRECTEMENT DANS UN FICHIER
-                if ($type === 'roles' && isset($mappedData['parent_id'])) {
-                    file_put_contents(storage_path('logs/import_debug.log'), date('Y-m-d H:i:s') . " - processImport roles - parent_id: " . var_export($mappedData['parent_id'], true) . " (type: " . gettype($mappedData['parent_id']) . ")\n", FILE_APPEND);
-                    
-                    \Log::info('=== DEBUG processImport roles ===', [
-                        'row_index' => $index,
-                        'mappedData_parent_id' => $mappedData['parent_id'],
-                        'mappedData_parent_id_type' => gettype($mappedData['parent_id']),
-                        'mappedData_parent_id_is_null' => $mappedData['parent_id'] === null,
-                        'mappedData_parent_id_is_empty' => $mappedData['parent_id'] === '',
-                    ]);
                 }
 
                 // Valider et mapper les clés étrangères avant l'import
@@ -1318,6 +1320,7 @@ class ImportController extends Controller
                         'row' => $index + 2, // +2 car on compte à partir de 1 et on ignore l'en-tête
                         'message' => $fkException->getMessage(),
                     ];
+
                     continue; // Passer à la ligne suivante
                 }
 
@@ -1328,10 +1331,10 @@ class ImportController extends Controller
 
             } catch (\Exception $e) {
                 $errorMessage = $e->getMessage();
-                
+
                 // Gérer les erreurs de contrainte UNIQUE pour les tables de pivot
                 // Si c'est une erreur UNIQUE sur user_roles, role_permissions, ou user_permissions, on met à jour l'enregistrement existant
-                if (str_contains($errorMessage, 'UNIQUE constraint failed') && 
+                if (str_contains($errorMessage, 'UNIQUE constraint failed') &&
                     in_array($type, ['user_roles', 'role_permissions', 'user_permissions'])) {
                     // Essayer de mettre à jour l'enregistrement existant au lieu de l'insérer
                     try {
@@ -1340,17 +1343,17 @@ class ImportController extends Controller
                             'role_permissions' => ['role_id', 'permission_id'],
                             'user_permissions' => ['user_id', 'permission_id'],
                         ];
-                        
+
                         if (isset($uniqueConstraints[$type])) {
                             $uniqueKeys = $uniqueConstraints[$type];
                             $whereConditions = [];
-                            
+
                             foreach ($uniqueKeys as $key) {
                                 if (isset($mappedData[$key])) {
                                     $whereConditions[$key] = $mappedData[$key];
                                 }
                             }
-                            
+
                             if (count($whereConditions) === count($uniqueKeys)) {
                                 // Mettre à jour l'enregistrement existant
                                 $updateData = $mappedData;
@@ -1361,9 +1364,10 @@ class ImportController extends Controller
                                 if (isset($updateData['id'])) {
                                     unset($updateData['id']);
                                 }
-                                
+
                                 $this->updateWithNullHandling($type, $updateData, $whereConditions);
                                 $success++; // Compter comme succès car on a mis à jour
+
                                 continue; // Passer à la ligne suivante
                             }
                         }
@@ -1375,7 +1379,7 @@ class ImportController extends Controller
                         ]);
                     }
                 }
-                
+
                 $errors++;
                 $errorDetails[] = [
                     'row' => $index + 2, // +2 car on compte à partir de 1 et on ignore l'en-tête
@@ -1427,10 +1431,10 @@ class ImportController extends Controller
                         // Pour les champs numériques, convertir les chaînes vides en null
                         $type = strtolower($columnInfo['type'] ?? '');
                         if (is_string($value) && trim($value) === '' && (
-                            str_contains($type, 'int') || 
+                            str_contains($type, 'int') ||
                             str_contains($type, 'bigint') ||
-                            str_contains($type, 'decimal') || 
-                            str_contains($type, 'float') || 
+                            str_contains($type, 'decimal') ||
+                            str_contains($type, 'float') ||
                             str_contains($type, 'numeric')
                         )) {
                             $value = null;
@@ -1490,52 +1494,34 @@ class ImportController extends Controller
      */
     private function insertWithNullHandling(string $table, array $data): void
     {
-        // FORCER le log DIRECTEMENT dans un fichier pour éviter les problèmes de cache
-        file_put_contents(
-            storage_path('logs/import_debug.log'),
-            date('Y-m-d H:i:s') . " - insertWithNullHandling CALLED - table: {$table}\n",
-            FILE_APPEND
-        );
-        
-        // FORCER le log pour voir si la fonction est appelée
-        \Log::info('=== insertWithNullHandling CALLED ===', [
-            'table' => $table,
-            'data_keys' => array_keys($data),
-            'data_parent_id' => $data['parent_id'] ?? 'NOT SET',
-            'data_parent_id_type' => isset($data['parent_id']) ? gettype($data['parent_id']) : 'NOT SET',
-        ]);
-        
+        $data = $this->schemaAwarePayload($table, $data);
+
+        if ($data === []) {
+            throw new \Exception('Aucune colonne valide à importer dans '.$table);
+        }
+
         $columnsList = array_keys($data);
         $values = array_values($data);
         $placeholders = [];
         $bindings = [];
-        
+
         foreach ($values as $index => $value) {
             $key = $columnsList[$index];
-            
+
             // Forcer la conversion : toute valeur vide ou null devient NULL
             // Vérification très stricte - utiliser === pour comparaison stricte
             $isNull = ($value === null);
             $isEmpty = ($value === '');
             $isEmptyString = (is_string($value) && trim($value) === '');
-            
+
             if ($isNull || $isEmpty || $isEmptyString) {
                 $placeholders[] = 'NULL';
-                // DEBUG pour parent_id
-                if ($key === 'parent_id' && $table === 'roles') {
-                    \Log::info('=== parent_id converted to NULL ===', [
-                        'value' => $value,
-                        'isNull' => $isNull,
-                        'isEmpty' => $isEmpty,
-                        'isEmptyString' => $isEmptyString,
-                    ]);
-                }
             } else {
                 $placeholders[] = '?';
                 $bindings[] = $value;
             }
         }
-        
+
         $grammar = DB::connection()->getQueryGrammar();
         $wrappedTable = $grammar->wrapTable($table);
         $wrappedColumns = implode(', ', array_map(
@@ -1549,20 +1535,7 @@ class ImportController extends Controller
             $wrappedColumns,
             implode(', ', $placeholders)
         );
-        
-        // DEBUG pour roles - FORCER le log
-        if ($table === 'roles') {
-            \Log::info('=== DEBUG insertWithNullHandling roles ===', [
-                'sql' => $sql,
-                'bindings_count' => count($bindings),
-                'bindings' => $bindings,
-                'data_parent_id' => $data['parent_id'] ?? 'NOT SET',
-                'data_parent_id_type' => isset($data['parent_id']) ? gettype($data['parent_id']) : 'NOT SET',
-                'placeholders' => $placeholders,
-                'sql_contains_null' => str_contains($sql, 'NULL'),
-            ]);
-        }
-        
+
         try {
             DB::statement($sql, $bindings);
         } catch (\Exception $e) {
@@ -1583,10 +1556,17 @@ class ImportController extends Controller
      */
     private function updateWithNullHandling(string $table, array $data, array $where): void
     {
+        $data = $this->schemaAwarePayload($table, $data);
+        $where = $this->schemaAwarePayload($table, $where);
+
+        if ($data === [] || $where === []) {
+            throw new \Exception('Aucune colonne valide à mettre à jour dans '.$table);
+        }
+
         $grammar = DB::connection()->getQueryGrammar();
         $setParts = [];
         $bindings = [];
-        
+
         foreach ($data as $key => $value) {
             if ($value === null) {
                 $setParts[] = sprintf('%s = NULL', $grammar->wrap($key));
@@ -1595,20 +1575,20 @@ class ImportController extends Controller
                 $bindings[] = $value;
             }
         }
-        
+
         $whereParts = [];
         foreach ($where as $key => $value) {
             $whereParts[] = sprintf('%s = ?', $grammar->wrap($key));
             $bindings[] = $value;
         }
-        
+
         $sql = sprintf(
             'UPDATE %s SET %s WHERE %s',
             $grammar->wrapTable($table),
             implode(', ', $setParts),
             implode(' AND ', $whereParts)
         );
-        
+
         DB::statement($sql, $bindings);
     }
 
@@ -1617,7 +1597,7 @@ class ImportController extends Controller
         // Récupérer les métadonnées de la table pour connaître les colonnes nullable
         $metadata = $this->catalogService->tableMetadata($table);
         $columns = collect($metadata['columns'])->keyBy('name');
-        
+
         // Note: La validation des clés étrangères est faite dans processImport avant d'appeler importRow
         // pour pouvoir capturer les erreurs et les ajouter aux détails d'erreur
 
@@ -1645,9 +1625,6 @@ class ImportController extends Controller
         }
 
         DB::transaction(function () use ($table, $payload, $primaryKey, $columns, $mode) {
-            // FORCER le log AVANT la transaction
-            file_put_contents(storage_path('logs/import_debug.log'), date('Y-m-d H:i:s') . " - DB::transaction START for table: {$table}\n", FILE_APPEND);
-            
             // Normaliser le payload : convertir explicitement les chaînes vides en null
             $finalPayload = [];
             foreach ($payload as $key => $value) {
@@ -1656,9 +1633,6 @@ class ImportController extends Controller
                     // Convertir TOUTES les formes de valeurs vides en null - vérification stricte
                     if ($value === '' || $value === null || (is_string($value) && trim($value) === '') || (is_string($value) && $value === '')) {
                         $finalPayload[$key] = null;
-                        if ($key === 'parent_id' && $table === 'roles') {
-                            file_put_contents(storage_path('logs/import_debug.log'), date('Y-m-d H:i:s') . " - parent_id converted to NULL in finalPayload\n", FILE_APPEND);
-                        }
                     } else {
                         $finalPayload[$key] = $value;
                     }
@@ -1666,20 +1640,7 @@ class ImportController extends Controller
                     $finalPayload[$key] = $value;
                 }
             }
-            
-            // DEBUG: Log pour voir ce qui est passé à insertWithNullHandling
-            if ($table === 'roles' && isset($finalPayload['parent_id'])) {
-                file_put_contents(storage_path('logs/import_debug.log'), date('Y-m-d H:i:s') . " - DEBUG importGeneric roles - parent_id: " . var_export($finalPayload['parent_id'], true) . " (type: " . gettype($finalPayload['parent_id']) . ")\n", FILE_APPEND);
-                
-                Log::info('DEBUG importGeneric roles', [
-                    'parent_id_value' => $finalPayload['parent_id'],
-                    'parent_id_type' => gettype($finalPayload['parent_id']),
-                    'parent_id_is_null' => $finalPayload['parent_id'] === null,
-                    'parent_id_is_empty' => $finalPayload['parent_id'] === '',
-                    'full_payload' => $finalPayload,
-                ]);
-            }
-            
+
             // Définir les contraintes uniques composites pour les tables de pivot
             $uniqueConstraints = [
                 'user_roles' => ['user_id', 'role_id'],
@@ -1690,6 +1651,14 @@ class ImportController extends Controller
             // Vérifier si la table a une contrainte unique composite
             $hasUniqueConstraint = isset($uniqueConstraints[$table]);
             $uniqueKeys = $hasUniqueConstraint ? $uniqueConstraints[$table] : null;
+            $colonnesUniques = $uniqueKeys === null
+                ? []
+                : array_map(fn (string $key): string => UuidForeignKeyResolver::columnFor($table, $key), $uniqueKeys);
+            $tablesReference = [
+                'user_id' => 'users',
+                'role_id' => 'roles',
+                'permission_id' => 'permissions',
+            ];
 
             // FORCER l'utilisation de insertWithNullHandling pour TOUTES les insertions
             // Ne jamais utiliser DB::table()->insert() directement
@@ -1698,12 +1667,13 @@ class ImportController extends Controller
                 if ($mode === 'replace') {
                     // Insertion directe avec gestion NULL
                     $this->insertWithNullHandling($table, $finalPayload);
+
                     return;
                 }
-                
+
                 // Pour updateOrInsert, vérifier d'abord si l'enregistrement existe
                 $exists = DB::table($table)->where($primaryKey, $finalPayload[$primaryKey])->exists();
-                
+
                 if ($exists) {
                     // Mise à jour avec gestion NULL
                     $updateData = $finalPayload;
@@ -1713,38 +1683,51 @@ class ImportController extends Controller
                     // Vérifier aussi la contrainte unique composite si elle existe
                     if ($hasUniqueConstraint && $uniqueKeys) {
                         $whereConditions = [];
-                        foreach ($uniqueKeys as $key) {
-                            if (isset($finalPayload[$key])) {
-                                $whereConditions[$key] = $finalPayload[$key];
+                        foreach ($uniqueKeys as $index => $key) {
+                            $valeur = $finalPayload[$key] ?? $finalPayload[str_replace('_id', '_uuid', $key)] ?? null;
+                            if ($valeur !== null) {
+                                $whereConditions[$colonnesUniques[$index]] = $this->valeurContraintePivot(
+                                    $colonnesUniques[$index],
+                                    $tablesReference[$key] ?? null,
+                                    $valeur,
+                                );
                             }
                         }
-                        
-                            if (count($whereConditions) === count($uniqueKeys)) {
-                                $existsByUnique = DB::table($table)->where($whereConditions)->exists();
-                                if ($existsByUnique) {
-                                    // Mise à jour basée sur la contrainte unique composite
-                                    $updateData = $finalPayload;
-                                    unset($updateData[$primaryKey]);
-                                    $this->updateWithNullHandling($table, $updateData, $whereConditions);
-                                    return; // Sortir de la méthode pour cette ligne (la transaction se terminera normalement)
+
+                        if (count($whereConditions) === count($uniqueKeys)) {
+                            $existsByUnique = DB::table($table)->where($whereConditions)->exists();
+                            if ($existsByUnique) {
+                                // Mise à jour basée sur la contrainte unique composite
+                                $updateData = $finalPayload;
+                                unset($updateData[$primaryKey]);
+                                foreach ($uniqueKeys as $key) {
+                                    unset($updateData[$key], $updateData[str_replace('_id', '_uuid', $key)]);
                                 }
+                                $this->updateWithNullHandling($table, $updateData, $whereConditions);
+
+                                return; // Sortir de la méthode pour cette ligne (la transaction se terminera normalement)
                             }
+                        }
                     }
-                    
+
                     // Insertion avec gestion NULL - TOUJOURS utiliser insertWithNullHandling
-                    file_put_contents(storage_path('logs/import_debug.log'), date('Y-m-d H:i:s') . " - About to call insertWithNullHandling (primaryKey exists)\n", FILE_APPEND);
                     $this->insertWithNullHandling($table, $finalPayload);
                 }
             } else {
                 // Pour les tables sans primary key mais avec contrainte unique composite
                 if ($hasUniqueConstraint && $uniqueKeys) {
                     $whereConditions = [];
-                    foreach ($uniqueKeys as $key) {
-                        if (isset($finalPayload[$key])) {
-                            $whereConditions[$key] = $finalPayload[$key];
+                    foreach ($uniqueKeys as $index => $key) {
+                        $valeur = $finalPayload[$key] ?? $finalPayload[str_replace('_id', '_uuid', $key)] ?? null;
+                        if ($valeur !== null) {
+                            $whereConditions[$colonnesUniques[$index]] = $this->valeurContraintePivot(
+                                $colonnesUniques[$index],
+                                $tablesReference[$key] ?? null,
+                                $valeur,
+                            );
                         }
                     }
-                    
+
                     if (count($whereConditions) === count($uniqueKeys)) {
                         $existsByUnique = DB::table($table)->where($whereConditions)->exists();
                         if ($existsByUnique) {
@@ -1752,16 +1735,16 @@ class ImportController extends Controller
                             $updateData = $finalPayload;
                             // Exclure les clés de la contrainte unique de l'update
                             foreach ($uniqueKeys as $key) {
-                                unset($updateData[$key]);
+                                unset($updateData[$key], $updateData[str_replace('_id', '_uuid', $key)]);
                             }
                             $this->updateWithNullHandling($table, $updateData, $whereConditions);
+
                             return; // Sortir de la méthode pour cette ligne (la transaction se terminera normalement)
                         }
                     }
                 }
-                
+
                 // Insertion simple avec gestion NULL - TOUJOURS utiliser insertWithNullHandling
-                file_put_contents(storage_path('logs/import_debug.log'), date('Y-m-d H:i:s') . " - About to call insertWithNullHandling (no primaryKey)\n", FILE_APPEND);
                 $this->insertWithNullHandling($table, $finalPayload);
             }
         });
@@ -1770,8 +1753,8 @@ class ImportController extends Controller
     /**
      * Valide et mappe les clés étrangères avant l'insertion
      * Essaie de trouver les correspondances par identifiants alternatifs
-     * 
-     * @param array $warnings Tableau passé par référence pour collecter les avertissements
+     *
+     * @param  array  $warnings  Tableau passé par référence pour collecter les avertissements
      */
     private function validateAndMapForeignKeys(string $table, array $data, array $originalRow = [], array &$warnings = []): array
     {
@@ -1882,21 +1865,36 @@ class ImportController extends Controller
         // Gestion automatique des champs created_by et updated_by pour toutes les tables
         // Ces champs référencent toujours users et doivent être nullable
         foreach (['created_by', 'updated_by'] as $userField) {
-            if (isset($data[$userField]) && $data[$userField] !== null && $data[$userField] !== '') {
-                $userId = is_numeric($data[$userField]) ? (int) $data[$userField] : null;
-                if ($userId) {
-                    $userExists = DB::table('users')->where('id', $userId)->exists();
-                    if (!$userExists) {
-                        // L'utilisateur n'existe pas, mettre à null
-                        \Log::warning("Utilisateur introuvable pour {$userField} = {$userId} dans {$table}. Mise à null.");
-                        $data[$userField] = null;
-                    }
+            $columns = $this->foreignKeyColumnCandidates($table, $userField);
+            $value = null;
+
+            foreach (array_merge([$userField], $columns) as $candidate) {
+                if (isset($data[$candidate]) && $data[$candidate] !== null && $data[$candidate] !== '') {
+                    $value = $data[$candidate];
+                    break;
                 }
+            }
+
+            if ($value === null) {
+                continue;
+            }
+
+            if (! $this->referenceExists('users', $value)) {
+                \Log::warning("Utilisateur introuvable pour {$userField} = {$value} dans {$table}. Mise à null.");
+                foreach ($columns as $candidate) {
+                    $data[$candidate] = null;
+                }
+
+                continue;
+            }
+
+            foreach ($columns as $candidate) {
+                $this->writeForeignKeyValue($table, $candidate, $value, $data);
             }
         }
 
         // Si la table n'a pas de mapping défini, on ne fait rien
-        if (!isset($foreignKeyMappings[$table])) {
+        if (! isset($foreignKeyMappings[$table])) {
             return $data;
         }
 
@@ -1908,43 +1906,48 @@ class ImportController extends Controller
             $alternatives = $config['alternatives'] ?? [];
             $isNullable = $config['nullable'] ?? false;
             $allowNullOnMissing = $config['allow_null_on_missing'] ?? false;
+            $columns = $this->foreignKeyColumnCandidates($table, $foreignKey);
 
-            // Vérifier si la clé étrangère est présente dans les données
-            if (!isset($mappedData[$foreignKey]) || $mappedData[$foreignKey] === null || $mappedData[$foreignKey] === '') {
-                // Si la clé est nullable et vide, on passe
+            $foreignKeyValue = null;
+            foreach (array_merge([$foreignKey], $columns) as $candidate) {
+                if (isset($mappedData[$candidate]) && $mappedData[$candidate] !== null && $mappedData[$candidate] !== '') {
+                    $foreignKeyValue = $mappedData[$candidate];
+                    break;
+                }
+            }
+
+            if ($foreignKeyValue === null) {
                 if ($isNullable) {
                     continue;
                 }
-                // Sinon, on lance une erreur
+
                 throw new \Exception("Clé étrangère requise manquante : {$foreignKey}");
             }
 
-            $foreignKeyValue = $mappedData[$foreignKey];
+            if (! $this->referenceExists($referencedTable, $foreignKeyValue)) {
+                $foundKey = $this->findIdByAlternatives($referencedTable, $foreignKeyValue, $alternatives, $originalRow);
 
-            // Vérifier que la valeur référencée existe dans la table cible
-            $exists = DB::table($referencedTable)
-                ->where('id', $foreignKeyValue)
-                ->exists();
-
-            if (!$exists) {
-                // Essayer de trouver une correspondance par identifiants alternatifs
-                $foundId = $this->findIdByAlternatives($referencedTable, $foreignKeyValue, $alternatives, $originalRow);
-                
-                if ($foundId !== null) {
-                    // Mapping réussi - utiliser le nouvel ID
-                    $mappedData[$foreignKey] = $foundId;
-                    \Log::info("Mapping automatique réussi : {$foreignKey} {$foreignKeyValue} -> {$foundId} dans {$referencedTable}");
+                if ($foundKey !== null) {
+                    foreach ($columns as $candidate) {
+                        $this->writeForeignKeyValue($table, $candidate, $foundKey, $mappedData);
+                    }
+                    \Log::info("Mapping automatique réussi : {$foreignKey} {$foreignKeyValue} -> {$foundKey} dans {$referencedTable}");
                 } elseif ($allowNullOnMissing) {
-                    // Pour les dépendances circulaires (proforma_id/bon_commande_id), 
-                    // on met à null si la référence n'existe pas encore et on continue
                     $warningMessage = "Clé étrangère manquante mise à null pour dépendance circulaire : {$foreignKey} = {$foreignKeyValue} dans {$referencedTable}. La référence sera mise à jour après l'import de toutes les données.";
                     \Log::warning($warningMessage);
                     $warnings[] = $warningMessage;
-                    $mappedData[$foreignKey] = null;
+                    foreach ($columns as $candidate) {
+                        $this->clearForeignKeyValue($table, $candidate, $mappedData);
+                    }
                 } else {
-                    // Aucune correspondance trouvée - lancer une erreur avec suggestions
                     $this->throwForeignKeyError($referencedTable, $foreignKey, $foreignKeyValue);
                 }
+
+                continue;
+            }
+
+            foreach ($columns as $candidate) {
+                $this->writeForeignKeyValue($table, $candidate, $foreignKeyValue, $mappedData);
             }
         }
 
@@ -1957,7 +1960,7 @@ class ImportController extends Controller
      * Pour les tables de pivot (user_roles, etc.), le mapping automatique n'est pas possible
      * car ces tables ne contiennent que les IDs, pas les identifiants (email, nom, etc.)
      */
-    private function findIdByAlternatives(string $table, $oldId, array $alternatives, array $originalRow = []): ?int
+    private function findIdByAlternatives(string $table, $oldId, array $alternatives, array $originalRow = []): mixed
     {
         // Pour users : chercher par email, name ou username
         if ($table === 'users') {
@@ -1966,23 +1969,23 @@ class ImportController extends Controller
                 if (empty($value)) {
                     continue;
                 }
-                
+
                 if (stripos($key, 'email') !== false) {
                     $user = DB::table('users')->where('email', $value)->first();
                     if ($user) {
-                        return $user->id;
+                        return $this->referenceKeyValue($table, $user);
                     }
                 }
                 if (stripos($key, 'username') !== false) {
                     $user = DB::table('users')->where('username', $value)->first();
                     if ($user) {
-                        return $user->id;
+                        return $this->referenceKeyValue($table, $user);
                     }
                 }
                 if (stripos($key, 'name') !== false && stripos($key, 'email') === false && stripos($key, 'username') === false) {
                     $user = DB::table('users')->where('name', $value)->first();
                     if ($user) {
-                        return $user->id;
+                        return $this->referenceKeyValue($table, $user);
                     }
                 }
             }
@@ -1994,14 +1997,14 @@ class ImportController extends Controller
                 if (empty($value)) {
                     continue;
                 }
-                
+
                 if ((stripos($key, 'name') !== false || stripos($key, 'display') !== false)) {
                     $role = DB::table('roles')
                         ->where('name', $value)
                         ->orWhere('display_name', $value)
                         ->first();
                     if ($role) {
-                        return $role->id;
+                        return $this->referenceKeyValue($table, $role);
                     }
                 }
             }
@@ -2013,11 +2016,11 @@ class ImportController extends Controller
                 if (empty($value)) {
                     continue;
                 }
-                
+
                 if (stripos($key, 'name') !== false) {
                     $permission = DB::table('permissions')->where('name', $value)->first();
                     if ($permission) {
-                        return $permission->id;
+                        return $this->referenceKeyValue($table, $permission);
                     }
                 }
             }
@@ -2029,17 +2032,17 @@ class ImportController extends Controller
                 if (empty($value)) {
                     continue;
                 }
-                
+
                 if (stripos($key, 'code') !== false) {
                     $client = DB::table('clients')->where('code', $value)->first();
                     if ($client) {
-                        return $client->id;
+                        return $this->referenceKeyValue($table, $client);
                     }
                 }
                 if (stripos($key, 'nom') !== false || stripos($key, 'name') !== false) {
                     $client = DB::table('clients')->where('nom', $value)->first();
                     if ($client) {
-                        return $client->id;
+                        return $this->referenceKeyValue($table, $client);
                     }
                 }
             }
@@ -2051,17 +2054,17 @@ class ImportController extends Controller
                 if (empty($value)) {
                     continue;
                 }
-                
+
                 if (stripos($key, 'nom') !== false || stripos($key, 'name') !== false) {
                     $agence = DB::table('agences')->where('nom', $value)->first();
                     if ($agence) {
-                        return $agence->id;
+                        return $this->referenceKeyValue($table, $agence);
                     }
                 }
                 if (stripos($key, 'ville') !== false) {
                     $agence = DB::table('agences')->where('ville', $value)->first();
                     if ($agence) {
-                        return $agence->id;
+                        return $this->referenceKeyValue($table, $agence);
                     }
                 }
             }
@@ -2073,17 +2076,17 @@ class ImportController extends Controller
                 if (empty($value)) {
                     continue;
                 }
-                
+
                 if (stripos($key, 'nom') !== false || stripos($key, 'name') !== false) {
                     $commercial = DB::table('commerciaux')->where('nom', $value)->first();
                     if ($commercial) {
-                        return $commercial->id;
+                        return $this->referenceKeyValue($table, $commercial);
                     }
                 }
                 if (stripos($key, 'code') !== false) {
                     $commercial = DB::table('commerciaux')->where('code', $value)->first();
                     if ($commercial) {
-                        return $commercial->id;
+                        return $this->referenceKeyValue($table, $commercial);
                     }
                 }
             }
@@ -2095,29 +2098,29 @@ class ImportController extends Controller
                 if (empty($value)) {
                     continue;
                 }
-                
+
                 if (stripos($key, 'matricule') !== false) {
                     $caissier = DB::table('caissiers')->where('matricule', $value)->first();
                     if ($caissier) {
-                        return $caissier->id;
+                        return $this->referenceKeyValue($table, $caissier);
                     }
                 }
                 if (stripos($key, 'email') !== false) {
                     $caissier = DB::table('caissiers')->where('email', $value)->first();
                     if ($caissier) {
-                        return $caissier->id;
+                        return $this->referenceKeyValue($table, $caissier);
                     }
                 }
                 if (stripos($key, 'nom') !== false || stripos($key, 'name') !== false) {
                     $caissier = DB::table('caissiers')->where('nom', $value)->first();
                     if ($caissier) {
-                        return $caissier->id;
+                        return $this->referenceKeyValue($table, $caissier);
                     }
                 }
                 if (stripos($key, 'prenom') !== false) {
                     $caissier = DB::table('caissiers')->where('prenom', $value)->first();
                     if ($caissier) {
-                        return $caissier->id;
+                        return $this->referenceKeyValue($table, $caissier);
                     }
                 }
             }
@@ -2129,17 +2132,17 @@ class ImportController extends Controller
                 if (empty($value)) {
                     continue;
                 }
-                
+
                 if (stripos($key, 'nom') !== false || stripos($key, 'name') !== false) {
                     $vendeur = DB::table('vendeurs')->where('nom', $value)->first();
                     if ($vendeur) {
-                        return $vendeur->id;
+                        return $this->referenceKeyValue($table, $vendeur);
                     }
                 }
                 if (stripos($key, 'code') !== false) {
                     $vendeur = DB::table('vendeurs')->where('code', $value)->first();
                     if ($vendeur) {
-                        return $vendeur->id;
+                        return $this->referenceKeyValue($table, $vendeur);
                     }
                 }
             }
@@ -2151,11 +2154,11 @@ class ImportController extends Controller
                 if (empty($value)) {
                     continue;
                 }
-                
+
                 if (stripos($key, 'libelle') !== false || stripos($key, 'nom') !== false || stripos($key, 'name') !== false) {
                     $modePaiement = DB::table('mode_paiements')->where('libelle', $value)->first();
                     if ($modePaiement) {
-                        return $modePaiement->id;
+                        return $this->referenceKeyValue($table, $modePaiement);
                     }
                 }
             }
@@ -2167,11 +2170,11 @@ class ImportController extends Controller
                 if (empty($value)) {
                     continue;
                 }
-                
+
                 if (stripos($key, 'numero') !== false) {
                     $facture = DB::table('factures')->where('numero', $value)->first();
                     if ($facture) {
-                        return $facture->id;
+                        return $this->referenceKeyValue($table, $facture);
                     }
                 }
             }
@@ -2183,14 +2186,14 @@ class ImportController extends Controller
                 if (empty($value)) {
                     continue;
                 }
-                
+
                 if (stripos($key, 'numero') !== false || stripos($key, 'code_bon_commande') !== false) {
                     $bon = DB::table('bons_commande')
                         ->where('code_bon_commande', $value)
-                        ->orWhere('id', $value)
+                        ->orWhere(UuidForeignKeyResolver::keyColumn($table), $this->referenceValue($table, $value))
                         ->first();
                     if ($bon) {
-                        return $bon->id;
+                        return $this->referenceKeyValue($table, $bon);
                     }
                 }
             }
@@ -2202,14 +2205,14 @@ class ImportController extends Controller
                 if (empty($value)) {
                     continue;
                 }
-                
+
                 if (stripos($key, 'code_proforma') !== false || stripos($key, 'code') !== false) {
                     $proforma = DB::table('proformas')
                         ->where('code_proforma', $value)
-                        ->orWhere('id', $value)
+                        ->orWhere(UuidForeignKeyResolver::keyColumn($table), $this->referenceValue($table, $value))
                         ->first();
                     if ($proforma) {
-                        return $proforma->id;
+                        return $this->referenceKeyValue($table, $proforma);
                     }
                 }
             }
@@ -2221,14 +2224,14 @@ class ImportController extends Controller
                 if (empty($value)) {
                     continue;
                 }
-                
+
                 if (stripos($key, 'code_facture') !== false || (stripos($key, 'numero') !== false && stripos($key, 'facture') !== false)) {
                     $facture = DB::table('factures')
                         ->where('code_facture', $value)
-                        ->orWhere('id', $value)
+                        ->orWhere(UuidForeignKeyResolver::keyColumn($table), $this->referenceValue($table, $value))
                         ->first();
                     if ($facture) {
-                        return $facture->id;
+                        return $this->referenceKeyValue($table, $facture);
                     }
                 }
             }
@@ -2240,14 +2243,14 @@ class ImportController extends Controller
                 if (empty($value)) {
                     continue;
                 }
-                
+
                 if (stripos($key, 'numero') !== false) {
                     $facture = DB::table('facture_vente_directs')
                         ->where('numero', $value)
-                        ->orWhere('id', $value)
+                        ->orWhere(UuidForeignKeyResolver::keyColumn($table), $this->referenceValue($table, $value))
                         ->first();
                     if ($facture) {
-                        return $facture->id;
+                        return $this->referenceKeyValue($table, $facture);
                     }
                 }
             }
@@ -2259,14 +2262,14 @@ class ImportController extends Controller
                 if (empty($value)) {
                     continue;
                 }
-                
+
                 if (stripos($key, 'numero') !== false) {
                     $bordereau = DB::table('bordereaux_livraison')
                         ->where('numero', $value)
-                        ->orWhere('id', $value)
+                        ->orWhere(UuidForeignKeyResolver::keyColumn($table), $this->referenceValue($table, $value))
                         ->first();
                     if ($bordereau) {
-                        return $bordereau->id;
+                        return $this->referenceKeyValue($table, $bordereau);
                     }
                 }
             }
@@ -2283,17 +2286,18 @@ class ImportController extends Controller
     private function throwForeignKeyError(string $referencedTable, string $foreignKey, $foreignKeyValue): void
     {
         // Récupérer quelques IDs existants pour aider au débogage
+        $keyColumn = UuidForeignKeyResolver::keyColumn($referencedTable);
         $existingIds = DB::table($referencedTable)
-            ->select('id')
-            ->orderBy('id')
+            ->select($keyColumn)
+            ->orderBy($keyColumn)
             ->limit(5)
-            ->pluck('id')
+            ->pluck($keyColumn)
             ->toArray();
-        
-        $existingIdsStr = !empty($existingIds) 
-            ? ' (IDs existants dans ' . $referencedTable . ': ' . implode(', ', $existingIds) . '...)'
-            : ' (table ' . $referencedTable . ' est vide)';
-        
+
+        $existingIdsStr = ! empty($existingIds)
+            ? ' (Identifiants existants dans '.$referencedTable.': '.implode(', ', $existingIds).'...)'
+            : ' (table '.$referencedTable.' est vide)';
+
         // Pour les tables users, suggérer de vérifier par email
         $suggestion = '';
         if ($referencedTable === 'users') {
@@ -2305,7 +2309,7 @@ class ImportController extends Controller
                     ->limit(3)
                     ->get();
                 if ($sampleUsers->isNotEmpty()) {
-                    $suggestion .= " Exemples d'utilisateurs existants: " . $sampleUsers->map(fn($u) => "ID {$u->id} ({$u->email})")->implode(', ') . '.';
+                    $suggestion .= " Exemples d'utilisateurs existants: ".$sampleUsers->map(fn ($u) => "ID {$u->id} ({$u->email})")->implode(', ').'.';
                 }
             }
         } elseif ($referencedTable === 'roles') {
@@ -2317,39 +2321,39 @@ class ImportController extends Controller
                     ->limit(3)
                     ->get();
                 if ($sampleRoles->isNotEmpty()) {
-                    $suggestion .= " Exemples de rôles existants: " . $sampleRoles->map(fn($r) => "ID {$r->id} ({$r->display_name})")->implode(', ') . '.';
+                    $suggestion .= ' Exemples de rôles existants: '.$sampleRoles->map(fn ($r) => "ID {$r->id} ({$r->display_name})")->implode(', ').'.';
                 }
             }
         } elseif ($referencedTable === 'permissions') {
             $totalPermissions = DB::table('permissions')->count();
             $suggestion = " Vérifiez que les permissions avec ces IDs existent dans la table permissions (total: {$totalPermissions} permissions).";
         }
-        
+
         // Générer l'URL de mapping (sans le préfixe /public si présent)
         $mappingUrl = url("/api/import/mapping/{$referencedTable}");
-        
+
         // Déterminer les identifiants à utiliser selon le type de table
-        $identifierHint = match($referencedTable) {
+        $identifierHint = match ($referencedTable) {
             'users' => 'par email, nom ou username',
             'roles' => 'par nom (name) ou nom d\'affichage (display_name)',
             'permissions' => 'par nom (name), nom d\'affichage (display_name) ou module/resource/action',
             default => 'par leurs identifiants',
         };
-        
+
         // Créer un message d'erreur clair et actionnable
         $errorMessage = "Clé étrangère invalide : {$foreignKey} = {$foreignKeyValue} n'existe pas dans {$referencedTable}{$existingIdsStr}.";
-        
-        if (!empty($suggestion)) {
+
+        if (! empty($suggestion)) {
             $errorMessage .= " {$suggestion}";
         }
-        
+
         $errorMessage .= "\n\n📋 SOLUTION - Mapping manuel des IDs :\n";
         $errorMessage .= "1. Consultez tous les IDs disponibles : {$mappingUrl}\n";
         $errorMessage .= "2. Trouvez l'ID correspondant dans la liste ({$identifierHint})\n";
         $errorMessage .= "3. Dans votre fichier SQL, remplacez {$foreignKeyValue} par le bon ID\n";
         $errorMessage .= "4. Réimportez le fichier modifié\n\n";
         $errorMessage .= "💡 Astuce : Ouvrez l'URL dans votre navigateur pour voir tous les IDs avec leurs identifiants.";
-        
+
         throw new \Exception($errorMessage);
     }
 
@@ -2360,12 +2364,13 @@ class ImportController extends Controller
     {
         $extension = strtolower($file->getClientOriginalExtension());
         $content = file_get_contents($file->getPathname());
-        
+
         if ($extension === 'json') {
             $mapping = json_decode($content, true);
             if (json_last_error() !== JSON_ERROR_NONE) {
-                throw new \Exception('Fichier JSON de mapping invalide: ' . json_last_error_msg());
+                throw new \Exception('Fichier JSON de mapping invalide: '.json_last_error_msg());
             }
+
             return $mapping;
         } elseif ($extension === 'csv' || $extension === 'txt') {
             // Format CSV: old_id,new_id ou table:old_id,new_id
@@ -2380,14 +2385,15 @@ class ImportController extends Controller
                 if (count($parts) >= 2) {
                     $oldId = trim($parts[0]);
                     $newId = trim($parts[1]);
-                    if (is_numeric($oldId) && is_numeric($newId)) {
-                        $mapping[$oldId] = (int) $newId;
+                    if ($oldId !== '' && $newId !== '') {
+                        $mapping[$oldId] = is_numeric($newId) ? (int) $newId : $newId;
                     }
                 }
             }
+
             return $mapping;
         }
-        
+
         throw new \Exception('Format de fichier de mapping non supporté. Utilisez JSON ou CSV.');
     }
 
@@ -2396,17 +2402,9 @@ class ImportController extends Controller
      */
     private function applyIdMapping(array $data, array $idMapping, string $table): array
     {
-        // Définir les colonnes qui contiennent des IDs à mapper selon la table
-        $idColumns = match($table) {
-            'user_roles' => ['user_id', 'role_id', 'assigned_by'],
-            'role_permissions' => ['role_id', 'permission_id'],
-            'user_permissions' => ['user_id', 'permission_id', 'assigned_by'],
-            'roles' => ['parent_id'],
-            'articles' => ['categorie_id'],
-            default => [],
-        };
+        $idColumns = $this->idColumnsForTable($table);
 
-        if (empty($idColumns)) {
+        if ($idColumns === []) {
             return $data; // Pas de mapping nécessaire pour cette table
         }
 
@@ -2416,17 +2414,17 @@ class ImportController extends Controller
             foreach ($idColumns as $column) {
                 // Convertir la clé de mapping en string pour la comparaison car les IDs peuvent être des strings ou des entiers
                 $rowValue = $mappedRow[$column] ?? null;
-                
+
                 if ($rowValue !== null && $rowValue !== '') {
                     // Chercher le mapping avec la valeur comme clé (string ou int)
                     $oldIdString = (string) $rowValue;
                     $oldIdInt = is_numeric($rowValue) ? (int) $rowValue : null;
-                    
+
                     // Essayer de trouver le mapping avec la clé string ou int
                     $newId = $idMapping[$oldIdString] ?? $idMapping[$oldIdInt] ?? null;
-                    
+
                     if ($newId !== null) {
-                        $mappedRow[$column] = $newId;
+                        $this->writeForeignKeyValue($table, $column, $newId, $mappedRow);
                         \Log::info("Mapping appliqué pour {$table}: {$column} {$oldIdString} -> {$newId}");
                     }
                 }
@@ -2442,33 +2440,25 @@ class ImportController extends Controller
      */
     private function applyIdMappingToMappedData(array $mappedData, array $idMapping, string $table): array
     {
-        // Définir les colonnes qui contiennent des IDs à mapper selon la table
-        $idColumns = match($table) {
-            'user_roles' => ['user_id', 'role_id', 'assigned_by'],
-            'role_permissions' => ['role_id', 'permission_id'],
-            'user_permissions' => ['user_id', 'permission_id', 'assigned_by'],
-            'roles' => ['parent_id'],
-            'articles' => ['categorie_id'],
-            default => [],
-        };
+        $idColumns = $this->idColumnsForTable($table);
 
-        if (empty($idColumns)) {
+        if ($idColumns === []) {
             return $mappedData; // Pas de mapping nécessaire pour cette table
         }
 
         foreach ($idColumns as $column) {
             $rowValue = $mappedData[$column] ?? null;
-            
+
             if ($rowValue !== null && $rowValue !== '') {
                 // Chercher le mapping avec la valeur comme clé (string ou int)
                 $oldIdString = (string) $rowValue;
                 $oldIdInt = is_numeric($rowValue) ? (int) $rowValue : null;
-                
+
                 // Essayer de trouver le mapping avec la clé string ou int
                 $newId = $idMapping[$oldIdString] ?? $idMapping[$oldIdInt] ?? null;
-                
+
                 if ($newId !== null) {
-                    $mappedData[$column] = $newId;
+                    $this->writeForeignKeyValue($table, $column, $newId, $mappedData);
                     \Log::info("Mapping appliqué pour {$table}: {$column} {$oldIdString} -> {$newId}");
                 }
             }
@@ -2497,7 +2487,7 @@ class ImportController extends Controller
             }
 
             $errorDetails = $request->input('error_details');
-            
+
             // Extraire tous les IDs manquants des erreurs
             $missingIds = [];
             $foreignKeyMappings = [
@@ -2508,18 +2498,18 @@ class ImportController extends Controller
 
             foreach ($errorDetails as $error) {
                 $message = $error['message'] ?? '';
-                
+
                 // Extraire les informations de l'erreur
                 // Format: "Clé étrangère invalide : role_id = 11 n'existe pas dans roles"
-                if (preg_match('/Clé étrangère invalide : (\w+) = (\d+) n\'existe pas dans (\w+)/', $message, $matches)) {
+                if (preg_match('/Clé étrangère invalide : (\w+) = ([\w-]+) n\'existe pas dans (\w+)/', $message, $matches)) {
                     $column = $matches[1];
-                    $oldId = (int) $matches[2];
+                    $oldId = $matches[2];
                     $table = $matches[3];
-                    
-                    if (!isset($missingIds[$table])) {
+
+                    if (! isset($missingIds[$table])) {
                         $missingIds[$table] = [];
                     }
-                    if (!in_array($oldId, $missingIds[$table])) {
+                    if (! in_array($oldId, $missingIds[$table])) {
                         $missingIds[$table][] = $oldId;
                     }
                 }
@@ -2530,11 +2520,12 @@ class ImportController extends Controller
             $suggestions = [];
 
             foreach ($missingIds as $table => $oldIds) {
-                // Récupérer tous les IDs disponibles dans la table
+                // Récupérer les identifiants utilisés par le schéma courant (UUID ou ID)
+                $keyColumn = UuidForeignKeyResolver::keyColumn($table);
                 $availableIds = DB::table($table)
-                    ->select('id')
-                    ->orderBy('id')
-                    ->pluck('id')
+                    ->select($keyColumn)
+                    ->orderBy($keyColumn)
+                    ->pluck($keyColumn)
                     ->toArray();
 
                 if (empty($availableIds)) {
@@ -2545,9 +2536,9 @@ class ImportController extends Controller
                 foreach ($oldIds as $index => $oldId) {
                     // Suggérer un ID basé sur l'index (premier ID manquant -> premier ID disponible, etc.)
                     $suggestedId = $availableIds[min($index, count($availableIds) - 1)];
-                    
+
                     $mapping[(string) $oldId] = $suggestedId;
-                    
+
                     $suggestions[] = [
                         'old_id' => $oldId,
                         'suggested_id' => $suggestedId,
@@ -2571,10 +2562,11 @@ class ImportController extends Controller
                 'mapping_json' => json_encode($mapping, JSON_PRETTY_PRINT), // Pour faciliter le copier-coller
             ]);
         } catch (\Exception $e) {
-            Log::error('Erreur lors de la génération du mapping: ' . $e->getMessage());
+            Log::error('Erreur lors de la génération du mapping: '.$e->getMessage());
+
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors de la génération du mapping: ' . $e->getMessage(),
+                'message' => 'Erreur lors de la génération du mapping: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -2593,20 +2585,20 @@ class ImportController extends Controller
             'user_roles' => [
                 'user_id' => 'users',
                 'role_id' => 'roles',
-                'assigned_by' => 'users', // nullable, mais on vérifie quand même si présent
+                'assigned_by' => 'users', // nullable
             ],
             'user_permissions' => [
                 'user_id' => 'users',
                 'permission_id' => 'permissions',
-                'assigned_by' => 'users', // nullable
+                'assigned_by' => 'users', // nullable,
             ],
             'roles' => [
-                'parent_id' => 'roles', // auto-référence
+                'parent_id' => 'roles', // auto-référence,
             ],
         ];
 
         // Si la table n'a pas de mapping défini, on ne fait rien
-        if (!isset($foreignKeyMappings[$table])) {
+        if (! isset($foreignKeyMappings[$table])) {
             return;
         }
 
@@ -2615,7 +2607,7 @@ class ImportController extends Controller
 
         foreach ($mappings as $foreignKey => $referencedTable) {
             // Vérifier si la clé étrangère est présente dans les données
-            if (!isset($data[$foreignKey]) || $data[$foreignKey] === null || $data[$foreignKey] === '') {
+            if (! isset($data[$foreignKey]) || $data[$foreignKey] === null || $data[$foreignKey] === '') {
                 // Si la clé est nullable et vide, on passe
                 continue;
             }
@@ -2623,23 +2615,21 @@ class ImportController extends Controller
             $foreignKeyValue = $data[$foreignKey];
 
             // Vérifier que la valeur référencée existe dans la table cible
-            $exists = DB::table($referencedTable)
-                ->where('id', $foreignKeyValue)
-                ->exists();
+            $exists = $this->referenceExists($referencedTable, $foreignKeyValue);
 
-            if (!$exists) {
-                // Récupérer quelques IDs existants pour aider au débogage
+            if (! $exists) {
+                $keyColumn = UuidForeignKeyResolver::keyColumn($referencedTable);
                 $existingIds = DB::table($referencedTable)
-                    ->select('id')
-                    ->orderBy('id')
+                    ->select($keyColumn)
+                    ->orderBy($keyColumn)
                     ->limit(5)
-                    ->pluck('id')
+                    ->pluck($keyColumn)
                     ->toArray();
-                
-                $existingIdsStr = !empty($existingIds) 
-                    ? ' (IDs existants dans ' . $referencedTable . ': ' . implode(', ', $existingIds) . '...)'
-                    : ' (table ' . $referencedTable . ' est vide)';
-                
+
+                $existingIdsStr = ! empty($existingIds)
+                    ? ' (Identifiants existants dans '.$referencedTable.': '.implode(', ', $existingIds).'...)'
+                    : ' (table '.$referencedTable.' est vide)';
+
                 // Pour les tables users, suggérer de vérifier par email
                 $suggestion = '';
                 if ($referencedTable === 'users') {
@@ -2651,7 +2641,7 @@ class ImportController extends Controller
                             ->limit(3)
                             ->get();
                         if ($sampleUsers->isNotEmpty()) {
-                            $suggestion .= " Exemples d'utilisateurs existants: " . $sampleUsers->map(fn($u) => "ID {$u->id} ({$u->email})")->implode(', ') . '.';
+                            $suggestion .= " Exemples d'utilisateurs existants: ".$sampleUsers->map(fn ($u) => "ID {$u->id} ({$u->email})")->implode(', ').'.';
                         }
                     }
                 } elseif ($referencedTable === 'roles') {
@@ -2663,22 +2653,22 @@ class ImportController extends Controller
                             ->limit(3)
                             ->get();
                         if ($sampleRoles->isNotEmpty()) {
-                            $suggestion .= " Exemples de rôles existants: " . $sampleRoles->map(fn($r) => "ID {$r->id} ({$r->display_name})")->implode(', ') . '.';
+                            $suggestion .= ' Exemples de rôles existants: '.$sampleRoles->map(fn ($r) => "ID {$r->id} ({$r->display_name})")->implode(', ').'.';
                         }
                     }
                 } elseif ($referencedTable === 'permissions') {
                     $totalPermissions = DB::table('permissions')->count();
                     $suggestion = " Vérifiez que les permissions avec ces IDs existent dans la table permissions (total: {$totalPermissions} permissions).";
                 }
-                
+
                 $missingKeys[] = "{$foreignKey} = {$foreignKeyValue} n'existe pas dans {$referencedTable}{$existingIdsStr}.{$suggestion}";
             }
         }
 
-        if (!empty($missingKeys)) {
+        if (! empty($missingKeys)) {
             throw new \Exception(
-                'Clés étrangères invalides : ' . implode('; ', $missingKeys) . 
-                '. Assurez-vous d\'importer les tables référencées (' . implode(', ', array_unique(array_values($mappings))) . ') avant cette table.'
+                'Clés étrangères invalides : '.implode('; ', $missingKeys).
+                '. Assurez-vous d\'importer les tables référencées ('.implode(', ', array_unique(array_values($mappings))).') avant cette table.'
             );
         }
     }
@@ -2704,6 +2694,7 @@ class ImportController extends Controller
                 'taux_tva' => $this->parseDecimal($data['taux_tva'] ?? null),
                 'actif' => true,
             ]);
+
             return;
         }
 
@@ -2738,135 +2729,91 @@ class ImportController extends Controller
      */
     private function importArticle($data, array &$warnings = [], int $rowNumber = 0, string $mode = 'add')
     {
-        // Validation des données obligatoires
         if (empty($data['code']) || empty($data['nom'])) {
             throw new \Exception('Code et nom sont obligatoires');
         }
 
-        // Gestion intelligente de la catégorie
         $categorie = null;
-        if (! empty($data['categorie_id'])) {
-            $categorieValue = trim($data['categorie_id']);
+        $categorieValue = $data['categorie_uuid'] ?? $data['categorie_id'] ?? null;
 
-            // Détection automatique : code (lettres) vs ID (nombre)
-            if (is_numeric($categorieValue)) {
-                // C'est un ID numérique
+        if (! empty($categorieValue)) {
+            $categorieValue = trim((string) $categorieValue);
+
+            if (UuidForeignKeyResolver::isUuid($categorieValue)) {
+                $categorie = Schema::hasColumn('categorie_articles', 'uuid')
+                    ? CategorieArticle::where('uuid', $categorieValue)->first()
+                    : null;
+            } elseif (is_numeric($categorieValue)) {
                 $categorie = CategorieArticle::find($categorieValue);
-                if (! $categorie) {
-                    // Le champ categorie_id est nullable, on met à null au lieu de lancer une exception
-                    $warningMessage = "Catégorie introuvable avec l'ID: {$categorieValue}";
-                    \Log::warning($warningMessage.'. L\'article sera importé sans catégorie.');
-                    $warnings[] = [
-                        'row' => $rowNumber,
-                        'message' => $warningMessage,
-                        'type' => 'missing_category',
-                        'category_id' => $categorieValue,
-                        'table' => 'categorie_articles',
-                    ];
-                    $categorie = null;
-                }
             } else {
-                // C'est un code (lettres/chiffres)
                 $categorie = CategorieArticle::where('code', $categorieValue)->first();
-                if (! $categorie) {
-                    // Le champ categorie_id est nullable, on met à null au lieu de lancer une exception
-                    $warningMessage = "Catégorie introuvable avec le code: {$categorieValue}";
-                    \Log::warning($warningMessage.'. L\'article sera importé sans catégorie.');
-                    $warnings[] = [
-                        'row' => $rowNumber,
-                        'message' => $warningMessage,
-                        'type' => 'missing_category',
-                        'category_code' => $categorieValue,
-                        'table' => 'categorie_articles',
-                    ];
-                    $categorie = null;
-                }
+            }
+
+            if (! $categorie) {
+                $isUuid = UuidForeignKeyResolver::isUuid($categorieValue);
+                $warningMessage = $isUuid
+                    ? "Catégorie introuvable avec l'UUID: {$categorieValue}"
+                    : (is_numeric($categorieValue)
+                        ? "Catégorie introuvable avec l'ID: {$categorieValue}"
+                        : "Catégorie introuvable avec le code: {$categorieValue}");
+
+                \Log::warning($warningMessage.'. L\'article sera importé sans catégorie.');
+                $warning = [
+                    'row' => $rowNumber,
+                    'message' => $warningMessage,
+                    'type' => 'missing_category',
+                    'table' => 'categorie_articles',
+                ];
+                $warning[$isUuid ? 'category_uuid' : (is_numeric($categorieValue) ? 'category_id' : 'category_code')] = $categorieValue;
+                $warnings[] = $warning;
             }
         }
 
-        // En mode "replace", toujours créer un nouvel article (la table a été vidée)
+        $articlePayload = [
+            'code' => $data['code'],
+            'nom' => $data['nom'],
+            'categorie_id' => $categorie?->id,
+            'categorie_uuid' => $categorie?->uuid ?? UuidForeignKeyResolver::uuidForId('categorie_articles', $categorie?->id),
+            'description' => $data['description'] ?? null,
+            'unite' => $data['unite'] ?? 'pièce',
+            'conditionnement' => $data['conditionnement'] ?? null,
+            'type' => $data['type'] ?? 'Produit',
+            'localisation' => $data['localisation'] ?? null,
+            'localisation_uuid' => $data['localisation_uuid'] ?? UuidForeignKeyResolver::uuidForId('agences', $data['localisation'] ?? null),
+            'stock_min' => $this->parseDecimal($data['stock_min'] ?? null),
+            'stock_max' => $this->parseDecimal($data['stock_max'] ?? null),
+            'prix_achat' => $this->parseDecimal($data['prix_achat'] ?? null),
+            'prix_grossiste' => $this->parseDecimal($data['prix_grossiste'] ?? null),
+            'prix_detailant' => $this->parseDecimal($data['prix_detailant'] ?? null),
+            'categorie_mp_id' => $data['categorie_mp_id'] ?? null,
+            'categorie_mp_uuid' => $data['categorie_mp_uuid'] ?? UuidForeignKeyResolver::uuidForId('categories_mp', $data['categorie_mp_id'] ?? null),
+            'responsable_id' => $data['responsable_id'] ?? null,
+            'responsable_uuid' => $data['responsable_uuid'] ?? UuidForeignKeyResolver::uuidForId('users', $data['responsable_id'] ?? null),
+            'seuil_alerte' => $this->parseDecimal($data['seuil_alerte'] ?? null),
+            'stock_maximum' => $this->parseDecimal($data['stock_maximum'] ?? null),
+            'conditions_stockage' => $data['conditions_stockage'] ?? null,
+            'compte_comptable' => $data['compte_comptable'] ?? null,
+            'tags' => $data['tags'] ?? null,
+            'notes_internes' => $data['notes_internes'] ?? null,
+            'actif' => true,
+        ];
+
+        $articlePayload = $this->schemaAwarePayload('articles', $articlePayload);
+
         if ($mode === 'replace') {
-            Article::create([
-                'code' => $data['code'],
-                'nom' => $data['nom'],
-                'categorie_id' => $categorie?->id,
-                'description' => $data['description'] ?? null,
-                'unite' => $data['unite'] ?? 'pièce',
-                'conditionnement' => $data['conditionnement'] ?? null,
-                'type' => $data['type'] ?? 'Produit',
-                'localisation' => $data['localisation'] ?? null,
-                'stock_min' => $this->parseDecimal($data['stock_min'] ?? null),
-                'stock_max' => $this->parseDecimal($data['stock_max'] ?? null),
-                'prix_achat' => $this->parseDecimal($data['prix_achat'] ?? null),
-                'prix_grossiste' => $this->parseDecimal($data['prix_grossiste'] ?? null),
-                'prix_detailant' => $this->parseDecimal($data['prix_detailant'] ?? null),
-                'categorie_mp_id' => $data['categorie_mp_id'] ?? null,
-                'responsable_id' => $data['responsable_id'] ?? null,
-                'seuil_alerte' => $this->parseDecimal($data['seuil_alerte'] ?? null),
-                'stock_maximum' => $this->parseDecimal($data['stock_maximum'] ?? null),
-                'conditions_stockage' => $data['conditions_stockage'] ?? null,
-                'compte_comptable' => $data['compte_comptable'] ?? null,
-                'tags' => $data['tags'] ?? null,
-                'notes_internes' => $data['notes_internes'] ?? null,
-                'actif' => true,
-            ]);
+            Article::create($articlePayload);
+
             return;
         }
 
-        // En mode "add", vérifier si l'article existe déjà
         $existing = Article::where('code', $data['code'])->first();
         if ($existing) {
-            // Mettre à jour
-            $existing->update([
-                'nom' => $data['nom'],
-                'categorie_id' => $categorie?->id,
-                'description' => $data['description'] ?? null,
-                'unite' => $data['unite'] ?? 'pièce',
-                'conditionnement' => $data['conditionnement'] ?? null,
-                'type' => $data['type'] ?? 'Produit',
-                'localisation' => $data['localisation'] ?? null,
-                'stock_min' => $this->parseDecimal($data['stock_min'] ?? null),
-                'stock_max' => $this->parseDecimal($data['stock_max'] ?? null),
-                'prix_achat' => $this->parseDecimal($data['prix_achat'] ?? null),
-                'prix_grossiste' => $this->parseDecimal($data['prix_grossiste'] ?? null),
-                'prix_detailant' => $this->parseDecimal($data['prix_detailant'] ?? null),
-                'categorie_mp_id' => $data['categorie_mp_id'] ?? null,
-                'responsable_id' => $data['responsable_id'] ?? null,
-                'seuil_alerte' => $this->parseDecimal($data['seuil_alerte'] ?? null),
-                'stock_maximum' => $this->parseDecimal($data['stock_maximum'] ?? null),
-                'conditions_stockage' => $data['conditions_stockage'] ?? null,
-                'compte_comptable' => $data['compte_comptable'] ?? null,
-                'tags' => $data['tags'] ?? null,
-                'notes_internes' => $data['notes_internes'] ?? null,
-                'actif' => true,
-            ]);
-        } else {
-            // Créer
-            Article::create([
-                'code' => $data['code'],
-                'nom' => $data['nom'],
-                'categorie_id' => $categorie?->id,
-                'description' => $data['description'] ?? null,
-                'unite' => $data['unite'] ?? 'pièce',
-                'conditionnement' => $data['conditionnement'] ?? null,
-                'type' => $data['type'] ?? 'Produit',
-                'localisation' => $data['localisation'] ?? null,
-                'stock_min' => $this->parseDecimal($data['stock_min'] ?? null),
-                'stock_max' => $this->parseDecimal($data['stock_max'] ?? null),
-                'prix_achat' => $this->parseDecimal($data['prix_achat'] ?? null),
-                'prix_grossiste' => $this->parseDecimal($data['prix_grossiste'] ?? null),
-                'prix_detailant' => $this->parseDecimal($data['prix_detailant'] ?? null),
-                'categorie_mp_id' => $data['categorie_mp_id'] ?? null,
-                'responsable_id' => $data['responsable_id'] ?? null,
-                'seuil_alerte' => $this->parseDecimal($data['seuil_alerte'] ?? null),
-                'stock_maximum' => $this->parseDecimal($data['stock_maximum'] ?? null),
-                'conditions_stockage' => $data['conditions_stockage'] ?? null,
-                'compte_comptable' => $data['compte_comptable'] ?? null,
-                'tags' => $data['tags'] ?? null,
-                'notes_internes' => $data['notes_internes'] ?? null,
-                'actif' => true,
-            ]);
+            $existing->update($articlePayload);
+
+            return;
         }
+
+        Article::create($articlePayload);
     }
 
     /**
@@ -2902,13 +2849,16 @@ class ImportController extends Controller
             'lieu_de_livraison' => ! empty($data['lieu_de_livraison']) ? trim($data['lieu_de_livraison']) : null,
             'info_libre_facture' => ! empty($data['info_libre_facture']) ? trim($data['info_libre_facture']) : null,
             'taux_tva_id' => ! empty($data['taux_tva_id']) ? (int) $data['taux_tva_id'] : null,
+            'taux_tva_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('taux_tvas', ! empty($data['taux_tva_id']) ? (int) $data['taux_tva_id'] : null),
             'taux_precompte_id' => ! empty($data['taux_precompte_id']) ? (int) $data['taux_precompte_id'] : null,
+            'taux_precompte_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('taux_precomptes', ! empty($data['taux_precompte_id']) ? (int) $data['taux_precompte_id'] : null),
             'is_export' => isset($data['is_export']) ? (bool) $data['is_export'] : false,
         ];
 
         // En mode "replace", toujours créer un nouveau client (la table a été vidée)
         if ($mode === 'replace') {
             Client::create($clientData);
+
             return;
         }
 
@@ -2980,6 +2930,7 @@ class ImportController extends Controller
         // En mode "replace", toujours créer un nouveau commercial (la table a été vidée)
         if ($mode === 'replace') {
             Commercial::create($commercialData);
+
             return;
         }
 
@@ -3023,6 +2974,7 @@ class ImportController extends Controller
                 'actif' => true,
                 'pays' => 'Cameroun',
             ]);
+
             return;
         }
 
@@ -3075,7 +3027,7 @@ class ImportController extends Controller
             // Un hash bcrypt fait généralement 60 caractères et commence par $2y$ ou $2a$ ou $2b$
             $password = $data['password'];
             $isAlreadyHashed = preg_match('/^\$2[ayb]\$\d{2}\$/', $password) && strlen($password) === 60;
-            
+
             $payload['password'] = $isAlreadyHashed ? $password : Hash::make($password);
         }
 
@@ -3083,6 +3035,292 @@ class ImportController extends Controller
             ['email' => $payload['email']],
             array_filter($payload, fn ($value) => $value !== null)
         );
+    }
+
+    /**
+     * Return the existing schema columns that can store a given foreign key.
+     *
+     * @return list<string>
+     */
+    private function foreignKeyColumnCandidates(string $table, string $column): array
+    {
+        $candidates = [$column];
+
+        if (str_ends_with($column, '_id')) {
+            $candidates[] = substr($column, 0, -3).'_uuid';
+        } elseif (str_ends_with($column, '_uuid')) {
+            $candidates[] = substr($column, 0, -5).'_id';
+        } else {
+            $candidates[] = $column.'_uuid';
+        }
+
+        $resolved = UuidForeignKeyResolver::columnFor($table, $column);
+        $candidates[] = $resolved;
+
+        return array_values(array_unique(array_filter(
+            $candidates,
+            fn (string $candidate): bool => Schema::hasColumn($table, $candidate),
+        )));
+    }
+
+    /**
+     * Return every column that stores a mapped foreign key for the current schema.
+     *
+     * @return list<string>
+     */
+    private function idColumnsForTable(string $table): array
+    {
+        $columns = match ($table) {
+            'user_roles' => ['user_id', 'role_id', 'assigned_by'],
+            'role_permissions' => ['role_id', 'permission_id'],
+            'user_permissions' => ['user_id', 'permission_id', 'assigned_by'],
+            'roles' => ['parent_id'],
+            'articles' => ['categorie_id'],
+            default => [],
+        };
+
+        $existing = [];
+        foreach ($columns as $column) {
+            $uuidColumn = str_ends_with($column, '_id')
+                ? substr($column, 0, -3).'_uuid'
+                : $column.'_uuid';
+
+            foreach ([$column, $uuidColumn] as $candidate) {
+                if (Schema::hasColumn($table, $candidate)) {
+                    $existing[] = $candidate;
+                }
+            }
+        }
+
+        return array_values(array_unique($existing));
+    }
+
+    /**
+     * Table référencée par une clé étrangère, pour convertir identifiants et UUID.
+     *
+     * @return array<string, string>
+     */
+    private function referenceTables(): array
+    {
+        return [
+            'user' => 'users',
+            'created_by' => 'users',
+            'updated_by' => 'users',
+            'assigned_by' => 'users',
+            'confirme_par' => 'users',
+            'valide_par' => 'users',
+            'annule_par' => 'users',
+            'responsable' => 'users',
+            'utilisateur' => 'users',
+            'role' => 'roles',
+            'permission' => 'permissions',
+            'categorie' => 'categorie_articles',
+            'categorie_mp' => 'categories_mp',
+            'categorie_marchandise' => 'categorie_marchandises',
+            'client' => 'clients',
+            'agence' => 'agences',
+            'commercial' => 'commerciaux',
+            'vendeur' => 'vendeurs',
+            'transporteur' => 'transporteurs',
+            'ville' => 'villes',
+            'localisation' => 'villes',
+            'taux_tva' => 'taux_tvas',
+            'taux_precompte' => 'taux_precomptes',
+            'mode_paiement' => 'mode_paiements',
+            'facture' => 'factures',
+            'facture_normale' => 'factures',
+            'facture_vente_direct' => 'facture_vente_directs',
+            'source_proforma' => 'proformas',
+            'source_bon_commande' => 'bons_commande',
+            'source_bordereau' => 'bordereaux_livraison',
+            'bon_commande' => 'bons_commande',
+            'proforma' => 'proformas',
+            'bordereau' => 'bordereaux_livraison',
+            'caisse' => 'caisses',
+            'caisse_destination' => 'caisses',
+            'caissier' => 'caissiers',
+            'entrepot' => 'entrepots',
+            'entree_stock' => 'entrees_stock',
+            'fournisseur' => 'fournisseurs',
+        ];
+    }
+
+    private function referenceTableForForeignKey(string $table, string $base): ?string
+    {
+        if ($table === 'roles' && $base === 'parent') {
+            return 'roles';
+        }
+
+        return $this->referenceTables()[$base] ?? null;
+    }
+
+    private function referenceValue(string $table, mixed $value): mixed
+    {
+        if ($value === null || $value === '') {
+            return $value;
+        }
+
+        if (Schema::hasColumn($table, 'uuid')) {
+            if (UuidForeignKeyResolver::isUuid($value)) {
+                return $value;
+            }
+
+            if (Schema::hasColumn($table, 'id')) {
+                return UuidForeignKeyResolver::uuidForId($table, $value) ?? $value;
+            }
+        } elseif (UuidForeignKeyResolver::isUuid($value)) {
+            return UuidForeignKeyResolver::idForUuid($table, $value) ?? $value;
+        }
+
+        return $value;
+    }
+
+    /**
+     * @return \Illuminate\Database\Query\Builder
+     */
+    private function referenceQuery(string $table, mixed $value)
+    {
+        $column = Schema::hasColumn($table, 'uuid') ? 'uuid' : UuidForeignKeyResolver::keyColumn($table);
+
+        return DB::table($table)->where($column, $this->referenceValue($table, $value));
+    }
+
+    private function referenceExists(string $table, mixed $value): bool
+    {
+        return $this->referenceQuery($table, $value)->exists();
+    }
+
+    private function referenceKeyValue(string $table, ?object $row): mixed
+    {
+        if ($row === null) {
+            return null;
+        }
+
+        if (Schema::hasColumn($table, 'uuid') && ! empty($row->uuid)) {
+            return $row->uuid;
+        }
+
+        return $row->id ?? null;
+    }
+
+    /**
+     * Keep only columns that exist in the current schema and convert UUID foreign keys when needed.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    private function schemaAwarePayload(string $table, array $payload): array
+    {
+        $columns = Schema::getColumnListing($table);
+        $result = [];
+
+        foreach ($payload as $column => $value) {
+            if (! is_string($column)) {
+                continue;
+            }
+
+            if (in_array($column, $columns, true)) {
+                $result[$column] = $value;
+
+                continue;
+            }
+
+            $resolved = UuidForeignKeyResolver::columnFor($table, $column);
+            if ($resolved !== $column && in_array($resolved, $columns, true)) {
+                $result[$resolved] = $value;
+            }
+        }
+
+        foreach ($payload as $column => $value) {
+            if (! is_string($column) || preg_match('/^(.+)_(id|uuid)$/', $column, $matches) !== 1) {
+                continue;
+            }
+
+            $base = $matches[1];
+            $idColumn = $base.'_id';
+            $uuidColumn = $base.'_uuid';
+
+            if (! in_array($idColumn, $columns, true) && ! in_array($uuidColumn, $columns, true)) {
+                continue;
+            }
+
+            $referenceTable = $this->referenceTableForForeignKey($table, $base);
+            $idValue = $payload[$idColumn] ?? null;
+            $uuidValue = $payload[$uuidColumn] ?? null;
+
+            if (in_array($idColumn, $columns, true)) {
+                $result[$idColumn] = $idValue ?? ($referenceTable !== null
+                    ? UuidForeignKeyResolver::idForUuid($referenceTable, $uuidValue)
+                    : $uuidValue);
+            }
+
+            if (in_array($uuidColumn, $columns, true)) {
+                $result[$uuidColumn] = $uuidValue ?? ($referenceTable !== null
+                    ? UuidForeignKeyResolver::uuidForId($referenceTable, $idValue)
+                    : $idValue);
+            }
+        }
+
+        return $result;
+    }
+
+    private function valeurContraintePivot(string $colonne, ?string $tableReference, mixed $valeur): mixed
+    {
+        if ($tableReference === null) {
+            return $valeur;
+        }
+
+        return str_ends_with($colonne, '_uuid')
+            ? UuidForeignKeyResolver::keyValue($tableReference, $valeur)
+            : UuidForeignKeyResolver::idForUuid($tableReference, $valeur);
+    }
+
+    /**
+     * Write both the legacy and UUID foreign key columns when they exist.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function writeForeignKeyValue(string $table, string $column, mixed $value, array &$data): void
+    {
+        $base = preg_replace('/_(id|uuid)$/', '', $column) ?? $column;
+        $referenceTable = $this->referenceTableForForeignKey($table, $base);
+        $sibling = str_ends_with($column, '_uuid')
+            ? substr($column, 0, -5).'_id'
+            : $column.'_uuid';
+
+        foreach (array_unique([$column, $sibling]) as $candidate) {
+            if (! Schema::hasColumn($table, $candidate) || $value === null || $value === '') {
+                continue;
+            }
+
+            if ($referenceTable === null) {
+                $converted = $value;
+            } elseif (str_ends_with($candidate, '_uuid')) {
+                $converted = UuidForeignKeyResolver::uuidForId($referenceTable, $value);
+            } else {
+                $converted = UuidForeignKeyResolver::idForUuid($referenceTable, $value);
+            }
+
+            if ($converted !== null) {
+                $data[$candidate] = $converted;
+            }
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function clearForeignKeyValue(string $table, string $column, array &$data): void
+    {
+        $sibling = str_ends_with($column, '_uuid')
+            ? substr($column, 0, -5).'_id'
+            : $column.'_uuid';
+
+        foreach (array_unique([$column, $sibling]) as $candidate) {
+            if (Schema::hasColumn($table, $candidate)) {
+                $data[$candidate] = null;
+            }
+        }
     }
 
     /**

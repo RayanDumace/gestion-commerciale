@@ -20,7 +20,7 @@ trait Loggable
             $model->logActivity('created', $model, [
                 'attributes' => $model->getAttributes(),
                 'new' => true,
-                'context' => 'Création automatique via formulaire ou API'
+                'context' => 'Création automatique via formulaire ou API',
             ], $description);
         });
 
@@ -31,7 +31,7 @@ trait Loggable
                 'old' => $model->getOriginal(),
                 'attributes' => $model->getChanges(),
                 'changes' => $model->getChanges(),
-                'context' => 'Modification automatique via formulaire ou API'
+                'context' => 'Modification automatique via formulaire ou API',
             ], $description);
         });
 
@@ -41,7 +41,7 @@ trait Loggable
             $model->logActivity('deleted', $model, [
                 'old' => $model->getAttributes(),
                 'deleted' => true,
-                'context' => 'Suppression automatique via interface'
+                'context' => 'Suppression automatique via interface',
             ], $description);
         });
 
@@ -50,7 +50,7 @@ trait Loggable
             static::restored(function (Model $model) {
                 $model->logActivity('restored', $model, [
                     'attributes' => $model->getAttributes(),
-                    'restored' => true
+                    'restored' => true,
                 ]);
             });
         }
@@ -63,7 +63,7 @@ trait Loggable
         string $action,
         ?Model $model = null,
         array $properties = [],
-        string $description = null,
+        ?string $description = null,
         ?User $user = null
     ): ActivityLog {
         $targetModel = $model ?? $this;
@@ -125,7 +125,7 @@ trait Loggable
     {
         return $this->logActivity('exported', $this, [
             'export_data' => $exportData,
-            'exported_at' => now()->toISOString()
+            'exported_at' => now()->toISOString(),
         ], null, $user);
     }
 
@@ -136,7 +136,7 @@ trait Loggable
     {
         return $this->logActivity('imported', $this, [
             'import_data' => $importData,
-            'imported_at' => now()->toISOString()
+            'imported_at' => now()->toISOString(),
         ], null, $user);
     }
 
@@ -148,10 +148,10 @@ trait Loggable
         $user = auth()->user();
         $userName = $user ? $user->name : 'Système';
         $modelName = class_basename($model);
-        
+
         // Obtenir un identifiant lisible du modèle
         $identifier = static::getModelIdentifier($model);
-        
+
         switch ($modelName) {
             case 'User':
                 return static::generateUserDescription($action, $model, $userName, $identifier, $changes);
@@ -175,14 +175,14 @@ trait Loggable
     {
         // Essayer différents champs d'identification
         $possibleFields = ['name', 'nom', 'libelle', 'code', 'email', 'numero'];
-        
+
         foreach ($possibleFields as $field) {
-            if (isset($model->$field) && !empty($model->$field)) {
+            if (isset($model->$field) && ! empty($model->$field)) {
                 return $model->$field;
             }
         }
-        
-        return 'ID ' . $model->id;
+
+        return 'ID '.$model->id;
     }
 
     /**
@@ -198,7 +198,8 @@ trait Loggable
                 if (in_array('password', $changedFields)) {
                     return "🔑 {$userName} a modifié le mot de passe de l'utilisateur '{$identifier}'";
                 }
-                return "✏️ {$userName} a modifié les informations de l'utilisateur '{$identifier}' (" . implode(', ', $changedFields) . ")";
+
+                return "✏️ {$userName} a modifié les informations de l'utilisateur '{$identifier}' (".implode(', ', $changedFields).')';
             case 'deleted':
                 return "🗑️ {$userName} a supprimé le compte utilisateur '{$identifier}'";
             default:
@@ -219,6 +220,7 @@ trait Loggable
                 if (in_array('statut', $changedFields)) {
                     return "🔄 {$userName} a modifié le statut du commercial '{$identifier}' vers '{$model->statut}'";
                 }
+
                 return "✏️ {$userName} a mis à jour les informations du commercial '{$identifier}'";
             case 'deleted':
                 return "🗑️ {$userName} a supprimé le commercial '{$identifier}'";
@@ -240,6 +242,7 @@ trait Loggable
                 if (in_array('statut', $changedFields)) {
                     return "🔄 {$userName} a modifié le statut de l'agence '{$identifier}'";
                 }
+
                 return "✏️ {$userName} a mis à jour les informations de l'agence '{$identifier}'";
             case 'deleted':
                 return "🗑️ {$userName} a supprimé l'agence '{$identifier}'";
@@ -261,6 +264,7 @@ trait Loggable
                 if (in_array('prix_vente', $changedFields)) {
                     return "💰 {$userName} a modifié le prix de l'article '{$identifier}'";
                 }
+
                 return "✏️ {$userName} a mis à jour les informations de l'article '{$identifier}'";
             case 'deleted':
                 return "🗑️ {$userName} a supprimé l'article '{$identifier}' du catalogue";
@@ -279,6 +283,7 @@ trait Loggable
                 return "👥 {$userName} a ajouté le client '{$identifier}' à la base de données";
             case 'updated':
                 $changedFields = array_keys($changes);
+
                 return "✏️ {$userName} a mis à jour les informations du client '{$identifier}'";
             case 'deleted':
                 return "🗑️ {$userName} a supprimé le client '{$identifier}'";
@@ -293,13 +298,14 @@ trait Loggable
     protected static function generateGenericDescription(string $action, Model $model, string $userName, string $identifier, array $changes): string
     {
         $modelType = class_basename($model);
-        
+
         switch ($action) {
             case 'created':
                 return "🆕 {$userName} a créé un nouveau {$modelType} '{$identifier}'";
             case 'updated':
                 $changedFields = array_keys($changes);
-                return "✏️ {$userName} a modifié le {$modelType} '{$identifier}' (" . implode(', ', $changedFields) . ")";
+
+                return "✏️ {$userName} a modifié le {$modelType} '{$identifier}' (".implode(', ', $changedFields).')';
             case 'deleted':
                 return "🗑️ {$userName} a supprimé le {$modelType} '{$identifier}'";
             default:

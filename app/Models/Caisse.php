@@ -2,13 +2,16 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\ResolvesSyncPivotKeys;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use App\Traits\FiltersByAgency;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 
 class Caisse extends Model
 {
-    use HasFactory, FiltersByAgency;
+    use FiltersByAgency, HasFactory, HasSyncUuid, ResolvesSyncPivotKeys, SyncsUuidForeignKeys;
 
     protected $table = 'caisses';
 
@@ -22,7 +25,9 @@ class Caisse extends Model
         'type',
         'description',
         'limite_journaliere',
-    ];
+
+        'caissier_uuid',
+        'agence_uuid', ];
 
     protected $casts = [
         'solde_initial' => 'decimal:2',
@@ -42,15 +47,30 @@ class Caisse extends Model
      */
     public function agence()
     {
-        return $this->belongsTo(Agence::class, 'agence_id');
+        return $this->belongsTo(Agence::class, 'agence_uuid', 'uuid');
     }
 
     /**
-     * Relation avec le caissier responsable
+     * Relation historique vers un caissier responsable unique.
+     * La source de vérité est désormais la relation many-to-many `caissiers()`.
      */
     public function caissier()
     {
-        return $this->belongsTo(Caissier::class, 'caissier_id');
+        return $this->belongsTo(Caissier::class, 'caissier_uuid', 'uuid');
+    }
+
+    /**
+     * Caissiers attribués à cette caisse.
+     */
+    public function caissiers()
+    {
+        return $this->syncBelongsToMany(
+            Caissier::class,
+            'caissier_caisse',
+            'caisse_uuid',
+            'caissier_uuid',
+            ['is_principale']
+        )->withTimestamps();
     }
 
     /**
@@ -58,7 +78,7 @@ class Caisse extends Model
      */
     public function mouvements()
     {
-        return $this->hasMany(MouvementCaisse::class, 'caisse_id');
+        return $this->hasMany(MouvementCaisse::class, 'caisse_uuid', 'uuid');
     }
 
     /**
@@ -66,7 +86,7 @@ class Caisse extends Model
      */
     public function mouvementsDestination()
     {
-        return $this->hasMany(MouvementCaisse::class, 'caisse_destination_id');
+        return $this->hasMany(MouvementCaisse::class, 'caisse_destination_uuid', 'uuid');
     }
 
     /**
@@ -82,7 +102,7 @@ class Caisse extends Model
      */
     public function scopeParAgence($query, $agenceId)
     {
-        return $query->where('agence_id', $agenceId);
+        return $query->where('agence_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $agenceId));
     }
 
     /**
@@ -120,9 +140,10 @@ class Caisse extends Model
      */
     public function isLimiteAtteinte()
     {
-        if (!$this->limite_journaliere) {
+        if (! $this->limite_journaliere) {
             return false;
         }
+
         return $this->solde_actuel >= $this->limite_journaliere;
     }
 
@@ -146,7 +167,7 @@ class Caisse extends Model
     public function recalculerSoldeActuel()
     {
         // Commencer avec le solde initial
-        $solde = (float)$this->solde_initial;
+        $solde = (float) $this->solde_initial;
 
         // Ajouter tous les encaissements validés
         $encaissements = $this->mouvements()
@@ -161,7 +182,7 @@ class Caisse extends Model
             ->sum('montant');
 
         // Ajouter les transferts reçus (mouvements où cette caisse est destination)
-        $transfertsRecus = MouvementCaisse::where('caisse_destination_id', $this->id)
+        $transfertsRecus = MouvementCaisse::where('caisse_destination_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('caisses', $this->id))
             ->where('type_mouvement', 'transfert')
             ->where('statut', 'valide')
             ->sum('montant');
@@ -187,7 +208,7 @@ class Caisse extends Model
     public function getSoldeCalculeAttribute()
     {
         // Commencer avec le solde initial
-        $solde = (float)$this->solde_initial;
+        $solde = (float) $this->solde_initial;
 
         // Ajouter tous les encaissements validés
         $encaissements = $this->mouvements()
@@ -202,7 +223,7 @@ class Caisse extends Model
             ->sum('montant');
 
         // Ajouter les transferts reçus
-        $transfertsRecus = MouvementCaisse::where('caisse_destination_id', $this->id)
+        $transfertsRecus = MouvementCaisse::where('caisse_destination_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('caisses', $this->id))
             ->where('type_mouvement', 'transfert')
             ->where('statut', 'valide')
             ->sum('montant');
@@ -214,5 +235,13 @@ class Caisse extends Model
             ->sum('montant');
 
         return $solde + $encaissements - $decaissements + $transfertsRecus - $transfertsEmis;
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'caissier_id' => ['uuid' => 'caissier_uuid', 'table' => 'caissiers'],
+            'agence_id' => ['uuid' => 'agence_uuid', 'table' => 'agences'],
+        ];
     }
 }

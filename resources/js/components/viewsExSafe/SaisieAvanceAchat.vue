@@ -92,7 +92,7 @@
                                 step="0.01"
                                 min="0.01"
                                 required
-                                placeholder="0.00"
+                                placeholder="0"
                                 class="w-full rounded-lg border-2 border-gray-300 px-4 py-3 transition focus:border-orange-500 focus:ring-2 focus:ring-orange-500"
                             />
                         </div>
@@ -145,7 +145,7 @@
                                                 <div class="text-sm text-gray-600">{{ doc.client }}</div>
                                             </div>
                                             <div class="text-right">
-                                                <div class="text-xs text-gray-500">Total: {{ doc.montant_format }}</div>
+                                                <div class="text-xs text-gray-500">Total: {{ displayNumber(doc.montant_format) }}</div>
                                                 <div class="font-semibold text-orange-600">Reste: {{ doc.reste_a_payer_format }}</div>
                                             </div>
                                         </div>
@@ -255,7 +255,7 @@
                             <div class="text-sm text-gray-600">{{ avance.date }} • {{ avance.caissier }}</div>
                         </div>
                         <div class="text-right">
-                            <div class="font-bold text-orange-600">{{ avance.montant }}</div>
+                            <div class="font-bold text-orange-600">{{ displayNumber(avance.montant) }}</div>
                             <div class="text-xs text-gray-500">{{ avance.statut }}</div>
                         </div>
                     </div>
@@ -299,6 +299,7 @@
 
 <script setup lang="ts">
 import axiosInstance from '@/lib/axios';
+import { displayNumber } from '@/lib/numberDisplay';
 import { onMounted, reactive, ref } from 'vue';
 
 // Données
@@ -321,7 +322,9 @@ const enCoursEnregistrement = ref(false);
 // Formulaire
 const form = reactive({
     agence_id: '',
+    agence_uuid: null,
     caisse_id: '',
+    caisse_uuid: null,
     caissier_id: '',
     montant: '',
     description: '',

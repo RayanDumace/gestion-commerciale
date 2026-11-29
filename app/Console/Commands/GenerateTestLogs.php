@@ -2,12 +2,12 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
 use App\Models\ActivityLog;
-use App\Models\User;
-use App\Models\Commercial;
 use App\Models\Agence;
+use App\Models\Commercial;
+use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Console\Command;
 
 class GenerateTestLogs extends Command
 {
@@ -31,17 +31,17 @@ class GenerateTestLogs extends Command
     public function handle()
     {
         $count = (int) $this->option('count');
-        
+
         $this->info("🚀 Génération de {$count} logs d'activité de test...");
         $this->newLine();
 
         try {
             // Récupérer quelques utilisateurs
             $users = User::limit(5)->get();
-            
+
             if ($users->isEmpty()) {
-                $this->warn("⚠️  Aucun utilisateur trouvé. Créons-en quelques-uns...");
-                
+                $this->warn('⚠️  Aucun utilisateur trouvé. Créons-en quelques-uns...');
+
                 // Créer des utilisateurs de test
                 $users = collect([
                     User::create([
@@ -49,30 +49,30 @@ class GenerateTestLogs extends Command
                         'email' => 'admin@exsafe.com',
                         'password' => bcrypt('password'),
                         'authenticatable_type' => null,
-                        'authenticatable_id' => null,
+                        'authenticatable_uuid' => null,
                     ]),
                     User::create([
                         'name' => 'Jean Dupont',
                         'email' => 'jean.dupont@exsafe.com',
                         'password' => bcrypt('password'),
                         'authenticatable_type' => null,
-                        'authenticatable_id' => null,
+                        'authenticatable_uuid' => null,
                     ]),
                     User::create([
                         'name' => 'Marie Martin',
                         'email' => 'marie.martin@exsafe.com',
                         'password' => bcrypt('password'),
                         'authenticatable_type' => null,
-                        'authenticatable_id' => null,
-                    ])
+                        'authenticatable_uuid' => null,
+                    ]),
                 ]);
-                
+
                 $this->info("✅ {$users->count()} utilisateurs créés");
             }
 
             // Récupérer quelques commerciaux
             $commerciaux = Commercial::limit(3)->get();
-            
+
             // Récupérer quelques agences
             $agences = Agence::limit(3)->get();
 
@@ -84,51 +84,43 @@ class GenerateTestLogs extends Command
                 'commerciaux.store', 'commerciaux.update', 'commerciaux.destroy', 'commerciaux.index',
                 'agences.store', 'agences.update', 'agences.destroy', 'agences.index',
                 'users.store', 'users.update', 'users.destroy', 'users.index',
-                'gestion-roles-permissions', 'logs-activite', 'dashboard'
+                'gestion-roles-permissions', 'logs-activite', 'dashboard',
             ];
             $methods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
             // Générer les logs de test
             $logsCreated = 0;
             $startDate = Carbon::now()->subDays(7);
-            
+
             $progressBar = $this->output->createProgressBar($count);
             $progressBar->start();
-            
+
             for ($i = 0; $i < $count; $i++) {
                 $user = $users->random();
                 $action = $actions[array_rand($actions)];
                 $resource = $resources[array_rand($resources)];
                 $route = $routes[array_rand($routes)];
                 $method = $methods[array_rand($methods)];
-                
+
                 // Date aléatoire dans les 7 derniers jours
                 $performedAt = $startDate->copy()->addMinutes(rand(0, 7 * 24 * 60));
-                
+
                 // Modèle aléatoire selon la ressource
                 $model = null;
-                $modelType = null;
-                $modelId = null;
-                
+
                 switch ($resource) {
                     case 'commercial':
                         if ($commerciaux->isNotEmpty()) {
                             $model = $commerciaux->random();
-                            $modelType = 'App\\Models\\Commercial';
-                            $modelId = $model->id;
                         }
                         break;
                     case 'agence':
                         if ($agences->isNotEmpty()) {
                             $model = $agences->random();
-                            $modelType = 'App\\Models\\Agence';
-                            $modelId = $model->id;
                         }
                         break;
                     case 'user':
                         $model = $users->random();
-                        $modelType = 'App\\Models\\User';
-                        $modelId = $model->id;
                         break;
                 }
 
@@ -137,41 +129,40 @@ class GenerateTestLogs extends Command
                 if ($action === 'updated' && $model) {
                     $properties = [
                         'old' => array_slice($model->getAttributes(), 0, 3), // Limiter pour éviter les données trop lourdes
-                        'changes' => ['name' => 'Nom modifié', 'email' => 'email@modifie.com']
+                        'changes' => ['name' => 'Nom modifié', 'email' => 'email@modifie.com'],
                     ];
                 } elseif ($action === 'created' && $model) {
                     $properties = [
                         'attributes' => array_slice($model->getAttributes(), 0, 3),
-                        'new' => true
+                        'new' => true,
                     ];
                 }
 
                 // Créer le log
                 ActivityLog::create([
-                    'user_id' => $user->id,
+                    ...\App\Models\ActivityLog::userAttributesForLog($user),
                     'action' => $action,
-                    'model_type' => $modelType,
-                    'model_id' => $modelId,
+                    ...\App\Models\ActivityLog::modelAttributesForLog($model),
                     'resource' => $resource,
                     'description' => $this->generateDescription($action, $resource, $user->name),
                     'properties' => $properties,
-                    'ip_address' => '192.168.1.' . rand(1, 255),
+                    'ip_address' => '192.168.1.'.rand(1, 255),
                     'user_agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
                     'route' => $route,
                     'method' => $method,
                     'performed_at' => $performedAt,
                 ]);
-                
+
                 $logsCreated++;
                 $progressBar->advance();
             }
-            
+
             $progressBar->finish();
             $this->newLine(2);
 
-            $this->info("✅ Génération terminée !");
+            $this->info('✅ Génération terminée !');
             $this->newLine();
-            
+
             $this->table(
                 ['Statistique', 'Valeur'],
                 [
@@ -182,16 +173,16 @@ class GenerateTestLogs extends Command
                     ['Ressources', implode(', ', $resources)],
                 ]
             );
-            
+
             // Afficher quelques logs récents
             $this->newLine();
-            $this->info("📋 Derniers logs créés :");
-            
+            $this->info('📋 Derniers logs créés :');
+
             $recentLogs = ActivityLog::with('user')
                 ->orderBy('performed_at', 'desc')
                 ->limit(5)
                 ->get();
-                
+
             $tableData = [];
             foreach ($recentLogs as $log) {
                 $userName = $log->user ? $log->user->name : 'Utilisateur supprimé';
@@ -200,21 +191,22 @@ class GenerateTestLogs extends Command
                     $userName,
                     $log->action,
                     $log->resource,
-                    $log->performed_at->format('d/m/Y H:i')
+                    $log->performed_at->format('d/m/Y H:i'),
                 ];
             }
-            
+
             $this->table(
                 ['ID', 'Utilisateur', 'Action', 'Ressource', 'Date'],
                 $tableData
             );
-            
+
             $this->newLine();
-            $this->info("🌐 Accédez aux logs via : http://localhost:8000/logs-activite");
+            $this->info('🌐 Accédez aux logs via : http://localhost:8000/logs-activite');
 
         } catch (\Exception $e) {
-            $this->error("❌ Erreur : " . $e->getMessage());
-            $this->error("📍 Fichier : " . $e->getFile() . ":" . $e->getLine());
+            $this->error('❌ Erreur : '.$e->getMessage());
+            $this->error('📍 Fichier : '.$e->getFile().':'.$e->getLine());
+
             return 1;
         }
 
@@ -234,7 +226,7 @@ class GenerateTestLogs extends Command
             'exported' => 'exporté',
             'imported' => 'importé',
         ];
-        
+
         $resourceMap = [
             'commercial' => 'Commercial',
             'agence' => 'Agence',
@@ -245,10 +237,10 @@ class GenerateTestLogs extends Command
             'facture' => 'Facture',
             'client' => 'Client',
         ];
-        
+
         $actionText = $actionMap[$action] ?? $action;
         $resourceText = $resourceMap[$resource] ?? ucfirst($resource);
-        
+
         return "{$userName} a {$actionText} {$resourceText}";
     }
 }

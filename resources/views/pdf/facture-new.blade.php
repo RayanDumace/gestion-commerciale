@@ -5,6 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Facture - {{ $facture->code_facture }}</title>
     @include('pdf.partials.styles')
+    <style>
+        table.table th, table.table td,
+        table.items-table th, table.items-table td {
+            text-align: center !important;
+            vertical-align: middle !important;
+        }
+    </style>
 </head>
 <body>
 @php
@@ -44,6 +51,12 @@
                         <div class="info-row">
                             <div class="info-row-key">NUI</div>
                             <div class="info-row-value">{{ $facture->client->nui ?? $facture->client->num_contribuable }}</div>
+                        </div>
+                    @endif
+                    @if($facture->client && $facture->client->rcc)
+                        <div class="info-row">
+                            <div class="info-row-key">RCC</div>
+                            <div class="info-row-value">{{ $facture->client->rcc }}</div>
                         </div>
                     @endif
                     @if($facture->client && $facture->client->adresse)
@@ -111,11 +124,10 @@
             @foreach($facture->lignes as $ligne)
                 @php
                     $quantite = $ligne->quantite ?? 0;
-                    // Déterminer le type d'unité: utiliser type_unite si disponible, sinon prix_pour, sinon 'piece' par défaut
-                    $typeUnite = $ligne->type_unite ?? $ligne->prix_pour ?? 'piece';
-                    $multiplicateur = floatval($ligne->multiplicateur ?? 1);
+                    $typeUnite = \App\Support\DocumentUnitFormatter::type($ligne);
+                    $multiplicateur = \App\Support\DocumentUnitFormatter::multiplicateur($ligne);
                     $quantitePieces = ($typeUnite === 'pack' && $multiplicateur > 1) ? ($quantite * $multiplicateur) : null;
-                    $uniteAffichage = $typeUnite === 'pack' ? 'pack' : 'pièce';
+                    $uniteAffichage = \App\Support\DocumentUnitFormatter::unitePourQuantite($ligne, (float) $quantite);
                 @endphp
                 <tr>
                     <td class="text-center">{{ $index++ }}</td>
@@ -129,18 +141,18 @@
                         <div>
                             <strong>{{ number_format($quantite, 0, ',', ' ') }}</strong>
                             <span style="font-size: 8px; color: #64748b;">
-                                {{ $uniteAffichage }}{{ $quantite > 1 ? 's' : '' }}
+                                {{ $uniteAffichage }}
                             </span>
                         </div>
                         @if($quantitePieces)
                             <div style="font-size: 8px; color: #94a3b8; margin-top: 2px;">
-                                ({{ number_format($quantitePieces, 0, ',', ' ') }} pièces)
+                                {{ \App\Support\DocumentUnitFormatter::conversion($ligne, (float) $quantite) }}
                             </div>
                         @endif
                     </td>
-                    <td class="text-center">{{ $ligne->unite ?? '-' }}</td>
+                    <td class="text-center">{{ $uniteAffichage }}</td>
                     <td class="text-right">{{ number_format($ligne->prix_vente_ht, 0, ',', ' ') }} FCFA</td>
-                    <td class="text-right">{{ number_format($ligne->taux_tva, 2, ',', ' ') }}%</td>
+                    <td class="text-right">{{ \App\Support\NumberDisplay::format($ligne->taux_tva, 2, ',', ' ') }}%</td>
                     <td class="text-right">{{ number_format($ligne->total_ligne_ttc, 0, ',', ' ') }} FCFA</td>
                 </tr>
             @endforeach
@@ -155,7 +167,7 @@
             </tr>
             <tr>
                 <td class="summary-label">TVA</td>
-                <td class="summary-value">{{ number_format($facture->montant_tva ?? 0, 2, ',', ' ') }} FCFA</td>
+                <td class="summary-value">{{ \App\Support\NumberDisplay::format($facture->montant_tva ?? 0, 2, ',', ' ') }} FCFA</td>
             </tr>
             @if(($facture->remise > 0))
                 <tr>

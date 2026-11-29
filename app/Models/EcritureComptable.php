@@ -2,13 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\NormalizesSyncColumns;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class EcritureComptable extends Model
 {
-    use HasFactory;
+    use HasFactory, HasSyncUuid, NormalizesSyncColumns, SyncsUuidForeignKeys;
 
     protected $table = 'ecritures_comptables';
 
@@ -20,12 +23,13 @@ class EcritureComptable extends Model
         'montant',
         'statut',
         'type_source',
-        'source_id'
-    ];
+        'source_id',
+
+        'facture_uuid', ];
 
     protected $casts = [
         'date_ecriture' => 'date',
-        'montant' => 'decimal:2'
+        'montant' => 'decimal:2',
     ];
 
     /**
@@ -33,7 +37,7 @@ class EcritureComptable extends Model
      */
     public function lignes(): HasMany
     {
-        return $this->hasMany(LigneEcriture::class, 'ecriture_id');
+        return $this->hasMany(LigneEcriture::class, 'ecriture_uuid', 'uuid');
     }
 
     /**
@@ -41,7 +45,7 @@ class EcritureComptable extends Model
      */
     public function facture()
     {
-        return $this->belongsTo(FactureVenteDirect::class, 'facture_id');
+        return $this->belongsTo(FactureVenteDirect::class, 'facture_uuid', 'uuid');
     }
 
     /**
@@ -66,5 +70,12 @@ class EcritureComptable extends Model
     public function getEstEquilibreeAttribute()
     {
         return abs($this->total_debit - $this->total_credit) < 0.01;
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'facture_id' => ['uuid' => 'facture_uuid', 'table' => 'facture_vente_directs'],
+        ];
     }
 }

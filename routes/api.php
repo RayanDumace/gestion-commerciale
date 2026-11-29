@@ -1,18 +1,24 @@
 <?php
 
-use App\Http\Controllers\OrdreProductionController;
-use App\Http\Controllers\ProductionController;
-use App\Http\Controllers\EcritureComptableProductionController;
-use App\Http\Controllers\ParametreComptableGesproController;
 use App\Http\Controllers\ArticleController;
 use App\Http\Controllers\BanqueController;
 use App\Http\Controllers\CompteBancaireController;
-use App\Http\Controllers\OperationBancaireController;
 use App\Http\Controllers\ConditionnementController;
-use App\Http\Controllers\SecurityController;
-use App\Http\Controllers\UserPasswordController;
+use App\Http\Controllers\DatabaseBackupRestoreController;
 use App\Http\Controllers\ImportController;
+use App\Http\Controllers\OperationBancaireController;
+use App\Http\Controllers\OrdreProductionController;
+use App\Http\Controllers\ParametreComptableGesproController;
+use App\Http\Controllers\ProductionController;
+use App\Http\Controllers\SecurityController;
 use Illuminate\Support\Facades\Route;
+
+Route::middleware('auth')->group(function () {
+    Route::get('/api/online-users', [\App\Http\Controllers\OnlineUserController::class, 'index'])->name('online-users.index');
+    Route::get('/api/online-users/roles', [\App\Http\Controllers\OnlineUserController::class, 'roles'])->name('online-users.roles');
+    Route::put('/api/online-users/roles', [\App\Http\Controllers\OnlineUserController::class, 'updateRoles'])->name('online-users.roles.update');
+    Route::post('/api/presence', [\App\Http\Controllers\OnlineUserController::class, 'heartbeat'])->name('presence.heartbeat');
+});
 
 // Routes API pour le système de production unifié
 Route::prefix('api/ordres-production')->group(function () {
@@ -41,25 +47,12 @@ Route::prefix('api/productions')->group(function () {
     Route::delete('/{id}', [ProductionController::class, 'destroy']);
 });
 
-Route::prefix('api/ecritures-comptables-production')->group(function () {
-    Route::get('/', [EcritureComptableProductionController::class, 'index']);
-    Route::post('/', [EcritureComptableProductionController::class, 'store']);
-    Route::get('/generer', [EcritureComptableProductionController::class, 'genererEcritures']);
-    Route::get('/export/csv', [EcritureComptableProductionController::class, 'exportCSV']);
-    Route::get('/statistiques', [EcritureComptableProductionController::class, 'getStatistiques']);
-    Route::get('/{ecriture}', [EcritureComptableProductionController::class, 'show']);
-    Route::put('/{ecriture}', [EcritureComptableProductionController::class, 'update']);
-    Route::delete('/{ecriture}', [EcritureComptableProductionController::class, 'destroy']);
-    Route::patch('/{ecriture}/valider', [EcritureComptableProductionController::class, 'valider']);
-    Route::patch('/{ecriture}/comptabiliser', [EcritureComptableProductionController::class, 'comptabiliser']);
-    Route::post('/valider-multiple', [EcritureComptableProductionController::class, 'validerMultiple']);
-    Route::post('/comptabiliser-multiple', [EcritureComptableProductionController::class, 'comptabiliserMultiple']);
-});
-
 Route::prefix('api/parametres-comptables-gespro')->group(function () {
     Route::get('/', [ParametreComptableGesproController::class, 'index']);
     Route::post('/', [ParametreComptableGesproController::class, 'store']);
     Route::get('/comptes-production', [ParametreComptableGesproController::class, 'getComptesProduction']);
+    Route::get('/export', [ParametreComptableGesproController::class, 'export']);
+    Route::post('/test', [ParametreComptableGesproController::class, 'tester']);
     Route::get('/categorie/{categorie}', [ParametreComptableGesproController::class, 'getParametresByCategorie']);
     Route::post('/sauvegarder', [ParametreComptableGesproController::class, 'sauvegarderParametres']);
     Route::post('/tester-configuration', [ParametreComptableGesproController::class, 'testerConfiguration']);
@@ -112,7 +105,7 @@ Route::middleware(['auth'])->prefix('api/suivi-creances')->group(function () {
 });
 
 // Routes API pour le module bancaire
-Route::middleware(['auth:sanctum'])->prefix('api/bancaire')->group(function () {
+Route::middleware(['auth'])->prefix('api/bancaire')->group(function () {
     // Routes des banques
     Route::prefix('banques')->group(function () {
         Route::get('/', [BanqueController::class, 'index']);
@@ -188,21 +181,21 @@ Route::prefix('api/security')->group(function () {
     Route::delete('/users/cleanup-invalid-vendeurs', [SecurityController::class, 'cleanupInvalidVendeurUsers']);
     Route::delete('/users/cleanup-invalid-caissiers', [SecurityController::class, 'cleanupInvalidCaissierUsers']);
 
-    // Logs d'activité
-    Route::get('/activity-logs', [SecurityController::class, 'getActivityLogs']);
+    // Logs d'activité - accès réservé aux utilisateurs autorisés
+    Route::middleware(['auth', 'permission:view.gestion_acces'])->group(function () {
+        Route::get('/activity-logs', [SecurityController::class, 'getActivityLogs']);
 
-    // Routes pour les logs d'activité
-    Route::prefix('activity-logs')->group(function () {
-        Route::get('/', [App\Http\Controllers\ActivityLogController::class, 'index']);
-        Route::get('/statistics', [App\Http\Controllers\ActivityLogController::class, 'statistics']);
-        Route::get('/recent', [App\Http\Controllers\ActivityLogController::class, 'recent']);
-        Route::get('/export', [App\Http\Controllers\ActivityLogController::class, 'export']);
-        Route::delete('/cleanup', [App\Http\Controllers\ActivityLogController::class, 'cleanup']);
-        Route::get('/user/{userId}', [App\Http\Controllers\ActivityLogController::class, 'userLogs']);
-        Route::get('/resource/{modelType}/{modelId}', [App\Http\Controllers\ActivityLogController::class, 'resourceLogs']);
+        Route::prefix('activity-logs')->group(function () {
+            Route::get('/', [App\Http\Controllers\ActivityLogController::class, 'index']);
+            Route::get('/statistics', [App\Http\Controllers\ActivityLogController::class, 'statistics']);
+            Route::get('/recent', [App\Http\Controllers\ActivityLogController::class, 'recent']);
+            Route::get('/export', [App\Http\Controllers\ActivityLogController::class, 'export']);
+            Route::delete('/cleanup', [App\Http\Controllers\ActivityLogController::class, 'cleanup']);
+            Route::get('/user/{userId}', [App\Http\Controllers\ActivityLogController::class, 'userLogs']);
+            Route::get('/resource/{modelType}/{modelId}', [App\Http\Controllers\ActivityLogController::class, 'resourceLogs']);
+        });
     });
 });
-
 
 // Routes API pour le tableau de bord des commerciaux
 Route::middleware(['auth'])->prefix('api/dashboard-commercial')->group(function () {
@@ -221,13 +214,13 @@ Route::middleware(['auth'])->prefix('api/factures-vente-direct')->group(function
 Route::get('/api/csrf-token', function () {
     // Régénérer le token CSRF
     $token = csrf_token();
-    
+
     // Mettre à jour la session
     session()->regenerateToken();
-    
+
     return response()->json([
         'token' => $token,
-        'message' => 'Token CSRF rafraîchi avec succès'
+        'message' => 'Token CSRF rafraîchi avec succès',
     ]);
 })->name('api.csrf.token');
 
@@ -247,6 +240,16 @@ Route::middleware(['auth', 'permission:view.import_mapping'])->prefix('api/impor
     Route::post('/update-bulk', [App\Http\Controllers\ImportMappingController::class, 'updateBulkMapping']);
 });
 
+// Routes API pour la sauvegarde et la restauration de la base de données
+Route::middleware(['auth', 'permission:view.export'])->prefix('api/utilitaires')->group(function () {
+    Route::get('/sauvegarde', [DatabaseBackupRestoreController::class, 'preview']);
+    Route::get('/sauvegarde/telecharger', [DatabaseBackupRestoreController::class, 'download']);
+});
+
+Route::middleware(['auth', 'permission:view.import'])->prefix('api/utilitaires')->group(function () {
+    Route::post('/restauration', [DatabaseBackupRestoreController::class, 'restore']);
+});
+
 // Routes API pour les factures (table factures)
 Route::prefix('api/factures')->group(function () {
     Route::get('/', [App\Http\Controllers\FactureController::class, 'index']);
@@ -256,7 +259,7 @@ Route::prefix('api/factures')->group(function () {
     Route::get('/{id}', [App\Http\Controllers\FactureController::class, 'show']);
     Route::post('/{id}/valider', [App\Http\Controllers\FactureController::class, 'valider']);
     Route::post('/{id}/annuler', [App\Http\Controllers\FactureController::class, 'annuler']);
-    
+
     // Routes pour les créances
     Route::get('/creances/liste', [App\Http\Controllers\FactureController::class, 'getCreances']);
     Route::get('/creances/liste/pdf', [App\Http\Controllers\FactureController::class, 'pdfListeCreances']);
@@ -295,10 +298,17 @@ Route::prefix('api/caisses')->group(function () {
 });
 
 // Routes API pour le dashboard général
-Route::prefix('api/dashboard')->group(function () {
+Route::middleware(['auth', 'permission:view.tableau_de_bord|view.vue_ensemble'])->prefix('api/dashboard')->group(function () {
     Route::get('/', [App\Http\Controllers\DashboardController::class, 'index']);
     Route::get('/indicateurs-detailles', [App\Http\Controllers\DashboardController::class, 'indicateursDetailles']);
     Route::get('/alertes-critiques', [App\Http\Controllers\DashboardController::class, 'alertesCritiques']);
     Route::get('/statistiques', [App\Http\Controllers\DashboardController::class, 'statistiques']);
     Route::get('/alerte/{type}/{id}', [App\Http\Controllers\DashboardController::class, 'detailAlerte']);
+});
+
+// Routes API de synchronisation (même codebase, local SQLite <-> en ligne MySQL)
+Route::prefix('api/sync')->group(function () {
+    Route::post('/push', [\App\Http\Controllers\Api\SyncController::class, 'push']);
+    Route::get('/pull', [\App\Http\Controllers\Api\SyncController::class, 'pull']);
+    Route::get('/snapshot', [\App\Http\Controllers\Api\SyncController::class, 'snapshot']);
 });

@@ -9,6 +9,7 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
 class ImportPlanComptable extends Command
 {
     protected $signature = 'plan-comptable:import {file} {--plan=SYSCOHADA} {--code=SYSCOHADA} {--pays=Afrique} {--ver=2022}';
+
     protected $description = 'Importer un plan comptable depuis un fichier Excel';
 
     public function handle()
@@ -19,8 +20,9 @@ class ImportPlanComptable extends Command
         $pays = $this->option('pays');
         $version = $this->option('ver');
 
-        if (!file_exists($file)) {
+        if (! file_exists($file)) {
             $this->error("Le fichier $file n'existe pas !");
+
             return 1;
         }
 
@@ -55,13 +57,14 @@ class ImportPlanComptable extends Command
 
                     // Vérifier si le compte existe déjà
                     $existe = DB::table('comptes_standards')
-                        ->where('plan_standard_id', $planId)
+                        ->where('plan_standard_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('plans_comptables_standards', $planId))
                         ->where('numero', $numero)
                         ->exists();
 
-                    if (!$existe) {
-                        DB::table('comptes_standards')->insert([
+                    if (! $existe) {
+                        $compteStandard = [
                             'plan_standard_id' => $planId,
+                            'plan_standard_uuid' => \App\Services\UuidForeignKeyResolver::keyValue('plans_comptables_standards', $planId),
                             'numero' => $numero,
                             'libelle' => $libelle,
                             'type' => $this->determinerType($numero),
@@ -70,12 +73,15 @@ class ImportPlanComptable extends Command
                             'collectif' => $this->estCollectif($numero),
                             'obligatoire' => $this->estObligatoire($numero),
                             'created_at' => now(),
-                            'updated_at' => now()
-                        ]);
+                            'updated_at' => now(),
+                        ];
+                        DB::table('comptes_standards')->insert(
+                            \App\Services\UuidForeignKeyResolver::pivotAttributes('comptes_standards', $compteStandard),
+                        );
                         $comptesImports++;
                     }
                 } catch (\Exception $e) {
-                    $erreurs[] = "Ligne " . ($index + 2) . ": " . $e->getMessage();
+                    $erreurs[] = 'Ligne '.($index + 2).': '.$e->getMessage();
                 }
 
                 $bar->advance();
@@ -84,11 +90,11 @@ class ImportPlanComptable extends Command
             $bar->finish();
             $this->newLine();
 
-            $this->info("Import terminé !");
+            $this->info('Import terminé !');
             $this->info("Comptes importés : $comptesImports");
 
-            if (!empty($erreurs)) {
-                $this->warn("Erreurs rencontrées :");
+            if (! empty($erreurs)) {
+                $this->warn('Erreurs rencontrées :');
                 foreach ($erreurs as $erreur) {
                     $this->line("- $erreur");
                 }
@@ -96,7 +102,8 @@ class ImportPlanComptable extends Command
 
             return 0;
         } catch (\Exception $e) {
-            $this->error("Erreur lors de l'import : " . $e->getMessage());
+            $this->error("Erreur lors de l'import : ".$e->getMessage());
+
             return 1;
         }
     }
@@ -119,7 +126,7 @@ class ImportPlanComptable extends Command
             'description' => "Plan comptable $nom importé automatiquement",
             'actif' => true,
             'created_at' => now(),
-            'updated_at' => now()
+            'updated_at' => now(),
         ]);
     }
 
@@ -149,10 +156,19 @@ class ImportPlanComptable extends Command
     {
         $longueur = strlen($numero);
 
-        if ($longueur <= 2) return 1;
-        if ($longueur <= 3) return 2;
-        if ($longueur <= 4) return 3;
-        if ($longueur <= 5) return 4;
+        if ($longueur <= 2) {
+            return 1;
+        }
+        if ($longueur <= 3) {
+            return 2;
+        }
+        if ($longueur <= 4) {
+            return 3;
+        }
+        if ($longueur <= 5) {
+            return 4;
+        }
+
         return 5;
     }
 
@@ -160,7 +176,9 @@ class ImportPlanComptable extends Command
     {
         $longueur = strlen($numero);
 
-        if ($longueur <= 2) return null;
+        if ($longueur <= 2) {
+            return null;
+        }
 
         return substr($numero, 0, $longueur - 1);
     }
@@ -173,6 +191,7 @@ class ImportPlanComptable extends Command
     private function estObligatoire($numero)
     {
         $comptesObligatoires = ['1', '2', '3', '4', '5', '6', '7'];
+
         return in_array(substr($numero, 0, 1), $comptesObligatoires);
     }
 }

@@ -18,13 +18,13 @@
     @endif
     @if($tauxRemise > 0)
         <tr>
-            <td class="summary-label">Remise (-{{ number_format($tauxRemise, 2, ',', ' ') }}%)</td>
+            <td class="summary-label">Remise (-{{ \App\Support\NumberDisplay::format($tauxRemise, 2, ',', ' ') }}%)</td>
             <td class="summary-value">- {{ number_format($montantRemise, 0, ',', ' ') }} FCFA</td>
         </tr>
     @endif
     @if($tauxEscompte > 0)
         <tr>
-            <td class="summary-label">Escompte (+{{ number_format($tauxEscompte, 2, ',', ' ') }}%)</td>
+            <td class="summary-label">Escompte (+{{ \App\Support\NumberDisplay::format($tauxEscompte, 2, ',', ' ') }}%)</td>
             <td class="summary-value">+ {{ number_format($montantEscompte, 0, ',', ' ') }} FCFA</td>
         </tr>
     @endif

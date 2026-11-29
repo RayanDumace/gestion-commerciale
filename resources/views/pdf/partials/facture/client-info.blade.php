@@ -17,6 +17,12 @@
                 <div class="info-row-value">{{ $client->nui ?? $client->num_contribuable }}</div>
             </div>
         @endif
+        @if($client && $client->rcc)
+            <div class="info-row">
+                <div class="info-row-key">RCC</div>
+                <div class="info-row-value">{{ $client->rcc }}</div>
+            </div>
+        @endif
         @if($client && $client->adresse)
             <div class="info-row">
                 <div class="info-row-key">Adresse</div>

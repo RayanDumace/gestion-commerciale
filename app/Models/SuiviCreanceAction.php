@@ -2,11 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SuiviCreanceAction extends Model
 {
+    use HasSyncUuid, SyncsUuidForeignKeys;
+
     protected $table = 'suivi_creance_actions';
 
     protected $fillable = [
@@ -15,7 +19,8 @@ class SuiviCreanceAction extends Model
         'reference',
         'date_action',
         'commentaire',
-    ];
+
+        'suivi_creance_uuid', ];
 
     protected function casts(): array
     {
@@ -26,7 +31,7 @@ class SuiviCreanceAction extends Model
 
     public function suiviCreance(): BelongsTo
     {
-        return $this->belongsTo(SuiviCreance::class, 'suivi_creance_id');
+        return $this->belongsTo(SuiviCreance::class, 'suivi_creance_uuid', 'uuid');
     }
 
     public static function genererReference(): string
@@ -36,5 +41,12 @@ class SuiviCreanceAction extends Model
         $random = strtoupper(substr(uniqid(), -6));
 
         return "{$prefix}{$date}{$random}";
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'suivi_creance_id' => ['uuid' => 'suivi_creance_uuid', 'table' => 'suivi_creances'],
+        ];
     }
 }

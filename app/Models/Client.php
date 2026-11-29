@@ -2,13 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\NormalizesSyncColumns;
+use App\Models\Concerns\ResolvesSyncRelationKeys;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use App\Models\User;
 
 class Client extends Model
 {
-    use HasFactory;
+    use HasFactory, HasSyncUuid, NormalizesSyncColumns, ResolvesSyncRelationKeys, SyncsUuidForeignKeys;
 
     protected $fillable = [
         'code',
@@ -21,6 +24,7 @@ class Client extends Model
         'transporteur',
         'adresse',
         'ville_id',
+        'ville_uuid',
         'lieu_de_livraison',
         'telephone',
         'email',
@@ -35,14 +39,18 @@ class Client extends Model
         'credit',
         'plafond_credit',
         'taux_tva_id',
+        'taux_tva_uuid',
         'taux_precompte_id',
+        'taux_precompte_uuid',
         'is_export',
         'created_by',
+        'created_by_uuid',
         'updated_by',
+        'updated_by_uuid',
         'nom_contact',
         'tel_contact',
         'adresse_contact',
-        'mail_contact'
+        'mail_contact',
     ];
 
     protected $casts = [
@@ -68,7 +76,7 @@ class Client extends Model
      */
     public function factures()
     {
-        return $this->hasMany(FactureVenteDirect::class, 'client_id');
+        return $this->syncHasMany(FactureVenteDirect::class, 'client_uuid', 'client_id');
     }
 
     /**
@@ -76,7 +84,7 @@ class Client extends Model
      */
     public function facturesTable()
     {
-        return $this->hasMany(Facture::class, 'client_id');
+        return $this->syncHasMany(Facture::class, 'client_uuid', 'client_id');
     }
 
     /**
@@ -84,7 +92,7 @@ class Client extends Model
      */
     public function tauxTva()
     {
-        return $this->belongsTo(TauxTva::class, 'taux_tva_id');
+        return $this->syncBelongsTo(TauxTva::class, 'taux_tva_uuid', 'taux_tva_id');
     }
 
     /**
@@ -92,7 +100,7 @@ class Client extends Model
      */
     public function tauxPrecompte()
     {
-        return $this->belongsTo(TauxPrecompte::class, 'taux_precompte_id');
+        return $this->syncBelongsTo(TauxPrecompte::class, 'taux_precompte_uuid', 'taux_precompte_id');
     }
 
     /**
@@ -100,7 +108,7 @@ class Client extends Model
      */
     public function ville()
     {
-        return $this->belongsTo(Ville::class, 'ville_id');
+        return $this->syncBelongsTo(Ville::class, 'ville_uuid', 'ville_id');
     }
 
     /**
@@ -108,7 +116,7 @@ class Client extends Model
      */
     public function createdBy()
     {
-        return $this->belongsTo(User::class, 'created_by');
+        return $this->syncBelongsTo(User::class, 'created_by_uuid', 'created_by');
     }
 
     /**
@@ -116,7 +124,7 @@ class Client extends Model
      */
     public function updatedBy()
     {
-        return $this->belongsTo(User::class, 'updated_by');
+        return $this->syncBelongsTo(User::class, 'updated_by_uuid', 'updated_by');
     }
 
     /**
@@ -127,7 +135,7 @@ class Client extends Model
         $labels = [
             'societe' => 'Société',
             'commercial' => 'Commercial',
-            'comptoire' => 'Comptoire'
+            'comptoire' => 'Comptoire',
         ];
 
         return $labels[$this->type] ?? $this->type;
@@ -163,5 +171,16 @@ class Client extends Model
     public function scopeActifs($query)
     {
         return $query->whereNotNull('code');
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'ville_id' => ['uuid' => 'ville_uuid', 'table' => 'villes'],
+            'taux_tva_id' => ['uuid' => 'taux_tva_uuid', 'table' => 'taux_tvas'],
+            'taux_precompte_id' => ['uuid' => 'taux_precompte_uuid', 'table' => 'taux_precomptes'],
+            'created_by' => ['uuid' => 'created_by_uuid', 'table' => 'users'],
+            'updated_by' => ['uuid' => 'updated_by_uuid', 'table' => 'users'],
+        ];
     }
 }

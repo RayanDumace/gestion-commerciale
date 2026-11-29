@@ -2,11 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class LigneProforma extends Model
 {
+    use HasSyncUuid, SyncsUuidForeignKeys;
+
     protected $fillable = [
         'proforma_id',
         'article_id',
@@ -20,8 +24,10 @@ class LigneProforma extends Model
         'remise',
         'taux_tva',
         'total_ligne_ht',
-        'total_ligne_ttc'
-    ];
+        'total_ligne_ttc',
+
+        'article_uuid',
+        'proforma_uuid', ];
 
     protected $casts = [
         'quantite' => 'decimal:2',
@@ -38,7 +44,7 @@ class LigneProforma extends Model
      */
     public function proforma(): BelongsTo
     {
-        return $this->belongsTo(Proforma::class);
+        return $this->belongsTo(Proforma::class, 'proforma_uuid', 'uuid');
     }
 
     /**
@@ -46,7 +52,7 @@ class LigneProforma extends Model
      */
     public function article(): BelongsTo
     {
-        return $this->belongsTo(Article::class);
+        return $this->belongsTo(Article::class, 'article_uuid', 'uuid');
     }
 
     /**
@@ -56,6 +62,7 @@ class LigneProforma extends Model
     {
         $sousTotal = $this->quantite * $this->prix_vente_ht;
         $montantRemise = $sousTotal * ($this->remise / 100);
+
         return $sousTotal - $montantRemise;
     }
 
@@ -66,7 +73,15 @@ class LigneProforma extends Model
     {
         $totalHT = $this->calculerTotalHT();
         $montantTVA = $totalHT * ($this->taux_tva / 100);
+
         return $totalHT + $montantTVA;
     }
-}
 
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'article_id' => ['uuid' => 'article_uuid', 'table' => 'articles'],
+            'proforma_id' => ['uuid' => 'proforma_uuid', 'table' => 'proformas'],
+        ];
+    }
+}

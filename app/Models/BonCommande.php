@@ -2,28 +2,31 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\NormalizesSyncColumns;
+use App\Models\Concerns\ResolvesSyncRelationKeys;
+use App\Models\Concerns\SyncsUuidForeignKeys;
+use App\Traits\FiltersByAgency;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\Auth;
-use App\Traits\FiltersByAgency;
-use Carbon\Carbon;
-use App\Models\BordereauLivraison;
-use App\Models\Proforma;
-use App\Models\User;
 
 class BonCommande extends Model
 {
-    use FiltersByAgency;
+    use FiltersByAgency, HasSyncUuid, NormalizesSyncColumns, ResolvesSyncRelationKeys, SyncsUuidForeignKeys;
+
     protected $table = 'bons_commande';
 
     protected $fillable = [
         'code_bon_commande',
         'reference_externe',
         'proforma_id',
+        'source_location_id',
         'client_id',
         'client_detail',
         'agence_id',
@@ -58,8 +61,19 @@ class BonCommande extends Model
         'created_by',
         'confirme_par',
         'valide_par',
-        'annule_par'
-    ];
+        'annule_par',
+
+        'annule_par_uuid',
+        'valide_par_uuid',
+        'confirme_par_uuid',
+        'created_by_uuid',
+        'facture_uuid',
+        'mode_paiement_uuid',
+        'vendeur_uuid',
+        'commercial_uuid',
+        'agence_uuid',
+        'client_uuid',
+        'proforma_uuid', ];
 
     protected $casts = [
         'date_bon_commande' => 'date',
@@ -71,13 +85,13 @@ class BonCommande extends Model
         'escompte' => 'decimal:2',
         'tva' => 'decimal:2',
         'precompte' => 'decimal:2',
-        'acompte' => 'decimal:2',
-        'total_ht' => 'decimal:2',
-        'montant_ht' => 'decimal:2',
-        'montant_tva' => 'decimal:2',
-        'montant_precompte' => 'decimal:2',
-        'montant_ttc' => 'decimal:2',
-        'total_ttc' => 'decimal:2',
+        'acompte' => \App\Casts\FcfaAmount::class,
+        'total_ht' => \App\Casts\FcfaAmount::class,
+        'montant_ht' => \App\Casts\FcfaAmount::class,
+        'montant_tva' => \App\Casts\FcfaAmount::class,
+        'montant_precompte' => \App\Casts\FcfaAmount::class,
+        'montant_ttc' => \App\Casts\FcfaAmount::class,
+        'total_ttc' => \App\Casts\FcfaAmount::class,
     ];
 
     /**
@@ -104,34 +118,34 @@ class BonCommande extends Model
                     // Vérifier que le code n'existe pas déjà et générer un nouveau si nécessaire
                     $tentatives = 0;
                     $maxTentatives = 20;
-                    
+
                     // Utiliser DB::table pour éviter les problèmes avec les transactions
                     while (DB::table('bons_commande')->where('code_bon_commande', $code)->exists() && $tentatives < $maxTentatives) {
                         // Si le code existe, générer un nouveau avec un suffixe unique
                         $tentatives++;
                         $code = self::genererCodeBonCommande($bonCommande, $tentatives);
                     }
-                    
+
                     // Si après toutes les tentatives le code existe encore, utiliser un timestamp unique
                     if (DB::table('bons_commande')->where('code_bon_commande', $code)->exists()) {
                         $now = Carbon::now();
-                        $code = 'BC' . $now->format('YmdHis') . rand(10000, 99999);
+                        $code = 'BC'.$now->format('YmdHis').rand(10000, 99999);
                         // Vérifier une dernière fois
                         $tentativesFinales = 0;
                         while (DB::table('bons_commande')->where('code_bon_commande', $code)->exists() && $tentativesFinales < 10) {
-                            $code = 'BC' . $now->format('YmdHis') . rand(10000, 99999);
+                            $code = 'BC'.$now->format('YmdHis').rand(10000, 99999);
                             $tentativesFinales++;
                         }
                     }
-                    
+
                     $bonCommande->code_bon_commande = $code;
                 } catch (\Exception $e) {
                     Log::error('Erreur lors de la génération du code bon de commande', [
                         'erreur' => $e->getMessage(),
-                        'trace' => $e->getTraceAsString()
+                        'trace' => $e->getTraceAsString(),
                     ]);
                     // Générer un code de secours avec timestamp et random
-                    $bonCommande->code_bon_commande = 'BC' . date('YmdHis') . rand(10000, 99999);
+                    $bonCommande->code_bon_commande = 'BC'.date('YmdHis').rand(10000, 99999);
                 }
             }
             if (empty($bonCommande->statut)) {
@@ -147,16 +161,17 @@ class BonCommande extends Model
     public static function genererCodeBonCommande($bonCommande = null, $tentative = 0)
     {
         // Si un document de référence est fourni (ex: proforma), utiliser son numéro
-        if ($bonCommande && !empty($bonCommande->reference_externe)) {
+        if ($bonCommande && ! empty($bonCommande->reference_externe)) {
             $referenceExterne = $bonCommande->reference_externe;
             // Remplacer les 2 premières lettres par BC (ex: PR0102251012143025 → BC0102251012143025)
             if (strlen($referenceExterne) >= 2) {
-                $codeBase = 'BC' . substr($referenceExterne, 2);
+                $codeBase = 'BC'.substr($referenceExterne, 2);
                 // Si c'est une tentative supplémentaire, ajouter un suffixe unique avec timestamp
                 if ($tentative > 0) {
-                    $suffixe = date('His') . rand(10, 99);
-                    $codeBase = $codeBase . '-' . $suffixe;
+                    $suffixe = date('His').rand(10, 99);
+                    $codeBase = $codeBase.'-'.$suffixe;
                 }
+
                 return $codeBase;
             }
         }
@@ -176,7 +191,7 @@ class BonCommande extends Model
             } catch (\Exception $e) {
                 Log::warning('Erreur lors de la récupération de l\'agence pour génération code BC', [
                     'agence_id' => $bonCommande->agence_id,
-                    'erreur' => $e->getMessage()
+                    'erreur' => $e->getMessage(),
                 ]);
             }
         }
@@ -198,7 +213,7 @@ class BonCommande extends Model
         $seconde = $now->format('s');
 
         // Format sans tirets : BC + ville + agence + année + mois + jour + heure + minute + seconde
-        return $prefix . $villeId . $codeAgence . $annee . $mois . $jour . $heure . $minute . $seconde;
+        return $prefix.$villeId.$codeAgence.$annee.$mois.$jour.$heure.$minute.$seconde;
     }
 
     /**
@@ -206,7 +221,7 @@ class BonCommande extends Model
      */
     public function client(): BelongsTo
     {
-        return $this->belongsTo(Client::class);
+        return $this->syncBelongsTo(Client::class, 'client_uuid', 'client_id');
     }
 
     /**
@@ -214,7 +229,7 @@ class BonCommande extends Model
      */
     public function agence(): BelongsTo
     {
-        return $this->belongsTo(Agence::class);
+        return $this->syncBelongsTo(Agence::class, 'agence_uuid', 'agence_id');
     }
 
     /**
@@ -222,7 +237,7 @@ class BonCommande extends Model
      */
     public function commercial(): BelongsTo
     {
-        return $this->belongsTo(Commercial::class);
+        return $this->syncBelongsTo(Commercial::class, 'commercial_uuid', 'commercial_id');
     }
 
     /**
@@ -230,7 +245,7 @@ class BonCommande extends Model
      */
     public function vendeur(): BelongsTo
     {
-        return $this->belongsTo(Vendeur::class);
+        return $this->syncBelongsTo(Vendeur::class, 'vendeur_uuid', 'vendeur_id');
     }
 
     /**
@@ -238,7 +253,7 @@ class BonCommande extends Model
      */
     public function modePaiement(): BelongsTo
     {
-        return $this->belongsTo(ModePaiement::class);
+        return $this->syncBelongsTo(ModePaiement::class, 'mode_paiement_uuid', 'mode_paiement_id');
     }
 
     /**
@@ -246,7 +261,7 @@ class BonCommande extends Model
      */
     public function facture(): BelongsTo
     {
-        return $this->belongsTo(Facture::class);
+        return $this->syncBelongsTo(Facture::class, 'facture_uuid', 'facture_id');
     }
 
     /**
@@ -254,7 +269,12 @@ class BonCommande extends Model
      */
     public function proforma(): BelongsTo
     {
-        return $this->belongsTo(Proforma::class);
+        return $this->syncBelongsTo(Proforma::class, 'proforma_uuid', 'proforma_id');
+    }
+
+    public function locationSource(): BelongsTo
+    {
+        return $this->syncBelongsTo(Location::class, 'source_location_uuid', 'source_location_id');
     }
 
     /**
@@ -262,7 +282,7 @@ class BonCommande extends Model
      */
     public function lignes(): HasMany
     {
-        return $this->hasMany(LigneBonCommande::class);
+        return $this->syncHasMany(LigneBonCommande::class, 'bon_commande_uuid', 'bon_commande_id');
     }
 
     /**
@@ -278,7 +298,7 @@ class BonCommande extends Model
      */
     public function creePar(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\User::class, 'created_by');
+        return $this->syncBelongsTo(\App\Models\User::class, 'created_by_uuid', 'created_by');
     }
 
     /**
@@ -286,7 +306,7 @@ class BonCommande extends Model
      */
     public function validePar(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\User::class, 'valide_par');
+        return $this->syncBelongsTo(\App\Models\User::class, 'valide_par_uuid', 'valide_par');
     }
 
     /**
@@ -294,7 +314,7 @@ class BonCommande extends Model
      */
     public function confirmePar(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\User::class, 'confirme_par');
+        return $this->syncBelongsTo(\App\Models\User::class, 'confirme_par_uuid', 'confirme_par');
     }
 
     /**
@@ -302,7 +322,7 @@ class BonCommande extends Model
      */
     public function annulePar(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\User::class, 'annule_par');
+        return $this->syncBelongsTo(\App\Models\User::class, 'annule_par_uuid', 'annule_par');
     }
 
     /**
@@ -310,7 +330,7 @@ class BonCommande extends Model
      */
     public function bordereauxLivraison(): HasMany
     {
-        return $this->hasMany(BordereauLivraison::class, 'bon_commande_id');
+        return $this->syncHasMany(BordereauLivraison::class, 'bon_commande_uuid', 'bon_commande_id');
     }
 
     /**
@@ -322,7 +342,7 @@ class BonCommande extends Model
         if ($this->relationLoaded('bordereauxLivraison')) {
             return $this->bordereauxLivraison->where('statut', 'livre')->isNotEmpty();
         }
-        
+
         return $this->bordereauxLivraison()
             ->where('statut', 'livre')
             ->exists();
@@ -334,38 +354,38 @@ class BonCommande extends Model
     public function getStatutLivraisonAttribute(): ?string
     {
         // Utiliser la relation chargée si disponible, sinon faire une requête
-        $bordereaux = $this->relationLoaded('bordereauxLivraison') 
-            ? $this->bordereauxLivraison 
+        $bordereaux = $this->relationLoaded('bordereauxLivraison')
+            ? $this->bordereauxLivraison
             : $this->bordereauxLivraison()->get();
-        
+
         if ($bordereaux->isEmpty()) {
             return null;
         }
-        
+
         // Priorité 1 : Bordereau livré
         $bordereauLivre = $bordereaux->where('statut', 'livre')->first();
         if ($bordereauLivre) {
             return 'livre';
         }
-        
+
         // Priorité 2 : Bordereau en cours (livraison démarrée)
         $bordereauEnCours = $bordereaux->whereIn('statut', ['valide', 'en_cours'])->first();
         if ($bordereauEnCours) {
             return 'en_cours';
         }
-        
+
         // Priorité 3 : Bordereau en préparation
         $bordereauEnPreparation = $bordereaux->where('statut', 'en_preparation')->first();
         if ($bordereauEnPreparation) {
             return 'en_preparation';
         }
-        
+
         // Priorité 4 : Bordereau en attente ou brouillon
         $bordereauEnAttente = $bordereaux->whereIn('statut', ['en_attente', 'brouillon'])->first();
         if ($bordereauEnAttente) {
             return 'en_attente';
         }
-        
+
         return null;
     }
 
@@ -374,23 +394,24 @@ class BonCommande extends Model
      */
     public function confirmer($userId = null)
     {
-        if (!in_array($this->statut, ['brouillon', 'en_attente'])) {
+        if (! in_array($this->statut, ['brouillon', 'en_attente'])) {
             throw new \Exception('Seul un bon de commande en brouillon ou en attente peut être confirmé');
         }
-        
+
         $updateData = [
             'statut' => 'confirme',
             'date_confirmation' => now(),
         ];
-        
+
         // Ajouter confirme_par si la colonne existe et si un utilisateur est fourni
         if (Schema::hasColumn('bons_commande', 'confirme_par') && $userId) {
             $updateData['confirme_par'] = $userId;
         } elseif (Schema::hasColumn('bons_commande', 'confirme_par') && Auth::check()) {
             $updateData['confirme_par'] = Auth::id();
         }
-        
+
         $this->update($updateData);
+
         return $this;
     }
 
@@ -398,7 +419,7 @@ class BonCommande extends Model
      * Valider un bon de commande (confirmé → validé)
      * NOTE: Cette méthode est conservée pour compatibilité mais peut être supprimée
      * La validation ne fait que changer le statut - le stock sera vérifié et déduit lors de la livraison
-     * 
+     *
      * @deprecated La validation du BC est optionnelle. Le workflow peut être : BC confirmé → Bordereau → Livraison
      */
     public function valider()
@@ -406,20 +427,20 @@ class BonCommande extends Model
         if ($this->statut !== 'confirme') {
             throw new \Exception('Seul un bon de commande confirmé peut être validé');
         }
-        
+
         DB::beginTransaction();
         try {
             // Simplement changer le statut - pas de vérification de stock ici
             // Le stock sera vérifié et déduit uniquement lors de la livraison
             $updateData = ['statut' => 'valide'];
-            
+
             // Ajouter valide_par si la colonne existe et si un utilisateur est connecté
             if (\Illuminate\Support\Facades\Schema::hasColumn('bons_commande', 'valide_par') && \Illuminate\Support\Facades\Auth::check()) {
                 $updateData['valide_par'] = \Illuminate\Support\Facades\Auth::id();
             }
-            
+
             $this->update($updateData);
-            
+
             // Si ce bon de commande a été créé à partir d'un proforma, mettre à jour le proforma
             if ($this->proforma_id) {
                 $proforma = Proforma::find($this->proforma_id);
@@ -429,36 +450,36 @@ class BonCommande extends Model
                         'statut' => 'validee',
                         'date_validation' => now(),
                         'converti' => true,
-                        'bon_commande_id' => $this->id
+                        'bon_commande_id' => $this->id,
                     ];
-                    
+
                     // Ajouter valide_par si la colonne existe et si un utilisateur est connecté
                     if (\Illuminate\Support\Facades\Schema::hasColumn('proformas', 'valide_par') && \Illuminate\Support\Facades\Auth::check()) {
                         $proformaUpdateData['valide_par'] = \Illuminate\Support\Facades\Auth::id();
                     }
-                    
+
                     $proforma->update($proformaUpdateData);
-                    
+
                     Log::info('Proforma mis à jour lors de la validation du bon de commande', [
                         'proforma_id' => $proforma->id,
-                        'bon_commande_id' => $this->id
+                        'bon_commande_id' => $this->id,
                     ]);
                 }
             }
-            
+
             DB::commit();
-            
+
             Log::info('Bon de commande validé (statut changé uniquement)', [
                 'bon_commande_id' => $this->id,
-                'note' => 'Le stock sera vérifié et déduit lors de la livraison'
+                'note' => 'Le stock sera vérifié et déduit lors de la livraison',
             ]);
-            
+
             return $this;
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Erreur lors de la validation du bon de commande', [
                 'bon_commande_id' => $this->id,
-                'erreur' => $e->getMessage()
+                'erreur' => $e->getMessage(),
             ]);
             throw $e;
         }
@@ -473,19 +494,20 @@ class BonCommande extends Model
     {
         // Permettre l'annulation même si validé (le stock n'est pas encore déduit)
         // Le stock sera vérifié et déduit uniquement lors de la livraison
-        
+
         $updateData = [
             'statut' => 'annulee', // Utiliser 'annulee' pour cohérence avec la base de données
             'motif_annulation' => $motif,
-            'date_annulation' => now()
+            'date_annulation' => now(),
         ];
-        
+
         // Ajouter annule_par si la colonne existe et si un utilisateur est connecté
         if (\Illuminate\Support\Facades\Schema::hasColumn('bons_commande', 'annule_par') && \Illuminate\Support\Facades\Auth::check()) {
             $updateData['annule_par'] = \Illuminate\Support\Facades\Auth::id();
         }
-        
+
         $this->update($updateData);
+
         return $this;
     }
 
@@ -500,21 +522,32 @@ class BonCommande extends Model
         try {
             // Générer le code facture à partir du code BC
             // BC0102251012123536 → FA0102251012123536
-            $codeFacture = 'FA' . substr($this->code_bon_commande, 2);
-            
+            $codeFacture = 'FA'.substr($this->code_bon_commande, 2);
+
             // Créer la facture
             $facture = Facture::create([
-                'code_facture' => $codeFacture, // FA au lieu de BC
-                'reference_externe' => $this->code_bon_commande, // Numéro du BC comme référence
+                'code_facture' => $codeFacture, // FA au lieu de BC,
+                'reference_externe' => $this->code_bon_commande, // Numéro du BC comme référence,
                 'client_id' => $this->client_id,
+
+                'client_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('clients', $this->client_id),
+
                 'client_detail' => $this->client_detail,
                 'agence_id' => $this->agence_id,
+
+                'agence_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('agences', $this->agence_id),
                 'commercial_id' => $this->commercial_id,
+
+                'commercial_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('commerciaux', $this->commercial_id),
                 'acheteur' => $this->acheteur,
                 'vendeur_id' => $this->vendeur_id,
+
+                'vendeur_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('vendeurs', $this->vendeur_id),
                 'vendeur' => $this->vendeur,
                 'mode_paiement' => $this->mode_paiement,
                 'mode_paiement_id' => $this->mode_paiement_id,
+
+                'mode_paiement_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('mode_paiements', $this->mode_paiement_id),
                 'remise' => $this->remise,
                 'escompte' => $this->escompte,
                 'tva' => $this->tva,
@@ -530,14 +563,20 @@ class BonCommande extends Model
                 'commentaire' => $this->commentaire,
                 'conditions_paiement' => $this->conditions_paiement,
                 'source_bon_commande_id' => $this->id,
-                'statut' => 'validee'
+                'statut' => 'validee',
             ]);
 
             // Copier les lignes avec type_unite
             foreach ($this->lignes as $ligne) {
                 LigneFacture::create([
                     'facture_id' => $facture->id,
+
+                    'facture_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('facture_vente_directs', $facture->id),
+
                     'article_id' => $ligne->article_id,
+
+                    'article_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('articles', $ligne->article_id),
+
                     'nom' => $ligne->nom,
                     'description' => $ligne->description,
                     'quantite' => $ligne->quantite,
@@ -547,24 +586,28 @@ class BonCommande extends Model
                     'remise' => $ligne->remise,
                     'taux_tva' => $ligne->taux_tva,
                     'total_ligne_ht' => $ligne->total_ligne_ht,
-                    'total_ligne_ttc' => $ligne->total_ligne_ttc
+                    'total_ligne_ttc' => $ligne->total_ligne_ttc,
                 ]);
             }
 
             // Marquer le bon de commande comme converti
             $this->update([
                 'converti' => true,
-                'facture_id' => $facture->id
+                'facture_id' => $facture->id,
+
+                'facture_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('facture_vente_directs', $facture->id),
+
             ]);
 
             DB::commit();
+
             return $facture;
 
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Erreur lors de la conversion du bon de commande en facture', [
                 'bon_commande_id' => $this->id,
-                'erreur' => $e->getMessage()
+                'erreur' => $e->getMessage(),
             ]);
             throw $e;
         }
@@ -615,7 +658,7 @@ class BonCommande extends Model
      */
     public function estIssuDeProforma(): bool
     {
-        return !is_null($this->proforma_id);
+        return ! is_null($this->proforma_id);
     }
 
     /**
@@ -623,7 +666,7 @@ class BonCommande extends Model
      */
     public function scopeIssusDeProforma($query)
     {
-        return $query->whereNotNull('proforma_id');
+        return $query->whereNotNull('proforma_uuid');
     }
 
     /**
@@ -631,7 +674,7 @@ class BonCommande extends Model
      */
     public function scopeCreesDirectement($query)
     {
-        return $query->whereNull('proforma_id');
+        return $query->whereNull('proforma_uuid');
     }
 
     /**
@@ -648,27 +691,27 @@ class BonCommande extends Model
                 if ($this->relationLoaded('proforma') && $this->proforma) {
                     return $this->proforma->code_proforma ?? $this->proforma->code_facture ?? $this->reference_externe ?? '-';
                 }
-                
+
                 // Si la relation n'est pas chargée, utiliser reference_externe ou charger le proforma
-                if (!empty($this->reference_externe)) {
+                if (! empty($this->reference_externe)) {
                     return $this->reference_externe;
                 }
-                
+
                 // Charger le proforma pour obtenir son code
                 $proforma = Proforma::find($this->proforma_id);
                 if ($proforma) {
                     return $proforma->code_proforma ?? $proforma->code_facture ?? '-';
                 }
-                
+
                 // Fallback : utiliser reference_externe si disponible
                 return $this->reference_externe ?? '-';
             }
-            
+
             // Si le bon de commande n'est pas issu d'un proforma, afficher le nom de l'utilisateur créateur
-            if (!$this->created_by) {
+            if (! $this->created_by) {
                 return '-';
             }
-            
+
             // Essayer d'abord avec la relation si elle est chargée
             if ($this->relationLoaded('creePar') && $this->creePar) {
                 $user = $this->creePar;
@@ -676,24 +719,24 @@ class BonCommande extends Model
                     return $user->authenticatable->nom_complet ?? $user->authenticatable->nom ?? '-';
                 }
                 // Charger authenticatable si pas encore chargé
-                if (!$user->relationLoaded('authenticatable')) {
+                if (! $user->relationLoaded('authenticatable')) {
                     $user->load('authenticatable');
                     if ($user->authenticatable) {
                         return $user->authenticatable->nom_complet ?? $user->authenticatable->nom ?? '-';
                     }
                 }
                 // Si authenticatable est null après chargement, utiliser le nom du User
-                if ($user && !$user->authenticatable) {
+                if ($user && ! $user->authenticatable) {
                     return $user->name ?? '-';
                 }
             }
-            
+
             // Si la relation n'est pas chargée, charger directement depuis la base
             $user = User::with('authenticatable')->find($this->created_by);
             if ($user && $user->authenticatable) {
                 return $user->authenticatable->nom_complet ?? $user->authenticatable->nom ?? '-';
             }
-            
+
             // Fallback : utiliser le nom du User si authenticatable n'existe pas
             if ($user) {
                 return $user->name ?? '-';
@@ -704,9 +747,10 @@ class BonCommande extends Model
                 'proforma_id' => $this->proforma_id,
                 'created_by' => $this->created_by,
                 'reference_externe' => $this->reference_externe,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
         }
+
         return '-';
     }
 
@@ -715,7 +759,7 @@ class BonCommande extends Model
      */
     public function getConfirmeParNomAttribute()
     {
-        if (!$this->confirme_par) {
+        if (! $this->confirme_par) {
             return '-';
         }
         try {
@@ -726,24 +770,24 @@ class BonCommande extends Model
                     return $user->authenticatable->nom_complet ?? $user->authenticatable->nom ?? '-';
                 }
                 // Charger authenticatable si pas encore chargé
-                if (!$user->relationLoaded('authenticatable')) {
+                if (! $user->relationLoaded('authenticatable')) {
                     $user->load('authenticatable');
                     if ($user->authenticatable) {
                         return $user->authenticatable->nom_complet ?? $user->authenticatable->nom ?? '-';
                     }
                 }
                 // Si authenticatable est null après chargement, utiliser le nom du User
-                if ($user && !$user->authenticatable) {
+                if ($user && ! $user->authenticatable) {
                     return $user->name ?? '-';
                 }
             }
-            
+
             // Si la relation n'est pas chargée, charger directement depuis la base
             $user = User::with('authenticatable')->find($this->confirme_par);
             if ($user && $user->authenticatable) {
                 return $user->authenticatable->nom_complet ?? $user->authenticatable->nom ?? '-';
             }
-            
+
             // Fallback : utiliser le nom du User si authenticatable n'existe pas
             if ($user) {
                 return $user->name ?? '-';
@@ -752,9 +796,10 @@ class BonCommande extends Model
             Log::debug('Erreur dans getConfirmeParNomAttribute BonCommande', [
                 'bon_commande_id' => $this->id,
                 'confirme_par' => $this->confirme_par,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
         }
+
         return '-';
     }
 
@@ -763,7 +808,7 @@ class BonCommande extends Model
      */
     public function getValideParNomAttribute()
     {
-        if (!$this->valide_par) {
+        if (! $this->valide_par) {
             return '-';
         }
         try {
@@ -774,24 +819,24 @@ class BonCommande extends Model
                     return $user->authenticatable->nom_complet ?? $user->authenticatable->nom ?? '-';
                 }
                 // Charger authenticatable si pas encore chargé
-                if (!$user->relationLoaded('authenticatable')) {
+                if (! $user->relationLoaded('authenticatable')) {
                     $user->load('authenticatable');
                     if ($user->authenticatable) {
                         return $user->authenticatable->nom_complet ?? $user->authenticatable->nom ?? '-';
                     }
                 }
                 // Si authenticatable est null après chargement, utiliser le nom du User
-                if ($user && !$user->authenticatable) {
+                if ($user && ! $user->authenticatable) {
                     return $user->name ?? '-';
                 }
             }
-            
+
             // Si la relation n'est pas chargée, charger directement depuis la base
             $user = User::with('authenticatable')->find($this->valide_par);
             if ($user && $user->authenticatable) {
                 return $user->authenticatable->nom_complet ?? $user->authenticatable->nom ?? '-';
             }
-            
+
             // Fallback : utiliser le nom du User si authenticatable n'existe pas
             if ($user) {
                 return $user->name ?? '-';
@@ -800,9 +845,10 @@ class BonCommande extends Model
             Log::debug('Erreur dans getValideParNomAttribute BonCommande', [
                 'bon_commande_id' => $this->id,
                 'valide_par' => $this->valide_par,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
         }
+
         return '-';
     }
 
@@ -811,7 +857,7 @@ class BonCommande extends Model
      */
     public function getAnnuleParNomAttribute()
     {
-        if (!$this->annule_par) {
+        if (! $this->annule_par) {
             return '-';
         }
         try {
@@ -822,24 +868,24 @@ class BonCommande extends Model
                     return $user->authenticatable->nom_complet ?? $user->authenticatable->nom ?? '-';
                 }
                 // Charger authenticatable si pas encore chargé
-                if (!$user->relationLoaded('authenticatable')) {
+                if (! $user->relationLoaded('authenticatable')) {
                     $user->load('authenticatable');
                     if ($user->authenticatable) {
                         return $user->authenticatable->nom_complet ?? $user->authenticatable->nom ?? '-';
                     }
                 }
                 // Si authenticatable est null après chargement, utiliser le nom du User
-                if ($user && !$user->authenticatable) {
+                if ($user && ! $user->authenticatable) {
                     return $user->name ?? '-';
                 }
             }
-            
+
             // Si la relation n'est pas chargée, charger directement depuis la base
             $user = User::with('authenticatable')->find($this->annule_par);
             if ($user && $user->authenticatable) {
                 return $user->authenticatable->nom_complet ?? $user->authenticatable->nom ?? '-';
             }
-            
+
             // Fallback : utiliser le nom du User si authenticatable n'existe pas
             if ($user) {
                 return $user->name ?? '-';
@@ -848,10 +894,27 @@ class BonCommande extends Model
             Log::debug('Erreur dans getAnnuleParNomAttribute BonCommande', [
                 'bon_commande_id' => $this->id,
                 'annule_par' => $this->annule_par,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
         }
+
         return '-';
     }
-}
 
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'annule_par' => ['uuid' => 'annule_par_uuid', 'table' => 'users'],
+            'valide_par' => ['uuid' => 'valide_par_uuid', 'table' => 'users'],
+            'confirme_par' => ['uuid' => 'confirme_par_uuid', 'table' => 'users'],
+            'created_by' => ['uuid' => 'created_by_uuid', 'table' => 'users'],
+            'facture_id' => ['uuid' => 'facture_uuid', 'table' => 'factures'],
+            'mode_paiement_id' => ['uuid' => 'mode_paiement_uuid', 'table' => 'mode_paiements'],
+            'vendeur_id' => ['uuid' => 'vendeur_uuid', 'table' => 'vendeurs'],
+            'commercial_id' => ['uuid' => 'commercial_uuid', 'table' => 'commerciaux'],
+            'agence_id' => ['uuid' => 'agence_uuid', 'table' => 'agences'],
+            'client_id' => ['uuid' => 'client_uuid', 'table' => 'clients'],
+            'proforma_id' => ['uuid' => 'proforma_uuid', 'table' => 'proformas'],
+        ];
+    }
+}

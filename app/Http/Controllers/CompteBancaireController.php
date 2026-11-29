@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Banque;
 use App\Models\CompteBancaire;
-use App\Models\OperationBancaire;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -27,7 +26,7 @@ class CompteBancaireController extends Controller
 
         // Filtres
         if ($request->filled('banque_id')) {
-            $query->parBanque($request->banque_id);
+            $query->parBanque(\App\Services\UuidForeignKeyResolver::value($request, 'banque', 'banques') ?? $request->input('banque_id'));
         }
 
         if ($request->filled('statut')) {
@@ -84,7 +83,9 @@ class CompteBancaireController extends Controller
     {
         try {
             $validated = $request->validate([
-                'banque_id' => 'required|exists:banques,id',
+                'banque_id' => 'required_without:banque_uuid|nullable|exists:banques,id',
+
+                'banque_uuid' => 'required_without:banque_id|nullable|exists:banques,uuid',
                 'numero_compte' => 'required|string|max:50|unique:comptes_bancaires',
                 'intitule' => 'required|string|max:100',
                 'type_compte' => 'required|in:courant,epargne,professionnel',
@@ -92,7 +93,11 @@ class CompteBancaireController extends Controller
                 'date_ouverture' => 'required|date',
                 'plafond_retrait' => 'nullable|numeric|min:0',
                 'plafond_virement' => 'nullable|numeric|min:0',
-                'notes' => 'nullable|string|max:500'
+                'notes' => 'nullable|string|max:500',
+            ]);
+
+            $validated = \App\Services\UuidForeignKeyResolver::resolve($validated, [
+                'banque' => 'banques',
             ]);
 
             $validated['statut'] = 'actif';
@@ -106,15 +111,16 @@ class CompteBancaireController extends Controller
 
             Log::info('Compte bancaire créé', [
                 'compte_id' => $compte->id,
-                'banque_id' => $compte->banque_id,
-                'user_id' => auth()->id()
+                'banque_id' => $compte->banque_id, 'banque_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('banques', $compte->banque_id),
+                'user_id' => auth()->id(),
+                'user_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', auth()->id()),
             ]);
 
             if ($request->wantsJson()) {
                 return response()->json([
                     'success' => true,
                     'message' => 'Compte bancaire créé avec succès',
-                    'compte' => $compte->load('banque')
+                    'compte' => $compte->load('banque'),
                 ], 201);
             }
 
@@ -128,7 +134,7 @@ class CompteBancaireController extends Controller
                 return response()->json([
                     'success' => false,
                     'message' => 'Erreur lors de la création du compte',
-                    'errors' => $e->getMessage()
+                    'errors' => $e->getMessage(),
                 ], 422);
             }
 
@@ -150,7 +156,7 @@ class CompteBancaireController extends Controller
         if (request()->wantsJson()) {
             return response()->json([
                 'compte' => $compteBancaire,
-                'statistiques' => $statistiques
+                'statistiques' => $statistiques,
             ]);
         }
 
@@ -176,29 +182,36 @@ class CompteBancaireController extends Controller
     {
         try {
             $validated = $request->validate([
-                'banque_id' => 'required|exists:banques,id',
-                'numero_compte' => 'required|string|max:50|unique:comptes_bancaires,numero_compte,' . $compteBancaire->id,
+                'banque_id' => 'required_without:banque_uuid|nullable|exists:banques,id',
+
+                'banque_uuid' => 'required_without:banque_id|nullable|exists:banques,uuid',
+                'numero_compte' => 'required|string|max:50|unique:comptes_bancaires,numero_compte,'.$compteBancaire->id,
                 'intitule' => 'required|string|max:100',
                 'type_compte' => 'required|in:courant,epargne,professionnel',
                 'devise' => 'required|string|max:3',
                 'date_ouverture' => 'required|date',
                 'plafond_retrait' => 'nullable|numeric|min:0',
                 'plafond_virement' => 'nullable|numeric|min:0',
-                'notes' => 'nullable|string|max:500'
+                'notes' => 'nullable|string|max:500',
+            ]);
+
+            $validated = \App\Services\UuidForeignKeyResolver::resolve($validated, [
+                'banque' => 'banques',
             ]);
 
             $compteBancaire->update($validated);
 
             Log::info('Compte bancaire modifié', [
                 'compte_id' => $compteBancaire->id,
-                'user_id' => auth()->id()
+                'user_id' => auth()->id(),
+                'user_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', auth()->id()),
             ]);
 
             if ($request->wantsJson()) {
                 return response()->json([
                     'success' => true,
                     'message' => 'Compte bancaire mis à jour avec succès',
-                    'compte' => $compteBancaire
+                    'compte' => $compteBancaire,
                 ]);
             }
 
@@ -211,7 +224,7 @@ class CompteBancaireController extends Controller
                 return response()->json([
                     'success' => false,
                     'message' => 'Erreur lors de la modification',
-                    'errors' => $e->getMessage()
+                    'errors' => $e->getMessage(),
                 ], 422);
             }
 
@@ -234,13 +247,14 @@ class CompteBancaireController extends Controller
 
             Log::info('Compte bancaire supprimé', [
                 'compte_id' => $compteBancaire->id,
-                'user_id' => auth()->id()
+                'user_id' => auth()->id(),
+                'user_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', auth()->id()),
             ]);
 
             if (request()->wantsJson()) {
                 return response()->json([
                     'success' => true,
-                    'message' => 'Compte bancaire supprimé avec succès'
+                    'message' => 'Compte bancaire supprimé avec succès',
                 ]);
             }
 
@@ -252,7 +266,7 @@ class CompteBancaireController extends Controller
             if (request()->wantsJson()) {
                 return response()->json([
                     'success' => false,
-                    'message' => $e->getMessage()
+                    'message' => $e->getMessage(),
                 ], 422);
             }
 
@@ -270,14 +284,15 @@ class CompteBancaireController extends Controller
 
             Log::info('Compte bancaire fermé', [
                 'compte_id' => $compteBancaire->id,
-                'user_id' => auth()->id()
+                'user_id' => auth()->id(),
+                'user_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', auth()->id()),
             ]);
 
             if (request()->wantsJson()) {
                 return response()->json([
                     'success' => true,
                     'message' => 'Compte bancaire fermé avec succès',
-                    'statut' => $compteBancaire->statut
+                    'statut' => $compteBancaire->statut,
                 ]);
             }
 
@@ -288,7 +303,7 @@ class CompteBancaireController extends Controller
             if (request()->wantsJson()) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Erreur lors de la fermeture'
+                    'message' => 'Erreur lors de la fermeture',
                 ], 422);
             }
 
@@ -306,14 +321,15 @@ class CompteBancaireController extends Controller
 
             Log::info('Compte bancaire réactivé', [
                 'compte_id' => $compteBancaire->id,
-                'user_id' => auth()->id()
+                'user_id' => auth()->id(),
+                'user_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('users', auth()->id()),
             ]);
 
             if (request()->wantsJson()) {
                 return response()->json([
                     'success' => true,
                     'message' => 'Compte bancaire réactivé avec succès',
-                    'statut' => $compteBancaire->statut
+                    'statut' => $compteBancaire->statut,
                 ]);
             }
 
@@ -324,7 +340,7 @@ class CompteBancaireController extends Controller
             if (request()->wantsJson()) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Erreur lors de la réactivation'
+                    'message' => 'Erreur lors de la réactivation',
                 ], 422);
             }
 
@@ -345,7 +361,7 @@ class CompteBancaireController extends Controller
             'total_credits' => $operations->where('type_operation', 'credit')->sum('montant'),
             'total_debits' => $operations->where('type_operation', 'debit')->sum('montant'),
             'solde_actuel' => $compte->solde,
-            'derniere_operation' => $operations->first()?->date_operation
+            'derniere_operation' => $operations->first()?->date_operation,
         ];
     }
 
@@ -357,7 +373,7 @@ class CompteBancaireController extends Controller
         return [
             'courant' => 'Compte Courant',
             'epargne' => 'Compte Épargne',
-            'professionnel' => 'Compte Professionnel'
+            'professionnel' => 'Compte Professionnel',
         ];
     }
 
@@ -370,7 +386,7 @@ class CompteBancaireController extends Controller
             'FCFA' => 'FCFA (Franc CFA)',
             'EUR' => 'EUR (Euro)',
             'USD' => 'USD (Dollar US)',
-            'GBP' => 'GBP (Livre Sterling)'
+            'GBP' => 'GBP (Livre Sterling)',
         ];
     }
 }

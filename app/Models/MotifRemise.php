@@ -2,13 +2,17 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\SyncsUuidForeignKeys;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Illuminate\Database\Eloquent\Builder;
 
 class MotifRemise extends Model
 {
+    use HasSyncUuid, SyncsUuidForeignKeys;
+
     protected $table = 'motifs_remise';
 
     protected $fillable = [
@@ -22,7 +26,9 @@ class MotifRemise extends Model
         'ordre',
         'created_by',
         'updated_by',
-    ];
+
+        'updated_by_uuid',
+        'created_by_uuid', ];
 
     protected $casts = [
         'actif' => 'boolean',
@@ -32,17 +38,17 @@ class MotifRemise extends Model
     // Relations
     public function createdBy(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\User::class, 'created_by');
+        return $this->belongsTo(\App\Models\User::class, 'created_by_uuid', 'uuid');
     }
 
     public function updatedBy(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\User::class, 'updated_by');
+        return $this->belongsTo(\App\Models\User::class, 'updated_by_uuid', 'uuid');
     }
 
     public function remises(): BelongsToMany
     {
-        return $this->belongsToMany(Remise::class, 'remise_motif', 'motif_remise_id', 'remise_id')
+        return $this->belongsToMany(Remise::class, 'remise_motif', 'motif_remise_uuid', 'remise_uuid', 'uuid', 'uuid')
             ->withTimestamps();
     }
 
@@ -68,6 +74,7 @@ class MotifRemise extends Model
     public function getCategorieLabelAttribute(): string
     {
         $categorie = $this->categorie ?? 'autre';
+
         return match ($categorie) {
             'fidelite' => '👥 Fidélité',
             'promotion' => '🌺 Promotion',
@@ -86,6 +93,7 @@ class MotifRemise extends Model
     public function getCategorieClassAttribute(): string
     {
         $categorie = $this->categorie ?? 'autre';
+
         return match ($categorie) {
             'fidelite' => 'bg-blue-100 text-blue-800',
             'promotion' => 'bg-green-100 text-green-800',
@@ -104,6 +112,7 @@ class MotifRemise extends Model
     public function getCouleurClassAttribute(): string
     {
         $couleur = $this->couleur ?? 'gray';
+
         return match ($couleur) {
             'blue' => 'bg-blue-100 text-blue-800 border-blue-200',
             'green' => 'bg-green-100 text-green-800 border-green-200',
@@ -120,7 +129,8 @@ class MotifRemise extends Model
     {
         $icone = $this->icone ?? '';
         $libelle = $this->libelle ?? '';
-        return trim($icone . ' ' . $libelle);
+
+        return trim($icone.' '.$libelle);
     }
 
     // Méthodes utilitaires
@@ -161,6 +171,14 @@ class MotifRemise extends Model
             'orange' => '🟠 Orange',
             'red' => '🔴 Rouge',
             'gray' => '⚫ Gris',
+        ];
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'updated_by' => ['uuid' => 'updated_by_uuid', 'table' => 'users'],
+            'created_by' => ['uuid' => 'created_by_uuid', 'table' => 'users'],
         ];
     }
 }

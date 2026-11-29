@@ -2,9 +2,9 @@
 
 namespace App\Services;
 
-use App\Models\CategorieMP;
-use App\Models\CategorieMarchandise;
 use App\Models\CategorieArticle;
+use App\Models\CategorieMarchandise;
+use App\Models\CategorieMP;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -17,11 +17,11 @@ class CategorieSyncService
     {
         try {
             // Chercher si une catégorie d'article existe déjà pour cette catégorie MP
-            $categorieArticle = CategorieArticle::where('categorie_mp_id', $categorieMP->id)->first();
+            $categorieArticle = CategorieArticle::where('categorie_mp_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('categories_mp', $categorieMP->id))->first();
 
-            if (!$categorieArticle) {
+            if (! $categorieArticle) {
                 // Créer une nouvelle catégorie d'article
-                $categorieArticle = new CategorieArticle();
+                $categorieArticle = new CategorieArticle;
             }
 
             // Synchroniser les données
@@ -30,14 +30,14 @@ class CategorieSyncService
             Log::info('Catégorie MP synchronisée', [
                 'categorie_mp_id' => $categorieMP->id,
                 'categorie_article_id' => $categorieArticle->id,
-                'libelle' => $categorieMP->libelle
+                'libelle' => $categorieMP->libelle,
             ]);
 
             return $categorieArticle;
         } catch (\Exception $e) {
             Log::error('Erreur lors de la synchronisation de la catégorie MP', [
                 'categorie_mp_id' => $categorieMP->id,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
             throw $e;
         }
@@ -50,11 +50,11 @@ class CategorieSyncService
     {
         try {
             // Chercher si une catégorie d'article existe déjà pour cette catégorie marchandise
-            $categorieArticle = CategorieArticle::where('categorie_marchandise_id', $categorieMarchandise->id)->first();
+            $categorieArticle = CategorieArticle::where('categorie_marchandise_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('categorie_marchandises', $categorieMarchandise->id))->first();
 
-            if (!$categorieArticle) {
+            if (! $categorieArticle) {
                 // Créer une nouvelle catégorie d'article
-                $categorieArticle = new CategorieArticle();
+                $categorieArticle = new CategorieArticle;
             }
 
             // Synchroniser les données
@@ -63,14 +63,14 @@ class CategorieSyncService
             Log::info('Catégorie marchandise synchronisée', [
                 'categorie_marchandise_id' => $categorieMarchandise->id,
                 'categorie_article_id' => $categorieArticle->id,
-                'libelle' => $categorieMarchandise->libelle
+                'libelle' => $categorieMarchandise->libelle,
             ]);
 
             return $categorieArticle;
         } catch (\Exception $e) {
             Log::error('Erreur lors de la synchronisation de la catégorie marchandise', [
                 'categorie_marchandise_id' => $categorieMarchandise->id,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
             throw $e;
         }
@@ -84,7 +84,7 @@ class CategorieSyncService
         $results = [
             'success' => 0,
             'errors' => 0,
-            'details' => []
+            'details' => [],
         ];
 
         $categoriesMP = CategorieMP::all();
@@ -96,14 +96,14 @@ class CategorieSyncService
                 $results['details'][] = [
                     'type' => 'success',
                     'libelle' => $categorieMP->libelle,
-                    'message' => 'Synchronisée avec succès'
+                    'message' => 'Synchronisée avec succès',
                 ];
             } catch (\Exception $e) {
                 $results['errors']++;
                 $results['details'][] = [
                     'type' => 'error',
                     'libelle' => $categorieMP->libelle,
-                    'message' => $e->getMessage()
+                    'message' => $e->getMessage(),
                 ];
             }
         }
@@ -119,7 +119,7 @@ class CategorieSyncService
         $results = [
             'success' => 0,
             'errors' => 0,
-            'details' => []
+            'details' => [],
         ];
 
         $categoriesMarchandises = CategorieMarchandise::all();
@@ -131,14 +131,14 @@ class CategorieSyncService
                 $results['details'][] = [
                     'type' => 'success',
                     'libelle' => $categorieMarchandise->libelle,
-                    'message' => 'Synchronisée avec succès'
+                    'message' => 'Synchronisée avec succès',
                 ];
             } catch (\Exception $e) {
                 $results['errors']++;
                 $results['details'][] = [
                     'type' => 'error',
                     'libelle' => $categorieMarchandise->libelle,
-                    'message' => $e->getMessage()
+                    'message' => $e->getMessage(),
                 ];
             }
         }
@@ -153,12 +153,12 @@ class CategorieSyncService
     {
         return [
             'total_categories_articles' => CategorieArticle::count(),
-            'categories_mp_sync' => CategorieArticle::whereNotNull('categorie_mp_id')->count(),
-            'categories_marchandises_sync' => CategorieArticle::whereNotNull('categorie_marchandise_id')->count(),
-            'categories_manuelles' => CategorieArticle::whereNull('categorie_mp_id')->whereNull('categorie_marchandise_id')->count(),
+            'categories_mp_sync' => CategorieArticle::whereNotNull('categorie_mp_uuid')->count(),
+            'categories_marchandises_sync' => CategorieArticle::whereNotNull('categorie_marchandise_uuid')->count(),
+            'categories_manuelles' => CategorieArticle::whereNull('categorie_mp_uuid')->whereNull('categorie_marchandise_uuid')->count(),
             'total_categories_mp' => CategorieMP::count(),
             'total_categories_marchandises' => CategorieMarchandise::count(),
-            'derniere_sync' => CategorieArticle::max('last_sync_at')
+            'derniere_sync' => CategorieArticle::max('last_sync_at'),
         ];
     }
 
@@ -169,15 +169,18 @@ class CategorieSyncService
     {
         $results = [
             'deleted' => 0,
-            'errors' => 0
+            'errors' => 0,
         ];
 
         // Trouver les catégories d'articles qui référencent des catégories MP supprimées
-        $orphanedMP = CategorieArticle::whereNotNull('categorie_mp_id')
+        $orphanedMP = CategorieArticle::whereNotNull('categorie_mp_uuid')
             ->whereNotExists(function ($query) {
                 $query->select(DB::raw(1))
                     ->from('categories_mp')
-                    ->whereRaw('categories_mp.id = categorie_articles.categorie_mp_id');
+                    ->whereColumn(
+                        'categories_mp.'.UuidForeignKeyResolver::keyColumn('categories_mp'),
+                        'categorie_articles.'.UuidForeignKeyResolver::columnFor('categorie_articles', 'categorie_mp_uuid'),
+                    );
             })
             ->get();
 
@@ -189,17 +192,20 @@ class CategorieSyncService
                 $results['errors']++;
                 Log::error('Erreur lors de la suppression de la catégorie orpheline MP', [
                     'categorie_id' => $categorie->id,
-                    'error' => $e->getMessage()
+                    'error' => $e->getMessage(),
                 ]);
             }
         }
 
         // Trouver les catégories d'articles qui référencent des catégories marchandises supprimées
-        $orphanedMarchandises = CategorieArticle::whereNotNull('categorie_marchandise_id')
+        $orphanedMarchandises = CategorieArticle::whereNotNull('categorie_marchandise_uuid')
             ->whereNotExists(function ($query) {
                 $query->select(DB::raw(1))
                     ->from('categorie_marchandises')
-                    ->whereRaw('categorie_marchandises.id = categorie_articles.categorie_marchandise_id');
+                    ->whereColumn(
+                        'categorie_marchandises.'.UuidForeignKeyResolver::keyColumn('categorie_marchandises'),
+                        'categorie_articles.'.UuidForeignKeyResolver::columnFor('categorie_articles', 'categorie_marchandise_uuid'),
+                    );
             })
             ->get();
 
@@ -211,7 +217,7 @@ class CategorieSyncService
                 $results['errors']++;
                 Log::error('Erreur lors de la suppression de la catégorie orpheline marchandise', [
                     'categorie_id' => $categorie->id,
-                    'error' => $e->getMessage()
+                    'error' => $e->getMessage(),
                 ]);
             }
         }

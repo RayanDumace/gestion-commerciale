@@ -2,22 +2,38 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use App\Models\FactureVenteDirect;
-use App\Models\LigneFactureVenteDirect;
+use App\Models\Agence;
 use App\Models\Client;
 use App\Models\Commercial;
-use App\Models\Article;
-use App\Models\CategorieArticle;
-use App\Models\Agence;
-use App\Models\ModePaiement;
+use App\Models\FactureVenteDirect;
+use App\Services\UuidForeignKeyResolver;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Barryvdh\DomPDF\Facade\Pdf;
-use Illuminate\Support\Facades\Response;
+use Illuminate\Support\Facades\Schema;
 
 class ChiffresAffairesController extends Controller
 {
+    private static function col(string $table, string $column): string
+    {
+        return UuidForeignKeyResolver::columnFor($table, $column);
+    }
+
+    private static function cle(string $table): string
+    {
+        return UuidForeignKeyResolver::keyColumn($table);
+    }
+
+    private function expressionLibelleArticle(): string
+    {
+        if (Schema::getConnection()->getDriverName() === 'sqlite') {
+            return 'articles.code || \' - \' || articles.nom';
+        }
+
+        return 'CONCAT(articles.code, \' - \', articles.nom)';
+    }
+
     /**
      * Obtenir l'agence_id filtré selon le rôle de l'utilisateur
      * Retourne null si l'utilisateur peut voir toutes les agences
@@ -25,15 +41,17 @@ class ChiffresAffairesController extends Controller
     private function getFilteredAgencyId(Request $request): ?int
     {
         $user = auth()->user();
-        
-        if (!$user) {
+
+        if (! $user) {
             return null;
         }
 
         // Super Admin ou Superviseur : peut voir toutes les agences
         if ($user->canViewAllAgencies()) {
             // Si un filtre manuel est fourni, l'utiliser
-            return $request->filled('agence_id') ? (int)$request->agence_id : null;
+            return $request->filled('agence_uuid')
+                ? UuidForeignKeyResolver::idForUuid('agences', $request->agence_uuid)
+                : ($request->filled('agence_id') ? UuidForeignKeyResolver::idForUuid('agences', $request->agence_id) : null);
         }
 
         // Utilisateur simple : uniquement son agence
@@ -45,11 +63,23 @@ class ChiffresAffairesController extends Controller
      */
     public function analyser(Request $request)
     {
+        if ($request->filled('agence_uuid') && ! $request->filled('agence_id')) {
+            $request->merge(['agence_id' => \App\Services\UuidForeignKeyResolver::value($request, 'agence', 'agences')]);
+        }
+        if ($request->filled('commercial_uuid') && ! $request->filled('commercial_id')) {
+            $request->merge(['commercial_id' => \App\Services\UuidForeignKeyResolver::value($request, 'commercial', 'commerciaux')]);
+        }
+        if ($request->filled('vendeur_uuid') && ! $request->filled('vendeur_id')) {
+            $request->merge(['vendeur_id' => \App\Services\UuidForeignKeyResolver::value($request, 'vendeur', 'vendeurs')]);
+        }
+        if ($request->filled('client_uuid') && ! $request->filled('client_id')) {
+            $request->merge(['client_id' => \App\Services\UuidForeignKeyResolver::value($request, 'client', 'clients')]);
+        }
         try {
             Log::info('Début de l\'analyse chiffre d\'affaire', [
                 'type_analyse' => $request->get('type_analyse', 'global'),
                 'date_debut' => $request->get('date_debut'),
-                'date_fin' => $request->get('date_fin')
+                'date_fin' => $request->get('date_fin'),
             ]);
 
             $typeAnalyse = $request->get('type_analyse', 'global');
@@ -60,11 +90,15 @@ class ChiffresAffairesController extends Controller
             $query = FactureVenteDirect::with(['client', 'commercial', 'agence'])
                 ->filterByAgency() // Filtre automatique par agence selon le rôle
                 ->where('statut', '!=', 'annulée');
-            
+
             // Exclure les agences en construction
+            $colonneAgence = UuidForeignKeyResolver::columnFor('facture_vente_directs', 'agence_uuid');
+            $colonneCommercial = UuidForeignKeyResolver::columnFor('facture_vente_directs', 'commercial_uuid');
+            $colonneClient = UuidForeignKeyResolver::columnFor('facture_vente_directs', 'client_uuid');
+
             $validAgencyIds = \App\Models\Agence::getValidAgencyIds();
-            if (!empty($validAgencyIds)) {
-                $query->whereIn('agence_id', $validAgencyIds);
+            if (! empty($validAgencyIds)) {
+                $query->whereIn($colonneAgence, $this->valeursFiltre('facture_vente_directs', 'agence_uuid', 'agences', $validAgencyIds));
             } else {
                 // Si aucune agence valide, ne rien retourner
                 $query->whereRaw('1 = 0');
@@ -82,23 +116,24 @@ class ChiffresAffairesController extends Controller
 
             // Si l'utilisateur est superviseur/super admin, permettre un filtre manuel par agence
             $user = auth()->user();
-            if ($user && $user->canViewAllAgencies() && $request->filled('agence_id')) {
+            $agenceId = \App\Services\UuidForeignKeyResolver::value($request, 'agence', 'agences') ?? $request->input('agence_id');
+            if ($user && $user->canViewAllAgencies() && $agenceId) {
                 // Vérifier que l'agence n'est pas en construction (si l'option n'est pas activée)
-                if (in_array($request->agence_id, $validAgencyIds)) {
-                    $query->where('agence_id', $request->agence_id);
+                if (in_array((int) $agenceId, array_map('intval', $validAgencyIds), true)) {
+                    $query->where($colonneAgence, $this->valeurFiltre($colonneAgence, 'agences', $agenceId));
                 }
             }
             if ($request->filled('commercial_id')) {
-                $query->where('commercial_id', $request->commercial_id);
+                $query->where($colonneCommercial, $this->valeurFiltre($colonneCommercial, 'commerciaux', $request->commercial_id));
             }
             if ($request->filled('client_id')) {
-                $query->where('client_id', $request->client_id);
+                $query->where($colonneClient, $this->valeurFiltre($colonneClient, 'clients', $request->client_id));
             }
             if ($request->filled('vendeur_id')) {
                 // Filtrer par vendeur en utilisant le nom du vendeur
-                $vendeur = \App\Models\Vendeur::find($request->vendeur_id);
+                $vendeur = UuidForeignKeyResolver::findModel(\App\Models\Vendeur::class, $request->vendeur_id);
                 if ($vendeur) {
-                    $nomVendeur = $vendeur->prenom . ' ' . $vendeur->nom;
+                    $nomVendeur = $vendeur->prenom.' '.$vendeur->nom;
                     $query->where('vendeur', $nomVendeur);
                 }
             }
@@ -111,7 +146,7 @@ class ChiffresAffairesController extends Controller
                 // car il nécessite une logique spéciale pour l'analyse par statut
             }
 
-            Log::info('Filtres appliqués, nombre de factures: ' . $query->count());
+            Log::info('Filtres appliqués, nombre de factures: '.$query->count());
 
             $resultats = [];
             $statistiques = [];
@@ -167,19 +202,19 @@ class ChiffresAffairesController extends Controller
                 'success' => true,
                 'resultats' => $resultats,
                 'statistiques' => $statistiques,
-                'releves' => $this->calculerRelevesVentes($request)
+                'releves' => $this->calculerRelevesVentes($request),
             ]);
         } catch (\Exception $e) {
             Log::error('Erreur dans l\'analyse chiffre d\'affaire', [
                 'message' => $e->getMessage(),
                 'file' => $e->getFile(),
                 'line' => $e->getLine(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
 
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors de l\'analyse : ' . $e->getMessage()
+                'message' => 'Erreur lors de l\'analyse : '.$e->getMessage(),
             ], 500);
         }
     }
@@ -208,10 +243,10 @@ class ChiffresAffairesController extends Controller
         ]];
 
         $filteredAgencyId = $this->getFilteredAgencyId($request);
-        
+
         // Calculer les totaux à partir des lignes de facture
         $resultats = DB::table('facture_vente_directs')
-            ->join('ligne_facture_vente_directs', 'facture_vente_directs.id', '=', 'ligne_facture_vente_directs.facture_vente_direct_id')
+            ->join('ligne_facture_vente_directs', 'facture_vente_directs.'.self::cle('facture_vente_directs'), '=', 'ligne_facture_vente_directs.'.self::col('ligne_facture_vente_directs', 'facture_vente_direct_uuid'))
             ->where('facture_vente_directs.statut', '!=', 'annulée')
             ->when($request->filled('date_debut'), function ($q) use ($request) {
                 return $q->whereDate('facture_vente_directs.date_facture', '>=', $request->date_debut);
@@ -220,13 +255,13 @@ class ChiffresAffairesController extends Controller
                 return $q->whereDate('facture_vente_directs.date_facture', '<=', $request->date_fin);
             })
             ->when($filteredAgencyId, function ($q, $agenceId) {
-                return $q->where('facture_vente_directs.agence_id', $agenceId);
+                return $q->where('facture_vente_directs.'.self::col('facture_vente_directs', 'agence_uuid'), $this->valeurFiltre(self::col('facture_vente_directs', 'agence_uuid'), 'agences', $agenceId));
             })
             ->when(request('commercial_id'), function ($query, $commercialId) {
-                return $query->where('facture_vente_directs.commercial_id', $commercialId);
+                return $query->where('facture_vente_directs.'.self::col('facture_vente_directs', 'commercial_uuid'), $this->valeurFiltre(self::col('facture_vente_directs', 'commercial_uuid'), 'commerciaux', $commercialId));
             })
             ->when(request('client_id'), function ($query, $clientId) {
-                return $query->where('facture_vente_directs.client_id', $clientId);
+                return $query->where('facture_vente_directs.'.self::col('facture_vente_directs', 'client_uuid'), $this->valeurFiltre(self::col('facture_vente_directs', 'client_uuid'), 'clients', $clientId));
             })
             ->select(
                 DB::raw('COUNT(DISTINCT facture_vente_directs.id) as nombre_ventes'),
@@ -244,7 +279,7 @@ class ChiffresAffairesController extends Controller
             'montant_ht' => $resultats->montant_ht,
             'tva' => $resultats->tva,
             'montant_ttc' => $resultats->montant_ttc,
-            'moyenne' => $resultats->moyenne
+            'moyenne' => $resultats->moyenne,
         ]];
     }
 
@@ -254,10 +289,10 @@ class ChiffresAffairesController extends Controller
     private function analyserParAgence($query, Request $request)
     {
         $filteredAgencyId = $this->getFilteredAgencyId($request);
-        
+
         return DB::table('facture_vente_directs')
-            ->join('ligne_facture_vente_directs', 'facture_vente_directs.id', '=', 'ligne_facture_vente_directs.facture_vente_direct_id')
-            ->join('agences', 'facture_vente_directs.agence_id', '=', 'agences.id')
+            ->join('ligne_facture_vente_directs', 'facture_vente_directs.'.self::cle('facture_vente_directs'), '=', 'ligne_facture_vente_directs.'.self::col('ligne_facture_vente_directs', 'facture_vente_direct_uuid'))
+            ->join('agences', 'facture_vente_directs.'.self::col('facture_vente_directs', 'agence_uuid'), '=', 'agences.'.self::cle('agences'))
             ->when($request->filled('statut'), function ($q) use ($request) {
                 return $q->where('facture_vente_directs.statut', $request->statut);
             }, function ($q) {
@@ -271,34 +306,36 @@ class ChiffresAffairesController extends Controller
                 return $q->whereDate('facture_vente_directs.date_facture', '<=', $request->date_fin);
             })
             ->when($filteredAgencyId, function ($q, $agenceId) {
-                return $q->where('facture_vente_directs.agence_id', $agenceId);
+                return $q->where('facture_vente_directs.'.self::col('facture_vente_directs', 'agence_uuid'), $this->valeurFiltre(self::col('facture_vente_directs', 'agence_uuid'), 'agences', $agenceId));
             })
             ->when(request('commercial_id'), function ($query, $commercialId) {
-                return $query->where('facture_vente_directs.commercial_id', $commercialId);
+                return $query->where('facture_vente_directs.'.self::col('facture_vente_directs', 'commercial_uuid'), $this->valeurFiltre(self::col('facture_vente_directs', 'commercial_uuid'), 'commerciaux', $commercialId));
             })
             ->when(request('client_id'), function ($query, $clientId) {
-                return $query->where('facture_vente_directs.client_id', $clientId);
+                return $query->where('facture_vente_directs.'.self::col('facture_vente_directs', 'client_uuid'), $this->valeurFiltre(self::col('facture_vente_directs', 'client_uuid'), 'clients', $clientId));
             })
             ->when(request('vendeur_id'), function ($query, $vendeurId) {
-                $vendeur = \App\Models\Vendeur::find($vendeurId);
+                $vendeur = UuidForeignKeyResolver::findModel(\App\Models\Vendeur::class, $vendeurId);
                 if ($vendeur) {
-                    $nomVendeur = $vendeur->prenom . ' ' . $vendeur->nom;
+                    $nomVendeur = $vendeur->prenom.' '.$vendeur->nom;
+
                     return $query->where('facture_vente_directs.vendeur', $nomVendeur);
                 }
+
                 return $query;
             })
             ->when(request('mode_paiement'), function ($query, $modePaiement) {
                 return $query->where('facture_vente_directs.mode_paiement', $modePaiement);
             })
             ->when(request('categorie_id'), function ($query, $categorieId) {
-                return $query->join('articles', 'ligne_facture_vente_directs.article_id', '=', 'articles.id')
-                    ->where('articles.categorie_id', $categorieId);
+                return $query->join('articles', 'ligne_facture_vente_directs.'.self::col('ligne_facture_vente_directs', 'article_uuid'), '=', 'articles.'.self::cle('articles'))
+                    ->where('articles.'.self::col('articles', 'categorie_uuid'), $this->valeurFiltre(self::col('articles', 'categorie_uuid'), 'categorie_articles', $categorieId));
             })
             ->when(request('produit_id'), function ($query, $produitId) {
-                return $query->where('ligne_facture_vente_directs.article_id', $produitId);
+                return $query->where('ligne_facture_vente_directs.'.self::col('ligne_facture_vente_directs', 'article_uuid'), $this->valeurFiltre(self::col('ligne_facture_vente_directs', 'article_uuid'), 'articles', $produitId));
             })
             ->select(
-                'facture_vente_directs.agence_id',
+                'facture_vente_directs.'.self::col('facture_vente_directs', 'agence_uuid'),
                 DB::raw('agences.libelle as groupe'),
                 DB::raw('COUNT(DISTINCT facture_vente_directs.id) as nombre_ventes'),
                 DB::raw('SUM(ligne_facture_vente_directs.quantite * ligne_facture_vente_directs.prix_vente_ht) as montant_ht'),
@@ -306,11 +343,12 @@ class ChiffresAffairesController extends Controller
                 DB::raw('SUM(ligne_facture_vente_directs.quantite * ligne_facture_vente_directs.prix_vente_ht * (1 + ligne_facture_vente_directs.tva / 100)) as montant_ttc'),
                 DB::raw('AVG(ligne_facture_vente_directs.quantite * ligne_facture_vente_directs.prix_vente_ht * (1 + ligne_facture_vente_directs.tva / 100)) as moyenne')
             )
-            ->groupBy('facture_vente_directs.agence_id', 'agences.libelle')
+            ->groupBy('facture_vente_directs.'.self::col('facture_vente_directs', 'agence_uuid'), 'agences.libelle')
             ->orderBy('montant_ttc', 'desc')
             ->get()
             ->map(function ($item, $index) {
                 $item->id = $index + 1;
+
                 return $item;
             });
     }
@@ -321,10 +359,10 @@ class ChiffresAffairesController extends Controller
     private function analyserParCommercial($query, Request $request)
     {
         $filteredAgencyId = $this->getFilteredAgencyId($request);
-        
+
         return DB::table('facture_vente_directs')
-            ->join('ligne_facture_vente_directs', 'facture_vente_directs.id', '=', 'ligne_facture_vente_directs.facture_vente_direct_id')
-            ->join('commerciaux', 'facture_vente_directs.commercial_id', '=', 'commerciaux.id')
+            ->join('ligne_facture_vente_directs', 'facture_vente_directs.'.self::cle('facture_vente_directs'), '=', 'ligne_facture_vente_directs.'.self::col('ligne_facture_vente_directs', 'facture_vente_direct_uuid'))
+            ->join('commerciaux', 'facture_vente_directs.'.self::col('facture_vente_directs', 'commercial_uuid'), '=', 'commerciaux.'.self::cle('commerciaux'))
             ->when($request->filled('statut'), function ($q) use ($request) {
                 return $q->where('facture_vente_directs.statut', $request->statut);
             }, function ($q) {
@@ -338,34 +376,36 @@ class ChiffresAffairesController extends Controller
                 return $q->whereDate('facture_vente_directs.date_facture', '<=', $request->date_fin);
             })
             ->when($filteredAgencyId, function ($q, $agenceId) {
-                return $q->where('facture_vente_directs.agence_id', $agenceId);
+                return $q->where('facture_vente_directs.'.self::col('facture_vente_directs', 'agence_uuid'), $this->valeurFiltre(self::col('facture_vente_directs', 'agence_uuid'), 'agences', $agenceId));
             })
             ->when(request('commercial_id'), function ($query, $commercialId) {
-                return $query->where('facture_vente_directs.commercial_id', $commercialId);
+                return $query->where('facture_vente_directs.'.self::col('facture_vente_directs', 'commercial_uuid'), $this->valeurFiltre(self::col('facture_vente_directs', 'commercial_uuid'), 'commerciaux', $commercialId));
             })
             ->when(request('client_id'), function ($query, $clientId) {
-                return $query->where('facture_vente_directs.client_id', $clientId);
+                return $query->where('facture_vente_directs.'.self::col('facture_vente_directs', 'client_uuid'), $this->valeurFiltre(self::col('facture_vente_directs', 'client_uuid'), 'clients', $clientId));
             })
             ->when(request('vendeur_id'), function ($query, $vendeurId) {
-                $vendeur = \App\Models\Vendeur::find($vendeurId);
+                $vendeur = UuidForeignKeyResolver::findModel(\App\Models\Vendeur::class, $vendeurId);
                 if ($vendeur) {
-                    $nomVendeur = $vendeur->prenom . ' ' . $vendeur->nom;
+                    $nomVendeur = $vendeur->prenom.' '.$vendeur->nom;
+
                     return $query->where('facture_vente_directs.vendeur', $nomVendeur);
                 }
+
                 return $query;
             })
             ->when(request('mode_paiement'), function ($query, $modePaiement) {
                 return $query->where('facture_vente_directs.mode_paiement', $modePaiement);
             })
             ->when(request('categorie_id'), function ($query, $categorieId) {
-                return $query->join('articles', 'ligne_facture_vente_directs.article_id', '=', 'articles.id')
-                    ->where('articles.categorie_id', $categorieId);
+                return $query->join('articles', 'ligne_facture_vente_directs.'.self::col('ligne_facture_vente_directs', 'article_uuid'), '=', 'articles.'.self::cle('articles'))
+                    ->where('articles.'.self::col('articles', 'categorie_uuid'), $this->valeurFiltre(self::col('articles', 'categorie_uuid'), 'categorie_articles', $categorieId));
             })
             ->when(request('produit_id'), function ($query, $produitId) {
-                return $query->where('ligne_facture_vente_directs.article_id', $produitId);
+                return $query->where('ligne_facture_vente_directs.'.self::col('ligne_facture_vente_directs', 'article_uuid'), $this->valeurFiltre(self::col('ligne_facture_vente_directs', 'article_uuid'), 'articles', $produitId));
             })
             ->select(
-                'facture_vente_directs.commercial_id',
+                'facture_vente_directs.'.self::col('facture_vente_directs', 'commercial_uuid'),
                 DB::raw('commerciaux.nom as groupe'),
                 DB::raw('COUNT(DISTINCT facture_vente_directs.id) as nombre_ventes'),
                 DB::raw('SUM(ligne_facture_vente_directs.quantite * ligne_facture_vente_directs.prix_vente_ht) as montant_ht'),
@@ -373,11 +413,12 @@ class ChiffresAffairesController extends Controller
                 DB::raw('SUM(ligne_facture_vente_directs.quantite * ligne_facture_vente_directs.prix_vente_ht * (1 + ligne_facture_vente_directs.tva / 100)) as montant_ttc'),
                 DB::raw('AVG(ligne_facture_vente_directs.quantite * ligne_facture_vente_directs.prix_vente_ht * (1 + ligne_facture_vente_directs.tva / 100)) as moyenne')
             )
-            ->groupBy('facture_vente_directs.commercial_id', 'commerciaux.nom')
+            ->groupBy('facture_vente_directs.'.self::col('facture_vente_directs', 'commercial_uuid'), 'commerciaux.nom')
             ->orderBy('montant_ttc', 'desc')
             ->get()
             ->map(function ($item, $index) {
                 $item->id = $index + 1;
+
                 return $item;
             });
     }
@@ -388,9 +429,9 @@ class ChiffresAffairesController extends Controller
     private function analyserParVendeur($query, Request $request)
     {
         $filteredAgencyId = $this->getFilteredAgencyId($request);
-        
+
         return DB::table('facture_vente_directs')
-            ->join('ligne_facture_vente_directs', 'facture_vente_directs.id', '=', 'ligne_facture_vente_directs.facture_vente_direct_id')
+            ->join('ligne_facture_vente_directs', 'facture_vente_directs.'.self::cle('facture_vente_directs'), '=', 'ligne_facture_vente_directs.'.self::col('ligne_facture_vente_directs', 'facture_vente_direct_uuid'))
             ->when($request->filled('statut'), function ($q) use ($request) {
                 return $q->where('facture_vente_directs.statut', $request->statut);
             }, function ($q) {
@@ -404,32 +445,34 @@ class ChiffresAffairesController extends Controller
                 return $q->whereDate('facture_vente_directs.date_facture', '<=', $request->date_fin);
             })
             ->when($filteredAgencyId, function ($q, $agenceId) {
-                return $q->where('facture_vente_directs.agence_id', $agenceId);
+                return $q->where('facture_vente_directs.'.self::col('facture_vente_directs', 'agence_uuid'), $this->valeurFiltre(self::col('facture_vente_directs', 'agence_uuid'), 'agences', $agenceId));
             })
             ->when(request('commercial_id'), function ($query, $commercialId) {
-                return $query->where('facture_vente_directs.commercial_id', $commercialId);
+                return $query->where('facture_vente_directs.'.self::col('facture_vente_directs', 'commercial_uuid'), $this->valeurFiltre(self::col('facture_vente_directs', 'commercial_uuid'), 'commerciaux', $commercialId));
             })
             ->when(request('client_id'), function ($query, $clientId) {
-                return $query->where('facture_vente_directs.client_id', $clientId);
+                return $query->where('facture_vente_directs.'.self::col('facture_vente_directs', 'client_uuid'), $this->valeurFiltre(self::col('facture_vente_directs', 'client_uuid'), 'clients', $clientId));
             })
             ->when(request('vendeur_id'), function ($query, $vendeurId) {
                 // Si un vendeur_id est spécifié, on filtre par ce vendeur
-                $vendeur = \App\Models\Vendeur::find($vendeurId);
+                $vendeur = UuidForeignKeyResolver::findModel(\App\Models\Vendeur::class, $vendeurId);
                 if ($vendeur) {
-                    $nomVendeur = $vendeur->prenom . ' ' . $vendeur->nom;
+                    $nomVendeur = $vendeur->prenom.' '.$vendeur->nom;
+
                     return $query->where('facture_vente_directs.vendeur', $nomVendeur);
                 }
+
                 return $query;
             })
             ->when(request('mode_paiement'), function ($query, $modePaiement) {
                 return $query->where('facture_vente_directs.mode_paiement', $modePaiement);
             })
             ->when(request('categorie_id'), function ($query, $categorieId) {
-                return $query->join('articles', 'ligne_facture_vente_directs.article_id', '=', 'articles.id')
-                    ->where('articles.categorie_id', $categorieId);
+                return $query->join('articles', 'ligne_facture_vente_directs.'.self::col('ligne_facture_vente_directs', 'article_uuid'), '=', 'articles.'.self::cle('articles'))
+                    ->where('articles.'.self::col('articles', 'categorie_uuid'), $this->valeurFiltre(self::col('articles', 'categorie_uuid'), 'categorie_articles', $categorieId));
             })
             ->when(request('produit_id'), function ($query, $produitId) {
-                return $query->where('ligne_facture_vente_directs.article_id', $produitId);
+                return $query->where('ligne_facture_vente_directs.'.self::col('ligne_facture_vente_directs', 'article_uuid'), $this->valeurFiltre(self::col('ligne_facture_vente_directs', 'article_uuid'), 'articles', $produitId));
             })
             ->select(
                 DB::raw('facture_vente_directs.vendeur as groupe'),
@@ -444,6 +487,7 @@ class ChiffresAffairesController extends Controller
             ->get()
             ->map(function ($item, $index) {
                 $item->id = $index + 1;
+
                 return $item;
             });
     }
@@ -454,10 +498,10 @@ class ChiffresAffairesController extends Controller
     private function analyserParClient($query, Request $request)
     {
         $filteredAgencyId = $this->getFilteredAgencyId($request);
-        
+
         return DB::table('facture_vente_directs')
-            ->join('ligne_facture_vente_directs', 'facture_vente_directs.id', '=', 'ligne_facture_vente_directs.facture_vente_direct_id')
-            ->join('clients', 'facture_vente_directs.client_id', '=', 'clients.id')
+            ->join('ligne_facture_vente_directs', 'facture_vente_directs.'.self::cle('facture_vente_directs'), '=', 'ligne_facture_vente_directs.'.self::col('ligne_facture_vente_directs', 'facture_vente_direct_uuid'))
+            ->join('clients', 'facture_vente_directs.'.self::col('facture_vente_directs', 'client_uuid'), '=', 'clients.'.self::cle('clients'))
             ->when($request->filled('statut'), function ($q) use ($request) {
                 return $q->where('facture_vente_directs.statut', $request->statut);
             }, function ($q) {
@@ -471,34 +515,36 @@ class ChiffresAffairesController extends Controller
                 return $q->whereDate('facture_vente_directs.date_facture', '<=', $request->date_fin);
             })
             ->when($filteredAgencyId, function ($q, $agenceId) {
-                return $q->where('facture_vente_directs.agence_id', $agenceId);
+                return $q->where('facture_vente_directs.'.self::col('facture_vente_directs', 'agence_uuid'), $this->valeurFiltre(self::col('facture_vente_directs', 'agence_uuid'), 'agences', $agenceId));
             })
             ->when(request('commercial_id'), function ($query, $commercialId) {
-                return $query->where('facture_vente_directs.commercial_id', $commercialId);
+                return $query->where('facture_vente_directs.'.self::col('facture_vente_directs', 'commercial_uuid'), $this->valeurFiltre(self::col('facture_vente_directs', 'commercial_uuid'), 'commerciaux', $commercialId));
             })
             ->when(request('client_id'), function ($query, $clientId) {
-                return $query->where('facture_vente_directs.client_id', $clientId);
+                return $query->where('facture_vente_directs.'.self::col('facture_vente_directs', 'client_uuid'), $this->valeurFiltre(self::col('facture_vente_directs', 'client_uuid'), 'clients', $clientId));
             })
             ->when(request('vendeur_id'), function ($query, $vendeurId) {
-                $vendeur = \App\Models\Vendeur::find($vendeurId);
+                $vendeur = UuidForeignKeyResolver::findModel(\App\Models\Vendeur::class, $vendeurId);
                 if ($vendeur) {
-                    $nomVendeur = $vendeur->prenom . ' ' . $vendeur->nom;
+                    $nomVendeur = $vendeur->prenom.' '.$vendeur->nom;
+
                     return $query->where('facture_vente_directs.vendeur', $nomVendeur);
                 }
+
                 return $query;
             })
             ->when(request('mode_paiement'), function ($query, $modePaiement) {
                 return $query->where('facture_vente_directs.mode_paiement', $modePaiement);
             })
             ->when(request('categorie_id'), function ($query, $categorieId) {
-                return $query->join('articles', 'ligne_facture_vente_directs.article_id', '=', 'articles.id')
-                    ->where('articles.categorie_id', $categorieId);
+                return $query->join('articles', 'ligne_facture_vente_directs.'.self::col('ligne_facture_vente_directs', 'article_uuid'), '=', 'articles.'.self::cle('articles'))
+                    ->where('articles.'.self::col('articles', 'categorie_uuid'), $this->valeurFiltre(self::col('articles', 'categorie_uuid'), 'categorie_articles', $categorieId));
             })
             ->when(request('produit_id'), function ($query, $produitId) {
-                return $query->where('ligne_facture_vente_directs.article_id', $produitId);
+                return $query->where('ligne_facture_vente_directs.'.self::col('ligne_facture_vente_directs', 'article_uuid'), $this->valeurFiltre(self::col('ligne_facture_vente_directs', 'article_uuid'), 'articles', $produitId));
             })
             ->select(
-                'facture_vente_directs.client_id',
+                'facture_vente_directs.'.self::col('facture_vente_directs', 'client_uuid'),
                 DB::raw('clients.nom as groupe'),
                 DB::raw('COUNT(DISTINCT facture_vente_directs.id) as nombre_ventes'),
                 DB::raw('SUM(ligne_facture_vente_directs.quantite * ligne_facture_vente_directs.prix_vente_ht) as montant_ht'),
@@ -506,11 +552,12 @@ class ChiffresAffairesController extends Controller
                 DB::raw('SUM(ligne_facture_vente_directs.quantite * ligne_facture_vente_directs.prix_vente_ht * (1 + ligne_facture_vente_directs.tva / 100)) as montant_ttc'),
                 DB::raw('AVG(ligne_facture_vente_directs.quantite * ligne_facture_vente_directs.prix_vente_ht * (1 + ligne_facture_vente_directs.tva / 100)) as moyenne')
             )
-            ->groupBy('facture_vente_directs.client_id', 'clients.nom')
+            ->groupBy('facture_vente_directs.'.self::col('facture_vente_directs', 'client_uuid'), 'clients.nom')
             ->orderBy('montant_ttc', 'desc')
             ->get()
             ->map(function ($item, $index) {
                 $item->id = $index + 1;
+
                 return $item;
             });
     }
@@ -521,11 +568,11 @@ class ChiffresAffairesController extends Controller
     private function analyserParCategorie($query, Request $request)
     {
         $filteredAgencyId = $this->getFilteredAgencyId($request);
-        
+
         return DB::table('facture_vente_directs')
-            ->join('ligne_facture_vente_directs', 'facture_vente_directs.id', '=', 'ligne_facture_vente_directs.facture_vente_direct_id')
-            ->join('articles', 'ligne_facture_vente_directs.article_id', '=', 'articles.id')
-            ->join('categorie_articles', 'articles.categorie_id', '=', 'categorie_articles.id')
+            ->join('ligne_facture_vente_directs', 'facture_vente_directs.'.self::cle('facture_vente_directs'), '=', 'ligne_facture_vente_directs.'.self::col('ligne_facture_vente_directs', 'facture_vente_direct_uuid'))
+            ->join('articles', 'ligne_facture_vente_directs.'.self::col('ligne_facture_vente_directs', 'article_uuid'), '=', 'articles.'.self::cle('articles'))
+            ->join('categorie_articles', 'articles.'.self::col('articles', 'categorie_uuid'), '=', 'categorie_articles.'.self::cle('categorie_articles'))
             ->when($request->filled('statut'), function ($q) use ($request) {
                 return $q->where('facture_vente_directs.statut', $request->statut);
             }, function ($q) {
@@ -539,27 +586,29 @@ class ChiffresAffairesController extends Controller
                 return $q->whereDate('facture_vente_directs.date_facture', '<=', $request->date_fin);
             })
             ->when($filteredAgencyId, function ($q, $agenceId) {
-                return $q->where('facture_vente_directs.agence_id', $agenceId);
+                return $q->where('facture_vente_directs.'.self::col('facture_vente_directs', 'agence_uuid'), $this->valeurFiltre(self::col('facture_vente_directs', 'agence_uuid'), 'agences', $agenceId));
             })
             ->when(request('commercial_id'), function ($query, $commercialId) {
-                return $query->where('facture_vente_directs.commercial_id', $commercialId);
+                return $query->where('facture_vente_directs.'.self::col('facture_vente_directs', 'commercial_uuid'), $this->valeurFiltre(self::col('facture_vente_directs', 'commercial_uuid'), 'commerciaux', $commercialId));
             })
             ->when(request('client_id'), function ($query, $clientId) {
-                return $query->where('facture_vente_directs.client_id', $clientId);
+                return $query->where('facture_vente_directs.'.self::col('facture_vente_directs', 'client_uuid'), $this->valeurFiltre(self::col('facture_vente_directs', 'client_uuid'), 'clients', $clientId));
             })
             ->when(request('vendeur_id'), function ($query, $vendeurId) {
-                $vendeur = \App\Models\Vendeur::find($vendeurId);
+                $vendeur = UuidForeignKeyResolver::findModel(\App\Models\Vendeur::class, $vendeurId);
                 if ($vendeur) {
-                    $nomVendeur = $vendeur->prenom . ' ' . $vendeur->nom;
+                    $nomVendeur = $vendeur->prenom.' '.$vendeur->nom;
+
                     return $query->where('facture_vente_directs.vendeur', $nomVendeur);
                 }
+
                 return $query;
             })
             ->when(request('mode_paiement'), function ($query, $modePaiement) {
                 return $query->where('facture_vente_directs.mode_paiement', $modePaiement);
             })
             ->when(request('produit_id'), function ($query, $produitId) {
-                return $query->where('ligne_facture_vente_directs.article_id', $produitId);
+                return $query->where('ligne_facture_vente_directs.'.self::col('ligne_facture_vente_directs', 'article_uuid'), $this->valeurFiltre(self::col('ligne_facture_vente_directs', 'article_uuid'), 'articles', $produitId));
             })
             ->select(
                 'categorie_articles.id',
@@ -575,6 +624,7 @@ class ChiffresAffairesController extends Controller
             ->get()
             ->map(function ($item, $index) {
                 $item->id = $index + 1;
+
                 return $item;
             });
     }
@@ -585,10 +635,10 @@ class ChiffresAffairesController extends Controller
     private function analyserParProduit($query, Request $request)
     {
         $filteredAgencyId = $this->getFilteredAgencyId($request);
-        
+
         return DB::table('facture_vente_directs')
-            ->join('ligne_facture_vente_directs', 'facture_vente_directs.id', '=', 'ligne_facture_vente_directs.facture_vente_direct_id')
-            ->join('articles', 'ligne_facture_vente_directs.article_id', '=', 'articles.id')
+            ->join('ligne_facture_vente_directs', 'facture_vente_directs.'.self::cle('facture_vente_directs'), '=', 'ligne_facture_vente_directs.'.self::col('ligne_facture_vente_directs', 'facture_vente_direct_uuid'))
+            ->join('articles', 'ligne_facture_vente_directs.'.self::col('ligne_facture_vente_directs', 'article_uuid'), '=', 'articles.'.self::cle('articles'))
             ->where('facture_vente_directs.statut', '!=', 'annulée')
             ->when($request->filled('date_debut'), function ($q) use ($request) {
                 return $q->whereDate('facture_vente_directs.date_facture', '>=', $request->date_debut);
@@ -597,31 +647,33 @@ class ChiffresAffairesController extends Controller
                 return $q->whereDate('facture_vente_directs.date_facture', '<=', $request->date_fin);
             })
             ->when($filteredAgencyId, function ($q, $agenceId) {
-                return $q->where('facture_vente_directs.agence_id', $agenceId);
+                return $q->where('facture_vente_directs.'.self::col('facture_vente_directs', 'agence_uuid'), $this->valeurFiltre(self::col('facture_vente_directs', 'agence_uuid'), 'agences', $agenceId));
             })
             ->when(request('commercial_id'), function ($query, $commercialId) {
-                return $query->where('facture_vente_directs.commercial_id', $commercialId);
+                return $query->where('facture_vente_directs.'.self::col('facture_vente_directs', 'commercial_uuid'), $this->valeurFiltre(self::col('facture_vente_directs', 'commercial_uuid'), 'commerciaux', $commercialId));
             })
             ->when(request('client_id'), function ($query, $clientId) {
-                return $query->where('facture_vente_directs.client_id', $clientId);
+                return $query->where('facture_vente_directs.'.self::col('facture_vente_directs', 'client_uuid'), $this->valeurFiltre(self::col('facture_vente_directs', 'client_uuid'), 'clients', $clientId));
             })
             ->when(request('vendeur_id'), function ($query, $vendeurId) {
-                $vendeur = \App\Models\Vendeur::find($vendeurId);
+                $vendeur = UuidForeignKeyResolver::findModel(\App\Models\Vendeur::class, $vendeurId);
                 if ($vendeur) {
-                    $nomVendeur = $vendeur->prenom . ' ' . $vendeur->nom;
+                    $nomVendeur = $vendeur->prenom.' '.$vendeur->nom;
+
                     return $query->where('facture_vente_directs.vendeur', $nomVendeur);
                 }
+
                 return $query;
             })
             ->when(request('categorie_id'), function ($query, $categorieId) {
-                return $query->where('articles.categorie_id', $categorieId);
+                return $query->where('articles.'.self::col('articles', 'categorie_uuid'), $this->valeurFiltre(self::col('articles', 'categorie_uuid'), 'categorie_articles', $categorieId));
             })
             ->when(request('produit_id'), function ($query, $produitId) {
-                return $query->where('articles.id', $produitId);
+                return $query->where('articles.'.self::cle('articles'), UuidForeignKeyResolver::keyValue('articles', $produitId));
             })
             ->select(
                 'articles.id',
-                DB::raw('articles.code || " - " || articles.nom as groupe'),
+                DB::raw($this->expressionLibelleArticle().' as groupe'),
                 DB::raw('COUNT(DISTINCT facture_vente_directs.id) as nombre_ventes'),
                 DB::raw('SUM(ligne_facture_vente_directs.quantite * ligne_facture_vente_directs.prix_vente_ht) as montant_ht'),
                 DB::raw('SUM(ligne_facture_vente_directs.quantite * ligne_facture_vente_directs.prix_vente_ht * ligne_facture_vente_directs.tva / 100) as tva'),
@@ -633,6 +685,7 @@ class ChiffresAffairesController extends Controller
             ->get()
             ->map(function ($item, $index) {
                 $item->id = $index + 1;
+
                 return $item;
             });
     }
@@ -643,9 +696,9 @@ class ChiffresAffairesController extends Controller
     private function analyserParModePaiement($query, Request $request)
     {
         $filteredAgencyId = $this->getFilteredAgencyId($request);
-        
+
         return DB::table('facture_vente_directs')
-            ->join('ligne_facture_vente_directs', 'facture_vente_directs.id', '=', 'ligne_facture_vente_directs.facture_vente_direct_id')
+            ->join('ligne_facture_vente_directs', 'facture_vente_directs.'.self::cle('facture_vente_directs'), '=', 'ligne_facture_vente_directs.'.self::col('ligne_facture_vente_directs', 'facture_vente_direct_uuid'))
             ->where('facture_vente_directs.statut', '!=', 'annulée')
             ->when($request->filled('date_debut'), function ($q) use ($request) {
                 return $q->whereDate('facture_vente_directs.date_facture', '>=', $request->date_debut);
@@ -654,23 +707,23 @@ class ChiffresAffairesController extends Controller
                 return $q->whereDate('facture_vente_directs.date_facture', '<=', $request->date_fin);
             })
             ->when($filteredAgencyId, function ($q, $agenceId) {
-                return $q->where('facture_vente_directs.agence_id', $agenceId);
+                return $q->where('facture_vente_directs.'.self::col('facture_vente_directs', 'agence_uuid'), $this->valeurFiltre(self::col('facture_vente_directs', 'agence_uuid'), 'agences', $agenceId));
             })
             ->when(request('commercial_id'), function ($query, $commercialId) {
-                return $query->where('facture_vente_directs.commercial_id', $commercialId);
+                return $query->where('facture_vente_directs.'.self::col('facture_vente_directs', 'commercial_uuid'), $this->valeurFiltre(self::col('facture_vente_directs', 'commercial_uuid'), 'commerciaux', $commercialId));
             })
             ->when(request('client_id'), function ($query, $clientId) {
-                return $query->where('facture_vente_directs.client_id', $clientId);
+                return $query->where('facture_vente_directs.'.self::col('facture_vente_directs', 'client_uuid'), $this->valeurFiltre(self::col('facture_vente_directs', 'client_uuid'), 'clients', $clientId));
             })
             ->when(request('mode_paiement'), function ($query, $modePaiement) {
                 return $query->where('facture_vente_directs.mode_paiement', $modePaiement);
             })
             ->when(request('categorie_id'), function ($query, $categorieId) {
-                return $query->join('articles', 'ligne_facture_vente_directs.article_id', '=', 'articles.id')
-                    ->where('articles.categorie_id', $categorieId);
+                return $query->join('articles', 'ligne_facture_vente_directs.'.self::col('ligne_facture_vente_directs', 'article_uuid'), '=', 'articles.'.self::cle('articles'))
+                    ->where('articles.'.self::col('articles', 'categorie_uuid'), $this->valeurFiltre(self::col('articles', 'categorie_uuid'), 'categorie_articles', $categorieId));
             })
             ->when(request('produit_id'), function ($query, $produitId) {
-                return $query->where('ligne_facture_vente_directs.article_id', $produitId);
+                return $query->where('ligne_facture_vente_directs.'.self::col('ligne_facture_vente_directs', 'article_uuid'), $this->valeurFiltre(self::col('ligne_facture_vente_directs', 'article_uuid'), 'articles', $produitId));
             })
             ->select(
                 'facture_vente_directs.mode_paiement',
@@ -686,6 +739,7 @@ class ChiffresAffairesController extends Controller
             ->get()
             ->map(function ($item, $index) {
                 $item->id = $index + 1;
+
                 return $item;
             });
     }
@@ -696,9 +750,9 @@ class ChiffresAffairesController extends Controller
     private function analyserParStatut($query, Request $request)
     {
         $filteredAgencyId = $this->getFilteredAgencyId($request);
-        
+
         return DB::table('facture_vente_directs')
-            ->join('ligne_facture_vente_directs', 'facture_vente_directs.id', '=', 'ligne_facture_vente_directs.facture_vente_direct_id')
+            ->join('ligne_facture_vente_directs', 'facture_vente_directs.'.self::cle('facture_vente_directs'), '=', 'ligne_facture_vente_directs.'.self::col('ligne_facture_vente_directs', 'facture_vente_direct_uuid'))
             ->when($request->filled('statut'), function ($q) use ($request) {
                 return $q->where('facture_vente_directs.statut', $request->statut);
             }, function ($q) {
@@ -712,23 +766,23 @@ class ChiffresAffairesController extends Controller
                 return $q->whereDate('facture_vente_directs.date_facture', '<=', $request->date_fin);
             })
             ->when($filteredAgencyId, function ($q, $agenceId) {
-                return $q->where('facture_vente_directs.agence_id', $agenceId);
+                return $q->where('facture_vente_directs.'.self::col('facture_vente_directs', 'agence_uuid'), $this->valeurFiltre(self::col('facture_vente_directs', 'agence_uuid'), 'agences', $agenceId));
             })
             ->when(request('commercial_id'), function ($query, $commercialId) {
-                return $query->where('facture_vente_directs.commercial_id', $commercialId);
+                return $query->where('facture_vente_directs.'.self::col('facture_vente_directs', 'commercial_uuid'), $this->valeurFiltre(self::col('facture_vente_directs', 'commercial_uuid'), 'commerciaux', $commercialId));
             })
             ->when(request('client_id'), function ($query, $clientId) {
-                return $query->where('facture_vente_directs.client_id', $clientId);
+                return $query->where('facture_vente_directs.'.self::col('facture_vente_directs', 'client_uuid'), $this->valeurFiltre(self::col('facture_vente_directs', 'client_uuid'), 'clients', $clientId));
             })
             ->when(request('mode_paiement'), function ($query, $modePaiement) {
                 return $query->where('facture_vente_directs.mode_paiement', $modePaiement);
             })
             ->when(request('categorie_id'), function ($query, $categorieId) {
-                return $query->join('articles', 'ligne_facture_vente_directs.article_id', '=', 'articles.id')
-                    ->where('articles.categorie_id', $categorieId);
+                return $query->join('articles', 'ligne_facture_vente_directs.'.self::col('ligne_facture_vente_directs', 'article_uuid'), '=', 'articles.'.self::cle('articles'))
+                    ->where('articles.'.self::col('articles', 'categorie_uuid'), $this->valeurFiltre(self::col('articles', 'categorie_uuid'), 'categorie_articles', $categorieId));
             })
             ->when(request('produit_id'), function ($query, $produitId) {
-                return $query->where('ligne_facture_vente_directs.article_id', $produitId);
+                return $query->where('ligne_facture_vente_directs.'.self::col('ligne_facture_vente_directs', 'article_uuid'), $this->valeurFiltre(self::col('ligne_facture_vente_directs', 'article_uuid'), 'articles', $produitId));
             })
             ->select(
                 'facture_vente_directs.statut',
@@ -744,6 +798,7 @@ class ChiffresAffairesController extends Controller
             ->get()
             ->map(function ($item, $index) {
                 $item->id = $index + 1;
+
                 return $item;
             });
     }
@@ -756,10 +811,16 @@ class ChiffresAffairesController extends Controller
         return $this->resumeVentes($request);
 
         $filteredAgencyId = $this->getFilteredAgencyId($request);
-        
+
         // Calculer les statistiques à partir des lignes de facture
+        $colonneLigneFacture = UuidForeignKeyResolver::columnFor('ligne_facture_vente_directs', 'facture_vente_direct_uuid');
+        $colonneLigneArticle = UuidForeignKeyResolver::columnFor('ligne_facture_vente_directs', 'article_uuid');
+        $colonneAgence = UuidForeignKeyResolver::columnFor('facture_vente_directs', 'agence_uuid');
+        $colonneCommercial = UuidForeignKeyResolver::columnFor('facture_vente_directs', 'commercial_uuid');
+        $colonneClient = UuidForeignKeyResolver::columnFor('facture_vente_directs', 'client_uuid');
+
         $stats = DB::table('facture_vente_directs')
-            ->join('ligne_facture_vente_directs', 'facture_vente_directs.id', '=', 'ligne_facture_vente_directs.facture_vente_direct_id')
+            ->join('ligne_facture_vente_directs', 'facture_vente_directs.id', '=', 'ligne_facture_vente_directs.'.$colonneLigneFacture)
             ->when($request->filled('statut'), function ($q) use ($request) {
                 return $q->where('facture_vente_directs.statut', $request->statut);
             }, function ($q) {
@@ -772,37 +833,41 @@ class ChiffresAffairesController extends Controller
             ->when($request->filled('date_fin'), function ($q) use ($request) {
                 return $q->whereDate('facture_vente_directs.date_facture', '<=', $request->date_fin);
             })
-            ->when($filteredAgencyId, function ($q, $agenceId) {
-                return $q->where('facture_vente_directs.agence_id', $agenceId);
+            ->when($filteredAgencyId, function ($q, $agenceId) use ($colonneAgence) {
+                return $q->where('facture_vente_directs.'.$colonneAgence, $this->valeurFiltre($colonneAgence, 'agences', $agenceId));
             })
-            ->when(request('commercial_id'), function ($query, $commercialId) {
-                return $query->where('facture_vente_directs.commercial_id', $commercialId);
+            ->when(request('commercial_id'), function ($query, $commercialId) use ($colonneCommercial) {
+                return $query->where('facture_vente_directs.'.$colonneCommercial, $this->valeurFiltre($colonneCommercial, 'commerciaux', $commercialId));
             })
-            ->when(request('client_id'), function ($query, $clientId) {
-                return $query->where('facture_vente_directs.client_id', $clientId);
+            ->when(request('client_id'), function ($query, $clientId) use ($colonneClient) {
+                return $query->where('facture_vente_directs.'.$colonneClient, $this->valeurFiltre($colonneClient, 'clients', $clientId));
             })
             ->when(request('vendeur_id'), function ($query, $vendeurId) {
-                $vendeur = \App\Models\Vendeur::find($vendeurId);
+                $vendeur = UuidForeignKeyResolver::findModel(\App\Models\Vendeur::class, $vendeurId);
                 if ($vendeur) {
-                    $nomVendeur = $vendeur->prenom . ' ' . $vendeur->nom;
+                    $nomVendeur = $vendeur->prenom.' '.$vendeur->nom;
+
                     return $query->where('facture_vente_directs.vendeur', $nomVendeur);
                 }
+
                 return $query;
             })
             ->when(request('mode_paiement'), function ($query, $modePaiement) {
                 return $query->where('facture_vente_directs.mode_paiement', $modePaiement);
             })
-            ->when(request('categorie_id'), function ($query, $categorieId) {
-                return $query->join('articles', 'ligne_facture_vente_directs.article_id', '=', 'articles.id')
-                    ->where('articles.categorie_id', $categorieId);
+            ->when(request('categorie_id'), function ($query, $categorieId) use ($colonneLigneArticle) {
+                $colonneCategorie = UuidForeignKeyResolver::columnFor('articles', 'categorie_uuid');
+
+                return $query->join('articles', 'ligne_facture_vente_directs.'.$colonneLigneArticle, '=', 'articles.'.UuidForeignKeyResolver::keyColumn('articles'))
+                    ->where('articles.'.$colonneCategorie, $this->valeurFiltre($colonneCategorie, 'categorie_articles', $categorieId));
             })
-            ->when(request('produit_id'), function ($query, $produitId) {
-                return $query->where('ligne_facture_vente_directs.article_id', $produitId);
+            ->when(request('produit_id'), function ($query, $produitId) use ($colonneLigneArticle) {
+                return $query->where('ligne_facture_vente_directs.'.$colonneLigneArticle, $this->valeurFiltre($colonneLigneArticle, 'articles', $produitId));
             })
             ->select(
                 DB::raw('COUNT(DISTINCT facture_vente_directs.id) as total_ventes'),
                 DB::raw('SUM(ligne_facture_vente_directs.quantite * ligne_facture_vente_directs.prix_vente_ht * (1 + ligne_facture_vente_directs.tva / 100)) as montant_total'),
-                DB::raw('COUNT(DISTINCT facture_vente_directs.client_id) as nombre_clients')
+                DB::raw('COUNT(DISTINCT facture_vente_directs.'.$colonneClient.') as nombre_clients')
             )
             ->first();
 
@@ -810,14 +875,14 @@ class ChiffresAffairesController extends Controller
             'total_ventes' => $stats->total_ventes,
             'montant_total' => $stats->montant_total,
             'moyenne_vente' => $stats->total_ventes > 0 ? round($stats->montant_total / $stats->total_ventes, 0) : 0,
-            'nombre_clients' => $stats->nombre_clients
+            'nombre_clients' => $stats->nombre_clients,
         ];
     }
 
     private function resumeVentes(Request $request): array
     {
         $factures = $this->collecterFacturesVentes($request);
-        $nombreClients = $factures->pluck('client_id')->filter()->unique()->count();
+        $nombreClients = $factures->pluck('client_uuid')->filter()->unique()->count();
 
         return [
             'total_ventes' => $factures->count(),
@@ -842,12 +907,12 @@ class ChiffresAffairesController extends Controller
         $avoirs = $this->collecterAvoirsVentes($request);
         $annulees = $this->collecterFacturesVentes($request, true)->whereIn('statut', ['annulee', 'annulée'])->count();
         $apercuFactures = $factures->map(fn ($facture) => [
-            'id' => $facture->source . '-' . $facture->id,
+            'id' => $facture->source.'-'.$facture->id,
             'type' => $facture->source === 'directe' ? 'Vente directe' : 'Conversion',
             'date' => $facture->date_facture,
             'numero' => $facture->code_facture,
             'client' => $facture->client_nom ?: 'Client non renseigne',
-            'commercial' => trim(($facture->commercial_prenom ?: '') . ' ' . ($facture->commercial_nom ?: '')) ?: '-',
+            'commercial' => trim(($facture->commercial_prenom ?: '').' '.($facture->commercial_nom ?: '')) ?: '-',
             'montant_ht' => $facture->ht,
             'tva' => $facture->tva,
             'precompte' => $facture->precompte,
@@ -857,12 +922,12 @@ class ChiffresAffairesController extends Controller
             'statut' => $facture->soldee ? 'soldée' : 'non soldée',
         ]);
         $apercuAvoirs = $avoirs->map(fn ($avoir) => [
-            'id' => 'avoir-' . $avoir->id,
+            'id' => 'avoir-'.$avoir->id,
             'type' => 'Avoir',
             'date' => $avoir->date_avoir,
             'numero' => $avoir->code_avoir,
             'client' => $avoir->client_nom ?: 'Client non renseigne',
-            'commercial' => trim(($avoir->commercial_prenom ?: '') . ' ' . ($avoir->commercial_nom ?: '')) ?: '-',
+            'commercial' => trim(($avoir->commercial_prenom ?: '').' '.($avoir->commercial_nom ?: '')) ?: '-',
             'montant_ht' => $avoir->ht,
             'tva' => $avoir->tva,
             'precompte' => $avoir->precompte,
@@ -896,8 +961,8 @@ class ChiffresAffairesController extends Controller
         $converties = $this->baseFacturesAnalyse('factures', 'convertie', $request, $agenceIds, $inclureAnnulees)->get();
         $factures = $directes->concat($converties)->values();
 
-        $paiementsDirects = $this->paiementsParFactureAnalyse('facture_vente_direct_id', $directes->pluck('id'));
-        $paiementsConverties = $this->paiementsParFactureAnalyse('facture_id', $converties->pluck('id'));
+        $paiementsDirects = $this->paiementsParFactureAnalyse('facture_vente_direct_uuid', 'facture_vente_directs', $directes->pluck('id'));
+        $paiementsConverties = $this->paiementsParFactureAnalyse('facture_uuid', 'factures', $converties->pluck('id'));
         $avoirsDirects = $this->avoirsParFactureAnalyse($directes->pluck('id'), 'facture_vente_direct');
         $avoirsConverties = $this->avoirsParFactureAnalyse($converties->pluck('id'), 'facture');
 
@@ -924,11 +989,16 @@ class ChiffresAffairesController extends Controller
 
     private function baseFacturesAnalyse(string $table, string $source, Request $request, array $agenceIds, bool $inclureAnnulees)
     {
-        return DB::table($table . ' as f')
-            ->leftJoin('clients as c', 'f.client_id', '=', 'c.id')
-            ->leftJoin('commerciaux as co', 'f.commercial_id', '=', 'co.id')
-            ->whereIn('f.agence_id', $agenceIds)
-            ->when(!$inclureAnnulees, function ($query) use ($request) {
+        $clientColumn = UuidForeignKeyResolver::columnFor($table, 'client_uuid');
+        $agenceColumn = UuidForeignKeyResolver::columnFor($table, 'agence_uuid');
+        $commercialColumn = UuidForeignKeyResolver::columnFor($table, 'commercial_uuid');
+        $vendeurColumn = UuidForeignKeyResolver::columnFor($table, 'vendeur_uuid');
+
+        return DB::table($table.' as f')
+            ->leftJoin('clients as c', 'f.'.$clientColumn, '=', 'c.'.UuidForeignKeyResolver::keyColumn('clients'))
+            ->leftJoin('commerciaux as co', 'f.'.$commercialColumn, '=', 'co.'.UuidForeignKeyResolver::keyColumn('commerciaux'))
+            ->whereIn('f.'.$agenceColumn, $this->valeursFiltre($table, 'agence_uuid', 'agences', $agenceIds))
+            ->when(! $inclureAnnulees, function ($query) use ($request) {
                 if ($request->filled('statut')) {
                     return $query->where('f.statut', $request->statut);
                 }
@@ -937,9 +1007,9 @@ class ChiffresAffairesController extends Controller
             })
             ->when($request->filled('date_debut'), fn ($q) => $q->whereDate('f.date_facture', '>=', $request->date_debut))
             ->when($request->filled('date_fin'), fn ($q) => $q->whereDate('f.date_facture', '<=', $request->date_fin))
-            ->when($request->filled('commercial_id'), fn ($q) => $q->where('f.commercial_id', $request->commercial_id))
-            ->when($request->filled('client_id'), fn ($q) => $q->where('f.client_id', $request->client_id))
-            ->when($request->filled('vendeur_id'), fn ($q) => $q->where('f.vendeur_id', $request->vendeur_id))
+            ->when($request->filled('commercial_id'), fn ($q) => $q->where('f.'.$commercialColumn, $this->valeurFiltre($commercialColumn, 'commerciaux', $request->commercial_id)))
+            ->when($request->filled('client_id'), fn ($q) => $q->where('f.'.$clientColumn, $this->valeurFiltre($clientColumn, 'clients', $request->client_id)))
+            ->when($request->filled('vendeur_id'), fn ($q) => $q->where('f.'.$vendeurColumn, $this->valeurFiltre($vendeurColumn, 'vendeurs', $request->vendeur_id)))
             ->when($request->filled('mode_paiement'), fn ($q) => $q->where('f.mode_paiement', $request->mode_paiement))
             ->when($request->filled('type_facture'), function ($q) use ($request, $source) {
                 if ($request->type_facture === 'vente_directe') {
@@ -953,9 +1023,10 @@ class ChiffresAffairesController extends Controller
                 ? as source,
                 f.code_facture,
                 f.date_facture,
-                f.client_id,
-                f.agence_id,
-                f.commercial_id,
+                f.{$clientColumn} as client_uuid,
+                f.{$clientColumn} as client_id,
+                f.{$agenceColumn} as agence_id,
+                f.{$commercialColumn} as commercial_id,
                 f.mode_paiement,
                 f.statut,
                 COALESCE(c.nom, '') as client_nom,
@@ -969,18 +1040,28 @@ class ChiffresAffairesController extends Controller
             ", [$source]);
     }
 
-    private function paiementsParFactureAnalyse(string $colonne, $ids)
+    private function paiementsParFactureAnalyse(string $colonneUuid, string $tableFacture, $ids)
     {
-        $ids = collect($ids)->filter()->unique()->values();
-        if ($ids->isEmpty()) {
+        $ids = collect($ids)->filter()->unique()->values()->all();
+        if ($ids === []) {
+            return collect();
+        }
+
+        $colonne = UuidForeignKeyResolver::columnFor('paiements', $colonneUuid);
+        $valeurs = str_ends_with($colonne, '_uuid')
+            ? UuidForeignKeyResolver::uuidsForIds($tableFacture, $ids)
+            : UuidForeignKeyResolver::ids($tableFacture, $ids);
+
+        if ($valeurs === []) {
             return collect();
         }
 
         return DB::table('paiements')
-            ->whereIn($colonne, $ids)
+            ->whereIn($colonne, $valeurs)
             ->select($colonne, DB::raw('SUM(COALESCE(montant, 0)) as total'))
             ->groupBy($colonne)
-            ->pluck('total', $colonne);
+            ->pluck('total', $colonne)
+            ->mapWithKeys(fn ($total, $cle) => [UuidForeignKeyResolver::idForUuid($tableFacture, $cle) => $total]);
     }
 
     private function avoirsParFactureAnalyse($ids, string $type)
@@ -1008,13 +1089,17 @@ class ChiffresAffairesController extends Controller
             return 0;
         }
 
+        $colonneClientAvoir = UuidForeignKeyResolver::columnFor('avoirs', 'client_uuid');
+        $colonneAgenceDirecte = UuidForeignKeyResolver::columnFor('facture_vente_directs', 'agence_uuid');
+        $colonneAgenceConvertie = UuidForeignKeyResolver::columnFor('factures', 'agence_uuid');
+
         $directs = DB::table('avoirs as a')
             ->join('facture_vente_directs as f', 'a.facture_reference', '=', 'f.id')
             ->where('a.statut', 'valide')
             ->where(function ($query) {
                 $query->where('a.facture_type', 'facture_vente_direct')->orWhereNull('a.facture_type');
             })
-            ->whereIn('f.agence_id', $agenceIds);
+            ->whereIn('f.'.$colonneAgenceDirecte, $this->valeursFiltre('facture_vente_directs', 'agence_uuid', 'agences', $agenceIds));
 
         $convertis = DB::table('avoirs as a')
             ->join('factures as f', 'a.facture_reference', '=', 'f.id')
@@ -1022,12 +1107,12 @@ class ChiffresAffairesController extends Controller
             ->where(function ($query) {
                 $query->where('a.facture_type', 'facture')->orWhereNull('a.facture_type');
             })
-            ->whereIn('f.agence_id', $agenceIds);
+            ->whereIn('f.'.$colonneAgenceConvertie, $this->valeursFiltre('factures', 'agence_uuid', 'agences', $agenceIds));
 
         foreach ([$directs, $convertis] as $query) {
             $query->when($request->filled('date_debut'), fn ($q) => $q->whereDate('a.date_avoir', '>=', $request->date_debut))
                 ->when($request->filled('date_fin'), fn ($q) => $q->whereDate('a.date_avoir', '<=', $request->date_fin))
-                ->when($request->filled('client_id'), fn ($q) => $q->where('a.client_id', $request->client_id));
+                ->when($request->filled('client_id'), fn ($q) => $q->where('a.'.$colonneClientAvoir, $this->valeurFiltre($colonneClientAvoir, 'clients', $request->client_id)));
         }
 
         return (int) $directs->count('a.id') + (int) $convertis->count('a.id');
@@ -1055,15 +1140,19 @@ class ChiffresAffairesController extends Controller
 
     private function baseAvoirsAnalyse(string $factureTable, string $factureType, Request $request, array $agenceIds)
     {
+        $colonneClientAvoir = UuidForeignKeyResolver::columnFor('avoirs', 'client_uuid');
+        $colonneCommercialFacture = UuidForeignKeyResolver::columnFor($factureTable, 'commercial_uuid');
+        $colonneAgenceFacture = UuidForeignKeyResolver::columnFor($factureTable, 'agence_uuid');
+
         return DB::table('avoirs as a')
-            ->join($factureTable . ' as f', 'a.facture_reference', '=', 'f.id')
-            ->leftJoin('clients as c', 'a.client_id', '=', 'c.id')
-            ->leftJoin('commerciaux as co', 'f.commercial_id', '=', 'co.id')
+            ->join($factureTable.' as f', 'a.facture_reference', '=', 'f.id')
+            ->leftJoin('clients as c', 'a.'.$colonneClientAvoir, '=', 'c.'.UuidForeignKeyResolver::keyColumn('clients'))
+            ->leftJoin('commerciaux as co', 'f.'.$colonneCommercialFacture, '=', 'co.'.UuidForeignKeyResolver::keyColumn('commerciaux'))
             ->where('a.statut', 'valide')
             ->where(function ($query) use ($factureType) {
                 $query->where('a.facture_type', $factureType)->orWhereNull('a.facture_type');
             })
-            ->whereIn('f.agence_id', $agenceIds)
+            ->whereIn('f.'.$colonneAgenceFacture, $this->valeursFiltre($factureTable, 'agence_uuid', 'agences', $agenceIds))
             ->when($request->filled('type_facture'), function ($query) use ($request, $factureType) {
                 if ($request->type_facture === 'vente_directe') {
                     return $factureType === 'facture_vente_direct' ? $query : $query->whereRaw('1 = 0');
@@ -1073,8 +1162,8 @@ class ChiffresAffairesController extends Controller
             })
             ->when($request->filled('date_debut'), fn ($q) => $q->whereDate('a.date_avoir', '>=', $request->date_debut))
             ->when($request->filled('date_fin'), fn ($q) => $q->whereDate('a.date_avoir', '<=', $request->date_fin))
-            ->when($request->filled('client_id'), fn ($q) => $q->where('a.client_id', $request->client_id))
-            ->when($request->filled('commercial_id'), fn ($q) => $q->where('f.commercial_id', $request->commercial_id))
+            ->when($request->filled('client_id'), fn ($q) => $q->where('a.'.$colonneClientAvoir, $this->valeurFiltre($colonneClientAvoir, 'clients', $request->client_id)))
+            ->when($request->filled('commercial_id'), fn ($q) => $q->where('f.'.$colonneCommercialFacture, $this->valeurFiltre($colonneCommercialFacture, 'commerciaux', $request->commercial_id)))
             ->selectRaw("
                 a.id,
                 a.code_avoir,
@@ -1100,13 +1189,16 @@ class ChiffresAffairesController extends Controller
             return 0;
         }
 
+        $colonneDirecte = UuidForeignKeyResolver::columnFor('paiements', 'facture_vente_direct_uuid');
+        $colonneConvertie = UuidForeignKeyResolver::columnFor('paiements', 'facture_uuid');
+
         return (int) DB::table('paiements')
-            ->where(function ($query) use ($directIds, $convertieIds) {
+            ->where(function ($query) use ($directIds, $convertieIds, $colonneDirecte, $colonneConvertie) {
                 if ($directIds->isNotEmpty()) {
-                    $query->orWhereIn('facture_vente_direct_id', $directIds);
+                    $query->orWhereIn($colonneDirecte, $this->valeursFiltre('paiements', 'facture_vente_direct_uuid', 'facture_vente_directs', $directIds->all()));
                 }
                 if ($convertieIds->isNotEmpty()) {
-                    $query->orWhereIn('facture_id', $convertieIds);
+                    $query->orWhereIn($colonneConvertie, $this->valeursFiltre('paiements', 'facture_uuid', 'factures', $convertieIds->all()));
                 }
             })
             ->count();
@@ -1118,12 +1210,13 @@ class ChiffresAffairesController extends Controller
         $valides = Agence::getValidAgencyIds();
         $user = auth()->user();
 
-        if ($user && !$user->canViewAllAgencies()) {
+        if ($user && ! $user->canViewAllAgencies()) {
             $valides = array_values(array_intersect($valides, [(int) $user->getAgenceId()]));
         }
 
         if ($request->filled('agence_id')) {
             $agenceId = (int) $request->agence_id;
+
             return in_array($agenceId, $valides, true) ? [$agenceId] : [];
         }
 
@@ -1137,15 +1230,16 @@ class ChiffresAffairesController extends Controller
     {
         $data = $this->getData($request);
         $entreprise = \App\Models\ParametreSociete::first();
-        
+
         $pdf = Pdf::loadView('pdf.chiffre_affaire', [
             'ventes' => $data,
             'type' => $request->type,
             'start' => $request->start_date,
             'end' => $request->end_date,
             'entreprise' => $entreprise,
-            'code_document' => 'CA-' . now()->format('YmdHis')
+            'code_document' => 'CA-'.now()->format('YmdHis'),
         ]);
+
         return $pdf->download('chiffre_affaire.pdf');
     }
 
@@ -1155,7 +1249,7 @@ class ChiffresAffairesController extends Controller
     public function export(Request $request, $format)
     {
         $data = $this->getData($request);
-        $filename = 'chiffre_affaire_' . now()->format('Ymd_His');
+        $filename = 'chiffre_affaire_'.now()->format('Ymd_His');
 
         if ($format === 'csv' || $format === 'txt') {
             $delimiter = ';';
@@ -1169,7 +1263,7 @@ class ChiffresAffairesController extends Controller
             ];
 
             $callback = function () use ($data, $delimiter, $format, $request) {
-                $output = fopen("php://output", "w");
+                $output = fopen('php://output', 'w');
 
                 if ($format === 'csv') {
                     fputcsv($output, ['Date', 'Client', 'Montant', 'Commercial', 'Mode Paiement', 'Article'], $delimiter);
@@ -1180,18 +1274,18 @@ class ChiffresAffairesController extends Controller
                             $vente->montant,
                             $vente->commercial?->nom ?? '',
                             $vente->mode_paiement,
-                            $vente->article?->nom ?? ''
+                            $vente->article?->nom ?? '',
                         ], $delimiter);
                     }
                 } else {
                     fwrite($output, "Chiffre d'Affaire\n");
-                    fwrite($output, "Type : " . $request->type . "\n");
-                    fwrite($output, "Période : " . $request->start_date . " → " . $request->end_date . "\n\n");
+                    fwrite($output, 'Type : '.$request->type."\n");
+                    fwrite($output, 'Période : '.$request->start_date.' → '.$request->end_date."\n\n");
                     foreach ($data as $vente) {
                         fwrite(
                             $output,
-                            "Date : {$vente->date}, Client : {$vente->client?->nom}, " .
-                                "Montant : {$vente->montant} FCFA, Commercial : {$vente->commercial?->nom}, " .
+                            "Date : {$vente->date}, Client : {$vente->client?->nom}, ".
+                                "Montant : {$vente->montant} FCFA, Commercial : {$vente->commercial?->nom}, ".
                                 "Paiement : {$vente->mode_paiement}, Article : {$vente->article?->nom}\n"
                         );
                     }
@@ -1222,5 +1316,29 @@ class ChiffresAffairesController extends Controller
         }
 
         return $query->get();
+    }
+
+    private function valeurFiltre(string $localColumn, string $referencedTable, mixed $id): mixed
+    {
+        if ($id === null || $id === '') {
+            return $id;
+        }
+
+        return str_ends_with($localColumn, '_uuid')
+            ? UuidForeignKeyResolver::keyValue($referencedTable, $id)
+            : $id;
+    }
+
+    /**
+     * @param  array<int, mixed>  $ids
+     * @return array<int, mixed>
+     */
+    private function valeursFiltre(string $table, string $uuidColumn, string $referencedTable, array $ids): array
+    {
+        $column = UuidForeignKeyResolver::columnFor($table, $uuidColumn);
+
+        return str_ends_with($column, '_uuid')
+            ? UuidForeignKeyResolver::uuidsForIds($referencedTable, $ids)
+            : UuidForeignKeyResolver::ids($referencedTable, $ids);
     }
 }

@@ -618,9 +618,10 @@
 </template>
 
 <script setup lang="ts">
+import { useDataRefresh } from '@/composables/useDataRefresh';
 import axiosInstance from '@/lib/axios';
+import { getDownloadUrl, redirectTo } from '@/utils/url';
 import { onMounted, ref } from 'vue';
-import { redirectTo, getDownloadUrl } from '@/utils/url';
 
 // État réactif
 const activeTab = ref('banques');
@@ -929,6 +930,10 @@ const nextPage = () => {
 };
 
 // Cycle de vie
+useDataRefresh(['banques', 'operations-bancaires', 'comptabilite', 'tresorerie'], async () => {
+    await loadBanques(pagination.value?.current_page || 1);
+});
+
 onMounted(async () => {
     // MODE DÉVELOPPEMENT : Authentification désactivée
     setupAxios();

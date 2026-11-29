@@ -1,0 +1,654 @@
+<?php
+
+namespace App\Services\Sync;
+
+use App\Models\SyncLog;
+use App\Models\SyncOutbox;
+use App\Models\SyncState;
+use App\Models\SyncTombstone;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+
+class SyncService
+{
+    /** @var array<string, list<array{from: string, table: string, to: string}>> */
+    private array $foreignKeyCache = [];
+
+    /** @var list<string>|null */
+    private ?array $tableOrderCache = null;
+
+    public function push(): array
+    {
+        $remoteUrl = rtrim((string) config('sync.remote_url'), '/');
+        $token = (string) config('sync.remote_token');
+
+        if ($remoteUrl === '' || $token === '') {
+            throw new \RuntimeException('SYNC_REMOTE_URL et SYNC_REMOTE_TOKEN doivent être configurés.');
+        }
+
+        $log = SyncLog::query()->create([
+            'direction' => 'push',
+            'status' => 'running',
+            'started_at' => now(),
+        ]);
+
+        try {
+            $batchSize = (int) config('sync.batch_size', 100);
+            $changes = SyncOutbox::query()
+                ->whereNull('synced_at')
+                ->orderBy('occurred_at')
+                ->limit($batchSize)
+                ->get();
+
+            $payload = [
+                'device_id' => $this->deviceId(),
+                'changes' => $changes->map(fn (SyncOutbox $row): array => [
+                    'table' => $row->table_name,
+                    'uuid' => $row->record_uuid,
+                    'operation' => $row->operation,
+                    'payload' => $this->enrichPayload($row->table_name, is_array($row->payload) ? $row->payload : null),
+                    'occurred_at' => optional($row->occurred_at)->toIso8601String(),
+                ])->values()->all(),
+            ];
+
+            $response = Http::withToken($token)
+                ->acceptJson()
+                ->timeout(30)
+                ->post($remoteUrl.'/api/sync/push', $payload);
+
+            if (! $response->successful()) {
+                throw new \RuntimeException('Push échoué: '.$response->status().' '.$response->body());
+            }
+
+            $accepted = collect($response->json('accepted', []));
+            $now = now();
+            foreach ($changes as $change) {
+                $match = $accepted->first(function ($item) use ($change): bool {
+                    return ($item['table'] ?? null) === $change->table_name
+                        && ($item['uuid'] ?? null) === $change->record_uuid
+                        && ($item['operation'] ?? null) === $change->operation;
+                });
+
+                $result = is_array($match) ? ($match['result'] ?? 'applied') : ($accepted->isEmpty() ? 'applied' : 'pending');
+                if ($result !== 'pending') {
+                    $change->update(['synced_at' => $now, 'last_error' => $result === 'conflict' ? 'conflict: local newer' : null]);
+                } else {
+                    $change->increment('attempts');
+                    $change->update(['last_error' => 'pending: FK dependency not synced yet']);
+                }
+            }
+
+            $log->update([
+                'status' => 'success',
+                'finished_at' => now(),
+                'pushed_count' => $changes->count(),
+            ]);
+
+            return ['pushed' => $changes->count()];
+        } catch (\Throwable $e) {
+            $log->update([
+                'status' => 'failed',
+                'finished_at' => now(),
+                'error' => $e->getMessage(),
+            ]);
+            throw $e;
+        }
+    }
+
+    public function pull(): array
+    {
+        $remoteUrl = rtrim((string) config('sync.remote_url'), '/');
+        $token = (string) config('sync.remote_token');
+
+        if ($remoteUrl === '' || $token === '') {
+            throw new \RuntimeException('SYNC_REMOTE_URL et SYNC_REMOTE_TOKEN doivent être configurés.');
+        }
+
+        $log = SyncLog::query()->create([
+            'direction' => 'pull',
+            'status' => 'running',
+            'started_at' => now(),
+        ]);
+
+        try {
+            $since = SyncState::query()->where('key', 'last_pull_at')->value('value');
+            $response = Http::withToken($token)
+                ->acceptJson()
+                ->timeout(30)
+                ->get($remoteUrl.'/api/sync/pull', ['since' => $since]);
+
+            if (! $response->successful()) {
+                throw new \RuntimeException('Pull échoué: '.$response->status().' '.$response->body());
+            }
+
+            $changes = $this->sortChangesForApply(collect($response->json('changes', []))->all());
+            $applied = 0;
+            $conflicts = 0;
+            $pending = 0;
+
+            foreach ($changes as $change) {
+                $result = $this->applyRemoteChange($change);
+                if ($result === 'applied') {
+                    $applied++;
+                } elseif ($result === 'conflict') {
+                    $conflicts++;
+                } elseif ($result === 'pending') {
+                    $pending++;
+                }
+            }
+
+            $nextCursor = $response->json('cursor');
+            if ($nextCursor && $pending === 0) {
+                SyncState::query()->updateOrCreate(['key' => 'last_pull_at'], ['value' => $nextCursor]);
+            }
+
+            $log->update([
+                'status' => 'success',
+                'finished_at' => now(),
+                'pulled_count' => $applied,
+                'conflict_count' => $conflicts,
+                'meta' => ['pending' => $pending],
+            ]);
+
+            return ['pulled' => $applied, 'conflicts' => $conflicts, 'pending' => $pending];
+        } catch (\Throwable $e) {
+            $log->update([
+                'status' => 'failed',
+                'finished_at' => now(),
+                'error' => $e->getMessage(),
+            ]);
+            throw $e;
+        }
+    }
+
+    public function applyRemoteChange(array $change): string
+    {
+        $table = (string) ($change['table'] ?? '');
+        $uuid = (string) ($change['uuid'] ?? '');
+        $operation = (string) ($change['operation'] ?? '');
+        $payload = $change['payload'] ?? null;
+        $occurredAt = isset($change['occurred_at']) ? Carbon::parse($change['occurred_at']) : now();
+
+        if ($table === '' || $uuid === '' || ! in_array($operation, ['created', 'updated', 'deleted'], true)) {
+            return 'ignored';
+        }
+
+        if (in_array($table, config('sync.excluded_tables', []), true) || ! Schema::hasTable($table)) {
+            return 'ignored';
+        }
+
+        return SyncContext::withoutRecording(function () use ($table, $uuid, $operation, $payload, $occurredAt): string {
+            $existing = DB::table($table)->where('uuid', $uuid)->first();
+
+            if ($existing && isset($existing->updated_at)) {
+                $localUpdatedAt = Carbon::parse($existing->updated_at);
+                if ($localUpdatedAt->greaterThan($occurredAt)) {
+                    return 'conflict'; // last-write-wins: local is newer
+                }
+            }
+
+            if ($operation === 'deleted') {
+                if ($existing) {
+                    if (Schema::hasColumn($table, 'deleted_at')) {
+                        DB::table($table)->where('uuid', $uuid)->update([
+                            'deleted_at' => $occurredAt,
+                            'updated_at' => $occurredAt,
+                        ]);
+                    } else {
+                        DB::table($table)->where('uuid', $uuid)->delete();
+                    }
+                }
+
+                SyncTombstone::query()->updateOrCreate(
+                    ['table_name' => $table, 'record_uuid' => $uuid],
+                    ['deleted_at' => $occurredAt, 'synced_at' => now()]
+                );
+
+                return 'applied';
+            }
+
+            if (! is_array($payload)) {
+                return 'ignored';
+            }
+
+            $data = $this->filterPayload($table, $payload);
+            $data = $this->resolveForeignKeys($table, $data, $payload);
+
+            if ($data === null) {
+                return 'pending'; // FK dependency not synced yet
+            }
+
+            $data['uuid'] = $uuid;
+            $data['updated_at'] = $occurredAt;
+
+            if ($existing) {
+                unset($data['id']);
+                DB::table($table)->where('uuid', $uuid)->update($data);
+            } else {
+                unset($data['id']);
+                if (Schema::hasColumn($table, 'created_at') && ! isset($data['created_at'])) {
+                    $data['created_at'] = $occurredAt;
+                }
+                DB::table($table)->insert($data);
+            }
+
+            return 'applied';
+        });
+    }
+
+    public function acceptPush(array $changes): array
+    {
+        $accepted = [];
+        $sorted = $this->sortChangesForApply($changes);
+
+        foreach ($sorted as $change) {
+            $result = $this->applyRemoteChange($change);
+            $accepted[] = [
+                'table' => $change['table'] ?? null,
+                'uuid' => $change['uuid'] ?? null,
+                'operation' => $change['operation'] ?? null,
+                'result' => $result,
+            ];
+        }
+
+        return $accepted;
+    }
+
+    public function pullChangesSince(?string $since, int $limit = 100): array
+    {
+        $query = SyncOutbox::query()->orderBy('occurred_at')->orderBy('id');
+        if ($since) {
+            $query->where('occurred_at', '>', Carbon::parse($since));
+        }
+
+        $rows = $query->limit($limit)->get();
+        $cursor = $rows->last()?->occurred_at?->toIso8601String() ?? $since;
+
+        return [
+            'changes' => $rows->map(fn (SyncOutbox $row): array => [
+                'table' => $row->table_name,
+                'uuid' => $row->record_uuid,
+                'operation' => $row->operation,
+                'payload' => $this->enrichPayload($row->table_name, is_array($row->payload) ? $row->payload : null),
+                'occurred_at' => optional($row->occurred_at)->toIso8601String(),
+            ])->values()->all(),
+            'cursor' => $cursor,
+        ];
+    }
+
+    public function queueFullPush(?array $onlyTables = null): int
+    {
+        $tables = $this->tableOrder();
+        $allowed = $onlyTables ? array_intersect($tables, $onlyTables) : $tables;
+        $queued = 0;
+
+        foreach ($allowed as $table) {
+            if (! Schema::hasTable($table) || ! Schema::hasColumn($table, 'uuid')) {
+                continue;
+            }
+
+            $query = DB::table($table);
+            if (Schema::hasColumn($table, 'id')) {
+                $query->orderBy('id')->chunkById(200, function ($rows) use ($table, &$queued): void {
+                    foreach ($rows as $row) {
+                        $this->queueRowForPush($table, (array) $row, $queued);
+                    }
+                });
+            } else {
+                $query->orderBy('uuid')->chunk(200, function ($rows) use ($table, &$queued): void {
+                    foreach ($rows as $row) {
+                        $this->queueRowForPush($table, (array) $row, $queued);
+                    }
+                });
+            }
+        }
+
+        return $queued;
+    }
+
+    private function queueRowForPush(string $table, array $row, int &$queued): void
+    {
+        $uuid = (string) ($row['uuid'] ?? '');
+        if ($uuid === '') {
+            return;
+        }
+
+        SyncOutbox::query()->updateOrCreate(
+            [
+                'table_name' => $table,
+                'record_uuid' => $uuid,
+                'operation' => 'updated',
+                'synced_at' => null,
+            ],
+            [
+                'payload' => $row,
+                'occurred_at' => now(),
+                'last_error' => null,
+            ]
+        );
+        $queued++;
+    }
+
+    public function snapshot(string $table, int $afterId = 0, int $limit = 200): array
+    {
+        if (! in_array($table, $this->syncTables(), true) || ! Schema::hasTable($table)) {
+            return ['rows' => [], 'next_after_id' => $afterId, 'done' => true];
+        }
+
+        if (! Schema::hasColumn($table, 'id')) {
+            $rows = DB::table($table)->get();
+            $payloadRows = $rows->map(function ($row) use ($table): array {
+                $payload = $this->enrichPayload($table, (array) $row);
+
+                return [
+                    'table' => $table,
+                    'uuid' => (string) ($row->uuid ?? ''),
+                    'operation' => 'updated',
+                    'payload' => $payload,
+                    'occurred_at' => isset($row->updated_at) ? Carbon::parse($row->updated_at)->toIso8601String() : now()->toIso8601String(),
+                ];
+            })->values()->all();
+
+            return [
+                'rows' => $payloadRows,
+                'next_after_id' => 0,
+                'done' => true,
+            ];
+        }
+
+        $rows = DB::table($table)->orderBy('id')->where('id', '>', $afterId)->limit($limit)->get();
+        $payloadRows = $rows->map(function ($row) use ($table): array {
+            $payload = $this->enrichPayload($table, (array) $row);
+
+            return [
+                'table' => $table,
+                'uuid' => (string) ($row->uuid ?? ''),
+                'operation' => 'updated',
+                'payload' => $payload,
+                'occurred_at' => isset($row->updated_at) ? Carbon::parse($row->updated_at)->toIso8601String() : now()->toIso8601String(),
+            ];
+        })->values()->all();
+
+        $last = $rows->last();
+        $nextAfterId = $last && isset($last->id) ? (int) $last->id : $afterId;
+
+        return [
+            'rows' => $payloadRows,
+            'next_after_id' => $nextAfterId,
+            'done' => $rows->count() < $limit,
+        ];
+    }
+
+    public function pullSnapshot(?array $tables = null): array
+    {
+        $remoteUrl = rtrim((string) config('sync.remote_url'), '/');
+        $token = (string) config('sync.remote_token');
+
+        if ($remoteUrl === '' || $token === '') {
+            throw new \RuntimeException('SYNC_REMOTE_URL et SYNC_REMOTE_TOKEN doivent être configurés.');
+        }
+
+        $tables = $tables ?: $this->tableOrder();
+        $applied = 0;
+        $pending = 0;
+
+        foreach ($tables as $table) {
+            $afterId = 0;
+            do {
+                $response = Http::withToken($token)
+                    ->acceptJson()
+                    ->timeout(60)
+                    ->get($remoteUrl.'/api/sync/snapshot', [
+                        'table' => $table,
+                        'after_id' => $afterId,
+                        'limit' => 200,
+                    ]);
+
+                if (! $response->successful()) {
+                    throw new \RuntimeException('Snapshot échoué: '.$response->status().' '.$response->body());
+                }
+
+                $rows = $response->json('rows', []);
+                foreach ($rows as $change) {
+                    $result = $this->applyRemoteChange($change);
+                    if ($result === 'applied') {
+                        $applied++;
+                    } elseif ($result === 'pending') {
+                        $pending++;
+                    }
+                }
+
+                $afterId = (int) $response->json('next_after_id', $afterId);
+                $done = (bool) $response->json('done', true);
+            } while (! $done);
+        }
+
+        return ['applied' => $applied, 'pending' => $pending];
+    }
+
+    private function filterPayload(string $table, array $payload): array
+    {
+        $columns = Schema::getColumnListing($table);
+
+        return collect($payload)
+            ->only($columns)
+            ->except(['id'])
+            ->all();
+    }
+
+    private function enrichPayload(string $table, ?array $payload): ?array
+    {
+        if (! is_array($payload)) {
+            return $payload;
+        }
+
+        $fkUuids = [];
+        foreach ($this->getForeignKeys($table) as $fk) {
+            $from = $fk['from'];
+            $value = $payload[$from] ?? null;
+            if ($value === null || $value === '') {
+                continue;
+            }
+
+            $refRow = DB::table($fk['table'])->where($fk['to'], $value)->first(['uuid']);
+            if ($refRow && ! empty($refRow->uuid)) {
+                $fkUuids[$from] = (string) $refRow->uuid;
+            }
+        }
+
+        if ($fkUuids !== []) {
+            $payload['__fk_uuids'] = $fkUuids;
+        }
+
+        return $payload;
+    }
+
+    private function resolveForeignKeys(string $table, array $data, array $originalPayload): ?array
+    {
+        $fkUuids = $originalPayload['__fk_uuids'] ?? [];
+        if (! is_array($fkUuids)) {
+            $fkUuids = [];
+        }
+
+        foreach ($this->getForeignKeys($table) as $fk) {
+            $from = $fk['from'];
+            if (! array_key_exists($from, $data)) {
+                continue;
+            }
+
+            $localValue = $data[$from];
+            if ($localValue === null || $localValue === '') {
+                continue;
+            }
+
+            $refUuid = $fkUuids[$from] ?? null;
+            if (! is_string($refUuid) || $refUuid === '') {
+                // Try resolving by existing local id if it already matches; otherwise pending.
+                $exists = DB::table($fk['table'])->where($fk['to'], $localValue)->exists();
+                if ($exists) {
+                    continue;
+                }
+
+                return null;
+            }
+
+            $refRow = DB::table($fk['table'])->where('uuid', $refUuid)->first([$fk['to']]);
+            if (! $refRow) {
+                return null;
+            }
+
+            $data[$from] = $refRow->{$fk['to']};
+        }
+
+        return $data;
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $changes
+     * @return array<int, array<string, mixed>>
+     */
+    private function sortChangesForApply(array $changes): array
+    {
+        $order = $this->tableOrder();
+        $rank = array_flip($order);
+
+        usort($changes, function (array $a, array $b) use ($rank): int {
+            $tableA = (string) ($a['table'] ?? '');
+            $tableB = (string) ($b['table'] ?? '');
+            $opA = (string) ($a['operation'] ?? '');
+            $opB = (string) ($b['operation'] ?? '');
+
+            $rankA = $rank[$tableA] ?? PHP_INT_MAX;
+            $rankB = $rank[$tableB] ?? PHP_INT_MAX;
+
+            // Deletes should be applied in reverse dependency order.
+            if ($opA === 'deleted') {
+                $rankA = -$rankA;
+            }
+            if ($opB === 'deleted') {
+                $rankB = -$rankB;
+            }
+
+            return $rankA <=> $rankB;
+        });
+
+        return $changes;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function tableOrder(): array
+    {
+        if ($this->tableOrderCache !== null) {
+            return $this->tableOrderCache;
+        }
+
+        $tables = $this->syncTables();
+        $deps = [];
+        foreach ($tables as $table) {
+            $deps[$table] = [];
+            foreach ($this->getForeignKeys($table) as $fk) {
+                $ref = $fk['table'];
+                if ($ref !== $table && in_array($ref, $tables, true)) {
+                    $deps[$table][] = $ref;
+                }
+            }
+            $deps[$table] = array_values(array_unique($deps[$table]));
+        }
+
+        $visited = [];
+        $visiting = [];
+        $order = [];
+
+        $visit = function (string $table) use (&$visit, &$visited, &$visiting, &$order, $deps): void {
+            if (isset($visited[$table])) {
+                return;
+            }
+            if (isset($visiting[$table])) {
+                return; // cycle: break it
+            }
+            $visiting[$table] = true;
+            foreach ($deps[$table] ?? [] as $dep) {
+                $visit($dep);
+            }
+            unset($visiting[$table]);
+            $visited[$table] = true;
+            $order[] = $table;
+        };
+
+        foreach ($tables as $table) {
+            $visit($table);
+        }
+
+        return $this->tableOrderCache = $order;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function syncTables(): array
+    {
+        $excluded = config('sync.excluded_tables', []);
+        $all = Schema::getTableListing();
+        $tables = array_values(array_filter($all, fn (string $table): bool => ! in_array($table, $excluded, true)));
+
+        sort($tables);
+
+        return $tables;
+    }
+
+    /**
+     * @return list<array{from: string, table: string, to: string}>
+     */
+    private function getForeignKeys(string $table): array
+    {
+        if (isset($this->foreignKeyCache[$table])) {
+            return $this->foreignKeyCache[$table];
+        }
+
+        $driver = DB::connection()->getDriverName();
+        $fks = [];
+
+        if ($driver === 'sqlite') {
+            $rows = DB::select("PRAGMA foreign_key_list('{$table}')");
+            foreach ($rows as $row) {
+                $fks[] = ['from' => $row->from, 'table' => $row->table, 'to' => $row->to];
+            }
+        } elseif (in_array($driver, ['mysql', 'mariadb'], true)) {
+            $dbName = DB::connection()->getDatabaseName();
+            $rows = DB::select(
+                'SELECT COLUMN_NAME as `from`, REFERENCED_TABLE_NAME as `table`, REFERENCED_COLUMN_NAME as `to`
+                 FROM information_schema.KEY_COLUMN_USAGE
+                 WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND REFERENCED_TABLE_NAME IS NOT NULL',
+                [$dbName, $table]
+            );
+            foreach ($rows as $row) {
+                $fks[] = ['from' => $row->from, 'table' => $row->table, 'to' => $row->to];
+            }
+        }
+
+        return $this->foreignKeyCache[$table] = $fks;
+    }
+
+    private function deviceId(): string
+    {
+        $id = (string) config('sync.device_id');
+        if ($id !== '') {
+            return $id;
+        }
+
+        $state = SyncState::query()->firstWhere('key', 'device_id');
+        if ($state) {
+            return (string) $state->value;
+        }
+
+        $generated = (string) Str::uuid();
+        SyncState::query()->create(['key' => 'device_id', 'value' => $generated]);
+
+        return $generated;
+    }
+}

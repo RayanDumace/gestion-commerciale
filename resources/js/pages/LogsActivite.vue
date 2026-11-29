@@ -366,7 +366,6 @@
 
 <script>
 import axiosInstance from '@/lib/axios'
-import { getDownloadUrl } from '@/utils/url';
 
 export default {
   name: 'LogsActivite',
@@ -452,21 +451,34 @@ export default {
           }
         })
 
-        const response = await axiosInstance.get('/api/security/activity-logs/export', { params })
-        
-        if (response.data.success) {
-          // Créer un fichier de téléchargement
-          const dataStr = JSON.stringify(response.data.data, null, 2)
-          const dataBlob = new Blob([dataStr], { type: 'application/json' })
-          const url = URL.createObjectURL(dataBlob)
-          const link = document.createElement('a')
-          link.href = url
-          link.download = `logs-activite-${new Date().toISOString().split('T')[0]}.json`
-          link.click()
-          URL.revokeObjectURL(url)
-          
-          this.$toast.success('Export des logs généré avec succès')
+        const response = await axiosInstance.get('/api/security/activity-logs/export', {
+          params,
+          responseType: 'blob',
+        })
+
+        const contentDisposition = response.headers['content-disposition'] ?? response.headers['Content-Disposition']
+        let filename = `logs-activite-${new Date().toISOString().slice(0, 10)}.pdf`
+
+        if (typeof contentDisposition === 'string') {
+          const matches = /filename="?([^"]+)"?/i.exec(contentDisposition)
+          if (matches && matches[1]) {
+            filename = matches[1]
+          }
         }
+
+        const blob = new Blob([response.data], {
+          type: response.headers['content-type'] ?? 'application/octet-stream',
+        })
+        const url = URL.createObjectURL(blob)
+        const link = document.createElement('a')
+        link.href = url
+        link.download = filename
+        document.body.appendChild(link)
+        link.click()
+        link.remove()
+        URL.revokeObjectURL(url)
+
+        this.$toast.success('Export des logs généré avec succès')
       } catch (error) {
         console.error('Erreur lors de l\'export:', error)
         this.$toast.error('Erreur lors de l\'export des logs')

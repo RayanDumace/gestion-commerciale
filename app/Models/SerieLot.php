@@ -2,13 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SerieLot extends Model
 {
-    use HasFactory;
+    use HasFactory, HasSyncUuid, SyncsUuidForeignKeys;
 
     protected $table = 'series_lots';
 
@@ -24,8 +26,10 @@ class SerieLot extends Model
         'date_peremption',
         'numero_facture',
         'observations',
-        'statut'
-    ];
+        'statut',
+
+        'fournisseur_uuid',
+        'matiere_premiere_uuid', ];
 
     protected $casts = [
         'quantite' => 'decimal:2',
@@ -38,12 +42,12 @@ class SerieLot extends Model
 
     public function matierePremiere(): BelongsTo
     {
-        return $this->belongsTo(MatierePremiere::class, 'matiere_premiere_id');
+        return $this->belongsTo(MatierePremiere::class, 'matiere_premiere_uuid', 'uuid');
     }
 
     public function fournisseur(): BelongsTo
     {
-        return $this->belongsTo(Client::class, 'fournisseur_id');
+        return $this->belongsTo(Client::class, 'fournisseur_uuid', 'uuid');
     }
 
     public function isPerime()
@@ -58,8 +62,21 @@ class SerieLot extends Model
 
     public function getStatutLabel()
     {
-        if ($this->isPerime()) return 'Périmé';
-        if ($this->isEpuise()) return 'Épuisé';
+        if ($this->isPerime()) {
+            return 'Périmé';
+        }
+        if ($this->isEpuise()) {
+            return 'Épuisé';
+        }
+
         return 'Actif';
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'fournisseur_id' => ['uuid' => 'fournisseur_uuid', 'table' => 'clients'],
+            'matiere_premiere_id' => ['uuid' => 'matiere_premiere_uuid', 'table' => 'matieres_premieres'],
+        ];
     }
 }

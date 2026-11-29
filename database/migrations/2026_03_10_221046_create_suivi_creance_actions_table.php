@@ -14,7 +14,10 @@ return new class extends Migration
     {
         Schema::dropIfExists('suivi_creance_actions');
 
-        if (Schema::hasTable('suivi_creances')) {
+        $dataType = 'bigint';
+        $columnType = '';
+
+        if (DB::getDriverName() !== 'sqlite' && Schema::hasTable('suivi_creances')) {
             $engine = DB::selectOne(
                 'SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?',
                 ['suivi_creances']
@@ -22,15 +25,15 @@ return new class extends Migration
             if ($engine && strtoupper((string) $engine->ENGINE) !== 'INNODB') {
                 DB::statement('ALTER TABLE suivi_creances ENGINE=InnoDB');
             }
+
+            $idSpec = DB::selectOne(
+                'SELECT DATA_TYPE, COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?',
+                ['suivi_creances', 'id']
+            );
+
+            $dataType = $idSpec ? strtolower((string) $idSpec->DATA_TYPE) : 'bigint';
+            $columnType = $idSpec ? strtolower((string) $idSpec->COLUMN_TYPE) : '';
         }
-
-        $idSpec = DB::selectOne(
-            'SELECT DATA_TYPE, COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?',
-            ['suivi_creances', 'id']
-        );
-
-        $dataType = $idSpec ? strtolower((string) $idSpec->DATA_TYPE) : 'bigint';
-        $columnType = $idSpec ? strtolower((string) $idSpec->COLUMN_TYPE) : '';
 
         Schema::create('suivi_creance_actions', function (Blueprint $table) use ($dataType, $columnType) {
             $table->id();

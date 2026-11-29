@@ -35,19 +35,21 @@ class CorrigerHierarchieCommand extends Command
             $boucles = $this->identifierBoucles();
 
             if (empty($boucles)) {
-                $this->info("✅ Aucune boucle hiérarchique détectée !");
+                $this->info('✅ Aucune boucle hiérarchique détectée !');
+
                 return 0;
             }
 
-            $this->warn("❌ " . count($boucles) . " boucle(s) hiérarchique(s) détectée(s) :");
+            $this->warn('❌ '.count($boucles).' boucle(s) hiérarchique(s) détectée(s) :');
             foreach ($boucles as $boucle) {
                 $this->line("   - {$boucle['categorie']->libelle} (ID: {$boucle['categorie']->id}) → {$boucle['parente']->libelle} (ID: {$boucle['parente']->id})");
             }
 
             // 2. Demander confirmation
-            if (!$this->option('force')) {
-                if (!$this->confirm('Voulez-vous corriger ces boucles en supprimant les relations problématiques ?')) {
+            if (! $this->option('force')) {
+                if (! $this->confirm('Voulez-vous corriger ces boucles en supprimant les relations problématiques ?')) {
                     $this->info("❌ Correction annulée par l'utilisateur");
+
                     return 0;
                 }
             }
@@ -64,7 +66,8 @@ class CorrigerHierarchieCommand extends Command
                     $ancienneParente = $categorie->categorieParente ? $categorie->categorieParente->libelle : 'Aucune';
 
                     // Supprimer la relation problématique
-                    $categorie->update(['categorie_parente_id' => null]);
+                    $categorie->update(['categorie_parente_id' => null,
+                        'categorie_parente_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('categories_mp', null), ]);
 
                     DB::commit();
 
@@ -72,7 +75,7 @@ class CorrigerHierarchieCommand extends Command
                     $corrigees++;
                 } catch (\Exception $e) {
                     DB::rollBack();
-                    $this->error("   ❌ Erreur lors de la correction de {$categorie->libelle} : " . $e->getMessage());
+                    $this->error("   ❌ Erreur lors de la correction de {$categorie->libelle} : ".$e->getMessage());
                 }
             }
 
@@ -83,12 +86,13 @@ class CorrigerHierarchieCommand extends Command
             $bouclesRestantes = $this->identifierBoucles();
 
             if (empty($bouclesRestantes)) {
-                $this->info("✅ Aucune boucle hiérarchique restante !");
+                $this->info('✅ Aucune boucle hiérarchique restante !');
             } else {
                 $this->warn("⚠️  {$bouclesRestantes} boucle(s) restante(s) - correction manuelle nécessaire");
             }
         } catch (\Exception $e) {
-            $this->error("❌ Erreur lors de la correction : " . $e->getMessage());
+            $this->error('❌ Erreur lors de la correction : '.$e->getMessage());
+
             return 1;
         }
 
@@ -106,11 +110,11 @@ class CorrigerHierarchieCommand extends Command
         foreach ($categories as $categorie) {
             if ($categorie->categorie_parente_id) {
                 // Vérifier si cette relation crée une boucle
-                if (!$this->peutEtreParente($categorie, $categorie->categorie_parente_id)) {
+                if (! $this->peutEtreParente($categorie, $categorie->categorie_parente_id)) {
                     $parente = CategorieMP::find($categorie->categorie_parente_id);
                     $boucles[] = [
                         'categorie' => $categorie,
-                        'parente' => $parente
+                        'parente' => $parente,
                     ];
                 }
             }
@@ -146,12 +150,13 @@ class CorrigerHierarchieCommand extends Command
 
         // Vérifier récursivement dans la hiérarchie
         $parent = CategorieMP::find($parentId);
-        if (!$parent) {
+        if (! $parent) {
             return true;
         }
 
         // Vérifier si la catégorie actuelle est dans les descendants du parent potentiel
         $descendants = $this->getDescendants($parent);
-        return !in_array($categorie->id, $descendants);
+
+        return ! in_array($categorie->id, $descendants);
     }
 }

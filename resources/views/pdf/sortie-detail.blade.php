@@ -20,6 +20,13 @@
         .badge-danger { background-color: #fee2e2; color: #991b1b; }
         @page { margin: 10mm 8mm 10mm 8mm; }
     </style>
+    <style>
+        table.table th, table.table td,
+        table.items-table th, table.items-table td {
+            text-align: center !important;
+            vertical-align: middle !important;
+        }
+    </style>
 </head>
 <body>
     
@@ -53,47 +60,11 @@
         return $classes[$statut] ?? 'badge';
     };
 
-    // Fonction pour calculer le nombre de pièces à partir du conditionnement
-    $calculerQuantitePieces = function($quantite, $conditionnement) {
-        if (!$conditionnement) return $quantite;
-        if (preg_match('/P(\d+)/i', $conditionnement, $matches)) {
-            $piecesParPack = (int)$matches[1];
-            return $quantite * $piecesParPack;
-        }
-        return $quantite;
-    };
-
-    // Fonction pour formater la quantité avec l'unité appropriée (pièce ou pack)
-    $formaterQuantiteAvecUnite = function($ligne) use ($calculerQuantitePieces) {
+    $formaterQuantiteAvecUnite = function($ligne) {
         $quantiteStockee = floatval($ligne->quantite ?? 0);
         if ($quantiteStockee == 0) return '0';
-        
-        // Récupérer le conditionnement de l'article
-        $conditionnement = $ligne->article->conditionnement ?? null;
-        
-        // La quantité stockée est toujours en pièces (convertie avant sauvegarde)
-        // Pour déterminer si c'était un pack ou une pièce, vérifier si la quantité est divisible par le conditionnement
-        $piecesParPack = 0;
-        if ($conditionnement && preg_match('/P(\d+)/i', $conditionnement, $matches)) {
-            $piecesParPack = (int)$matches[1];
-        }
-        
-        // Si on a un conditionnement et que la quantité est divisible par le nombre de pièces par pack,
-        // alors c'était probablement un pack
-        $estPack = $piecesParPack > 0 && fmod($quantiteStockee, $piecesParPack) == 0;
-        
-        if ($estPack) {
-            // C'était un pack, calculer le nombre de packs
-            $nombrePacks = $quantiteStockee / $piecesParPack;
-            $packsFormates = number_format($nombrePacks, 2, ',', ' ');
-            $piecesFormatees = number_format($quantiteStockee, 0, ',', ' ');
-            
-            return $packsFormates . ' pack' . ($nombrePacks > 1 ? 's' : '') . ' (' . $piecesFormatees . ' pièce' . ($quantiteStockee > 1 ? 's' : '') . ')';
-        } else {
-            // C'était une pièce (ou quantité non divisible par le conditionnement)
-            $quantiteFormatee = number_format($quantiteStockee, 2, ',', ' ');
-            return $quantiteFormatee . ' pièce' . ($quantiteStockee > 1 ? 's' : '');
-        }
+
+        return \App\Support\DocumentUnitFormatter::quantiteDeStock($ligne, $quantiteStockee);
     };
 @endphp
 

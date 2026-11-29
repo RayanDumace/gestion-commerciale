@@ -3,8 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\SerieLot;
-use App\Models\MatierePremiere;
-use App\Models\Client;
 use App\Services\ComptabilisationService;
 use App\Traits\FormatsDatesSafely;
 use Illuminate\Http\JsonResponse;
@@ -14,11 +12,12 @@ use Illuminate\Support\Facades\DB;
 class SerieLotController extends Controller
 {
     use FormatsDatesSafely;
+
     private $comptabilisationService;
 
     public function __construct()
     {
-        $this->comptabilisationService = new ComptabilisationService();
+        $this->comptabilisationService = new ComptabilisationService;
     }
 
     /**
@@ -35,14 +34,14 @@ class SerieLotController extends Controller
             $formatted = $series->map(function ($serie) use ($controller) {
                 $attributes = $serie->getAttributes();
                 $data = $serie->toArray();
-                
+
                 // Formater les dates de manière sécurisée
                 foreach (['created_at', 'updated_at', 'date_reception', 'date_fabrication', 'date_peremption'] as $dateField) {
                     if (isset($attributes[$dateField])) {
                         $data[$dateField] = $controller->formatDateSafely($attributes[$dateField]);
                     }
                 }
-                
+
                 return $data;
             });
 
@@ -50,8 +49,9 @@ class SerieLotController extends Controller
         } catch (\Exception $e) {
             \Log::error('Erreur lors du chargement des séries/lots', [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
+
             return response()->json(['error' => 'Erreur lors du chargement des séries/lots'], 500);
         }
     }
@@ -63,24 +63,25 @@ class SerieLotController extends Controller
     {
         try {
             $serieLot->load(['matierePremiere', 'fournisseur']);
-            
+
             $attributes = $serieLot->getAttributes();
             $data = $serieLot->toArray();
-            
+
             // Formater les dates de manière sécurisée
             foreach (['created_at', 'updated_at', 'date_reception', 'date_fabrication', 'date_peremption'] as $dateField) {
                 if (isset($attributes[$dateField])) {
                     $data[$dateField] = $this->formatDateSafely($attributes[$dateField]);
                 }
             }
-            
+
             return response()->json($data);
         } catch (\Exception $e) {
             \Log::error('Erreur lors du chargement de la série/lot', [
                 'serie_lot_id' => $serieLot->id ?? null,
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
+
             return response()->json(['error' => 'Erreur lors du chargement de la série/lot'], 500);
         }
     }
@@ -92,15 +93,24 @@ class SerieLotController extends Controller
     {
         $data = $request->validate([
             'numero_lot' => 'required|string|unique:series_lots,numero_lot',
-            'matiere_premiere_id' => 'required|exists:matieres_premieres,id',
+            'matiere_premiere_id' => 'required_without:matiere_premiere_uuid|nullable|exists:matieres_premieres,id',
+
+            'matiere_premiere_uuid' => 'required_without:matiere_premiere_id|nullable|exists:matieres_premieres,uuid',
             'quantite' => 'required|numeric|min:0.01',
             'prix_unitaire' => 'required|numeric|min:0',
             'fournisseur_id' => 'nullable|exists:clients,id',
+
+            'fournisseur_uuid' => 'nullable|exists:clients,uuid',
             'date_reception' => 'required|date',
             'date_fabrication' => 'nullable|date',
             'date_peremption' => 'nullable|date',
             'numero_facture' => 'nullable|string',
-            'observations' => 'nullable|string'
+            'observations' => 'nullable|string',
+        ]);
+
+        $data = \App\Services\UuidForeignKeyResolver::resolve($data, [
+            'matiere_premiere' => 'matieres_premieres',
+            'fournisseur' => 'clients',
         ]);
 
         DB::beginTransaction();
@@ -118,9 +128,11 @@ class SerieLotController extends Controller
             DB::commit();
 
             $serieLot->load(['matierePremiere', 'fournisseur']);
+
             return response()->json($serieLot, 201);
         } catch (\Exception $e) {
             DB::rollBack();
+
             return response()->json(['error' => $e->getMessage()], 500);
         }
     }
@@ -131,16 +143,25 @@ class SerieLotController extends Controller
     public function update(Request $request, SerieLot $serieLot): JsonResponse
     {
         $data = $request->validate([
-            'numero_lot' => 'required|string|unique:series_lots,numero_lot,' . $serieLot->id,
-            'matiere_premiere_id' => 'required|exists:matieres_premieres,id',
+            'numero_lot' => 'required|string|unique:series_lots,numero_lot,'.$serieLot->id,
+            'matiere_premiere_id' => 'required_without:matiere_premiere_uuid|nullable|exists:matieres_premieres,id',
+
+            'matiere_premiere_uuid' => 'required_without:matiere_premiere_id|nullable|exists:matieres_premieres,uuid',
             'quantite' => 'required|numeric|min:0.01',
             'prix_unitaire' => 'required|numeric|min:0',
             'fournisseur_id' => 'nullable|exists:clients,id',
+
+            'fournisseur_uuid' => 'nullable|exists:clients,uuid',
             'date_reception' => 'required|date',
             'date_fabrication' => 'nullable|date',
             'date_peremption' => 'nullable|date',
             'numero_facture' => 'nullable|string',
-            'observations' => 'nullable|string'
+            'observations' => 'nullable|string',
+        ]);
+
+        $data = \App\Services\UuidForeignKeyResolver::resolve($data, [
+            'matiere_premiere' => 'matieres_premieres',
+            'fournisseur' => 'clients',
         ]);
 
         // Mettre à jour quantite_restante si la quantité a changé
@@ -152,6 +173,7 @@ class SerieLotController extends Controller
         $serieLot->update($data);
 
         $serieLot->load(['matierePremiere', 'fournisseur']);
+
         return response()->json($serieLot);
     }
 
@@ -161,6 +183,7 @@ class SerieLotController extends Controller
     public function destroy(SerieLot $serieLot): JsonResponse
     {
         $serieLot->delete();
+
         return response()->json(null, 204);
     }
 
@@ -178,8 +201,8 @@ class SerieLotController extends Controller
                 'type' => 'entree',
                 'quantite' => $serieLot->quantite,
                 'raison' => 'Réception initiale',
-                'reference' => $serieLot->numero_lot
-            ]
+                'reference' => $serieLot->numero_lot,
+            ],
         ];
 
         return response()->json($mouvements);
@@ -198,7 +221,7 @@ class SerieLotController extends Controller
         // Plus tard, on pourra implémenter l'export réel
         return response()->json([
             'format' => $format,
-            'data' => $series
+            'data' => $series,
         ]);
     }
 }

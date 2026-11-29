@@ -2,16 +2,23 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreConditionnementRequest;
+use App\Http\Requests\UpdateConditionnementRequest;
 use App\Models\Conditionnement;
-use Illuminate\Http\Request;
+use App\Services\ConditionnementReferenceUpdater;
+use App\Services\ConditionnementResolver;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Validation\ValidationException;
-use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 
 class ConditionnementController extends Controller
 {
+    public function __construct(
+        private readonly ConditionnementReferenceUpdater $referenceUpdater,
+    ) {}
+
     /**
      * Display a listing of the resource.
      */
@@ -20,7 +27,7 @@ class ConditionnementController extends Controller
         // Retourner toujours un succès avec un tableau vide par défaut
         $result = [
             'success' => true,
-            'data' => []
+            'data' => [],
         ];
 
         try {
@@ -32,15 +39,17 @@ class ConditionnementController extends Controller
                 // Ignorer silencieusement - on retournera un tableau vide
                 Log::warning('Erreur lors de la vérification de la table conditionnements', [
                     'error' => $e->getMessage(),
-                    'trace' => $e->getTraceAsString()
+                    'trace' => $e->getTraceAsString(),
                 ]);
+
                 return response()->json($result, 200);
             }
 
             if ($tableExists) {
                 // Vérifier si la classe existe avant de l'utiliser
-                if (!class_exists(Conditionnement::class)) {
+                if (! class_exists(Conditionnement::class)) {
                     Log::warning('Classe Conditionnement non trouvée');
+
                     return response()->json($result, 200);
                 }
 
@@ -52,10 +61,15 @@ class ConditionnementController extends Controller
                     } catch (\Throwable $e) {
                         // Ignorer si la vérification de colonne échoue
                     }
-                    
-                    // Récupérer tous les conditionnements, triés par libellé si la colonne existe
+
+                    // Récupérer tous les conditionnements, triés par leur nom si possible.
                     $query = Conditionnement::query();
-                    if ($hasLibelleColumn) {
+                    if (Schema::hasColumn('conditionnements', 'sous_conditionnement_id')) {
+                        $query->with($this->sousConditionnementColumns());
+                    }
+                    if (Schema::hasColumn('conditionnements', 'conditionnement')) {
+                        $query->orderBy('conditionnement');
+                    } elseif ($hasLibelleColumn) {
                         $query->orderBy('libelle');
                     }
                     $conditionnements = $query->get();
@@ -65,12 +79,12 @@ class ConditionnementController extends Controller
                     Log::warning('Erreur SQL lors de la récupération des conditionnements', [
                         'error' => $e->getMessage(),
                         'sql' => $e->getSql() ?? 'N/A',
-                        'bindings' => $e->getBindings() ?? []
+                        'bindings' => $e->getBindings() ?? [],
                     ]);
                 } catch (\PDOException $e) {
                     // Erreur de connexion PDO
                     Log::warning('Erreur PDO lors de la récupération des conditionnements', [
-                        'error' => $e->getMessage()
+                        'error' => $e->getMessage(),
                     ]);
                 } catch (\Throwable $e) {
                     // Si la requête échoue, on garde le tableau vide
@@ -78,7 +92,7 @@ class ConditionnementController extends Controller
                         'error' => $e->getMessage(),
                         'file' => $e->getFile(),
                         'line' => $e->getLine(),
-                        'trace' => $e->getTraceAsString()
+                        'trace' => $e->getTraceAsString(),
                     ]);
                 }
             }
@@ -88,7 +102,7 @@ class ConditionnementController extends Controller
                 'error' => $e->getMessage(),
                 'file' => $e->getFile(),
                 'line' => $e->getLine(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
         } catch (\Throwable $e) {
             // Log l'erreur mais retourne quand même un succès avec tableau vide
@@ -96,7 +110,7 @@ class ConditionnementController extends Controller
                 'error' => $e->getMessage(),
                 'file' => $e->getFile(),
                 'line' => $e->getLine(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
         }
 
@@ -104,36 +118,48 @@ class ConditionnementController extends Controller
         return response()->json($result, 200);
     }
 
+    private function sousConditionnementColumns(): string
+    {
+        $columns = ['id', 'uuid', 'conditionnement', 'libelle', 'multiplicateur'];
+
+        if (Schema::hasColumn('conditionnements', 'sous_conditionnement_id')) {
+            $columns[] = 'sous_conditionnement_id';
+        }
+        if (Schema::hasColumn('conditionnements', 'sous_conditionnement_uuid')) {
+            $columns[] = 'sous_conditionnement_uuid';
+        }
+
+        return 'sousConditionnement:'.implode(',', $columns);
+    }
+
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request): JsonResponse
+    public function store(StoreConditionnementRequest $request): JsonResponse
     {
         try {
-            $validated = $request->validate([
-                'libelle' => 'required|string|max:255|unique:conditionnements,libelle',
-                'description' => 'nullable|string',
-                'actif' => 'boolean'
-            ]);
+            $validated = $request->validated();
 
             $conditionnement = Conditionnement::create($validated);
+            ConditionnementResolver::forgetCache();
+            $conditionnement->load($this->sousConditionnementColumns());
 
             return response()->json([
                 'success' => true,
                 'message' => 'Conditionnement créé avec succès',
-                'data' => $conditionnement
+                'data' => $conditionnement,
             ], 201);
         } catch (ValidationException $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur de validation',
-                'errors' => $e->errors()
+                'errors' => $e->errors(),
             ], 422);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur lors de la création du conditionnement',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -146,13 +172,13 @@ class ConditionnementController extends Controller
         try {
             return response()->json([
                 'success' => true,
-                'data' => $conditionnement
+                'data' => $conditionnement,
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur lors du chargement du conditionnement',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -160,33 +186,36 @@ class ConditionnementController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, Conditionnement $conditionnement): JsonResponse
+    public function update(UpdateConditionnementRequest $request, Conditionnement $conditionnement): JsonResponse
     {
         try {
-            $validated = $request->validate([
-                'libelle' => 'required|string|max:255|unique:conditionnements,libelle,' . $conditionnement->id,
-                'description' => 'nullable|string',
-                'actif' => 'boolean'
-            ]);
+            $validated = $request->validated();
 
-            $conditionnement->update($validated);
+            $oldConditionnement = $conditionnement->conditionnement;
+
+            DB::transaction(function () use ($conditionnement, $validated, $oldConditionnement): void {
+                $conditionnement->update($validated);
+                $this->referenceUpdater->updateReferences($oldConditionnement, $validated['conditionnement']);
+            });
+            ConditionnementResolver::forgetCache();
+            $conditionnement->load($this->sousConditionnementColumns());
 
             return response()->json([
                 'success' => true,
                 'message' => 'Conditionnement mis à jour avec succès',
-                'data' => $conditionnement
+                'data' => $conditionnement,
             ]);
         } catch (ValidationException $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur de validation',
-                'errors' => $e->errors()
+                'errors' => $e->errors(),
             ], 422);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur lors de la mise à jour du conditionnement',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -198,16 +227,17 @@ class ConditionnementController extends Controller
     {
         try {
             $conditionnement->delete();
+            ConditionnementResolver::forgetCache();
 
             return response()->json([
                 'success' => true,
-                'message' => 'Conditionnement supprimé avec succès'
+                'message' => 'Conditionnement supprimé avec succès',
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur lors de la suppression du conditionnement',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }

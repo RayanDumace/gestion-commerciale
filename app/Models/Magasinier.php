@@ -2,13 +2,15 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use App\Traits\FiltersByAgency;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 
 class Magasinier extends Model
 {
-    use HasFactory, FiltersByAgency;
+    use FiltersByAgency, HasFactory, HasSyncUuid, SyncsUuidForeignKeys;
 
     protected $table = 'magasiniers';
 
@@ -23,7 +25,8 @@ class Magasinier extends Model
         'role',
         'date_affectation',
         'notes',
-    ];
+
+        'agence_uuid', ];
 
     protected $casts = [
         'date_affectation' => 'date',
@@ -39,7 +42,7 @@ class Magasinier extends Model
      */
     public function agence()
     {
-        return $this->belongsTo(Agence::class, 'agence_id');
+        return $this->belongsTo(Agence::class, 'agence_uuid', 'uuid');
     }
 
     /**
@@ -47,7 +50,9 @@ class Magasinier extends Model
      */
     public function user()
     {
-        return $this->morphOne(User::class, 'authenticatable');
+        $columns = User::authenticatableColumns();
+
+        return $this->morphOne(User::class, 'authenticatable', 'authenticatable_type', $columns['key'], $columns['owner_key']);
     }
 
     /**
@@ -55,7 +60,7 @@ class Magasinier extends Model
      */
     public function getNomCompletAttribute()
     {
-        return trim($this->nom . ' ' . $this->prenom);
+        return trim($this->nom.' '.$this->prenom);
     }
 
     /**
@@ -65,7 +70,8 @@ class Magasinier extends Model
     {
         $nom = strtoupper(substr($this->nom, 0, 1));
         $prenom = $this->prenom ? strtoupper(substr($this->prenom, 0, 1)) : '';
-        return $nom . $prenom;
+
+        return $nom.$prenom;
     }
 
     /**
@@ -81,7 +87,7 @@ class Magasinier extends Model
      */
     public function scopeParAgence($query, $agenceId)
     {
-        return $query->where('agence_id', $agenceId);
+        return $query->where('agence_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $agenceId));
     }
 
     /**
@@ -90,5 +96,12 @@ class Magasinier extends Model
     public function scopeParStatut($query, $statut)
     {
         return $query->where('statut', $statut);
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'agence_id' => ['uuid' => 'agence_uuid', 'table' => 'agences'],
+        ];
     }
 }

@@ -2,13 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SortieStockMP extends Model
 {
-    use HasFactory;
+    use HasFactory, HasSyncUuid, SyncsUuidForeignKeys;
 
     protected $table = 'sorties_stock_mp';
 
@@ -19,8 +21,9 @@ class SortieStockMP extends Model
         'type_usage',
         'date_sortie',
         'responsable',
-        'motif'
-    ];
+        'motif',
+
+        'matiere_premiere_uuid', ];
 
     protected $casts = [
         'quantite_sortie' => 'decimal:2',
@@ -29,7 +32,7 @@ class SortieStockMP extends Model
 
     public function matierePremiere(): BelongsTo
     {
-        return $this->belongsTo(MatierePremiere::class, 'matiere_premiere_id');
+        return $this->belongsTo(MatierePremiere::class, 'matiere_premiere_uuid', 'uuid');
     }
 
     public function getTypeUsageLabel()
@@ -66,5 +69,12 @@ class SortieStockMP extends Model
             default:
                 return 'bg-gray-100 text-gray-800';
         }
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'matiere_premiere_id' => ['uuid' => 'matiere_premiere_uuid', 'table' => 'matieres_premieres'],
+        ];
     }
 }

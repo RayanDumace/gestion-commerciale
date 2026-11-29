@@ -29,7 +29,9 @@
                         </div>
                         <div>
                             <label class="mb-1 block text-sm font-medium text-gray-700">Agence/Entrepôt</label>
-                            <p class="rounded-lg border bg-white p-2 text-sm">{{ entree.entrepot?.libelle || getAgenceName(entree.entrepot_id) || 'N/A' }}</p>
+                            <p class="rounded-lg border bg-white p-2 text-sm">
+                                {{ entree.entrepot?.libelle || getAgenceName(entree.entrepot_id) || 'N/A' }}
+                            </p>
                         </div>
                         <div class="col-span-2">
                             <label class="mb-1 block text-sm font-medium text-gray-700">Statut</label>
@@ -64,10 +66,12 @@
                                 <tr v-for="(ligne, index) in entree.lignes" :key="ligne.id || index" class="border-b">
                                     <td class="border border-green-200 px-3 py-2 text-sm">{{ ligne.article?.nom || 'N/A' }}</td>
                                     <td class="border border-green-200 px-3 py-2 text-right text-sm">
-                                        {{ formaterQuantiteAvecUnite(ligne) }}
+                                        {{ ligne.quantite_affichee || formaterQuantitePieces(ligne.quantite, ligne.conditionnement) }}
                                     </td>
                                     <td class="border border-green-200 px-3 py-2 text-right text-sm">{{ formatPrix(ligne.prix_achat || 0) }} FCFA</td>
-                                    <td class="border border-green-200 px-3 py-2 text-right text-sm font-semibold">{{ formatPrix((ligne.quantite || 0) * (ligne.prix_achat || 0)) }} FCFA</td>
+                                    <td class="border border-green-200 px-3 py-2 text-right text-sm font-semibold">
+                                        {{ formatPrix((ligne.quantite || 0) * (ligne.prix_achat || 0)) }} FCFA
+                                    </td>
                                 </tr>
                             </tbody>
                         </table>
@@ -88,11 +92,15 @@
                         </div>
                         <div>
                             <label class="mb-1 block text-sm font-medium text-gray-700">Créé par</label>
-                            <p class="rounded-lg border bg-white p-2 text-sm">{{ entree.createur_utilisateur?.name || entree.createurUtilisateur?.name || 'Non disponible' }}</p>
+                            <p class="rounded-lg border bg-white p-2 text-sm">
+                                {{ entree.createur_utilisateur?.name || entree.createurUtilisateur?.name || 'Non disponible' }}
+                            </p>
                         </div>
                         <div>
                             <label class="mb-1 block text-sm font-medium text-gray-700">Modifié par</label>
-                            <p class="rounded-lg border bg-white p-2 text-sm">{{ entree.modificateur_utilisateur?.name || entree.modificateurUtilisateur?.name || 'Non disponible' }}</p>
+                            <p class="rounded-lg border bg-white p-2 text-sm">
+                                {{ entree.modificateur_utilisateur?.name || entree.modificateurUtilisateur?.name || 'Non disponible' }}
+                            </p>
                         </div>
                         <div v-if="entree.statut === 'validee' && entree.valideur" class="col-span-2">
                             <label class="mb-1 block text-sm font-medium text-gray-700">Validée par</label>
@@ -108,17 +116,8 @@
 
             <!-- Boutons d'action -->
             <div class="flex justify-end space-x-3 border-t border-gray-200 p-6">
-                <button
-                    @click="emit('update:modelValue', false)"
-                    class="rounded bg-gray-500 px-4 py-2 text-white hover:bg-gray-600"
-                >
-                    Fermer
-                </button>
-                <button
-                    v-if="entree"
-                    @click="emit('print', entree)"
-                    class="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700"
-                >
+                <button @click="emit('update:modelValue', false)" class="rounded bg-gray-500 px-4 py-2 text-white hover:bg-gray-600">Fermer</button>
+                <button v-if="entree" @click="emit('print', entree)" class="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700">
                     🖨️ Imprimer
                 </button>
             </div>
@@ -127,8 +126,7 @@
 </template>
 
 <script setup lang="ts">
-import { getDownloadUrl } from '@/utils/url';
-import type { EntreeStock, Agence } from '@/types/modals';
+import type { Agence, EntreeStock } from '@/types/modals';
 
 interface Props {
     modelValue: boolean;
@@ -139,12 +137,12 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
     modelValue: false,
     entree: null,
-    agences: () => []
+    agences: () => [],
 });
 
 const emit = defineEmits<{
     'update:modelValue': [value: boolean];
-    'print': [entree: EntreeStock];
+    print: [entree: EntreeStock];
 }>();
 
 // Fonctions utilitaires
@@ -159,80 +157,28 @@ function formatPrix(prix) {
     return new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(prix);
 }
 
-function formatQuantite(qte) {
-    if (!qte && qte !== 0) return '0';
-    return new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(qte);
-}
+function formaterQuantitePieces(quantite?: number, libelle?: string) {
+    const quantiteNumerique = Number(quantite || 0);
+    const quantiteFormatee = new Intl.NumberFormat('fr-FR', {
+        minimumFractionDigits: Number.isInteger(quantiteNumerique) ? 0 : 2,
+        maximumFractionDigits: 2,
+    }).format(quantiteNumerique);
 
-// Fonction pour calculer le nombre de pièces à partir du conditionnement
-function calculerQuantitePieces(quantite, conditionnement) {
-    if (!conditionnement) return quantite;
-    const match = String(conditionnement).match(/P(\d+)/i);
-    if (match) {
-        const piecesParPack = parseInt(match[1]);
-        return quantite * piecesParPack;
-    }
-    return quantite;
-}
-
-// Fonction pour formater la quantité avec l'unité appropriée (pièce ou pack)
-function formaterQuantiteAvecUnite(ligne) {
-    const quantiteStockee = parseFloat(ligne.quantite || 0);
-    if (quantiteStockee === 0) return '0';
-    
-    // Récupérer le conditionnement de l'article
-    const conditionnement = ligne.article?.conditionnement || null;
-    
-    // La quantité stockée est toujours en pièces (convertie avant sauvegarde)
-    // Pour déterminer si c'était un pack ou une pièce, vérifier si la quantité est divisible par le conditionnement
-    let piecesParPack = 0;
-    if (conditionnement) {
-        const match = String(conditionnement).match(/P(\d+)/i);
-        if (match) {
-            piecesParPack = parseInt(match[1]);
-        }
-    }
-    
-    // Si on a un conditionnement et que la quantité est divisible par le nombre de pièces par pack,
-    // alors c'était probablement un pack
-    const estPack = piecesParPack > 0 && quantiteStockee % piecesParPack === 0;
-    
-    if (estPack) {
-        // C'était un pack, calculer le nombre de packs
-        const nombrePacks = quantiteStockee / piecesParPack;
-        const packsFormates = new Intl.NumberFormat('fr-FR', { 
-            minimumFractionDigits: 2, 
-            maximumFractionDigits: 2 
-        }).format(nombrePacks);
-        
-        const piecesFormatees = new Intl.NumberFormat('fr-FR', { 
-            minimumFractionDigits: 0, 
-            maximumFractionDigits: 0 
-        }).format(quantiteStockee);
-        
-        return `${packsFormates} pack${nombrePacks > 1 ? 's' : ''} (${piecesFormatees} pièce${quantiteStockee > 1 ? 's' : ''})`;
-    } else {
-        // C'était une pièce (ou quantité non divisible par le conditionnement)
-        const quantiteFormatee = new Intl.NumberFormat('fr-FR', { 
-            minimumFractionDigits: 2, 
-            maximumFractionDigits: 2 
-        }).format(quantiteStockee);
-        return `${quantiteFormatee} pièce${quantiteStockee > 1 ? 's' : ''}`;
-    }
+    return `${quantiteFormatee} ${libelle || (quantiteNumerique === 1 ? 'pièce' : 'pièces')}`;
 }
 
 function getStatutLabel(statut) {
     const statuts = {
         en_attente: 'En attente',
         validee: 'Validée',
-        rejetee: 'Rejetée'
+        rejetee: 'Rejetée',
     };
     return statuts[statut] || statut;
 }
 
 function getAgenceName(agenceId) {
     if (!agenceId || !props.agences) return 'N/A';
-    const agence = props.agences.find(a => a.id === agenceId);
+    const agence = props.agences.find((a) => a.id === agenceId);
     return agence?.libelle || 'N/A';
 }
 </script>

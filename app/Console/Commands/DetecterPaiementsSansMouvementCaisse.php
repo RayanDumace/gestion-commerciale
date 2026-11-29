@@ -5,10 +5,8 @@ namespace App\Console\Commands;
 use App\Models\Caisse;
 use App\Models\Caissier;
 use App\Models\Facture;
-use App\Models\FactureVenteDirect;
 use App\Models\MouvementCaisse;
 use App\Models\Paiement;
-use App\Models\SuiviCreance;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -33,9 +31,9 @@ class DetecterPaiementsSansMouvementCaisse extends Command
 
         $query = Paiement::with(['facture', 'factureVenteDirect', 'suiviCreance.facture'])
             ->where(function ($q) {
-                $q->whereNotNull('facture_vente_direct_id')
-                    ->orWhereNotNull('suivi_creance_id')
-                    ->orWhereNotNull('facture_id');
+                $q->whereNotNull('facture_vente_direct_uuid')
+                    ->orWhereNotNull('suivi_creance_uuid')
+                    ->orWhereNotNull('facture_uuid');
             });
         $dateFilter = $this->option('date');
         if ($dateFilter !== null && $dateFilter !== '') {
@@ -70,14 +68,15 @@ class DetecterPaiementsSansMouvementCaisse extends Command
                         'suivi_creance_id' => $paiement->suivi_creance_id,
                     ];
                 }
+
                 continue;
             }
-            if ($codeFactureFilter !== null && $codeFactureFilter !== '' && !str_contains((string) $codeFacture, $codeFactureFilter)) {
+            if ($codeFactureFilter !== null && $codeFactureFilter !== '' && ! str_contains((string) $codeFacture, $codeFactureFilter)) {
                 continue;
             }
 
             $aUnMouvement = $this->paiementAMouvementCaisse($paiement, $codeFacture, $referenceMouvements, $mouvementIdsUtilises);
-            if (!$aUnMouvement) {
+            if (! $aUnMouvement) {
                 $clientNom = $this->getClientNom($paiement);
                 $sansMouvement[] = [
                     'paiement_id' => $paiement->id,
@@ -93,7 +92,7 @@ class DetecterPaiementsSansMouvementCaisse extends Command
             }
         }
 
-        if ($showSkipped && !empty($skipped)) {
+        if ($showSkipped && ! empty($skipped)) {
             $this->newLine();
             $this->warn(sprintf('%d paiement(s) ignoré(s) (code facture introuvable) :', count($skipped)));
             $this->table(
@@ -112,6 +111,7 @@ class DetecterPaiementsSansMouvementCaisse extends Command
 
         if (empty($sansMouvement)) {
             $this->info('Tous les paiements (créances) considérés ont un mouvement de caisse correspondant.');
+
             return 0;
         }
 
@@ -142,7 +142,7 @@ class DetecterPaiementsSansMouvementCaisse extends Command
             $this->info("Liste exportée dans : {$exportPath}");
         }
 
-        if ($this->option('creer-mouvements') && !empty($sansMouvement)) {
+        if ($this->option('creer-mouvements') && ! empty($sansMouvement)) {
             $ids = array_column($sansMouvement, 'paiement_id');
             $limit = $this->option('limit');
             if ($limit !== null && $limit !== '') {
@@ -152,7 +152,7 @@ class DetecterPaiementsSansMouvementCaisse extends Command
             if ($dryRun) {
                 $this->warn('Mode dry-run : aucun mouvement ne sera créé.');
             }
-            if (!$dryRun && !$this->confirm('Créer ' . count($ids) . ' mouvement(s) de caisse manquant(s) ?')) {
+            if (! $dryRun && ! $this->confirm('Créer '.count($ids).' mouvement(s) de caisse manquant(s) ?')) {
                 return 0;
             }
             $caisseIdForced = $this->option('caisse_id') ? (int) $this->option('caisse_id') : null;
@@ -161,7 +161,7 @@ class DetecterPaiementsSansMouvementCaisse extends Command
                 ->orderBy('date_paiement', 'desc')
                 ->get();
             $created = 0;
-            if (!$dryRun) {
+            if (! $dryRun) {
                 DB::beginTransaction();
             }
             try {
@@ -171,7 +171,7 @@ class DetecterPaiementsSansMouvementCaisse extends Command
                         $created++;
                         if ($dryRun) {
                             $code = $this->getCodeFacture($paiement);
-                            $this->line('  [dry-run] Paiement #' . $paiement->id . ' ' . ($code ?? '') . ' -> ' . number_format((float) $paiement->montant, 0, ',', ' ') . ' FCFA');
+                            $this->line('  [dry-run] Paiement #'.$paiement->id.' '.($code ?? '').' -> '.number_format((float) $paiement->montant, 0, ',', ' ').' FCFA');
                         }
                     }
                 }
@@ -182,10 +182,11 @@ class DetecterPaiementsSansMouvementCaisse extends Command
                     $this->info("{$created} mouvement(s) de caisse créé(s).");
                 }
             } catch (\Throwable $e) {
-                if (!$dryRun) {
+                if (! $dryRun) {
                     DB::rollBack();
                 }
-                $this->error('Erreur : ' . $e->getMessage());
+                $this->error('Erreur : '.$e->getMessage());
+
                 return 1;
             }
         }
@@ -202,29 +203,33 @@ class DetecterPaiementsSansMouvementCaisse extends Command
         $agenceId = $this->getAgenceIdFromPaiement($paiement);
         if ($agenceId === null) {
             $this->warn("  Paiement #{$paiement->id} : impossible de déterminer l'agence (facture/FVD non trouvée). Ignoré.");
+
             return false;
         }
 
         if ($caisseIdForced) {
             $caisse = Caisse::where('id', $caisseIdForced)->where('statut', 'active')->first();
-            if (!$caisse) {
+            if (! $caisse) {
                 $this->warn("  Paiement #{$paiement->id} : caisse ID {$caisseIdForced} introuvable ou inactive. Ignoré.");
+
                 return false;
             }
         } else {
-            $caisse = Caisse::where('agence_id', $agenceId)->where('statut', 'active')->first();
-            if (!$caisse) {
+            $caisse = Caisse::where('agence_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $agenceId))->where('statut', 'active')->first();
+            if (! $caisse) {
                 $this->warn("  Paiement #{$paiement->id} : aucune caisse active pour l'agence {$agenceId}. Ignoré.");
+
                 return false;
             }
         }
 
-        $caissier = Caissier::where('agence_id', $caisse->agence_id)->where('statut', 'actif')->first();
-        if (!$caissier) {
+        $caissier = Caissier::where('agence_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $caisse->agence_id))->where('statut', 'actif')->first();
+        if (! $caissier) {
             $caissier = Caissier::where('statut', 'actif')->first();
         }
-        if (!$caissier) {
+        if (! $caissier) {
             $this->warn("  Paiement #{$paiement->id} : aucun caissier actif trouvé. Ignoré.");
+
             return false;
         }
 
@@ -242,7 +247,7 @@ class DetecterPaiementsSansMouvementCaisse extends Command
         $reference = trim((string) ($paiement->reference ?? ''));
         if ($reference !== '') {
             if (MouvementCaisse::where('reference', $reference)->exists()) {
-                $reference = $reference . '-' . strtoupper(substr(uniqid(), -6));
+                $reference = $reference.'-'.strtoupper(substr(uniqid(), -6));
             }
         } else {
             $reference = MouvementCaisse::genererReference();
@@ -254,10 +259,14 @@ class DetecterPaiementsSansMouvementCaisse extends Command
 
         MouvementCaisse::create([
             'caisse_id' => $caisse->id,
+
+            'caisse_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('caisses', $caisse->id),
             'type_mouvement' => 'entree',
             'montant' => $paiement->montant,
             'description' => $description,
             'caissier_id' => $caissier->id,
+
+            'caissier_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('caissiers', $caissier->id),
             'date_operation' => Carbon::parse($paiement->date_paiement),
             'reference' => $reference,
             'statut' => 'valide',
@@ -278,8 +287,10 @@ class DetecterPaiementsSansMouvementCaisse extends Command
         }
         if ($paiement->suivi_creance_id && $paiement->suiviCreance && $paiement->suiviCreance->facture) {
             $f = $paiement->suiviCreance->facture;
+
             return $f->agence_id ? (int) $f->agence_id : null;
         }
+
         return null;
     }
 
@@ -294,6 +305,7 @@ class DetecterPaiementsSansMouvementCaisse extends Command
         if ($paiement->suivi_creance_id && $paiement->suiviCreance && $paiement->suiviCreance->facture) {
             return $paiement->suiviCreance->facture->code_facture ?? null;
         }
+
         return null;
     }
 
@@ -301,10 +313,12 @@ class DetecterPaiementsSansMouvementCaisse extends Command
     {
         if ($paiement->facture_id && $paiement->facture) {
             $c = $paiement->facture->client ?? null;
+
             return $c ? $c->nom : ($paiement->facture->acheteur ?? 'N/A');
         }
         if ($paiement->facture_vente_direct_id && $paiement->factureVenteDirect) {
             $c = $paiement->factureVenteDirect->client ?? null;
+
             return $c ? $c->nom : ($paiement->factureVenteDirect->acheteur ?? 'N/A');
         }
         if ($paiement->suivi_creance_id && $paiement->suiviCreance) {
@@ -313,8 +327,10 @@ class DetecterPaiementsSansMouvementCaisse extends Command
                 return $c->nom;
             }
             $f = $paiement->suiviCreance->facture ?? null;
+
             return $f ? ($f->acheteur ?? 'N/A') : 'N/A';
         }
+
         return 'N/A';
     }
 
@@ -328,14 +344,16 @@ class DetecterPaiementsSansMouvementCaisse extends Command
         $ref = trim((string) ($paiement->reference ?? ''));
         if ($ref !== '') {
             $mouvementId = $referenceMouvements[$ref] ?? null;
-            if ($mouvementId !== null && !in_array($mouvementId, $usedMouvementIds, true)) {
+            if ($mouvementId !== null && ! in_array($mouvementId, $usedMouvementIds, true)) {
                 $usedMouvementIds[] = $mouvementId;
+
                 return true;
             }
             // Référence avec suffixe (ex: 1234-XXXXXX) stockée en caisse alors que paiement a 1234
             foreach ($referenceMouvements as $refMc => $mouvementId) {
-                if ((str_starts_with($refMc, $ref . '-') || $ref === $refMc) && !in_array($mouvementId, $usedMouvementIds, true)) {
+                if ((str_starts_with($refMc, $ref.'-') || $ref === $refMc) && ! in_array($mouvementId, $usedMouvementIds, true)) {
                     $usedMouvementIds[] = $mouvementId;
+
                     return true;
                 }
             }
@@ -361,6 +379,7 @@ class DetecterPaiementsSansMouvementCaisse extends Command
 
         if ($mouvement !== null) {
             $usedMouvementIds[] = $mouvement->id;
+
             return true;
         }
 
@@ -370,8 +389,9 @@ class DetecterPaiementsSansMouvementCaisse extends Command
     private function exporterCsv(array $sansMouvement, string $path): void
     {
         $handle = fopen($path, 'w');
-        if (!$handle) {
+        if (! $handle) {
             $this->error("Impossible d'ouvrir le fichier pour écriture : {$path}");
+
             return;
         }
         fputcsv($handle, ['paiement_id', 'reference', 'code_facture', 'client_nom', 'montant', 'date_paiement', 'source'], ';');

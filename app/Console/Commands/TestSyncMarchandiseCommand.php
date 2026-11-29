@@ -2,9 +2,9 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Article;
 use App\Models\Marchandise;
 use App\Services\ArticleSyncService;
-use App\Models\Article;
 use Illuminate\Console\Command;
 
 class TestSyncMarchandiseCommand extends Command
@@ -33,9 +33,10 @@ class TestSyncMarchandiseCommand extends Command
         try {
             // 1. Récupérer une marchandise existante
             $marchandise = Marchandise::with('categorie')->first();
-            
-            if (!$marchandise) {
+
+            if (! $marchandise) {
                 $this->error('❌ Aucune marchandise trouvée dans la base de données');
+
                 return 1;
             }
 
@@ -44,7 +45,7 @@ class TestSyncMarchandiseCommand extends Command
 
             // 2. Tester la synchronisation
             $this->info('🔄 Test de synchronisation...');
-            $syncService = new ArticleSyncService();
+            $syncService = new ArticleSyncService;
             $article = $syncService->syncMarchandise($marchandise);
 
             $this->info('✅ Synchronisation réussie !');
@@ -54,20 +55,23 @@ class TestSyncMarchandiseCommand extends Command
             $this->info("   Marchandise ID : {$article->marchandise_id}");
 
             // 3. Vérifier que l'article existe bien
-            $articleVerifie = Article::where('marchandise_id', $marchandise->id)->first();
+            $articleVerifie = Article::where('marchandise_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('marchandises', $marchandise->id))->first();
             if ($articleVerifie) {
                 $this->info('✅ Vérification réussie : l\'article existe en base');
             } else {
                 $this->error('❌ Erreur : l\'article n\'existe pas en base');
+
                 return 1;
             }
 
             $this->info('🎉 Test terminé avec succès !');
+
             return 0;
 
         } catch (\Exception $e) {
-            $this->error('❌ Erreur lors du test : ' . $e->getMessage());
-            $this->error('Trace : ' . $e->getTraceAsString());
+            $this->error('❌ Erreur lors du test : '.$e->getMessage());
+            $this->error('Trace : '.$e->getTraceAsString());
+
             return 1;
         }
     }

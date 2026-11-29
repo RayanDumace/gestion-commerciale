@@ -1,27 +1,29 @@
-ment<template>
+<template>
     <div class="mx-auto min-h-screen max-w-7xl bg-gray-50 p-6">
         <!-- Statistiques -->
-        <div class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-5">
+        <div v-if="hasActiveFilters" class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-6">
             <div class="rounded-lg bg-white p-4 shadow">
-                <div class="text-2xl font-bold text-blue-600">{{ mouvementsFiltres.length }}</div>
+                <div class="text-2xl font-bold text-blue-600">{{ stats.total }}</div>
                 <div class="text-sm text-gray-600">Total mouvements</div>
             </div>
             <div class="rounded-lg bg-white p-4 shadow">
-                <div class="text-2xl font-bold text-green-600">{{ mouvementsEntree.length }}</div>
+                <div class="text-2xl font-bold text-green-600">{{ stats.entrees }}</div>
                 <div class="text-sm text-gray-600">Entrées</div>
             </div>
             <div class="rounded-lg bg-white p-4 shadow">
-                <div class="text-2xl font-bold text-red-600">{{ mouvementsSortie.length }}</div>
+                <div class="text-2xl font-bold text-red-600">{{ stats.sorties }}</div>
                 <div class="text-sm text-gray-600">Sorties</div>
             </div>
             <div class="rounded-lg bg-white p-4 shadow">
-                <div class="text-2xl font-bold text-green-600">{{ formatQuantite(totalQuantiteEntree) }}</div>
-                <div class="text-xs text-gray-500">({{ Math.floor(totalQuantiteEntree / 24) }} packs)</div>
+                <div class="text-2xl font-bold text-purple-600">{{ stats.articles_uniques }}</div>
+                <div class="text-sm text-gray-600">Articles uniques</div>
+            </div>
+            <div class="rounded-lg bg-white p-4 shadow">
+                <div class="text-2xl font-bold text-green-600">{{ formatQuantite(stats.qte_entrees) }}</div>
                 <div class="text-sm text-gray-600">Qté totale entrées</div>
             </div>
             <div class="rounded-lg bg-white p-4 shadow">
-                <div class="text-2xl font-bold text-red-600">{{ formatQuantite(totalQuantiteSortie) }}</div>
-                <div class="text-xs text-gray-500">({{ Math.floor(totalQuantiteSortie / 24) }} packs)</div>
+                <div class="text-2xl font-bold text-red-600">{{ formatQuantite(stats.qte_sorties) }}</div>
                 <div class="text-sm text-gray-600">Qté totale sorties</div>
             </div>
         </div>
@@ -124,6 +126,7 @@ ment<template>
                     <label class="mb-1 block text-sm font-medium text-gray-700">Article</label>
                     <select
                         v-model="filters.article_id"
+                        @focus="ensureArticlesLoaded"
                         class="w-full rounded border p-2 focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
                         @change="debounceSearch"
                     >
@@ -165,6 +168,7 @@ ment<template>
                     <input
                         v-model="clientSearch"
                         @focus="
+                            ensureClientsLoaded();
                             showClientDropdown = true;
                             filterClients();
                         "
@@ -201,7 +205,7 @@ ment<template>
         <div class="overflow-hidden rounded-lg bg-white shadow">
             <div class="border-b bg-gray-50 p-4">
                 <div class="flex items-center justify-between">
-                    <h3 class="text-lg font-semibold">📊 Résultats ({{ mouvementsFiltres.length }} mouvements)</h3>
+                    <h3 class="text-lg font-semibold">📊 Résultats ({{ pagination.total }} mouvements)</h3>
                     <div class="text-sm text-gray-600">Dernière mise à jour : {{ lastUpdate }}</div>
                 </div>
             </div>
@@ -251,7 +255,7 @@ ment<template>
                         </tr>
                     </thead>
                     <tbody>
-                        <tr v-for="m in mouvementsAvecSolde" :key="m.id" class="border-b transition-colors hover:bg-gray-50">
+                        <tr v-for="m in mouvements" :key="m.id" class="border-b transition-colors hover:bg-gray-50">
                             <td class="p-3 font-semibold" :class="m.type === 'entrée' || m.type === 'entree' ? 'text-green-600' : 'text-red-600'">
                                 <span class="inline-flex items-center">
                                     {{ m.type === 'entrée' || m.type === 'entree' ? '📥 Entrée' : '📤 Sortie' }}
@@ -261,15 +265,20 @@ ment<template>
                             <td class="rounded bg-gray-100 p-3 px-2 py-1 font-mono text-sm">{{ m.numero }}</td>
                             <td class="p-3">{{ m.article?.nom || '-' }}</td>
                             <td class="p-3 text-right font-semibold whitespace-nowrap">
-                                {{ formatQuantite(m.quantite) }} pcs
-                                <span class="text-xs text-gray-500">({{ Math.floor(parseFloat(m.quantite) / 24) }})</span>
+                                {{ formatQuantite(m.quantite) }} {{ conditionnementArticle(m.article).libelle }}
+                                <span v-if="resumeConditionnement(m.article, m.quantite)" class="text-xs text-gray-500">
+                                    ({{ resumeConditionnement(m.article, m.quantite) }})
+                                </span>
                             </td>
                             <td class="p-3 text-right">{{ m.type === 'sortie' && !m.prix_unitaire ? '-' : formatMontant(m.montant_ht) }}</td>
-                            <td class="p-3 text-center">{{ m.taux_tva ? m.taux_tva + '%' : '-' }}</td>
+                            <td class="p-3 text-center">{{ m.taux_tva ? displayNumber(m.taux_tva) + '%' : '-' }}</td>
                             <td class="p-3">{{ m.entrepot?.libelle || '-' }}</td>
                             <td class="p-3">{{ m.client || '-' }}</td>
                             <td class="p-3 text-right font-bold whitespace-nowrap" :class="m.solde >= 0 ? 'text-green-600' : 'text-red-600'">
-                                {{ formatQuantite(m.solde) }} pcs <span class="text-xs text-gray-500">({{ Math.floor(m.solde / 24) }})</span>
+                                {{ formatQuantite(m.solde) }} {{ conditionnementArticle(m.article).libelle }}
+                                <span v-if="resumeConditionnement(m.article, m.solde)" class="text-xs text-gray-500">
+                                    ({{ resumeConditionnement(m.article, m.solde) }})
+                                </span>
                             </td>
                             <td class="p-3 text-center">
                                 <button @click="showDetails(m)" class="rounded bg-blue-500 px-3 py-1 text-xs text-white hover:bg-blue-600">
@@ -282,10 +291,34 @@ ment<template>
             </div>
 
             <!-- Message si aucun résultat -->
-            <div v-if="mouvementsFiltres.length === 0" class="p-8 text-center text-gray-500">
+            <div v-if="mouvements.length === 0" class="p-8 text-center text-gray-500">
                 <div class="mb-4 text-4xl">🔍</div>
                 <div class="mb-2 text-lg font-semibold">Aucun mouvement trouvé</div>
                 <div class="text-sm">Essayez de modifier vos critères de recherche</div>
+            </div>
+
+            <!-- Pagination serveur -->
+            <div v-if="pagination.total > 0" class="flex flex-col items-center justify-between gap-3 border-t bg-gray-50 p-4 sm:flex-row">
+                <div class="text-sm text-gray-600">
+                    Affichage de {{ pagination.from }} à {{ pagination.to }} sur {{ pagination.total }} mouvements
+                </div>
+                <div class="flex items-center gap-2">
+                    <button
+                        @click="changerPage(pagination.current_page - 1)"
+                        :disabled="pagination.current_page <= 1"
+                        class="rounded border border-gray-300 bg-white px-3 py-1 text-sm hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                        ← Précédent
+                    </button>
+                    <span class="text-sm font-medium">Page {{ pagination.current_page }} / {{ pagination.last_page }}</span>
+                    <button
+                        @click="changerPage(pagination.current_page + 1)"
+                        :disabled="pagination.current_page >= pagination.last_page"
+                        class="rounded border border-gray-300 bg-white px-3 py-1 text-sm hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                        Suivant →
+                    </button>
+                </div>
             </div>
         </div>
 
@@ -331,10 +364,14 @@ ment<template>
                                 <div class="flex justify-between">
                                     <span class="font-medium">Quantité:</span>
                                     <span class="font-semibold"
-                                        >{{ formatQuantite(selectedMouvement.quantite) }} pcs
-                                        <span class="text-xs text-gray-500"
-                                            >({{ Math.floor(parseFloat(selectedMouvement.quantite) / 24) }} packs)</span
-                                        ></span
+                                        >{{ formatQuantite(selectedMouvement.quantite) }}
+                                        {{ conditionnementArticle(selectedMouvement.article).libelle }}
+                                        <span
+                                            v-if="resumeConditionnement(selectedMouvement.article, selectedMouvement.quantite)"
+                                            class="text-xs text-gray-500"
+                                        >
+                                            ({{ resumeConditionnement(selectedMouvement.article, selectedMouvement.quantite) }})
+                                        </span></span
                                     >
                                 </div>
                                 <div class="flex justify-between">
@@ -357,7 +394,7 @@ ment<template>
                                 </div>
                                 <div class="flex justify-between">
                                     <span class="font-medium">Taux TVA:</span>
-                                    <span>{{ selectedMouvement.taux_tva ? selectedMouvement.taux_tva + '%' : '-' }}</span>
+                                    <span>{{ selectedMouvement.taux_tva ? displayNumber(selectedMouvement.taux_tva) + '%' : '-' }}</span>
                                 </div>
                                 <div class="flex justify-between">
                                     <span class="font-medium">Montant TTC:</span>
@@ -433,12 +470,14 @@ ment<template>
                                     <tr v-for="ligne in selectedMouvement.lignes" :key="ligne.id" class="border-b">
                                         <td class="p-3">{{ ligne.article?.nom || '-' }}</td>
                                         <td class="p-3 whitespace-nowrap">
-                                            {{ formatQuantite(ligne.quantite) }} pcs
-                                            <span class="text-xs text-gray-500">({{ Math.floor(parseFloat(ligne.quantite) / 24) }})</span>
+                                            {{ formatQuantite(ligne.quantite) }} {{ conditionnementArticle(ligne.article).libelle }}
+                                            <span v-if="resumeConditionnement(ligne.article, ligne.quantite)" class="text-xs text-gray-500">
+                                                ({{ resumeConditionnement(ligne.article, ligne.quantite) }})
+                                            </span>
                                         </td>
                                         <td class="p-3">{{ formatMontant(ligne.prix_unitaire) }}</td>
                                         <td class="p-3">{{ formatMontant(ligne.montant_ht) }}</td>
-                                        <td class="p-3">{{ ligne.taux_tva ? ligne.taux_tva + '%' : '-' }}</td>
+                                        <td class="p-3">{{ ligne.taux_tva ? displayNumber(ligne.taux_tva) + '%' : '-' }}</td>
                                         <td class="p-3">{{ formatMontant(ligne.montant_ttc) }}</td>
                                     </tr>
                                 </tbody>
@@ -488,8 +527,11 @@ ment<template>
 </template>
 
 <script setup>
+import { useDataRefresh } from '@/composables/useDataRefresh';
 import { useModeDetection } from '@/composables/useModeDetection';
 import axiosInstance from '@/lib/axios';
+import { conditionnementArticle } from '@/lib/conditionnement';
+import { displayNumber, trimDecimalZeros } from '@/lib/numberDisplay';
 import { getDownloadUrl } from '@/utils/url';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
@@ -518,7 +560,24 @@ const sortOrder = ref('desc');
 const showDetailsModal = ref(false);
 const selectedMouvement = ref(null);
 const showExportMenu = ref(false);
+const pagination = ref({
+    current_page: 1,
+    last_page: 1,
+    per_page: 10,
+    total: 0,
+    from: 0,
+    to: 0,
+});
+const stats = ref({
+    total: 0,
+    entrees: 0,
+    sorties: 0,
+    articles_uniques: 0,
+    qte_entrees: 0,
+    qte_sorties: 0,
+});
 let searchTimeout = null;
+let mouvementsRequestController = null;
 
 // Variables pour la recherche de clients
 const clientSearch = ref('');
@@ -532,31 +591,16 @@ const filters = ref({
     date_debut: '',
     date_fin: '',
     article_id: '',
+    article_uuid: null,
     entrepot_id: '',
     qte_min: 0,
     qte_max: 0,
     client_id: '',
+    client_uuid: null,
 });
 
-// Computed properties pour les statistiques
-const mouvementsEntree = computed(() => {
-    return mouvements.value.filter((m) => m.type === 'entrée' || m.type === 'entree');
-});
-
-const mouvementsSortie = computed(() => {
-    return mouvements.value.filter((m) => m.type === 'sortie');
-});
-
-const totalQuantite = computed(() => {
-    return mouvements.value.reduce((total, m) => total + (parseFloat(m.quantite) || 0), 0);
-});
-
-const totalQuantiteEntree = computed(() => {
-    return mouvements.value.filter((m) => m.type === 'entrée' || m.type === 'entree').reduce((total, m) => total + (parseFloat(m.quantite) || 0), 0);
-});
-
-const totalQuantiteSortie = computed(() => {
-    return mouvements.value.filter((m) => m.type === 'sortie').reduce((total, m) => total + (parseFloat(m.quantite) || 0), 0);
+const hasActiveFilters = computed(() => {
+    return Object.values(filters.value).some((value) => value !== '' && value !== null && value !== undefined && value !== false && value !== 0);
 });
 
 // Fonction pour afficher les détails
@@ -593,13 +637,14 @@ const imprimerDetails = () => {
 
 // Fonction de recherche avec debounce
 function debounceSearch() {
+    pagination.value.current_page = 1;
     clearTimeout(searchTimeout);
     searchTimeout = setTimeout(() => {
         fetchMouvements();
     }, 300);
 }
 
-// Fonction de tri
+// Fonction de tri (tri serveur)
 function sortBy(field) {
     if (sortField.value === field) {
         sortOrder.value = sortOrder.value === 'asc' ? 'desc' : 'asc';
@@ -607,186 +652,21 @@ function sortBy(field) {
         sortField.value = field;
         sortOrder.value = 'asc';
     }
+    pagination.value.current_page = 1;
+    fetchMouvements();
 }
 
-// Computed property pour le filtrage et tri
-const mouvementsFiltres = computed(() => {
-    let filtered = mouvements.value;
-
-    // Filtrage par recherche globale
-    if (filters.value.recherche) {
-        const search = filters.value.recherche.toLowerCase();
-        filtered = filtered.filter(
-            (m) =>
-                (m.numero && m.numero.toLowerCase().includes(search)) ||
-                (m.article?.nom && m.article.nom.toLowerCase().includes(search)) ||
-                (m.motif && m.motif.toLowerCase().includes(search)),
-        );
+function changerPage(page) {
+    if (page < 1 || page > pagination.value.last_page || page === pagination.value.current_page) {
+        return;
     }
-
-    // Filtrage par numéro de bon spécifique
-    if (filters.value.numero_bon) {
-        const numero = filters.value.numero_bon.toLowerCase();
-        filtered = filtered.filter((m) => m.numero && m.numero.toLowerCase().includes(numero));
-    }
-
-    // Filtrage par type
-    if (filters.value.type) {
-        filtered = filtered.filter((m) => m.type === filters.value.type);
-    }
-
-    // Filtrage par article
-    if (filters.value.article_id) {
-        filtered = filtered.filter((m) => m.article_id == filters.value.article_id);
-    }
-
-    // Filtrage par entrepôt
-    if (filters.value.entrepot_id) {
-        filtered = filtered.filter((m) => {
-            const entrepotId = m.entrepot_id || m.entrepot?.id;
-            return entrepotId == filters.value.entrepot_id;
-        });
-    }
-
-    // Filtrage par client
-    if (filters.value.client_id) {
-        const selectedClient = clients.value.find((c) => c.id === Number(filters.value.client_id));
-        if (selectedClient) {
-            filtered = filtered.filter((m) => {
-                // Pour les sorties, le champ client est un string (nom du client)
-                if (m.type === 'sortie') {
-                    return m.client === selectedClient.nom;
-                }
-                // Pour les entrées, il n'y a généralement pas de client
-                return false;
-            });
-        }
-    }
-
-    // Filtrage par quantité
-    if (filters.value.qte_min > 0) {
-        filtered = filtered.filter((m) => m.quantite >= filters.value.qte_min);
-    }
-    if (filters.value.qte_max > 0) {
-        filtered = filtered.filter((m) => m.quantite <= filters.value.qte_max);
-    }
-
-    // Tri
-    filtered.sort((a, b) => {
-        let aValue, bValue;
-
-        switch (sortField.value) {
-            case 'type':
-                aValue = a.type;
-                bValue = b.type;
-                break;
-            case 'date':
-                aValue = new Date(a.date);
-                bValue = new Date(b.date);
-                break;
-            case 'numero':
-                aValue = a.numero || '';
-                bValue = b.numero || '';
-                break;
-            case 'article':
-                aValue = a.article?.nom || '';
-                bValue = b.article?.nom || '';
-                break;
-            case 'quantite':
-                aValue = a.quantite || 0;
-                bValue = b.quantite || 0;
-                break;
-            case 'montant_ht':
-                aValue = a.montant_ht || 0;
-                bValue = b.montant_ht || 0;
-                break;
-            case 'taux_tva':
-                aValue = a.taux_tva || 0;
-                bValue = b.taux_tva || 0;
-                break;
-            case 'entrepot':
-                aValue = a.entrepot?.libelle || '';
-                bValue = b.entrepot?.libelle || '';
-                break;
-            case 'client':
-                aValue = a.client || '';
-                bValue = b.client || '';
-                break;
-            default:
-                aValue = new Date(a.date);
-                bValue = new Date(b.date);
-        }
-
-        if (aValue < bValue) return sortOrder.value === 'asc' ? -1 : 1;
-        if (aValue > bValue) return sortOrder.value === 'asc' ? 1 : -1;
-        return 0;
-    });
-
-    return filtered;
-});
-
-// Computed property pour calculer les soldes cumulés par entrepôt et article
-const mouvementsAvecSolde = computed(() => {
-    // Créer un Map pour stocker les soldes par clé (entrepot_id + article_id)
-    const soldesParEntrepotEtArticle = new Map();
-
-    // Trier TOUS les mouvements filtrés par date pour calculer le solde chronologiquement
-    // Cela garantit que le solde est calculé correctement même si l'utilisateur change le tri
-    const mouvementsTriesParDate = [...mouvementsFiltres.value].sort((a, b) => {
-        const dateA = new Date(a.date);
-        const dateB = new Date(b.date);
-        if (dateA.getTime() !== dateB.getTime()) {
-            return dateA.getTime() - dateB.getTime();
-        }
-        // Si même date, trier par ID pour avoir un ordre stable
-        return (a.id || '').localeCompare(b.id || '');
-    });
-
-    // Créer un Map pour stocker les soldes calculés par ID de mouvement
-    const soldesParMouvement = new Map();
-
-    // Calculer les soldes sur les mouvements triés par date
-    mouvementsTriesParDate.forEach((mouvement) => {
-        // Créer une clé unique pour l'entrepôt et l'article
-        const entrepotId = mouvement.entrepot_id || mouvement.entrepot?.id || 'unknown';
-        const articleId = mouvement.article_id || mouvement.article?.id || 'unknown';
-        const cle = `${entrepotId}_${articleId}`;
-
-        // Récupérer le solde actuel pour cette combinaison entrepôt/article
-        let solde = soldesParEntrepotEtArticle.get(cle) || 0;
-
-        // Convertir la quantité en nombre pour éviter les concaténations de chaînes
-        const quantite = parseFloat(mouvement.quantite) || 0;
-
-        // Calculer le solde en fonction du type de mouvement
-        if (mouvement.type === 'entrée' || mouvement.type === 'entree') {
-            solde += quantite;
-        } else if (mouvement.type === 'sortie') {
-            solde -= quantite;
-        }
-
-        // Mettre à jour le solde dans le Map
-        soldesParEntrepotEtArticle.set(cle, solde);
-
-        // Stocker le solde pour ce mouvement spécifique
-        soldesParMouvement.set(mouvement.id || `${mouvement.numero}_${mouvement.date}`, solde);
-    });
-
-    // Maintenant, appliquer le tri de l'utilisateur et ajouter les soldes
-    return mouvementsFiltres.value.map((mouvement) => {
-        // Récupérer le solde calculé pour ce mouvement
-        const solde = soldesParMouvement.get(mouvement.id || `${mouvement.numero}_${mouvement.date}`) || 0;
-
-        return {
-            ...mouvement,
-            solde: solde,
-        };
-    });
-});
+    pagination.value.current_page = page;
+    fetchMouvements();
+}
 
 function formatMontant(montant) {
-    if (!montant || montant === 0 || montant === null || montant === undefined) return '0.00';
-    return parseFloat(montant).toFixed(2);
+    if (!montant || montant === 0 || montant === null || montant === undefined) return '0';
+    return trimDecimalZeros(parseFloat(montant).toFixed(2));
 }
 
 function formatQuantite(quantite) {
@@ -798,6 +678,16 @@ function formatQuantite(quantite) {
     }
     // Sinon, afficher avec 2 décimales maximum
     return qte.toFixed(2).replace(/\.?0+$/, '');
+}
+
+function resumeConditionnement(article, quantite) {
+    const conditionnement = conditionnementArticle(article);
+
+    if (conditionnement.multiplicateur <= 1) {
+        return null;
+    }
+
+    return `${Math.floor(Number(quantite || 0) / conditionnement.multiplicateur)} ${conditionnement.conditionnement}`;
 }
 
 function formatDate(dateString) {
@@ -818,6 +708,8 @@ function updateLastUpdate() {
 
 function fetchMouvements() {
     const params = {};
+    if (filters.value.recherche) params.recherche = filters.value.recherche;
+    if (filters.value.numero_bon) params.numero_bon = filters.value.numero_bon;
     if (filters.value.type) params.type = filters.value.type;
     if (filters.value.date_debut) params.date_debut = filters.value.date_debut;
     if (filters.value.date_fin) params.date_fin = filters.value.date_fin;
@@ -830,27 +722,72 @@ function fetchMouvements() {
         params.client_id = filters.value.client_id;
     }
 
+    params.page = pagination.value.current_page;
+    params.per_page = pagination.value.per_page;
+    params.sort_by = sortField.value;
+    params.sort_direction = sortOrder.value;
+
+    mouvementsRequestController?.abort();
+    const requestController = new AbortController();
+    mouvementsRequestController = requestController;
+
     axiosInstance
-        .get('/mouvements-stock', { params })
+        .get('/mouvements-stock', { params, signal: requestController.signal })
         .then((res) => {
-            mouvements.value = res.data;
+            const payload = res.data || {};
+
+            mouvements.value = Array.isArray(payload.data) ? payload.data : [];
+            pagination.value = {
+                current_page: payload.meta?.current_page ?? 1,
+                last_page: payload.meta?.last_page ?? 1,
+                per_page: payload.meta?.per_page ?? pagination.value.per_page,
+                total: payload.meta?.total ?? 0,
+                from: payload.meta?.from ?? 0,
+                to: payload.meta?.to ?? 0,
+            };
+            stats.value = payload.stats ?? {
+                total: 0,
+                entrees: 0,
+                sorties: 0,
+                articles_uniques: 0,
+                qte_entrees: 0,
+                qte_sorties: 0,
+            };
+
             updateLastUpdate();
-            console.log('Mouvements reçus:', res.data);
         })
         .catch((error) => {
+            if (requestController.signal.aborted) {
+                return;
+            }
+
             console.error('Erreur lors de la récupération des mouvements:', error);
         });
 }
 
-function fetchArticles() {
-    axiosInstance
-        .get('/articles')
+let articlesPromise = null;
+function ensureArticlesLoaded() {
+    if (articles.value.length > 0) {
+        return Promise.resolve();
+    }
+
+    if (articlesPromise) {
+        return articlesPromise;
+    }
+
+    articlesPromise = axiosInstance
+        .get('/articles', { params: { compact: 1 } })
         .then((res) => {
-            articles.value = res.data;
+            articles.value = Array.isArray(res.data) ? res.data : res.data?.data || [];
         })
         .catch((error) => {
             console.error('Erreur lors de la récupération des articles:', error);
+        })
+        .finally(() => {
+            articlesPromise = null;
         });
+
+    return articlesPromise;
 }
 
 function fetchEntrepots() {
@@ -864,8 +801,17 @@ function fetchEntrepots() {
         });
 }
 
-function fetchClients() {
-    axiosInstance
+let clientsPromise = null;
+function ensureClientsLoaded() {
+    if (clients.value.length > 0) {
+        return Promise.resolve();
+    }
+
+    if (clientsPromise) {
+        return clientsPromise;
+    }
+
+    clientsPromise = axiosInstance
         .get('/clients')
         .then((res) => {
             // Gérer à la fois les réponses paginées et les tableaux simples
@@ -880,7 +826,12 @@ function fetchClients() {
         .catch((error) => {
             console.error('Erreur lors de la récupération des clients:', error);
             clients.value = [];
+        })
+        .finally(() => {
+            clientsPromise = null;
         });
+
+    return clientsPromise;
 }
 
 // Fonction pour filtrer les clients dans les filtres
@@ -929,14 +880,15 @@ function resetFilters() {
         date_debut: '',
         date_fin: '',
         article_id: '',
+        article_uuid: null,
         entrepot_id: '',
         qte_min: 0,
         qte_max: 0,
         client_id: '',
+        client_uuid: null,
     };
     sortField.value = 'date';
     sortOrder.value = 'desc';
-    fetchMouvements();
 }
 
 function toggleExportMenu() {
@@ -984,7 +936,6 @@ async function telechargerFicheMouvement() {
         const numero = selectedMouvement.value.numero;
 
         // Afficher un indicateur de chargement
-        console.log(`🔄 Téléchargement de la fiche mouvement ${numero}...`);
 
         // Utiliser axiosInstance pour gérer automatiquement le token CSRF et les cookies
         const response = await axiosInstance.get(`/mouvements-stock/fiche-pdf`, {
@@ -1039,8 +990,6 @@ async function telechargerFicheMouvement() {
         setTimeout(() => {
             window.URL.revokeObjectURL(downloadUrl);
         }, 1000);
-
-        console.log(`✅ Fiche mouvement téléchargée avec succès: ${filename}`);
     } catch (error) {
         console.error('❌ Erreur lors du téléchargement de la fiche mouvement:', error);
 
@@ -1092,16 +1041,20 @@ function handleClickOutside(event) {
     }
 }
 
+useDataRefresh(['entrees-stock', 'sorties-stock', 'stock', 'articles', 'agences', 'clients'], async () => {
+    await Promise.all([fetchMouvements(), fetchEntrepots()]);
+});
+
 onMounted(() => {
     fetchMouvements();
-    fetchArticles();
     fetchEntrepots();
-    fetchClients();
     updateLastUpdate();
     document.addEventListener('click', handleClickOutside);
 });
 
 onUnmounted(() => {
+    mouvementsRequestController?.abort();
+    clearTimeout(searchTimeout);
     document.removeEventListener('click', handleClickOutside);
 });
 </script>
