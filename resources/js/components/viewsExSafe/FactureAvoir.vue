@@ -3110,7 +3110,11 @@ const confirmerValidation = async () => {
     }
 };
 
+let derniereRequeteAvoirs = 0;
+
 const chargerAvoirs = async () => {
+    const identifiantRequete = ++derniereRequeteAvoirs;
+
     try {
         const params: Record<string, string | number> = {
             page: pageAvoirs.current_page,
@@ -3124,6 +3128,10 @@ const chargerAvoirs = async () => {
 
         const { data } = await axiosInstance.get('/avoirs', { params });
 
+        if (identifiantRequete !== derniereRequeteAvoirs) {
+            return;
+        }
+
         avoirs.value = Array.isArray(data?.data) ? data.data : [];
         Object.assign(pageAvoirs, {
             current_page: data?.pagination?.current_page ?? 1,
@@ -3133,6 +3141,9 @@ const chargerAvoirs = async () => {
             to: data?.pagination?.to ?? null,
         });
     } catch (error) {
+        if (identifiantRequete !== derniereRequeteAvoirs) {
+            return;
+        }
         console.error('Erreur lors du chargement des avoirs:', error);
         avoirs.value = [];
     }

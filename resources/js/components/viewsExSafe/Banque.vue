@@ -737,7 +737,11 @@ const checkAuthentication = async () => {
 };
 
 // Méthodes
+let derniereRequeteBanques = 0;
+
 const loadBanques = async (page = 1) => {
+    const identifiantRequete = ++derniereRequeteBanques;
+
     try {
         // MODE DÉVELOPPEMENT : Authentification désactivée
         // TODO: Réactiver la vérification d'authentification en production
@@ -757,6 +761,10 @@ const loadBanques = async (page = 1) => {
         };
 
         const response = await axiosInstance.get('/banques', { params });
+
+        if (identifiantRequete !== derniereRequeteBanques) {
+            return;
+        }
 
         if (response.data.data) {
             banques.value = response.data.data;
@@ -780,7 +788,9 @@ const loadBanques = async (page = 1) => {
             // TODO: Réactiver la gestion d'erreur d'authentification en production
         }
     } finally {
-        loading.value = false;
+        if (identifiantRequete === derniereRequeteBanques) {
+            loading.value = false;
+        }
     }
 };
 

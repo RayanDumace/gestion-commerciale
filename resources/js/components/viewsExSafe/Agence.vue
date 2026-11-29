@@ -1340,7 +1340,11 @@ function initForm() {
     afficherSuggestionsVilles.value = false;
 }
 
+let derniereRequeteAgences = 0;
+
 async function fetchAgences() {
+    const identifiantRequete = ++derniereRequeteAgences;
+
     try {
         const params = new URLSearchParams();
         if (filtres.value.search) params.append('search', filtres.value.search);
@@ -1353,9 +1357,17 @@ async function fetchAgences() {
         params.append('tous_types', '1'); // Charger tous les types d'agences
 
         const response = await axiosInstance.get(`/agences?${params.toString()}`);
+
+        if (identifiantRequete !== derniereRequeteAgences) {
+            return;
+        }
+
         agences.value = response.data.data || response.data;
         pagination.value = response.data.meta || null;
     } catch (error) {
+        if (identifiantRequete !== derniereRequeteAgences) {
+            return;
+        }
         console.error('Erreur lors du chargement des agences:', error);
     }
 }

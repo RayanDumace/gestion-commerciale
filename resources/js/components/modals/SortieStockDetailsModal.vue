@@ -1,245 +1,164 @@
 <template>
-    <div v-if="modelValue && sortie" class="bg-opacity-40 fixed inset-0 z-50 flex items-center justify-center bg-black">
-        <div class="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-lg bg-white p-6">
-            <div class="mb-6 flex items-center justify-between">
-                <h2 class="text-2xl font-semibold text-red-700">📋 Détails du Bon de Sortie</h2>
-                <button @click="emit('update:modelValue', false)" class="text-2xl text-gray-500 hover:text-gray-700">×</button>
+    <div
+        v-if="modelValue && sortie"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[2px]"
+        @click.self="emit('update:modelValue', false)"
+    >
+        <div class="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-slate-200">
+            <div class="flex items-start justify-between gap-4 border-b border-slate-200 bg-gradient-to-r from-slate-50 to-white px-6 py-5">
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <p class="text-xs font-semibold tracking-[0.18em] text-slate-500 uppercase">Bon de sortie</p>
+                        <span :class="getStatutBadgeClass(sortie.statut)" class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset">
+                            {{ getStatutLabel(sortie.statut) }}
+                        </span>
+                        <span v-if="sortie.motif" :class="getMotifBadgeClass(sortie.motif)" class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset">
+                            {{ sortie.motif }}
+                        </span>
+                    </div>
+                    <h2 class="mt-1 truncate text-xl font-semibold text-slate-900">{{ sortie.numero || 'Détails de la sortie' }}</h2>
+                    <p class="mt-1 text-sm text-slate-500">{{ formatDate(sortie.date_sortie) }}<span v-if="sortie.entrepot?.libelle"> · {{ sortie.entrepot.libelle }}</span></p>
+                </div>
+                <button
+                    @click="emit('update:modelValue', false)"
+                    class="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                    aria-label="Fermer"
+                >
+                    <X class="h-5 w-5" />
+                </button>
             </div>
 
-            <!-- Informations générales -->
-            <div class="mb-6 grid grid-cols-1 gap-6 md:grid-cols-2">
-                <div class="rounded-lg bg-gray-50 p-4">
-                    <h3 class="mb-3 text-lg font-semibold text-gray-800">📄 Informations générales</h3>
-                    <div class="space-y-2">
-                        <div class="flex justify-between">
-                            <span class="font-medium text-gray-600">N° Bon :</span>
-                            <span class="font-bold text-red-700">{{ sortie.numero }}</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span class="font-medium text-gray-600">Date :</span>
-                            <span>{{ formatDate(sortie.date_sortie) }}</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span class="font-medium text-gray-600">Motif :</span>
-                            <span :class="getMotifBadgeClass(sortie.motif)" class="rounded-full px-2 py-1 text-xs font-semibold">
-                                {{ sortie.motif }}
-                            </span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span class="font-medium text-gray-600">Entrepôt :</span>
-                            <span>{{ sortie.entrepot?.libelle || '-' }}</span>
-                        </div>
+            <div class="overflow-y-auto px-6 py-5">
+                <div class="grid gap-4 md:grid-cols-3">
+                    <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+                        <p class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Informations</p>
+                        <dl class="mt-3 space-y-2 text-sm">
+                            <div class="flex justify-between gap-3">
+                                <dt class="text-slate-500">N° bon</dt>
+                                <dd class="font-medium text-slate-900">{{ sortie.numero || '-' }}</dd>
+                            </div>
+                            <div class="flex justify-between gap-3">
+                                <dt class="text-slate-500">Date</dt>
+                                <dd class="font-medium text-slate-900">{{ formatDate(sortie.date_sortie) }}</dd>
+                            </div>
+                            <div class="flex justify-between gap-3">
+                                <dt class="text-slate-500">Motif</dt>
+                                <dd class="text-right font-medium text-slate-900">{{ sortie.motif || '-' }}</dd>
+                            </div>
+                            <div class="flex justify-between gap-3">
+                                <dt class="text-slate-500">Entrepôt</dt>
+                                <dd class="text-right font-medium text-slate-900">{{ sortie.entrepot?.libelle || '-' }}</dd>
+                            </div>
+                        </dl>
+                    </div>
+
+                    <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+                        <p class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Contexte</p>
+                        <dl class="mt-3 space-y-2 text-sm">
+                            <div v-for="item in informationsContextuelles" :key="item.label" class="flex justify-between gap-3">
+                                <dt class="text-slate-500">{{ item.label }}</dt>
+                                <dd class="text-right font-medium text-slate-900">{{ item.value }}</dd>
+                            </div>
+                            <div v-if="informationsContextuelles.length === 0" class="text-sm text-slate-400">Aucune information complémentaire.</div>
+                        </dl>
+                    </div>
+
+                    <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+                        <p class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Synthèse</p>
+                        <dl class="mt-3 space-y-2 text-sm">
+                            <div class="flex justify-between gap-3">
+                                <dt class="text-slate-500">Articles</dt>
+                                <dd class="font-semibold text-slate-900">{{ sortie.lignes?.length || 0 }}</dd>
+                            </div>
+                            <div class="flex justify-between gap-3">
+                                <dt class="text-slate-500">Quantité totale</dt>
+                                <dd class="font-semibold text-slate-900">{{ totalQuantiteSortie }}</dd>
+                            </div>
+                            <div v-if="hasFinancialData" class="flex justify-between gap-3">
+                                <dt class="text-slate-500">Total TTC</dt>
+                                <dd class="font-semibold text-emerald-700">{{ formatMontant(totalTTC) }}</dd>
+                            </div>
+                        </dl>
                     </div>
                 </div>
 
-                <div class="rounded-lg bg-gray-50 p-4">
-                    <h3 class="mb-3 text-lg font-semibold text-gray-800">📊 Statistiques</h3>
-                    <div class="space-y-2">
-                        <div class="flex justify-between">
-                            <span class="font-medium text-gray-600">Nombre d'articles :</span>
-                            <span class="font-bold text-blue-600">{{ sortie.lignes?.length || 0 }}</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span class="font-medium text-gray-600">Quantité totale :</span>
-                            <span class="font-bold text-green-600">{{ totalQuantiteSortie }}</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span class="font-medium text-gray-600">Statut :</span>
-                            <span :class="getStatutClass(sortie.statut)" class="font-semibold">
-                                {{ getStatutLabel(sortie.statut) }}
-                            </span>
-                        </div>
+                <div class="mt-5 overflow-hidden rounded-xl border border-slate-200">
+                    <div class="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3">
+                        <h3 class="text-sm font-semibold text-slate-900">Articles sortis</h3>
+                        <span class="text-xs text-slate-500">{{ sortie.lignes?.length || 0 }} ligne{{ (sortie.lignes?.length || 0) > 1 ? 's' : '' }}</span>
                     </div>
-                </div>
-            </div>
-
-            <!-- Informations spécifiques au motif -->
-            <div v-if="sortie.motif" class="mb-6 rounded-lg bg-blue-50 p-4">
-                <h3 class="mb-3 text-lg font-semibold text-blue-800">📝 Informations spécifiques - {{ sortie.motif }}</h3>
-                <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    <div v-if="sortie.client" class="flex justify-between">
-                        <span class="font-medium text-gray-600">Client :</span>
-                        <span class="font-semibold">{{ sortie.client }}</span>
-                    </div>
-                    <div v-if="sortie.numero_commande" class="flex justify-between">
-                        <span class="font-medium text-gray-600">N° Commande :</span>
-                        <span class="font-semibold">{{ sortie.numero_commande }}</span>
-                    </div>
-                    <div v-if="sortie.date_commande" class="flex justify-between">
-                        <span class="font-medium text-gray-600">Date commande :</span>
-                        <span class="font-semibold">{{ formatDate(sortie.date_commande) }}</span>
-                    </div>
-                    <div v-if="sortie.mode_livraison" class="flex justify-between">
-                        <span class="font-medium text-gray-600">Mode de livraison :</span>
-                        <span class="font-semibold">{{ sortie.mode_livraison }}</span>
-                    </div>
-                    <div v-if="sortie.numero_facture" class="flex justify-between">
-                        <span class="font-medium text-gray-600">N° Facture :</span>
-                        <span class="font-semibold">{{ sortie.numero_facture }}</span>
-                    </div>
-                    <div v-if="sortie.date_facture" class="flex justify-between">
-                        <span class="font-medium text-gray-600">Date facture :</span>
-                        <span class="font-semibold">{{ formatDate(sortie.date_facture) }}</span>
-                    </div>
-                    <div v-if="sortie.mode_paiement" class="flex justify-between">
-                        <span class="font-medium text-gray-600">Mode de paiement :</span>
-                        <span class="font-semibold">{{ sortie.mode_paiement }}</span>
-                    </div>
-                    <div v-if="sortie.entrepot_destination" class="flex justify-between">
-                        <span class="font-medium text-gray-600">Entrepôt destination :</span>
-                        <span class="font-semibold">{{ getEntrepotName(sortie.entrepot_destination) }}</span>
-                    </div>
-                    <div v-if="sortie.service_demandeur" class="flex justify-between">
-                        <span class="font-medium text-gray-600">Service demandeur :</span>
-                        <span class="font-semibold">{{ sortie.service_demandeur }}</span>
-                    </div>
-                    <div v-if="sortie.type_correction" class="flex justify-between">
-                        <span class="font-medium text-gray-600">Type correction :</span>
-                        <span class="font-semibold">{{ sortie.type_correction }}</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Détail des lignes -->
-            <div class="overflow-hidden rounded-lg border bg-white">
-                <div class="border-b bg-red-100 px-4 py-3">
-                    <h3 class="text-lg font-semibold text-red-800">📦 Articles sortis</h3>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full">
-                        <thead class="bg-gray-50">
-                            <tr>
-                                <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">Article</th>
-                                <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">Catégorie</th>
-                                <th class="px-4 py-3 text-right text-sm font-medium text-gray-700">Quantité</th>
-                                <th class="px-4 py-3 text-right text-sm font-medium text-gray-700">Prix unitaire</th>
-                                <th class="px-4 py-3 text-right text-sm font-medium text-gray-700">Remise %</th>
-                                <th class="px-4 py-3 text-right text-sm font-medium text-gray-700">Montant HT</th>
-                                <th class="px-4 py-3 text-right text-sm font-medium text-gray-700">TVA %</th>
-                                <th class="px-4 py-3 text-right text-sm font-medium text-gray-700">Montant TTC</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr v-for="(ligne, index) in sortie.lignes" :key="index" class="border-b transition-colors hover:bg-gray-50">
-                                <td class="px-4 py-3 font-semibold">{{ ligne.article?.nom || '-' }}</td>
-                                <td class="px-4 py-3 text-gray-600">{{ ligne.article?.categorie?.libelle || '-' }}</td>
-                                <td class="px-4 py-3 text-right font-semibold whitespace-nowrap text-red-600">
-                                    {{ formatQuantite(ligne.quantite || 0) }} {{ conditionnementArticle(ligne.article).libelle }}
-                                    <span v-if="resumeConditionnement(ligne.article, ligne.quantite)" class="text-xs text-gray-500">
-                                        ({{ resumeConditionnement(ligne.article, ligne.quantite) }})
-                                    </span>
-                                </td>
-                                <td class="px-4 py-3 text-right">{{ formatMontant(ligne.prix_vente_ht || ligne.article?.prix_vente_ht) }}</td>
-                                <td class="px-4 py-3 text-right text-blue-600">{{ displayNumber(ligne.remise || 0) }}%</td>
-                                <td class="px-4 py-3 text-right font-semibold">{{ formatMontant(calculerMontantHT(ligne)) }}</td>
-                                <td class="px-4 py-3 text-right text-green-600">{{ ligne.tva || ligne.article?.tva || 0 }}%</td>
-                                <td class="px-4 py-3 text-right font-semibold text-green-600">{{ formatMontant(calculerMontantTTC(ligne)) }}</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            <!-- Résumé financier -->
-            <div class="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2">
-                <div class="rounded-lg bg-gray-50 p-4">
-                    <h3 class="mb-3 text-lg font-semibold text-gray-800">💰 Résumé financier</h3>
-                    <div class="space-y-2">
-                        <div class="flex justify-between">
-                            <span class="font-medium text-gray-600">Total HT :</span>
-                            <span class="font-bold text-blue-600">{{ formatMontant(totalHT) }}</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span class="font-medium text-gray-600">Total remises :</span>
-                            <span class="font-bold text-red-600">{{ formatMontant(totalRemises) }}</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span class="font-medium text-gray-600">Escompte :</span>
-                            <span class="font-bold text-orange-600">{{ formatMontant(escompteMontant) }}</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span class="font-medium text-gray-600">Net HT :</span>
-                            <span class="font-bold text-green-600">{{ formatMontant(netHT) }}</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span class="font-medium text-gray-600">Total TVA :</span>
-                            <span class="font-bold text-purple-600">{{ formatMontant(totalTVA) }}</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span class="font-medium text-gray-600">Précompte :</span>
-                            <span class="font-bold text-yellow-600">{{ formatMontant(precompteMontant) }}</span>
-                        </div>
-                        <div class="flex justify-between border-t pt-2">
-                            <span class="font-bold text-gray-800">Total TTC :</span>
-                            <span class="text-lg font-bold text-green-700">{{ formatMontant(totalTTC) }}</span>
-                        </div>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-slate-200 text-sm">
+                            <thead class="bg-white text-slate-500">
+                                <tr>
+                                    <th class="px-4 py-3 text-left font-medium">Article</th>
+                                    <th class="px-4 py-3 text-left font-medium">Catégorie</th>
+                                    <th class="px-4 py-3 text-right font-medium">Quantité</th>
+                                    <th v-if="hasFinancialData" class="px-4 py-3 text-right font-medium">P.U. HT</th>
+                                    <th v-if="hasFinancialData" class="px-4 py-3 text-right font-medium">Remise</th>
+                                    <th v-if="hasFinancialData" class="px-4 py-3 text-right font-medium">Montant HT</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 bg-white">
+                                <tr v-for="(ligne, index) in sortie.lignes || []" :key="ligne.id || index" class="hover:bg-slate-50/70">
+                                    <td class="px-4 py-3 font-medium text-slate-900">{{ ligne.article?.nom || '-' }}</td>
+                                    <td class="px-4 py-3 text-slate-500">{{ ligne.article?.categorie?.libelle || '-' }}</td>
+                                    <td class="px-4 py-3 text-right whitespace-nowrap">
+                                        <div class="font-semibold text-slate-900">{{ formatQuantite(ligne.quantite || 0) }} {{ conditionnementArticle(ligne.article).libelle }}</div>
+                                        <div v-if="resumeConditionnement(ligne.article, ligne.quantite)" class="text-xs text-slate-500">{{ resumeConditionnement(ligne.article, ligne.quantite) }}</div>
+                                    </td>
+                                    <td v-if="hasFinancialData" class="px-4 py-3 text-right text-slate-700">{{ formatMontant(ligne.prix_vente_ht || ligne.article?.prix_vente_ht) }}</td>
+                                    <td v-if="hasFinancialData" class="px-4 py-3 text-right text-slate-700">{{ displayNumber(ligne.remise || 0) }}%</td>
+                                    <td v-if="hasFinancialData" class="px-4 py-3 text-right font-medium text-slate-900">{{ formatMontant(calculerMontantHT(ligne)) }}</td>
+                                </tr>
+                                <tr v-if="!sortie.lignes?.length">
+                                    <td :colspan="hasFinancialData ? 6 : 3" class="px-4 py-8 text-center text-sm text-slate-400">Aucun article.</td>
+                                </tr>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
 
-                <div class="rounded-lg bg-gray-50 p-4">
-                    <h3 class="mb-3 text-lg font-semibold text-gray-800">📊 Détails TVA</h3>
-                    <div class="space-y-2">
-                        <div v-for="(tva, taux) in detailsTVA" :key="taux" class="flex justify-between">
-                            <span class="font-medium text-gray-600">TVA {{ taux }}% :</span>
-                            <span class="font-semibold">{{ formatMontant(tva.montant) }}</span>
-                        </div>
-                        <div v-if="Object.keys(detailsTVA).length === 0" class="text-sm text-gray-500">Aucune TVA applicable</div>
+                <div v-if="hasFinancialData" class="mt-5 grid gap-4 md:grid-cols-2">
+                    <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+                        <p class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Résumé financier</p>
+                        <dl class="mt-3 space-y-2 text-sm">
+                            <div class="flex justify-between gap-3"><dt class="text-slate-500">Total HT</dt><dd class="font-medium text-slate-900">{{ formatMontant(totalHT) }}</dd></div>
+                            <div v-if="totalRemises > 0" class="flex justify-between gap-3"><dt class="text-slate-500">Remises</dt><dd class="font-medium text-slate-900">{{ formatMontant(totalRemises) }}</dd></div>
+                            <div v-if="escompteMontant > 0" class="flex justify-between gap-3"><dt class="text-slate-500">Escompte</dt><dd class="font-medium text-slate-900">{{ formatMontant(escompteMontant) }}</dd></div>
+                            <div v-if="totalTVA > 0" class="flex justify-between gap-3"><dt class="text-slate-500">TVA</dt><dd class="font-medium text-slate-900">{{ formatMontant(totalTVA) }}</dd></div>
+                            <div v-if="precompteMontant > 0" class="flex justify-between gap-3"><dt class="text-slate-500">Précompte</dt><dd class="font-medium text-slate-900">{{ formatMontant(precompteMontant) }}</dd></div>
+                            <div class="flex justify-between gap-3 border-t border-slate-200 pt-2"><dt class="font-semibold text-slate-700">Total TTC</dt><dd class="font-semibold text-emerald-700">{{ formatMontant(totalTTC) }}</dd></div>
+                        </dl>
                     </div>
+                    <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+                        <p class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Traçabilité</p>
+                        <dl class="mt-3 space-y-2 text-sm">
+                            <div v-for="item in traceabilite" :key="item.label" class="flex justify-between gap-3">
+                                <dt class="text-slate-500">{{ item.label }}</dt>
+                                <dd class="text-right font-medium text-slate-900">{{ item.value }}</dd>
+                            </div>
+                        </dl>
+                    </div>
+                </div>
+
+                <div v-else class="mt-5 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+                    <p class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Traçabilité</p>
+                    <dl class="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+                        <div v-for="item in traceabilite" :key="item.label" class="flex justify-between gap-3 rounded-lg bg-white px-3 py-2 ring-1 ring-slate-100">
+                            <dt class="text-slate-500">{{ item.label }}</dt>
+                            <dd class="text-right font-medium text-slate-900">{{ item.value }}</dd>
+                        </div>
+                    </dl>
                 </div>
             </div>
 
-            <!-- Traçabilité -->
-            <div class="mb-6 rounded-lg border-2 border-gray-200 bg-gray-50 p-4">
-                <h3 class="mb-3 text-lg font-semibold text-gray-800">🔄 Traçabilité</h3>
-                <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    <div>
-                        <label class="mb-1 block text-sm font-medium text-gray-700">Créé le</label>
-                        <p class="rounded-lg border bg-white p-2 text-sm">{{ formatDate(sortie.created_at) || 'N/A' }}</p>
-                    </div>
-                    <div>
-                        <label class="mb-1 block text-sm font-medium text-gray-700">Modifié le</label>
-                        <p class="rounded-lg border bg-white p-2 text-sm">{{ formatDate(sortie.updated_at) || 'N/A' }}</p>
-                    </div>
-                    <div>
-                        <label class="mb-1 block text-sm font-medium text-gray-700">Créé par</label>
-                        <p class="rounded-lg border bg-white p-2 text-sm">{{ sortie.createur_utilisateur?.name || 'Non disponible' }}</p>
-                    </div>
-                    <div>
-                        <label class="mb-1 block text-sm font-medium text-gray-700">Modifié par</label>
-                        <p class="rounded-lg border bg-white p-2 text-sm">{{ sortie.modificateur_utilisateur?.name || 'Non disponible' }}</p>
-                    </div>
-                    <div v-if="sortie.suppresseur_utilisateur">
-                        <label class="mb-1 block text-sm font-medium text-gray-700">Supprimé par</label>
-                        <p class="rounded-lg border bg-white p-2 text-sm">{{ sortie.suppresseur_utilisateur?.name || 'Non disponible' }}</p>
-                    </div>
-                    <div v-if="sortie.supprime_le">
-                        <label class="mb-1 block text-sm font-medium text-gray-700">Supprimé le</label>
-                        <p class="rounded-lg border bg-white p-2 text-sm">{{ formatDate(sortie.supprime_le) || 'N/A' }}</p>
-                    </div>
-                    <div v-if="sortie.statut === 'validee' && sortie.valideur" class="col-span-2">
-                        <label class="mb-1 block text-sm font-medium text-gray-700">Validée par</label>
-                        <p class="rounded-lg border bg-white p-2 text-sm">{{ sortie.valideur?.name || 'N/A' }}</p>
-                    </div>
-                    <div v-if="sortie.statut === 'validee' && sortie.date_validation" class="col-span-2">
-                        <label class="mb-1 block text-sm font-medium text-gray-700">Date de validation</label>
-                        <p class="rounded-lg border bg-white p-2 text-sm">{{ formatDate(sortie.date_validation) || 'N/A' }}</p>
-                    </div>
-                    <div v-if="sortie.statut === 'rejetee' && sortie.valideur" class="col-span-2">
-                        <label class="mb-1 block text-sm font-medium text-gray-700">Rejetée par</label>
-                        <p class="rounded-lg border bg-white p-2 text-sm">{{ sortie.valideur?.name || 'N/A' }}</p>
-                    </div>
-                    <div v-if="sortie.statut === 'rejetee' && sortie.date_validation" class="col-span-2">
-                        <label class="mb-1 block text-sm font-medium text-gray-700">Date de rejet</label>
-                        <p class="rounded-lg border bg-white p-2 text-sm">{{ formatDate(sortie.date_validation) || 'N/A' }}</p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Actions -->
-            <div class="mt-6 flex justify-end gap-3 border-t pt-4">
-                <button @click="emit('update:modelValue', false)" class="rounded bg-gray-300 px-4 py-2 hover:bg-gray-400">Fermer</button>
-                <button v-if="sortie" @click="emit('print', sortie)" class="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700">
-                    🖨️ Imprimer
+            <div class="flex justify-end gap-3 border-t border-slate-200 bg-slate-50 px-6 py-4">
+                <button @click="emit('update:modelValue', false)" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100">
+                    Fermer
+                </button>
+                <button v-if="sortie" @click="emit('print', sortie)" class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800">
+                    Imprimer
                 </button>
             </div>
         </div>
@@ -250,6 +169,7 @@
 import { conditionnementArticle } from '@/lib/conditionnement';
 import { displayNumber } from '@/lib/numberDisplay';
 import type { Entrepot, SortieStock } from '@/types/modals';
+import { X } from 'lucide-vue-next';
 import { computed } from 'vue';
 
 interface Props {
@@ -269,165 +189,204 @@ const emit = defineEmits<{
     print: [sortie: SortieStock];
 }>();
 
-// Fonctions utilitaires
-function formatDate(date) {
-    if (!date) return 'N/A';
-    const d = new Date(date);
+function formatDate(date: unknown) {
+    if (!date) return '-';
+    const d = new Date(String(date));
+    if (Number.isNaN(d.getTime())) return '-';
     return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
-function formatMontant(montant) {
-    if (!montant && montant !== 0) return '0 FCFA';
-    return new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(montant) + ' FCFA';
+function formatDateTime(date: unknown) {
+    if (!date) return '-';
+    const d = new Date(String(date));
+    if (Number.isNaN(d.getTime())) return '-';
+    return d.toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
-function formatQuantite(qte) {
-    if (!qte && qte !== 0) return '0';
-    return new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(qte);
+function formatMontant(montant: unknown) {
+    const value = Number(montant || 0);
+    return new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(value) + ' FCFA';
+}
+
+function formatQuantite(qte: unknown) {
+    return new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(Number(qte || 0));
 }
 
 function resumeConditionnement(article: Parameters<typeof conditionnementArticle>[0], quantite: number | string | null | undefined): string | null {
     const conditionnement = conditionnementArticle(article);
-
-    if (conditionnement.multiplicateur <= 1) {
-        return null;
-    }
-
-    return `${Math.floor(Number(quantite || 0) / conditionnement.multiplicateur)} ${conditionnement.conditionnement}`;
+    if (conditionnement.multiplicateur <= 1) return null;
+    const total = Number(quantite || 0);
+    const packs = Math.floor(total / conditionnement.multiplicateur);
+    const reste = total % conditionnement.multiplicateur;
+    const resteLabel = reste > 0 ? ` + ${displayNumber(reste)} ${conditionnement.libelle}` : '';
+    return `${displayNumber(packs)} ${conditionnement.conditionnement}${resteLabel}`;
 }
 
-function getMotifBadgeClass(motif) {
-    const classes = {
-        Transfert: 'bg-blue-100 text-blue-800',
-        'Sortie pour usage interne': 'bg-green-100 text-green-800',
-        Correction: 'bg-yellow-100 text-yellow-800',
-        Dépréciation: 'bg-orange-100 text-orange-800',
-        Perte: 'bg-red-100 text-red-800',
+function getMotifBadgeClass(motif: unknown) {
+    const classes: Record<string, string> = {
+        Transfert: 'bg-blue-50 text-blue-700 ring-blue-200',
+        'Sortie pour usage interne': 'bg-emerald-50 text-emerald-700 ring-emerald-200',
+        Correction: 'bg-amber-50 text-amber-700 ring-amber-200',
+        Dépréciation: 'bg-orange-50 text-orange-700 ring-orange-200',
+        Perte: 'bg-rose-50 text-rose-700 ring-rose-200',
+        Approvisionnement: 'bg-cyan-50 text-cyan-700 ring-cyan-200',
+        'Livraison client': 'bg-violet-50 text-violet-700 ring-violet-200',
     };
-    return classes[motif] || 'bg-gray-100 text-gray-800';
+    return classes[String(motif || '')] || 'bg-slate-100 text-slate-700 ring-slate-200';
 }
 
-function getEntrepotName(entrepotId) {
-    if (!entrepotId || !props.entrepots) return 'N/A';
-    const entrepot = props.entrepots.find((e) => e.id === entrepotId);
-    return entrepot?.libelle || 'N/A';
+function getEntrepotName(entrepotId: unknown) {
+    if (!entrepotId) return '-';
+    const id = String(entrepotId);
+    const entrepot = props.entrepots?.find((e: any) => String(e.id) === id || String(e.uuid) === id);
+    return entrepot?.libelle || '-';
 }
 
-function getStatutLabel(statut) {
-    const labels = {
+function getStatutLabel(statut: unknown) {
+    const labels: Record<string, string> = {
         en_attente: 'En attente',
         validee: 'Validée',
         rejetee: 'Rejetée',
     };
-    return labels[statut] || statut || 'N/A';
+    return labels[String(statut || '')] || String(statut || '-');
 }
 
-function getStatutClass(statut) {
-    const classes = {
-        en_attente: 'text-yellow-600',
-        validee: 'text-green-600',
-        rejetee: 'text-red-600',
+function getStatutBadgeClass(statut: unknown) {
+    const classes: Record<string, string> = {
+        en_attente: 'bg-amber-50 text-amber-700 ring-amber-200',
+        validee: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
+        rejetee: 'bg-rose-50 text-rose-700 ring-rose-200',
     };
-    return classes[statut] || 'text-gray-600';
+    return classes[String(statut || '')] || 'bg-slate-100 text-slate-700 ring-slate-200';
 }
 
-function calculerMontantHT(ligne) {
-    const quantite = parseFloat(ligne.quantite || 0);
-    const prixUnitaire = parseFloat(ligne.prix_vente_ht || ligne.article?.prix_vente_ht || 0);
-    const remise = parseFloat(ligne.remise || 0);
+function calculerMontantHT(ligne: any) {
+    const quantite = parseFloat(ligne?.quantite || 0);
+    const prixUnitaire = parseFloat(ligne?.prix_vente_ht || ligne?.article?.prix_vente_ht || 0);
+    const remise = parseFloat(ligne?.remise || 0);
     return quantite * prixUnitaire * (1 - remise / 100);
 }
 
-function calculerMontantTTC(ligne) {
-    const montantHT = calculerMontantHT(ligne);
-    const tva = parseFloat(ligne.tva || ligne.article?.tva || 0);
-    return montantHT * (1 + tva / 100);
-}
-
-// Computed properties pour les totaux
 const totalQuantiteSortie = computed(() => {
-    if (!props.sortie?.lignes) return '0';
-    const total = props.sortie.lignes.reduce((sum, ligne) => sum + parseFloat(ligne.quantite || 0), 0);
+    const total = (props.sortie?.lignes || []).reduce((sum: number, ligne: any) => sum + parseFloat(ligne?.quantite || 0), 0);
     return formatQuantite(total);
 });
 
 const totalHT = computed(() => {
-    if (!props.sortie?.lignes) return 0;
-    if (props.sortie?.facture_montant_ht && parseFloat(props.sortie.facture_montant_ht) > 0) {
-        return parseFloat(props.sortie.facture_montant_ht);
+    const lignes = props.sortie?.lignes || [];
+    if ((props.sortie as any)?.facture_montant_ht && parseFloat((props.sortie as any).facture_montant_ht) > 0) {
+        return parseFloat((props.sortie as any).facture_montant_ht);
     }
-    return props.sortie.lignes.reduce((sum, ligne) => sum + calculerMontantHT(ligne), 0);
+    return lignes.reduce((sum: number, ligne: any) => sum + calculerMontantHT(ligne), 0);
 });
 
 const totalRemises = computed(() => {
-    if (!props.sortie?.lignes) return 0;
-    return props.sortie.lignes.reduce((total, ligne) => {
-        const quantite = parseFloat(ligne.quantite || 0);
-        const prixUnitaire = parseFloat(ligne.prix_vente_ht || ligne.article?.prix_vente_ht || 0);
-        const remise = parseFloat(ligne.remise || 0);
+    return (props.sortie?.lignes || []).reduce((total: number, ligne: any) => {
+        const quantite = parseFloat(ligne?.quantite || 0);
+        const prixUnitaire = parseFloat(ligne?.prix_vente_ht || ligne?.article?.prix_vente_ht || 0);
+        const remise = parseFloat(ligne?.remise || 0);
         return total + (quantite * prixUnitaire * remise) / 100;
     }, 0);
 });
 
 const escompteMontant = computed(() => {
-    if (props.sortie?.facture_escompte && props.sortie?.facture_montant_ht) {
-        const baseApresRemise = props.sortie.facture_montant_ht;
-        return (baseApresRemise * props.sortie.facture_escompte) / 100;
+    const sortie: any = props.sortie || {};
+    if (sortie.facture_escompte && sortie.facture_montant_ht) {
+        return (Number(sortie.facture_montant_ht) * Number(sortie.facture_escompte)) / 100;
     }
-    return (netHT.value * (props.sortie?.facture_escompte || props.sortie?.escompte || 0)) / 100;
+    return (netHT.value * Number(sortie.facture_escompte || sortie.escompte || 0)) / 100;
 });
 
-const netHT = computed(() => {
-    return totalHT.value - totalRemises.value - escompteMontant.value;
-});
+const netHT = computed(() => totalHT.value - totalRemises.value - escompteMontant.value);
 
 const totalTVA = computed(() => {
-    if (props.sortie?.facture_montant_tva !== undefined && props.sortie?.facture_montant_tva !== null) {
-        return props.sortie.facture_montant_tva;
+    const sortie: any = props.sortie || {};
+    if (sortie.facture_montant_tva !== undefined && sortie.facture_montant_tva !== null && Number(sortie.facture_montant_tva) > 0) {
+        return Number(sortie.facture_montant_tva);
     }
-    return (
-        props.sortie?.lignes?.reduce((total, ligne) => {
-            const montantHT = calculerMontantHT(ligne);
-            const tva = parseFloat(ligne.tva || ligne.article?.tva || 0);
-            return total + (montantHT * tva) / 100;
-        }, 0) || 0
-    );
+    return (sortie.lignes || []).reduce((total: number, ligne: any) => {
+        const montantHT = calculerMontantHT(ligne);
+        const tva = parseFloat(ligne?.tva || ligne?.article?.tva || 0);
+        return total + (montantHT * tva) / 100;
+    }, 0);
 });
 
 const precompteMontant = computed(() => {
-    if (props.sortie?.facture_montant_precompte !== undefined && props.sortie?.facture_montant_precompte !== null) {
-        return props.sortie.facture_montant_precompte;
+    const sortie: any = props.sortie || {};
+    if (sortie.facture_montant_precompte !== undefined && sortie.facture_montant_precompte !== null && Number(sortie.facture_montant_precompte) > 0) {
+        return Number(sortie.facture_montant_precompte);
     }
-    const baseHT = netHT.value;
-    return (baseHT * (props.sortie?.facture_precompte || props.sortie?.precompte || 0)) / 100;
+    return (netHT.value * Number(sortie.facture_precompte || sortie.precompte || 0)) / 100;
 });
 
 const totalTTC = computed(() => {
-    if (props.sortie?.facture_montant_ttc && props.sortie.facture_montant_ttc > 0) {
-        return props.sortie.facture_montant_ttc;
-    }
+    const sortie: any = props.sortie || {};
+    if (sortie.facture_montant_ttc && Number(sortie.facture_montant_ttc) > 0) return Number(sortie.facture_montant_ttc);
     return netHT.value + totalTVA.value - precompteMontant.value;
 });
 
-const detailsTVA = computed(() => {
-    const details = {};
-    if (props.sortie?.facture_montant_tva && parseFloat(props.sortie.facture_montant_tva) > 0) {
-        const tauxTVA = props.sortie?.facture_tva || 0;
-        if (tauxTVA) {
-            details[tauxTVA] = { montant: parseFloat(props.sortie.facture_montant_tva) };
-        }
-    } else if (props.sortie?.lignes) {
-        props.sortie.lignes.forEach((ligne) => {
-            const montantHT = calculerMontantHT(ligne);
-            const taux = parseFloat(ligne.tva || props.sortie?.facture_tva || ligne.article?.tva || 0);
-            if (taux > 0) {
-                if (!details[taux]) {
-                    details[taux] = { montant: 0 };
-                }
-                details[taux].montant += (montantHT * taux) / 100;
-            }
-        });
+const hasFinancialData = computed(() => {
+    return (props.sortie?.lignes || []).some((ligne: any) => Number(ligne?.prix_vente_ht || ligne?.article?.prix_vente_ht || 0) > 0) || totalTTC.value > 0;
+});
+
+const informationsContextuelles = computed(() => {
+    const sortie: any = props.sortie || {};
+    const items: Array<{ label: string; value: string }> = [];
+    const push = (label: string, value: unknown, formatter?: (v: unknown) => string) => {
+        if (value === null || value === undefined || value === '') return;
+        items.push({ label, value: formatter ? formatter(value) : String(value) });
+    };
+
+    push('Client', sortie.client);
+    push('N° commande', sortie.numero_commande);
+    push('Date commande', sortie.date_commande, formatDate);
+    push('Mode livraison', sortie.mode_livraison);
+    push('N° facture', sortie.numero_facture);
+    push('Date facture', sortie.date_facture, formatDate);
+    push('Mode paiement', sortie.mode_paiement);
+    push('Fournisseur', sortie.fournisseur);
+    push('N° bon retour', sortie.numero_bon_retour);
+    push('Date retour', sortie.date_retour, formatDate);
+    push('Motif retour', sortie.motif_retour);
+    push('Service demandeur', sortie.service_demandeur);
+    push('Bénéficiaire', sortie.beneficiaire);
+    push('Usage prévu', sortie.usage_prevu);
+    push('Type correction', sortie.type_correction);
+    push('Référence document', sortie.reference_document);
+    push('Motif correction', sortie.motif_correction);
+    push('Type dépréciation', sortie.type_depreciation);
+    push('Cause dépréciation', sortie.cause_depreciation);
+    push('Date constat', sortie.date_constat, formatDate);
+    push('Type perte', sortie.type_perte);
+    push('Cause perte', sortie.cause_perte);
+    push('Date perte', sortie.date_perte, formatDate);
+    push('Lieu perte', sortie.lieu_perte);
+    push('Destination', sortie.entrepot_destination, getEntrepotName);
+    if (sortie.notes || sortie.commentaire) push('Notes', sortie.notes || sortie.commentaire);
+    return items;
+});
+
+const traceabilite = computed(() => {
+    const sortie: any = props.sortie || {};
+    const items: Array<{ label: string; value: string }> = [];
+    const push = (label: string, value: unknown, formatter?: (v: unknown) => string) => {
+        if (value === null || value === undefined || value === '') return;
+        items.push({ label, value: formatter ? formatter(value) : String(value) });
+    };
+    push('Créé le', sortie.created_at, formatDateTime);
+    push('Créé par', sortie.createur_utilisateur?.name);
+    push('Modifié le', sortie.updated_at, formatDateTime);
+    push('Modifié par', sortie.modificateur_utilisateur?.name);
+    if (sortie.statut === 'validee') {
+        push('Validé le', sortie.date_validation, formatDateTime);
+        push('Validé par', sortie.valideur?.name);
     }
-    return details;
+    if (sortie.statut === 'rejetee') {
+        push('Rejeté le', sortie.date_validation, formatDateTime);
+        push('Rejeté par', sortie.valideur?.name);
+    }
+    push('Supprimé le', sortie.supprime_le, formatDateTime);
+    push('Supprimé par', sortie.suppresseur_utilisateur?.name);
+    return items.length ? items : [{ label: 'Statut', value: 'Aucune trace disponible' }];
 });
 </script>

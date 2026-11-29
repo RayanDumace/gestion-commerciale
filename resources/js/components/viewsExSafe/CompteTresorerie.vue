@@ -636,7 +636,11 @@ const checkAuthentication = async () => {
 };
 
 // Méthodes
+let derniereRequeteComptes = 0;
+
 const loadComptes = async (page = 1) => {
+    const identifiantRequete = ++derniereRequeteComptes;
+
     try {
         loading.value = true;
         const params = {
@@ -646,6 +650,10 @@ const loadComptes = async (page = 1) => {
 
         // Appel à l'API Laravel
         const response = await axiosInstance.get('/comptes-comptables-tresorerie', { params });
+
+        if (identifiantRequete !== derniereRequeteComptes) {
+            return;
+        }
 
         if (response.data.data) {
             comptes.value = response.data.data;
@@ -661,6 +669,9 @@ const loadComptes = async (page = 1) => {
             pagination.value = null;
         }
     } catch (error: any) {
+        if (identifiantRequete !== derniereRequeteComptes) {
+            return;
+        }
         console.error('Erreur lors du chargement des comptes:', error);
 
         // En cas d'erreur, utiliser des données fictives pour le développement
@@ -679,7 +690,9 @@ const loadComptes = async (page = 1) => {
             total: mockData.length,
         };
     } finally {
-        loading.value = false;
+        if (identifiantRequete === derniereRequeteComptes) {
+            loading.value = false;
+        }
     }
 };
 

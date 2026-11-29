@@ -2229,7 +2229,11 @@ const chargerDonneesReference = async () => {
 };
 
 // Charger les bordereaux disponibles
+let derniereRequeteBordereaux = 0;
+
 const chargerBordereaux = async () => {
+    const identifiantRequete = ++derniereRequeteBordereaux;
+
     try {
         const params = {
             recherche: filtresBordereaux.recherche,
@@ -2245,6 +2249,11 @@ const chargerBordereaux = async () => {
         };
 
         const bordereauxRes = await axiosInstance.get('/bordereaux-livraison', { params });
+
+        if (identifiantRequete !== derniereRequeteBordereaux) {
+            return;
+        }
+
         const payload = bordereauxRes.data;
 
         if (Array.isArray(payload)) {
@@ -2267,13 +2276,20 @@ const chargerBordereaux = async () => {
             });
         }
     } catch (error) {
+        if (identifiantRequete !== derniereRequeteBordereaux) {
+            return;
+        }
         console.error('Erreur lors du chargement des bordereaux:', error);
         bordereaux.value = [];
     }
 };
 
 // Charger les conversions
+let derniereRequeteConversions = 0;
+
 const chargerConversions = async () => {
+    const identifiantRequete = ++derniereRequeteConversions;
+
     try {
         const params = {
             recherche: filtresConversions.recherche,
@@ -2288,6 +2304,11 @@ const chargerConversions = async () => {
         };
 
         const conversionsRes = await axiosInstance.get('/conversions-bordereau-facture', { params });
+
+        if (identifiantRequete !== derniereRequeteConversions) {
+            return;
+        }
+
         const payload = conversionsRes.data;
 
         // Gérer à la fois les réponses paginées et les tableaux simples
@@ -2313,6 +2334,9 @@ const chargerConversions = async () => {
             conversions.value = [];
         }
     } catch (error) {
+        if (identifiantRequete !== derniereRequeteConversions) {
+            return;
+        }
         console.error('Erreur lors du chargement des conversions:', error);
         conversions.value = [];
     }

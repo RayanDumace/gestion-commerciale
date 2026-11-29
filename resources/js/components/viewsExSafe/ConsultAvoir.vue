@@ -1254,7 +1254,11 @@ const commentaireImpression = ref('');
 const avoirAImprimer = ref<Avoir | null>(null);
 
 // Méthodes
+let derniereRequeteAvoirs = 0;
+
 const chargerAvoirs = async () => {
+    const identifiantRequete = ++derniereRequeteAvoirs;
+
     try {
         const params = {
             page: pagination.current_page,
@@ -1262,13 +1266,26 @@ const chargerAvoirs = async () => {
         };
 
         const response = await axiosInstance.get('/avoirs', { params });
+
+        if (identifiantRequete !== derniereRequeteAvoirs) {
+            return;
+        }
+
         avoirs.value = response.data.data || [];
         Object.assign(pagination, response.data.pagination || {});
 
         // Charger les statistiques
         const statsResponse = await axiosInstance.get('/avoirs/statistiques', { params: { ...filtres } });
+
+        if (identifiantRequete !== derniereRequeteAvoirs) {
+            return;
+        }
+
         Object.assign(stats, statsResponse.data || {});
     } catch (error) {
+        if (identifiantRequete !== derniereRequeteAvoirs) {
+            return;
+        }
         console.error('Erreur lors du chargement des avoirs:', error);
         avoirs.value = [];
         Object.assign(stats, {
@@ -1682,6 +1699,7 @@ onMounted(() => {
 watch(
     filtres,
     () => {
+        pagination.current_page = 1;
         chargerAvoirs();
     },
     { deep: true },

@@ -298,11 +298,11 @@
             </div>
 
             <!-- Pagination serveur -->
-            <div v-if="pagination.total > 0" class="flex flex-col items-center justify-between gap-3 border-t bg-gray-50 p-4 sm:flex-row">
+            <div class="flex flex-col items-center justify-between gap-3 border-t bg-gray-50 p-4 sm:flex-row">
                 <div class="text-sm text-gray-600">
-                    Affichage de {{ pagination.from }} à {{ pagination.to }} sur {{ pagination.total }} mouvements
+                    Affichage de {{ pagination.from || 0 }} à {{ pagination.to || 0 }} sur {{ pagination.total }} mouvements
                 </div>
-                <div class="flex items-center gap-2">
+                <div v-if="pagination.total > 0" class="flex items-center gap-2">
                     <button
                         @click="changerPage(pagination.current_page - 1)"
                         :disabled="pagination.current_page <= 1"

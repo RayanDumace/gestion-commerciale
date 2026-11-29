@@ -1387,7 +1387,11 @@ const pageSuivante = async () => {
     }
 };
 
+let derniereRequeteTransporteurs = 0;
+
 const chargerDonnees = async () => {
+    const identifiantRequete = ++derniereRequeteTransporteurs;
+
     try {
         const params = {
             page: pagination.current_page,
@@ -1398,6 +1402,11 @@ const chargerDonnees = async () => {
         };
 
         const response = await axiosInstance.get('/transporteurs', { params });
+
+        if (identifiantRequete !== derniereRequeteTransporteurs) {
+            return;
+        }
+
         transporteurs.value = response.data.data || response.data;
 
         if (response.data.meta) {
@@ -1405,8 +1414,16 @@ const chargerDonnees = async () => {
         }
 
         const statsRes = await axiosInstance.get('/transporteurs/statistiques');
+
+        if (identifiantRequete !== derniereRequeteTransporteurs) {
+            return;
+        }
+
         Object.assign(stats, statsRes.data);
     } catch (error: any) {
+        if (identifiantRequete !== derniereRequeteTransporteurs) {
+            return;
+        }
         console.error('Erreur lors du chargement des données:', error);
         const message = error.response?.data?.error || 'Erreur lors du chargement des données';
         notifier('error', message);

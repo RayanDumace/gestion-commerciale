@@ -415,7 +415,7 @@
 
             <!-- Pagination -->
             <div
-                v-if="pagination && pagination.total > 0"
+                v-if="pagination"
                 class="flex flex-col gap-3 border-t border-gray-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
             >
                 <div class="flex flex-wrap items-center gap-3 text-xs text-gray-500">
@@ -434,7 +434,7 @@
                         </select>
                     </label>
                 </div>
-                <div class="flex items-center gap-1">
+                <div v-if="pagination.total > 0" class="flex items-center gap-1">
                     <button
                         type="button"
                         class="rounded-lg border border-gray-200 px-2.5 py-1.5 text-sm font-medium text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"

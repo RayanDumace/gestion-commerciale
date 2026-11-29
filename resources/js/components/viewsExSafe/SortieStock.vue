@@ -558,45 +558,37 @@
                 </div>
             </div>
 
-            <div class="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
-                <Info class="mt-0.5 h-5 w-5 shrink-0 text-amber-500" />
-                <p class="text-xs leading-5 text-amber-700">Les champs marqués d’un astérisque sont obligatoires selon le motif sélectionné.</p>
-            </div>
+
 
             <form id="sortieForm" @submit.prevent="saveSortie" class="space-y-4">
-                <FormSection title="Informations de base" tone="rose" step="1" overflow-visible>
-                    <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                <FormSection title="Informations générales" tone="rose" step="1" overflow-visible>
+                    <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
                         <div>
-                            <label class="mb-1 block text-xs font-medium text-slate-700">
-                                N° Bon
-                                <span class="text-xs font-normal text-rose-600">(généré automatiquement)</span>
-                            </label>
+                            <label class="mb-1 block text-xs font-medium text-slate-700">N° Bon</label>
                             <input
                                 v-model="form.numero"
                                 readonly
-                                class="w-full cursor-not-allowed rounded-xl border border-slate-300 bg-slate-100 px-3.5 py-2.5 font-mono text-sm text-slate-600 shadow-sm"
+                                class="w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 font-mono text-sm text-slate-600"
                             />
                         </div>
 
                         <div>
-                            <label class="mb-1 block text-xs font-medium text-slate-700"> Date de sortie <span class="text-rose-500">*</span> </label>
+                            <label class="mb-1 block text-xs font-medium text-slate-700">Date de sortie <span class="text-rose-500">*</span></label>
                             <input
                                 type="date"
                                 v-model="form.date"
                                 required
-                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100 focus:outline-none"
+                                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm shadow-sm transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100 focus:outline-none"
                             />
                         </div>
 
-                        <div class="sm:col-span-2">
-                            <label class="mb-1 block text-xs font-medium text-slate-700">
-                                Motif de sortie <span class="text-rose-500">*</span>
-                            </label>
+                        <div>
+                            <label class="mb-1 block text-xs font-medium text-slate-700">Motif <span class="text-rose-500">*</span></label>
                             <select
                                 v-model="form.motif"
                                 @change="onMotifChange"
                                 required
-                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100 focus:outline-none"
+                                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm shadow-sm transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100 focus:outline-none"
                             >
                                 <option disabled value="">Choisir un motif</option>
                                 <option v-if="form.motif && !motifsDisponibles.includes(form.motif)" :value="form.motif">
@@ -1020,8 +1012,8 @@
                         </div>
                     </div>
 
-                    <div v-else class="entrepot-container">
-                        <label class="mb-1 block text-xs font-medium text-slate-700"> Entrepôt <span class="text-rose-500">*</span> </label>
+                    <div v-else class="entrepot-container max-w-xl">
+                        <label class="mb-1 block text-xs font-medium text-slate-700">Entrepôt <span class="text-rose-500">*</span></label>
                         <div class="relative">
                             <input
                                 v-model="entrepotSearch"
@@ -1092,16 +1084,16 @@
                     </div>
                 </FormSection>
 
-                <FormSection title="Articles à sortir" tone="emerald" step="3" overflow-visible>
+                <FormSection title="Articles à sortir" tone="emerald" step="2" overflow-visible>
                     <template #actions>
                         <span class="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-100">
                             {{ lignesSortie.length }} article{{ lignesSortie.length > 1 ? 's' : '' }}
                         </span>
                     </template>
 
-                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div class="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_180px_160px]">
                         <div>
-                            <label class="mb-1 block text-xs font-medium text-slate-700"> Article <span class="text-rose-500">*</span> </label>
+                            <label class="mb-1 block text-xs font-medium text-slate-700">Article <span class="text-rose-500">*</span></label>
                             <div class="relative">
                                 <input
                                     v-model="articleSearch"
@@ -1149,73 +1141,78 @@
                         </div>
 
                         <div>
-                            <label class="mb-1 block text-xs font-medium text-slate-700"> Type de saisie <span class="text-rose-500">*</span> </label>
+                            <label class="mb-1 block text-xs font-medium text-slate-700">Type de saisie <span class="text-rose-500">*</span></label>
                             <select
                                 v-model="typeSaisie"
                                 @change="changerTypeSaisie"
-                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
                             >
                                 <option value="piece">Pièce</option>
                                 <option value="pack">{{ conditionnementSelectionne.conditionnement }}</option>
                             </select>
                         </div>
 
-                        <div class="sm:col-span-2">
-                            <label class="mb-1 block text-xs font-medium text-slate-700"> Quantité <span class="text-rose-500">*</span> </label>
+                        <div>
+                            <label class="mb-1 block text-xs font-medium text-slate-700">Quantité <span class="text-rose-500">*</span></label>
                             <input
                                 v-model="form.quantite"
                                 type="number"
                                 min="0"
                                 step="0.01"
                                 :max="stockActuel"
-                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
                                 @input="validateQuantite"
                             />
-                            <div v-if="stockActuel > 0" class="mt-1 text-xs text-slate-500">
-                                Stock disponible : <span class="font-bold text-emerald-600">{{ stockActuel }}</span>
-                            </div>
-
-                            <div
-                                v-if="form.quantite && typeSaisie === 'pack' && form.multiplicateur"
-                                class="mt-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2"
-                            >
-                                <p class="text-xs font-semibold text-indigo-800">
-                                    {{ displayNumber(form.quantite) }} {{ conditionnementSelectionne.conditionnement }} ×
-                                    {{ displayNumber(conditionnementSelectionne.multiplicateur) }} {{ conditionnementSelectionne.libelle }} — total :
-                                    {{ trimDecimalZeros(quantiteEnPieces.toFixed(2)) }} {{ conditionnementSelectionne.libelle }}
-                                </p>
-                            </div>
-                            <div
-                                v-else-if="form.quantite && typeSaisie === 'piece'"
-                                class="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2"
-                            >
-                                <p class="text-xs font-semibold text-emerald-800">{{ displayNumber(form.quantite) }} pièce(s)</p>
-                            </div>
-
-                            <div v-if="form.article_id" class="mt-1 text-xs text-slate-500">
-                                <span v-if="getStockMessage()">
-                                    {{ getStockMessage() }} : <span class="font-bold">{{ stockActuel }}</span>
-                                </span>
-                            </div>
-                            <div
-                                v-if="quantiteEnPieces > stockActuel && form.quantite > 0"
-                                class="mt-1 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-600"
-                            >
-                                Attention : la quantité saisie ({{ quantiteEnPieces }} {{ conditionnementSelectionne.libelle }}) dépasse le stock
-                                disponible !
-                            </div>
                         </div>
                     </div>
 
                     <div
-                        v-if="
-                            form.article_id &&
-                            (form.stock_origine !== null ||
-                                form.stock_destination !== null ||
-                                (form.entrepot_source && (form.motif === 'Transfert' || form.motif === 'Approvisionnement')) ||
-                                form.entrepot_id ||
-                                form.entrepot_destination)
-                        "
+                        v-if="form.article_id && (stockActuel > 0 || form.quantite)"
+                        class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs xl:flex-nowrap"
+                    >
+                        <div v-if="stockActuel > 0" class="text-slate-600">
+                            <span class="font-medium text-slate-700">Stock disponible :</span>
+                            <span v-if="Number(conditionnementSelectionne.multiplicateur) > 1" class="ml-1 font-semibold text-emerald-700">
+                                {{ Math.floor(Number(stockActuel) / Number(conditionnementSelectionne.multiplicateur)) }} {{ conditionnementSelectionne.conditionnement }}
+                                <template v-if="Number(stockActuel) % Number(conditionnementSelectionne.multiplicateur) !== 0">
+                                    + {{ trimDecimalZeros((Number(stockActuel) % Number(conditionnementSelectionne.multiplicateur)).toFixed(2)) }} {{ conditionnementSelectionne.libelle }}
+                                </template>
+                                <span class="font-medium text-slate-500">(Total : {{ displayNumber(stockActuel) }} {{ conditionnementSelectionne.libelle }})</span>
+                            </span>
+                            <span v-else class="ml-1 font-semibold text-emerald-700">
+                                {{ displayNumber(stockActuel) }} {{ conditionnementSelectionne.libelle || 'pièce(s)' }}
+                            </span>
+                        </div>
+
+                        <div
+                            v-if="form.quantite && Number(form.quantite) > 0"
+                            class="font-semibold text-indigo-700"
+                        >
+                            {{ displayNumber(form.quantite) }} {{ typeSaisie === 'pack' ? conditionnementSelectionne.conditionnement : 'pièce(s)' }}
+                            <template v-if="typeSaisie === 'pack' && form.multiplicateur">
+                                × {{ displayNumber(conditionnementSelectionne.multiplicateur) }} {{ conditionnementSelectionne.libelle }} — total : {{ trimDecimalZeros(quantiteEnPieces.toFixed(2)) }} {{ conditionnementSelectionne.libelle }}
+                            </template>
+                        </div>
+
+                        <div
+                            v-if="form.quantite && Number(form.quantite) > 0 && stockActuel > 0"
+                            class="font-semibold"
+                            :class="stockActuel - quantiteEnPieces < 0 ? 'text-rose-600' : 'text-slate-700'"
+                        >
+                            Différence :
+                            {{ trimDecimalZeros((stockActuel - quantiteEnPieces).toFixed(2)) }} {{ conditionnementSelectionne.libelle || 'pièce(s)' }}
+                        </div>
+                    </div>
+
+                    <div
+                        v-if="quantiteEnPieces > stockActuel && form.quantite > 0"
+                        class="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-600"
+                    >
+                        Attention : la quantité saisie ({{ quantiteEnPieces }} {{ conditionnementSelectionne.libelle }}) dépasse le stock disponible !
+                    </div>
+
+                    <div
+                        v-if="form.article_id && (form.motif === 'Transfert' || form.motif === 'Approvisionnement')"
                         class="mt-4 rounded-xl border border-slate-200 bg-white p-4"
                     >
                         <h6 class="mb-3 flex items-center gap-1.5 text-xs font-semibold tracking-wide text-slate-600 uppercase">
@@ -3262,6 +3259,7 @@ function selectArticle(article) {
     form.value.stock_destination = null;
     showArticleDropdown.value = false;
     const conditionnement = conditionnementArticle(article);
+    typeSaisie.value = Number(conditionnement.multiplicateur) > 1 ? 'pack' : 'piece';
     form.value.multiplicateur = typeSaisie.value === 'pack' ? conditionnement.multiplicateur : 1;
 
     // Charger les stocks par agence d'origine et de destination

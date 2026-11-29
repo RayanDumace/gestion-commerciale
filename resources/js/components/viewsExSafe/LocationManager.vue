@@ -570,7 +570,10 @@ async function loadStats() {
     const { data } = await axiosInstance.get('/api/locations/stats');
     stats.value = data;
 }
+let derniereRequeteLocations = 0;
+
 async function loadLocations(page = 1) {
+    const identifiantRequete = ++derniereRequeteLocations;
     loading.value = true;
     try {
         const { data } = await axiosInstance.get('/api/locations', {
@@ -583,6 +586,11 @@ async function loadLocations(page = 1) {
                 per_page: 10,
             },
         });
+
+        if (identifiantRequete !== derniereRequeteLocations) {
+            return;
+        }
+
         locations.value = data.data || data;
         pagination.value = {
             current_page: data.current_page || 1,
@@ -591,7 +599,9 @@ async function loadLocations(page = 1) {
             total: data.total || (data.data?.length ?? 0),
         };
     } finally {
-        loading.value = false;
+        if (identifiantRequete === derniereRequeteLocations) {
+            loading.value = false;
+        }
     }
 }
 
@@ -1319,7 +1329,6 @@ onBeforeUnmount(() => {
             </div>
 
             <div
-                v-if="pagination.last_page > 1 || pagination.total > 0"
                 class="flex flex-col gap-3 border-t border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
             >
                 <div class="text-xs text-slate-500">
@@ -1328,7 +1337,7 @@ onBeforeUnmount(() => {
                     }}
                     sur {{ pagination.total }}
                 </div>
-                <div class="flex items-center gap-1.5">
+                <div v-if="pagination.total > 0" class="flex items-center gap-1.5">
                     <button
                         class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
                         :disabled="pagination.current_page <= 1"

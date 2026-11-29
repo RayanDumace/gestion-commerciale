@@ -28,7 +28,7 @@
 
         <div
             class="resize overflow-auto p-4"
-            :class="maximized ? 'max-h-[calc(100vh-3rem)] min-h-0 flex-1' : 'h-[min(72vh,760px)] max-h-[72vh] min-h-[240px] w-[min(1100px,calc(100vw-4rem))] min-w-[320px]'"
+            :class="maximized ? 'max-h-[calc(100vh-3rem)] min-h-0 flex-1' : 'h-[min(72vh,760px)] max-h-[72vh] min-h-[240px] w-[min(1280px,calc(100vw-2rem))] min-w-[320px]'"
         >
             <component
                 v-if="component"
