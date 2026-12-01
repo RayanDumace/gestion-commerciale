@@ -1391,8 +1391,7 @@ Route::prefix('mouvements-caisse')->group(function () {
     Route::get('/documents-disponibles', [App\Http\Controllers\MouvementCaisseController::class, 'getDocumentsDisponibles']);
     Route::get('/{mouvement}/recu/pdf', [App\Http\Controllers\MouvementCaisseController::class, 'printRecu'])->name('mouvements-caisse.recu.pdf');
     Route::post('/{mouvement}/valider', [App\Http\Controllers\MouvementCaisseController::class, 'valider'])->name('mouvements-caisse.valider');
-    Route::put('/{mouvement}', [App\Http\Controllers\MouvementCaisseController::class, 'update'])->name('mouvements-caisse.update');
-    Route::patch('/{mouvement}', [App\Http\Controllers\MouvementCaisseController::class, 'update'])->name('mouvements-caisse.update');
+    Route::match(['put', 'patch'], '/{mouvement}', [App\Http\Controllers\MouvementCaisseController::class, 'update'])->name('mouvements-caisse.update');
     Route::get('/{mouvement}', [App\Http\Controllers\MouvementCaisseController::class, 'show']);
 
     // Routes spécifiques pour chaque type de mouvement
