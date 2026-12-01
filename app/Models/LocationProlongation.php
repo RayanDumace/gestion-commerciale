@@ -22,6 +22,7 @@ class LocationProlongation extends Model
         'reference_location',
         'date_fin_avant',
         'date_fin_apres',
+        'date_echeance',
         'jours_prolongation',
         'motif',
         'empechement',
@@ -47,6 +48,7 @@ class LocationProlongation extends Model
     protected $casts = [
         'date_fin_avant' => 'datetime',
         'date_fin_apres' => 'datetime',
+        'date_echeance' => 'date',
         'date_validation' => 'datetime',
         'jours_prolongation' => 'decimal:2',
         'impact_financier' => 'boolean',
@@ -73,8 +75,17 @@ class LocationProlongation extends Model
 
     public static function genererCode(?int $locationId = null): string
     {
-        $now = Carbon::now();
-        $base = 'PRL-'.$now->format('ymdHis').'-'.str_pad((string) ($locationId ?? 0), 4, '0', STR_PAD_LEFT);
+        $location = $locationId ? Location::query()->find($locationId) : null;
+        $codeLocation = (string) ($location->code_location ?? '');
+
+        if ($codeLocation !== '') {
+            $core = (string) preg_replace('/^LOC-?/i', '', $codeLocation);
+            $base = 'PRL-'.$core;
+        } else {
+            $now = Carbon::now();
+            $base = 'PRL-'.$now->format('ymdHis').'-'.str_pad((string) ($locationId ?? 0), 4, '0', STR_PAD_LEFT);
+        }
+
         $code = $base;
         $i = 1;
         while (self::where('code_prolongation', $code)->exists()) {

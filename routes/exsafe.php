@@ -1527,6 +1527,7 @@ Route::prefix('api/locations')->middleware('auth')->group(function () {
     Route::post('/', [\App\Http\Controllers\LocationController::class, 'store'])->middleware('permission:location.create|location.action');
     Route::get('/{location}', [\App\Http\Controllers\LocationController::class, 'show'])->middleware('permission:location.view|location.action|location.create');
     Route::put('/{location}', [\App\Http\Controllers\LocationController::class, 'update'])->middleware('permission:location.create|location.action');
+    Route::delete('/{location}', [\App\Http\Controllers\LocationController::class, 'destroy'])->middleware('permission:location.create|location.action');
     Route::put('/{location}/valider', [\App\Http\Controllers\LocationController::class, 'valider'])->middleware('permission:location.validate|location.action');
     Route::post('/{location}/annuler', [\App\Http\Controllers\LocationController::class, 'annuler'])->middleware('permission:location.cancel|location.action');
     Route::post('/{location}/terminer', [\App\Http\Controllers\LocationController::class, 'terminer'])->middleware('permission:location.return.create|location.return.action|location.action');
@@ -1537,9 +1538,41 @@ Route::prefix('api/locations')->middleware('auth')->group(function () {
     Route::post('/{location}/generer-bordereau-livraison', [\App\Http\Controllers\LocationController::class, 'genererBordereauLivraison'])->middleware('permission:location.create|location.action');
     Route::post('/{location}/caution/encaisser', [\App\Http\Controllers\LocationController::class, 'encaisserCaution'])->middleware('permission:location.caution.manage|location.action');
     Route::post('/{location}/caution/restituer', [\App\Http\Controllers\LocationController::class, 'restituerCaution'])->middleware('permission:location.caution.manage|location.action');
+    Route::put('/prolongations/{prolongation}', [\App\Http\Controllers\LocationController::class, 'updateProlongation'])->middleware('permission:location.extension.create|location.action');
+    Route::post('/prolongations/{prolongation}/appliquer', [\App\Http\Controllers\LocationController::class, 'appliquerProlongation'])->middleware('permission:location.extension.create|location.action');
     Route::post('/prolongations/{prolongation}/facturer', [\App\Http\Controllers\LocationController::class, 'genererFactureProlongation'])->middleware('permission:location.extension.create|location.anomaly.invoice|location.action');
     Route::get('/retours/{retour}/pdf', [\App\Http\Controllers\LocationController::class, 'pdfRetour'])->middleware('permission:location.view|location.return.action|location.action');
     Route::post('/retours/{retour}/facturer-anomalie', [\App\Http\Controllers\LocationController::class, 'genererFactureAnomalie'])->middleware('permission:location.anomaly.invoice|location.action');
+});
+
+// Pages Inertia du module Exploitation (un composant par mode).
+Route::get('exploitation/creer', function () {
+    return Inertia::render('viewsExSafe/ExploitationCreate');
+})->middleware(['auth', 'permission:exploitation.create'])->name('exploitation.creer');
+
+Route::get('exploitation/action', function () {
+    return Inertia::render('viewsExSafe/ExploitationAction');
+})->middleware(['auth', 'permission:exploitation.action'])->name('exploitation.action');
+
+Route::get('exploitation/afficher', function () {
+    return Inertia::render('viewsExSafe/ExploitationView');
+})->middleware(['auth', 'permission:exploitation.view'])->name('exploitation.afficher');
+
+// Routes API du module Exploitation.
+Route::prefix('api/exploitations')->middleware('auth')->group(function () {
+    Route::get('/', [\App\Http\Controllers\ExploitationController::class, 'index'])->middleware('permission:exploitation.view|exploitation.action|exploitation.create');
+    Route::get('/form-data', [\App\Http\Controllers\ExploitationController::class, 'formData'])->middleware('permission:exploitation.view|exploitation.create|exploitation.action');
+    Route::get('/stats', [\App\Http\Controllers\ExploitationController::class, 'stats'])->middleware('permission:exploitation.view|exploitation.action|exploitation.create');
+    Route::get('/articles/recherche', [\App\Http\Controllers\ExploitationController::class, 'rechercheArticle'])->middleware('permission:exploitation.view|exploitation.create|exploitation.action');
+    Route::post('/sites', [\App\Http\Controllers\ExploitationController::class, 'storeSite'])->middleware('permission:exploitation.create|exploitation.action');
+    Route::post('/', [\App\Http\Controllers\ExploitationController::class, 'store'])->middleware('permission:exploitation.create|exploitation.action');
+    Route::get('/{exploitation}', [\App\Http\Controllers\ExploitationController::class, 'show'])->middleware('permission:exploitation.view|exploitation.action|exploitation.create');
+    Route::put('/{exploitation}', [\App\Http\Controllers\ExploitationController::class, 'update'])->middleware('permission:exploitation.create|exploitation.action');
+    Route::post('/{exploitation}/confirmer', [\App\Http\Controllers\ExploitationController::class, 'confirmer'])->middleware('permission:exploitation.action');
+    Route::post('/{exploitation}/annuler', [\App\Http\Controllers\ExploitationController::class, 'annuler'])->middleware('permission:exploitation.action');
+    Route::post('/{exploitation}/cloturer', [\App\Http\Controllers\ExploitationController::class, 'cloturer'])->middleware('permission:exploitation.action');
+    Route::post('/{exploitation}/bs', [\App\Http\Controllers\ExploitationController::class, 'creerBs'])->middleware('permission:exploitation.action');
+    Route::post('/bs/{sortieStock}/confirmer', [\App\Http\Controllers\ExploitationController::class, 'confirmerBs'])->middleware('permission:exploitation.action');
 });
 
 // Duplication des documents commerciaux en conservant leur contenu et en recréant un brouillon numéroté.

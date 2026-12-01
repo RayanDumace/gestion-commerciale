@@ -66,6 +66,11 @@ const specialMappings = {
     'Action Location': ['location.action'],
     'Afficher Location': ['location.view'],
 
+    // Exploitation
+    'Créer Exploitation': ['exploitation.create'],
+    'Action Exploitation': ['exploitation.action'],
+    'Afficher Exploitation': ['exploitation.view'],
+
     // Note: Les permissions de consultation ont été supprimées car obsolètes
     // Les consultations utilisent maintenant les permissions de la sous-catégorie "Ventes"
     // (facture_vente_direct.view, proforma.view, facture_avoir.view, bon_commande.view)

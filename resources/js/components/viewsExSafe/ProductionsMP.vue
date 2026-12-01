@@ -447,7 +447,7 @@ onMounted(async () => {
             axiosInstance.get('/api/ordres-production-mp/matieres-premieres'),
         ]);
         productions.value = productionsRes.data.data || productionsRes.data;
-        pagination.value = productionsRes.data.meta || null;
+        pagination.value = productionsRes.data.meta || (productionsRes.data.current_page !== undefined ? productionsRes.data : null);
         matieresPremieres.value = mps.data;
     } catch (error) {
         console.error('Erreur lors du chargement des données :', error);
@@ -460,7 +460,7 @@ async function chargerDonneesInitiales() {
     try {
         const response = await axiosInstance.get('/api/productions-mp');
         productions.value = response.data.data || response.data;
-        pagination.value = response.data.meta || null;
+        pagination.value = response.data.meta || (response.data.current_page !== undefined ? response.data : null);
     } catch (error) {
         console.error('Erreur lors du chargement des données :', error);
         alert('Erreur lors du chargement des données : ' + (error.response?.data?.message || error.message));
@@ -478,7 +478,7 @@ async function appliquerFiltres() {
 
         const response = await axiosInstance.get(`/api/productions-mp?${params.toString()}`);
         productions.value = response.data.data || response.data;
-        pagination.value = response.data.meta || null;
+        pagination.value = response.data.meta || (response.data.current_page !== undefined ? response.data : null);
     } catch (error) {
         console.error('Erreur lors du filtrage :', error);
         alert('Erreur lors du filtrage : ' + (error.response?.data?.message || error.message));
@@ -497,7 +497,7 @@ async function changerPage(page) {
 
         const response = await axiosInstance.get(`/api/productions-mp?${params.toString()}`);
         productions.value = response.data.data || response.data;
-        pagination.value = response.data.meta || null;
+        pagination.value = response.data.meta || (response.data.current_page !== undefined ? response.data : null);
     } catch (error) {
         console.error('Erreur lors du changement de page :', error);
         alert('Erreur lors du changement de page : ' + (error.response?.data?.message || error.message));

@@ -56,6 +56,8 @@ it('creates a location from uuid-only foreign keys', function (): void {
         'agence_uuid' => $agence->uuid,
         'mode_paiement_uuid' => $modePaiement->uuid,
         'date_location' => now()->toDateString(),
+        'date_debut' => now()->toDateTimeString(),
+        'date_fin_prevue' => now()->addDays(2)->toDateTimeString(),
         'mode_facturation' => 'par_article',
         'lignes' => [[
             'article_uuid' => $article->uuid,

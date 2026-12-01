@@ -5,6 +5,7 @@ use App\Models\Article;
 use App\Models\BordereauLivraison;
 use App\Models\Client;
 use App\Models\Facture;
+use App\Models\FactureVenteDirect;
 use App\Models\Location;
 use App\Models\LocationProlongation;
 use App\Models\LocationRetour;
@@ -12,6 +13,7 @@ use App\Models\ModePaiement;
 use App\Models\Paiement;
 use App\Models\SortieStock;
 use App\Models\StockParEntrepot;
+use App\Models\SuiviCreance;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -118,6 +120,37 @@ it('creates a location and computes totals', function () {
     expect($location->lignes)->toHaveCount(1);
 });
 
+it('stores a free-text city on a location', function () {
+    $deps = createLocationDependencies();
+
+    $response = $this->actingAs($deps['user'])
+        ->postJson('/api/locations', locationPayload($deps, ['ville_libre' => 'Kribi']))
+        ->assertCreated();
+
+    $response->assertJsonPath('ville_libre', 'Kribi');
+    $this->assertDatabaseHas('locations', [
+        'id' => $response->json('id'),
+        'ville_libre' => 'Kribi',
+    ]);
+});
+
+it('requires rental dates with a coherent period', function () {
+    $deps = createLocationDependencies();
+
+    $this->actingAs($deps['user'])
+        ->postJson('/api/locations', locationPayload($deps, ['date_debut' => null]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['date_debut']);
+
+    $this->actingAs($deps['user'])
+        ->postJson('/api/locations', locationPayload($deps, [
+            'date_debut' => now()->toDateTimeString(),
+            'date_fin_prevue' => now()->subDay()->toDateTimeString(),
+        ]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['date_fin_prevue']);
+});
+
 it('validates a location by creating facture, deducting stock and recording acompte', function () {
     $deps = createLocationDependencies();
 
@@ -200,13 +233,15 @@ it('registers a partial return and reintegrates stock when decided', function ()
     expect((float) $stock->stock_actuel)->toBe(9.0);
 });
 
-it('creates prolongation and generates facture only on explicit action', function () {
+it('creates a prolongation en attente then applies it and allows invoicing', function () {
     $deps = createLocationDependencies();
     $locationId = $this->actingAs($deps['user'])
         ->postJson('/api/locations', locationPayload($deps))
         ->assertCreated()
         ->json('id');
     $this->actingAs($deps['user'])->putJson("/api/locations/{$locationId}/valider")->assertOk();
+
+    $dateAvant = Location::query()->findOrFail($locationId)->date_fin_prevue;
 
     $prolongationResponse = $this->actingAs($deps['user'])
         ->postJson("/api/locations/{$locationId}/prolongations", [
@@ -221,7 +256,27 @@ it('creates prolongation and generates facture only on explicit action', functio
 
     $prolongationId = $prolongationResponse->json('prolongation.id');
     $prolongation = LocationProlongation::query()->findOrFail($prolongationId);
+    expect($prolongation->statut)->toBe('en_attente');
     expect($prolongation->facture_id)->toBeNull();
+    expect($prolongation->date_validation)->toBeNull();
+
+    $location = Location::query()->findOrFail($locationId);
+    expect($location->date_fin_prevue->equalTo($dateAvant))->toBeTrue();
+
+    $this->actingAs($deps['user'])
+        ->postJson("/api/locations/prolongations/{$prolongationId}/facturer")
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('statut');
+
+    $this->actingAs($deps['user'])
+        ->postJson("/api/locations/prolongations/{$prolongationId}/appliquer")
+        ->assertOk();
+
+    $prolongation->refresh();
+    $location->refresh();
+    expect($prolongation->statut)->toBe('validee');
+    expect($prolongation->date_validation)->not->toBeNull();
+    expect($location->date_fin_prevue->greaterThan($dateAvant))->toBeTrue();
 
     $this->actingAs($deps['user'])
         ->postJson("/api/locations/prolongations/{$prolongationId}/facturer")
@@ -232,6 +287,122 @@ it('creates prolongation and generates facture only on explicit action', functio
     $facture = Facture::query()->findOrFail($prolongation->facture_id);
     expect($facture->source_location_id)->toBe($locationId);
     expect((float) $facture->montant_ttc)->toBe(1000.0);
+    expect($facture->reference_externe)
+        ->toBe($location->code_location.'-PROLONGATION-'.$prolongation->code_prolongation)
+        ->toContain($location->code_location.'-PROLONGATION');
+});
+
+it('appliquer une prolongation à impact financier crée une créance et met à jour le montant de la location', function () {
+    $deps = createLocationDependencies();
+    $locationId = $this->actingAs($deps['user'])
+        ->postJson('/api/locations', locationPayload($deps))
+        ->assertCreated()
+        ->json('id');
+    $this->actingAs($deps['user'])->putJson("/api/locations/{$locationId}/valider")->assertOk();
+
+    $montantAvant = (float) Location::query()->findOrFail($locationId)->montant_ttc;
+
+    $prolongationId = $this->actingAs($deps['user'])
+        ->postJson("/api/locations/{$locationId}/prolongations", [
+            'type' => 'prorogation',
+            'jours_prolongation' => 1,
+            'impact_financier' => true,
+            'montant_ht' => 2000,
+            'montant_ttc' => 2000,
+            'motif' => 'Supplément',
+        ])->assertCreated()
+        ->json('prolongation.id');
+
+    $this->actingAs($deps['user'])
+        ->postJson("/api/locations/prolongations/{$prolongationId}/appliquer")
+        ->assertOk();
+
+    $prolongation = LocationProlongation::query()->findOrFail($prolongationId);
+    expect($prolongation->statut)->toBe('validee');
+    expect($prolongation->code_prolongation)->toContain('PRL-');
+
+    // Montant de la location mis à jour
+    $location = Location::query()->findOrFail($locationId);
+    expect((float) $location->montant_ttc)->toBe($montantAvant + 2000.0);
+
+    // Créance créée : FactureVenteDirect + SuiviCreance type location, référence location + suffixe
+    $referenceAttendue = $location->code_location.'-PROLONGATION-'.$prolongation->code_prolongation;
+    $factureCreance = FactureVenteDirect::query()->where('reference_externe', $referenceAttendue)->first();
+    expect($factureCreance)->not->toBeNull();
+    expect($factureCreance->type_document)->toBe('Sur location');
+    expect((float) $factureCreance->montant_ttc)->toBe(2000.0);
+
+    $creance = SuiviCreance::query()->where('reference', $referenceAttendue)->first();
+    expect($creance)->not->toBeNull();
+    expect((float) $creance->montant_restant)->toBe(2000.0);
+    expect($creance->statut_suivi)->toBe('actif');
+});
+
+it('modifie une prolongation en attente avant application', function () {
+    $deps = createLocationDependencies();
+    $locationId = $this->actingAs($deps['user'])
+        ->postJson('/api/locations', locationPayload($deps))
+        ->assertCreated()
+        ->json('id');
+    $this->actingAs($deps['user'])->putJson("/api/locations/{$locationId}/valider")->assertOk();
+
+    $prolongationId = $this->actingAs($deps['user'])
+        ->postJson("/api/locations/{$locationId}/prolongations", [
+            'type' => 'prorogation',
+            'jours_prolongation' => 1,
+            'impact_financier' => true,
+            'montant_ht' => 1000,
+            'montant_ttc' => 1000,
+            'motif' => 'Initial',
+        ])->assertCreated()
+        ->json('prolongation.id');
+
+    $this->actingAs($deps['user'])
+        ->putJson("/api/locations/prolongations/{$prolongationId}", [
+            'type' => 'prorogation',
+            'jours_prolongation' => 3,
+            'impact_financier' => true,
+            'montant_ht' => 2000,
+            'montant_ttc' => 2000,
+            'motif' => 'Corrigé',
+        ])->assertOk();
+
+    $prolongation = LocationProlongation::query()->findOrFail($prolongationId);
+    expect($prolongation->statut)->toBe('en_attente');
+    expect((int) $prolongation->jours_prolongation)->toBe(3);
+    expect((float) $prolongation->montant_ttc)->toBe(2000.0);
+    expect($prolongation->motif)->toBe('Corrigé');
+
+    // Location non impactée tant que non appliquée
+    expect(Location::query()->findOrFail($locationId)->montant_ttc)
+        ->not->toBeNull();
+});
+
+it('refuse d’appliquer deux fois la même prolongation', function () {
+    $deps = createLocationDependencies();
+    $locationId = $this->actingAs($deps['user'])
+        ->postJson('/api/locations', locationPayload($deps))
+        ->assertCreated()
+        ->json('id');
+    $this->actingAs($deps['user'])->putJson("/api/locations/{$locationId}/valider")->assertOk();
+
+    $prolongationId = $this->actingAs($deps['user'])
+        ->postJson("/api/locations/{$locationId}/prolongations", [
+            'type' => 'prorogation',
+            'jours_prolongation' => 1,
+            'impact_financier' => false,
+            'motif' => 'Test double application',
+        ])->assertCreated()
+        ->json('prolongation.id');
+
+    $this->actingAs($deps['user'])
+        ->postJson("/api/locations/prolongations/{$prolongationId}/appliquer")
+        ->assertOk();
+
+    $this->actingAs($deps['user'])
+        ->postJson("/api/locations/prolongations/{$prolongationId}/appliquer")
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('statut');
 });
 
 it('does not auto-invoice anomaly and allows explicit anomaly invoicing', function () {
@@ -425,6 +596,48 @@ it('creates a proforma automatically on location creation with LOCPR code', func
     expect($location->proforma->source_location_id)->toBe($location->id);
 });
 
+it('supprime une location non validée avec ses lignes et son proforma', function () {
+    $deps = createLocationDependencies();
+
+    $locationId = $this->actingAs($deps['user'])
+        ->postJson('/api/locations', locationPayload($deps))
+        ->assertCreated()
+        ->json('id');
+
+    $location = Location::query()->with(['lignes', 'proforma'])->findOrFail($locationId);
+    $ligneId = $location->lignes->first()->id;
+    $proformaId = $location->proforma_id;
+
+    $this->actingAs($deps['user'])
+        ->deleteJson("/api/locations/{$locationId}")
+        ->assertOk()
+        ->assertJsonPath('message', 'Location supprimée avec succès.');
+
+    $this->assertDatabaseMissing('locations', ['id' => $locationId]);
+    $this->assertDatabaseMissing('ligne_locations', ['id' => $ligneId]);
+    if ($proformaId) {
+        $this->assertDatabaseMissing('proformas', ['id' => $proformaId]);
+    }
+});
+
+it('refuse de supprimer une location validée ou en cours', function () {
+    $deps = createLocationDependencies();
+
+    $locationId = $this->actingAs($deps['user'])
+        ->postJson('/api/locations', locationPayload($deps))
+        ->assertCreated()
+        ->json('id');
+
+    $this->actingAs($deps['user'])->putJson("/api/locations/{$locationId}/valider")->assertOk();
+
+    $this->actingAs($deps['user'])
+        ->deleteJson("/api/locations/{$locationId}")
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('statut');
+
+    $this->assertDatabaseHas('locations', ['id' => $locationId, 'statut' => 'en_cours']);
+});
+
 it('validates location by creating FAC invoice, validating proforma and creating BS', function () {
     $deps = createLocationDependencies();
 
@@ -534,7 +747,7 @@ it('requires a motif to terminate a location', function () {
         ])->assertStatus(422);
 });
 
-it('avenant adds articles with immediate stock deduction and new location lines', function () {
+it('avenant waits for application before deducting stock and adding location lines', function () {
     $deps = createLocationDependencies();
     $locationId = $this->actingAs($deps['user'])
         ->postJson('/api/locations', locationPayload($deps))
@@ -542,7 +755,7 @@ it('avenant adds articles with immediate stock deduction and new location lines'
         ->json('id');
     $this->actingAs($deps['user'])->putJson("/api/locations/{$locationId}/valider")->assertOk();
 
-    $this->actingAs($deps['user'])
+    $prolongationId = $this->actingAs($deps['user'])
         ->postJson("/api/locations/{$locationId}/prolongations", [
             'type' => 'avenant',
             'jours_prolongation' => 0,
@@ -563,22 +776,43 @@ it('avenant adds articles with immediate stock deduction and new location lines'
                 'total_ligne_ht' => 1000,
                 'total_ligne_ttc' => 1000,
             ]],
-        ])->assertCreated();
+        ])->assertCreated()
+        ->json('prolongation.id');
 
     $stock = StockParEntrepot::query()->where('article_id', $deps['article']->id)->where('entrepot_id', $deps['agence']->id)->first();
-    expect((float) $stock->stock_actuel)->toBe(7.0);
+    expect((float) $stock->stock_actuel)->toBe(8.0);
 
     $location = Location::query()->with('lignes')->findOrFail($locationId);
-    expect($location->lignes)->toHaveCount(2);
+    expect($location->lignes)->toHaveCount(1);
 
     $this->assertDatabaseHas('location_prolongations', [
+        'id' => $prolongationId,
         'location_id' => $locationId,
         'type' => 'avenant',
         'ajoute_articles' => true,
+        'statut' => 'en_attente',
     ]);
+
+    $this->actingAs($deps['user'])
+        ->postJson("/api/locations/prolongations/{$prolongationId}/appliquer")
+        ->assertOk();
+
+    $stock->refresh();
+    expect((float) $stock->stock_actuel)->toBe(7.0);
+
+    $location->refresh()->load('lignes');
+    expect($location->lignes)->toHaveCount(2);
+
+    // Sortie de stock créée pour les articles ajoutés par l'avenant
+    $prolongation = LocationProlongation::query()->findOrFail($prolongationId);
+    $sortie = SortieStock::query()->where('numero', $prolongation->code_prolongation)->first();
+    expect($sortie)->not->toBeNull();
+    expect($sortie->statut)->toBe('validee');
+    expect($sortie->lignes()->count())->toBeGreaterThan(0);
+    expect((int) $sortie->lignes()->sum('quantite'))->toBe(1);
 });
 
-it('prorogation extends the expected end date', function () {
+it('prorogation only extends the expected end date after application', function () {
     $deps = createLocationDependencies();
     $locationId = $this->actingAs($deps['user'])
         ->postJson('/api/locations', locationPayload($deps))
@@ -587,14 +821,120 @@ it('prorogation extends the expected end date', function () {
     $this->actingAs($deps['user'])->putJson("/api/locations/{$locationId}/valider")->assertOk();
     $before = Location::query()->findOrFail($locationId)->date_fin_prevue;
 
-    $this->actingAs($deps['user'])
+    $prolongationId = $this->actingAs($deps['user'])
         ->postJson("/api/locations/{$locationId}/prolongations", [
             'type' => 'prorogation',
             'jours_prolongation' => 2,
             'impact_financier' => false,
             'motif' => 'Prolongation demandée',
-        ])->assertCreated();
+        ])->assertCreated()
+        ->json('prolongation.id');
+
+    $unchanged = Location::query()->findOrFail($locationId)->date_fin_prevue;
+    expect($unchanged->equalTo($before))->toBeTrue();
+
+    $this->actingAs($deps['user'])
+        ->postJson("/api/locations/prolongations/{$prolongationId}/appliquer")
+        ->assertOk();
 
     $after = Location::query()->findOrFail($locationId)->date_fin_prevue;
     expect($after->greaterThan($before))->toBeTrue();
+});
+
+it('commande locations:reparer-prolongations corrige les données existantes', function () {
+    $deps = createLocationDependencies();
+    $locationId = $this->actingAs($deps['user'])
+        ->postJson('/api/locations', locationPayload($deps))
+        ->assertCreated()
+        ->json('id');
+    $this->actingAs($deps['user'])->putJson("/api/locations/{$locationId}/valider")->assertOk();
+
+    $location = Location::query()->findOrFail($locationId);
+    $core = (string) preg_replace('/^LOC-?/i', '', $location->code_location);
+    $montantAvant = (float) $location->montant_ttc;
+
+    // Simuler une prolongation appliquée à impact financier, ancienne numérotation, sans créance
+    LocationProlongation::create([
+        'code_prolongation' => 'PRL-261130185056-0001',
+        'location_id' => $locationId,
+        'type' => 'prorogation',
+        'reference_location' => $location->code_location,
+        'date_fin_avant' => $location->date_fin_prevue,
+        'date_fin_apres' => $location->date_fin_prevue->copy()->addDays(1),
+        'jours_prolongation' => 1,
+        'impact_financier' => true,
+        'montant_ht' => 2000,
+        'montant_tva' => 0,
+        'montant_ttc' => 2000,
+        'statut' => 'validee',
+        'date_validation' => now(),
+    ]);
+
+    $this->artisan('locations:reparer-prolongations', ['--location' => $locationId, '--montant-base' => $montantAvant])
+        ->assertSuccessful();
+
+    $prolongation = LocationProlongation::query()->where('location_id', $locationId)->where('montant_ttc', 2000)->first();
+    expect($prolongation)->not->toBeNull();
+    expect($prolongation->code_prolongation)->toBe('PRL-'.$core);
+    expect($prolongation->facture_id)->not->toBeNull();
+
+    $reference = $location->code_location.'-PROLONGATION-'.$prolongation->code_prolongation;
+    expect(FactureVenteDirect::query()->where('reference_externe', $reference)->exists())->toBeTrue();
+    expect(SuiviCreance::query()->where('reference', $reference)->exists())->toBeTrue();
+
+    $location->refresh();
+    expect((float) $location->montant_ttc)->toBe($montantAvant + 2000.0);
+});
+
+it('utilise date_echeance de la location (échéance pour solder) pour la créance, pas la période de location', function () {
+    $deps = createLocationDependencies();
+    $echeance = now()->addDays(45)->toDateString();
+
+    $locationId = $this->actingAs($deps['user'])
+        ->postJson('/api/locations', locationPayload($deps, ['date_echeance' => $echeance]))
+        ->assertCreated()
+        ->json('id');
+
+    $location = Location::query()->findOrFail($locationId);
+    expect($location->date_echeance->toDateString())->toBe($echeance);
+
+    $this->actingAs($deps['user'])->putJson("/api/locations/{$locationId}/valider")->assertOk();
+
+    $facture = Facture::query()->where('source_location_id', $locationId)->where('code_facture', 'like', 'LOCFAC-%')->first();
+    expect($facture)->not->toBeNull();
+    expect($facture->date_echeance->toDateString())->toBe($echeance);
+    expect($facture->date_echeance->toDateString())->not->toBe($location->date_fin_prevue->toDateString());
+});
+
+it('prolongation à impact financier permet de préciser l’échéance pour solder sa créance à part', function () {
+    $deps = createLocationDependencies();
+    $locationId = $this->actingAs($deps['user'])
+        ->postJson('/api/locations', locationPayload($deps))
+        ->assertCreated()
+        ->json('id');
+    $this->actingAs($deps['user'])->putJson("/api/locations/{$locationId}/valider")->assertOk();
+
+    $echeance = now()->addDays(15)->toDateString();
+
+    $prolongationId = $this->actingAs($deps['user'])
+        ->postJson("/api/locations/{$locationId}/prolongations", [
+            'type' => 'prorogation',
+            'jours_prolongation' => 1,
+            'impact_financier' => true,
+            'montant_ht' => 3000,
+            'montant_ttc' => 3000,
+            'date_echeance' => $echeance,
+            'motif' => 'Supplément',
+        ])->assertCreated()
+        ->json('prolongation.id');
+
+    expect(LocationProlongation::query()->findOrFail($prolongationId)->date_echeance->toDateString())->toBe($echeance);
+
+    $this->actingAs($deps['user'])->postJson("/api/locations/prolongations/{$prolongationId}/appliquer")->assertOk();
+
+    $prolongation = LocationProlongation::query()->findOrFail($prolongationId);
+    $reference = $prolongation->location->code_location.'-PROLONGATION-'.$prolongation->code_prolongation;
+    $creance = FactureVenteDirect::query()->where('code_facture', $reference)->first();
+    expect($creance)->not->toBeNull();
+    expect($creance->date_echeance->toDateString())->toBe($echeance);
 });

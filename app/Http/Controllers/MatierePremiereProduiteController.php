@@ -39,6 +39,10 @@ class MatierePremiereProduiteController extends Controller
                 $query->where('operateur', 'like', '%'.$request->operateur.'%');
             }
 
+            if ($request->filled('numero_production')) {
+                $query->where('numero_production', 'like', '%'.$request->numero_production.'%');
+            }
+
             // Tri
             $sortableColumns = \App\Services\UuidForeignKeyResolver::existingColumns('matieres_premieres_produites', [
                 'date_production', 'numero_production', 'quantite_produite', 'qualite', 'cout_total', 'created_at',

@@ -61,7 +61,7 @@
               <select
                 v-model="filters.user_id"
                 class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                @change="loadLogs"
+                @change="loadLogsFromFirstPage"
               >
                 <option value="">Tous les utilisateurs</option>
                 <option v-for="user in availableFilters.available_users" :key="user.id" :value="user.id">
@@ -76,7 +76,7 @@
               <select
                 v-model="filters.action"
                 class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                @change="loadLogs"
+                @change="loadLogsFromFirstPage"
               >
                 <option value="">Toutes les actions</option>
                 <option v-for="action in availableFilters.available_actions" :key="action.value" :value="action.value">
@@ -91,7 +91,7 @@
               <select
                 v-model="filters.resource"
                 class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                @change="loadLogs"
+                @change="loadLogsFromFirstPage"
               >
                 <option value="">Toutes les ressources</option>
                 <option v-for="resource in availableFilters.available_resources" :key="resource.value" :value="resource.value">
@@ -107,7 +107,7 @@
                 v-model="filters.date_from"
                 type="date"
                 class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                @change="loadLogs"
+                @change="loadLogsFromFirstPage"
               />
             </div>
 
@@ -118,7 +118,7 @@
                 v-model="filters.date_to"
                 type="date"
                 class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                @change="loadLogs"
+                @change="loadLogsFromFirstPage"
               />
             </div>
 
@@ -131,7 +131,7 @@
                 Réinitialiser
               </button>
               <button
-                @click="loadLogs"
+                @click="loadLogsFromFirstPage"
                 :disabled="loading"
                 class="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50"
               >
@@ -185,7 +185,7 @@
               <span class="text-sm text-gray-500">Par page:</span>
               <select
                 v-model="perPage"
-                @change="loadLogs"
+                @change="loadLogsFromFirstPage"
                 class="px-2 py-1 border border-gray-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
                 <option value="25">25</option>
@@ -399,6 +399,11 @@ export default {
     this.loadStatistics()
   },
   methods: {
+    loadLogsFromFirstPage() {
+      this.currentPage = 1
+      this.loadLogs()
+    },
+
     async loadLogs() {
       this.loading = true
       try {
@@ -494,15 +499,13 @@ export default {
         date_from: '',
         date_to: ''
       }
-      this.currentPage = 1
-      this.loadLogs()
+      this.loadLogsFromFirstPage()
     },
 
     debounceSearch() {
       clearTimeout(this.searchTimeout)
       this.searchTimeout = setTimeout(() => {
-        this.currentPage = 1
-        this.loadLogs()
+        this.loadLogsFromFirstPage()
       }, 500)
     },
 

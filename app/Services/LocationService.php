@@ -4,8 +4,10 @@ namespace App\Services;
 
 use App\Models\Agence;
 use App\Models\Facture;
+use App\Models\FactureVenteDirect;
 use App\Models\LigneFacture;
 use App\Models\LigneLocation;
+use App\Models\LigneLocationProlongation;
 use App\Models\LigneProforma;
 use App\Models\LigneSortieStock;
 use App\Models\Location;
@@ -15,6 +17,7 @@ use App\Models\Paiement;
 use App\Models\Proforma;
 use App\Models\SortieStock;
 use App\Models\StockParEntrepot;
+use App\Models\SuiviCreance;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +25,8 @@ use Illuminate\Validation\ValidationException;
 
 class LocationService
 {
+    protected const PROLONGATION_CREANCE_SUFFIX = 'PROLONGATION';
+
     public function __construct(private readonly ConditionnementResolver $conditionnementResolver) {}
 
     public function calculateTotals(Location $location, array $lignes): array
@@ -201,8 +206,8 @@ class LocationService
     {
         $dateFacture = now();
         $delaiEcheance = (int) ($location->client?->delai_echeance ?? 0);
-        $dateEcheance = $location->date_fin_prevue
-            ? \Carbon\Carbon::parse($location->date_fin_prevue)
+        $dateEcheance = $location->date_echeance
+            ? \Carbon\Carbon::parse($location->date_echeance)
             : $dateFacture->copy()->addDays($delaiEcheance > 0 ? $delaiEcheance : 30);
 
         $facture = Facture::create(array_merge([
@@ -280,14 +285,14 @@ class LocationService
     public function locationDocumentCode(string $prefix, Location $location): string
     {
         $core = preg_replace('/^LOC-?/i', '', (string) $location->code_location);
-        $code = $prefix.$core;
+        $code = $prefix.'-'.$core;
         $i = 1;
         while (
             Proforma::where('code_proforma', $code)->where('source_location_id', '!=', $location->id)->exists()
             || Facture::where('code_facture', $code)->exists()
             || SortieStock::where('numero', $code)->exists()
         ) {
-            $code = $prefix.$core.'-'.$i;
+            $code = $prefix.'-'.$core.'-'.$i;
             $i++;
         }
 
@@ -636,9 +641,9 @@ class LocationService
         });
     }
 
-    public function createProlongation(Location $location, array $data, array $lignes = []): LocationProlongation
+    public function createProlongation(Location $location, array $data, array $lignes = [], bool $appliquer = true): LocationProlongation
     {
-        return DB::transaction(function () use ($location, $data, $lignes) {
+        return DB::transaction(function () use ($location, $data, $lignes, $appliquer) {
             $dateAvant = $location->date_fin_prevue;
             $jours = (float) ($data['jours_prolongation'] ?? 0);
             $dateApres = null;
@@ -659,6 +664,7 @@ class LocationService
                 'reference_location' => $location->code_location,
                 'date_fin_avant' => $dateAvant,
                 'date_fin_apres' => $dateApres,
+                'date_echeance' => ! empty($data['date_echeance']) ? Carbon::parse($data['date_echeance'])->toDateString() : null,
                 'jours_prolongation' => $jours,
                 'motif' => $data['motif'] ?? null,
                 'empechement' => $data['empechement'] ?? null,
@@ -669,13 +675,13 @@ class LocationService
                 'montant_ht' => $data['montant_ht'] ?? 0,
                 'montant_tva' => $data['montant_tva'] ?? 0,
                 'montant_ttc' => $data['montant_ttc'] ?? 0,
-                'statut' => 'validee',
-                'date_validation' => now(),
+                'statut' => $appliquer ? 'validee' : 'en_attente',
+                'date_validation' => $appliquer ? now() : null,
                 'commentaire' => $data['commentaire'] ?? null,
             ], $this->foreignKeyAttributes('location_prolongations', [
                 'location_id' => ['uuid' => 'location_uuid', 'table' => 'locations', 'value' => $location->id],
                 'created_by' => ['uuid' => 'created_by_uuid', 'table' => 'users', 'value' => Auth::id()],
-                'valide_par' => ['uuid' => 'valide_par_uuid', 'table' => 'users', 'value' => Auth::id()],
+                'valide_par' => ['uuid' => 'valide_par_uuid', 'table' => 'users', 'value' => $appliquer ? Auth::id() : null],
             ])));
 
             foreach ($lignes as $ligne) {
@@ -697,27 +703,163 @@ class LocationService
                 ])));
             }
 
-            if (($data['type'] ?? 'prorogation') === 'avenant' && ! empty($lignes)) {
-                $this->ajouterArticlesAvenant($location, $lignes);
-            }
-
-            $updateData = [];
-            if ($dateApres) {
-                $updateData['date_fin_prevue'] = $dateApres;
-            }
-            if ($jours > 0) {
-                $updateData['duree_valeur'] = (float) ($location->duree_valeur ?? 0) + $jours;
-            }
-            if (! empty($updateData)) {
-                $location->update($updateData);
+            if ($appliquer) {
+                $this->appliquerEffetsProlongation($prolongation, $location);
             }
 
             return $prolongation->load('lignes');
         });
     }
 
-    private function ajouterArticlesAvenant(Location $location, array $lignes): void
+    public function appliquerProlongation(LocationProlongation $prolongation, ?int $userId = null): LocationProlongation
     {
+        if ($prolongation->statut === 'validee') {
+            throw ValidationException::withMessages(['statut' => 'Cette prolongation est déjà appliquée.']);
+        }
+
+        $location = $prolongation->location()->firstOrFail();
+
+        return DB::transaction(function () use ($prolongation, $location, $userId) {
+            $this->appliquerEffetsProlongation($prolongation, $location);
+
+            $prolongation->update(array_merge([
+                'statut' => 'validee',
+                'date_validation' => now(),
+            ], $this->foreignKeyAttributes('location_prolongations', [
+                'valide_par' => ['uuid' => 'valide_par_uuid', 'table' => 'users', 'value' => $userId ?? Auth::id()],
+            ])));
+
+            $prolongation->refresh();
+
+            if ($prolongation->impact_financier && ! $prolongation->facture_id) {
+                $this->genererFactureProlongation($prolongation, $userId);
+            }
+
+            return $prolongation->fresh(['lignes', 'facture', 'location']);
+        });
+    }
+
+    public function updatePendingProlongation(LocationProlongation $prolongation, array $data, array $lignes = []): LocationProlongation
+    {
+        if ($prolongation->statut !== 'en_attente') {
+            throw ValidationException::withMessages(['statut' => 'Seule une prolongation en attente peut être modifiée.']);
+        }
+
+        $location = $prolongation->location()->firstOrFail();
+
+        return DB::transaction(function () use ($prolongation, $location, $data, $lignes) {
+            $dateAvant = $location->date_fin_prevue;
+            $jours = (float) ($data['jours_prolongation'] ?? $prolongation->jours_prolongation ?? 0);
+            $dateApres = null;
+            if (! empty($data['date_fin_apres'])) {
+                $dateApres = Carbon::parse($data['date_fin_apres']);
+                if ($dateAvant) {
+                    $jours = round(max(0, Carbon::parse($dateAvant)->floatDiffInDays($dateApres, false)), 2);
+                }
+            } elseif ($dateAvant && $jours > 0) {
+                $dateApres = Carbon::parse($dateAvant)->addDays((int) ceil($jours));
+            }
+
+            $montantTtc = (float) ($data['montant_ttc'] ?? $prolongation->montant_ttc ?? 0);
+
+            $prolongation->update([
+                'type' => $data['type'] ?? $prolongation->type,
+                'date_fin_avant' => $dateAvant,
+                'date_fin_apres' => $dateApres,
+                'date_echeance' => ! empty($data['date_echeance']) ? Carbon::parse($data['date_echeance'])->toDateString() : $prolongation->date_echeance,
+                'jours_prolongation' => $jours,
+                'motif' => $data['motif'] ?? $prolongation->motif,
+                'empechement' => $data['empechement'] ?? $prolongation->empechement,
+                'impact_financier' => (bool) ($data['impact_financier'] ?? $prolongation->impact_financier),
+                'ajoute_articles' => ! empty($lignes),
+                'mode_facturation' => $data['mode_facturation'] ?? $prolongation->mode_facturation,
+                'montant_ht' => (float) ($data['montant_ht'] ?? $montantTtc),
+                'montant_tva' => (float) ($data['montant_tva'] ?? 0),
+                'montant_ttc' => $montantTtc,
+                'commentaire' => $data['commentaire'] ?? $prolongation->commentaire,
+            ]);
+
+            $prolongation->lignes()->delete();
+            foreach ($lignes as $ligne) {
+                $prolongation->lignes()->create(array_merge([
+                    'nom' => $ligne['nom'] ?? 'Article',
+                    'description' => $ligne['description'] ?? null,
+                    'quantite' => $ligne['quantite'] ?? 1,
+                    'unite' => $ligne['unite'] ?? null,
+                    'type_unite' => $ligne['type_unite'] ?? 'piece',
+                    'multiplicateur' => $ligne['multiplicateur'] ?? 1,
+                    'type_article_location' => $ligne['type_article_location'] ?? 'retournable',
+                    'prix_unitaire_ht' => $ligne['prix_unitaire_ht'] ?? 0,
+                    'remise' => $ligne['remise'] ?? 0,
+                    'taux_tva' => $ligne['taux_tva'] ?? 0,
+                    'total_ligne_ht' => $ligne['total_ligne_ht'] ?? 0,
+                    'total_ligne_ttc' => $ligne['total_ligne_ttc'] ?? 0,
+                ], $this->foreignKeyAttributes('ligne_location_prolongations', [
+                    'article_id' => ['uuid' => 'article_uuid', 'table' => 'articles', 'value' => $ligne['article_id'] ?? null],
+                ])));
+            }
+
+            return $prolongation->fresh(['lignes']);
+        });
+    }
+
+    private function appliquerEffetsProlongation(LocationProlongation $prolongation, Location $location): void
+    {
+        $prolongation->loadMissing('lignes');
+
+        if ($prolongation->type === 'avenant' && $prolongation->lignes->isNotEmpty()) {
+            $this->ajouterArticlesAvenant($location, $prolongation->lignes->map(fn (LigneLocationProlongation $ligne) => [
+                'article_id' => $ligne->article_id,
+                'nom' => $ligne->nom,
+                'description' => $ligne->description,
+                'quantite' => $ligne->quantite,
+                'unite' => $ligne->unite,
+                'type_unite' => $ligne->type_unite,
+                'multiplicateur' => $ligne->multiplicateur,
+                'type_article_location' => $ligne->type_article_location,
+                'base_facturation' => $ligne->base_facturation,
+                'duree_facturee' => $ligne->duree_facturee,
+                'prix_unitaire_ht' => $ligne->prix_unitaire_ht,
+                'remise' => $ligne->remise,
+                'taux_tva' => $ligne->taux_tva,
+                'total_ligne_ht' => $ligne->total_ligne_ht,
+                'total_ligne_ttc' => $ligne->total_ligne_ttc,
+            ])->all(), $prolongation);
+        }
+
+        $dateAvant = $location->date_fin_prevue;
+        $jours = (float) $prolongation->jours_prolongation;
+        $dateApres = $prolongation->date_fin_apres;
+        if ($dateAvant && $jours > 0) {
+            $dateApres = Carbon::parse($dateAvant)->addDays((int) ceil($jours));
+        }
+
+        $updateData = [];
+        if ($dateApres) {
+            $updateData['date_fin_prevue'] = $dateApres;
+        }
+        if ($jours > 0) {
+            $updateData['duree_valeur'] = (float) ($location->duree_valeur ?? 0) + $jours;
+        }
+        if ($prolongation->impact_financier && (float) $prolongation->montant_ttc > 0) {
+            $updateData['montant_ttc'] = (float) ($location->montant_ttc ?? 0) + (float) $prolongation->montant_ttc;
+            $updateData['total_ttc'] = (float) ($location->total_ttc ?? $location->montant_ttc ?? 0) + (float) $prolongation->montant_ttc;
+            $updateData['montant_ht'] = (float) ($location->montant_ht ?? 0) + (float) $prolongation->montant_ht;
+            $updateData['total_ht'] = (float) ($location->total_ht ?? $location->montant_ht ?? 0) + (float) $prolongation->montant_ht;
+        }
+        if (! empty($updateData)) {
+            $location->update($updateData);
+        }
+
+        $prolongation->update([
+            'date_fin_avant' => $dateAvant,
+            'date_fin_apres' => $dateApres,
+        ]);
+    }
+
+    private function ajouterArticlesAvenant(Location $location, array $lignes, ?LocationProlongation $prolongation = null): void
+    {
+        $articlesAjoutes = [];
         foreach ($lignes as $ligne) {
             if (empty($ligne['article_id'])) {
                 continue;
@@ -770,11 +912,52 @@ class LocationService
                 'location_id' => ['uuid' => 'location_uuid', 'table' => 'locations', 'value' => $location->id],
                 'article_id' => ['uuid' => 'article_uuid', 'table' => 'articles', 'value' => $ligne['article_id']],
             ])));
+
+            $articlesAjoutes[] = ['article_id' => $ligne['article_id'], 'quantite' => (int) round($qty)];
+        }
+
+        if ($prolongation && ! empty($articlesAjoutes)) {
+            $numero = $prolongation->code_prolongation;
+            $i = 1;
+            while (SortieStock::where('numero', $numero)->exists()) {
+                $numero = $prolongation->code_prolongation.'-'.$i;
+                $i++;
+            }
+            $sortie = SortieStock::create(array_merge([
+                'numero' => $numero,
+                'date_sortie' => now()->toDateString(),
+                'motif' => 'Avenant prolongation '.$prolongation->code_prolongation,
+                'client' => $location->client?->nom_complet ?? $location->client?->nom ?? $location->client_detail,
+                'numero_commande' => $location->code_location,
+                'date_commande' => $location->date_location?->toDateString(),
+                'commentaire' => 'Sortie stock avenant '.$prolongation->code_prolongation.' — location '.$location->code_location,
+                'statut' => 'validee',
+                'date_validation' => now(),
+            ], $this->foreignKeyAttributes('sorties_stock', [
+                'entrepot_id' => ['uuid' => 'entrepot_uuid', 'table' => 'agences', 'value' => $location->agence_id],
+                'valide_par' => ['uuid' => 'valide_par_uuid', 'table' => 'users', 'value' => Auth::id()],
+                'cree_par' => ['uuid' => 'cree_par_uuid', 'table' => 'users', 'value' => Auth::id()],
+            ])));
+
+            foreach ($articlesAjoutes as $article) {
+                LigneSortieStock::create(array_merge([
+                    'quantite' => $article['quantite'],
+                ], $this->foreignKeyAttributes('lignes_sorties_stock', [
+                    'sortie_stock_id' => ['uuid' => 'sortie_stock_uuid', 'table' => 'sorties_stock', 'value' => $sortie->id],
+                    'article_id' => ['uuid' => 'article_uuid', 'table' => 'articles', 'value' => $article['article_id']],
+                ])));
+            }
         }
     }
 
     public function genererFactureProlongation(LocationProlongation $prolongation, ?int $userId = null): Facture
     {
+        if ($prolongation->statut !== 'validee') {
+            throw ValidationException::withMessages([
+                'statut' => 'Appliquez d’abord la prolongation avant de générer sa facture.',
+            ]);
+        }
+
         if ($prolongation->facture_id) {
             return $prolongation->facture;
         }
@@ -782,8 +965,14 @@ class LocationService
         $location = $prolongation->location()->with('client', 'agence')->firstOrFail();
 
         return DB::transaction(function () use ($prolongation, $location) {
+            $dateEcheance = $prolongation->date_echeance
+                ? \Carbon\Carbon::parse($prolongation->date_echeance)->toDateString()
+                : ($location->date_echeance
+                    ? \Carbon\Carbon::parse($location->date_echeance)->toDateString()
+                    : now()->addDays(30)->toDateString());
+
             $facture = Facture::create(array_merge([
-                'reference_externe' => $location->code_location,
+                'reference_externe' => $location->code_location.'-'.self::PROLONGATION_CREANCE_SUFFIX.'-'.$prolongation->code_prolongation,
                 'client_detail' => $location->client_detail,
                 'acheteur' => $location->acheteur,
                 'vendeur' => $location->vendeur,
@@ -794,6 +983,7 @@ class LocationService
                 'montant_ttc' => $prolongation->montant_ttc,
                 'total_ttc' => $prolongation->montant_ttc,
                 'date_facture' => now()->toDateString(),
+                'date_echeance' => $dateEcheance,
                 'commentaire' => 'Facture prolongation '.$prolongation->code_prolongation."\n".$this->buildLocationDocumentComment($location),
                 'statut' => 'validee',
             ], $this->foreignKeyAttributes('factures', [
@@ -849,6 +1039,56 @@ class LocationService
             ], $this->foreignKeyAttributes('location_prolongations', [
                 'facture_id' => ['uuid' => 'facture_uuid', 'table' => 'factures', 'value' => $facture->id],
             ])));
+
+            $referenceCreance = $location->code_location.'-'.self::PROLONGATION_CREANCE_SUFFIX.'-'.$prolongation->code_prolongation;
+            $montantTtc = (float) $prolongation->montant_ttc;
+
+            $factureCreance = FactureVenteDirect::query()->firstOrCreate(
+                ['code_facture' => $referenceCreance],
+                array_merge([
+                    'type_facture' => 'manuelle',
+                    'type_document' => 'Sur location',
+                    'reference_externe' => $referenceCreance,
+                    'client_detail' => $location->client_detail ?? '',
+                    'acheteur' => $location->acheteur ?? $location->client_detail ?? '',
+                    'vendeur' => $location->vendeur ?? '',
+                    'mode_paiement' => $location->mode_paiement ?? '',
+                    'total_ht' => (float) $prolongation->montant_ht,
+                    'montant_ht' => (float) $prolongation->montant_ht,
+                    'montant_tva' => (float) $prolongation->montant_tva,
+                    'montant_ttc' => $montantTtc,
+                    'total_ttc' => $montantTtc,
+                    'date_facture' => now()->toDateString(),
+                    'date_echeance' => $dateEcheance,
+                    'commentaire' => 'Créance prolongation '.$prolongation->code_prolongation.' — location '.$location->code_location,
+                    'statut' => 'validee',
+                ], $this->foreignKeyAttributes('facture_vente_directs', [
+                    'client_id' => ['uuid' => 'client_uuid', 'table' => 'clients', 'value' => $location->client_id],
+                    'agence_id' => ['uuid' => 'agence_uuid', 'table' => 'agences', 'value' => $location->agence_id],
+                    'commercial_id' => ['uuid' => 'commercial_uuid', 'table' => 'commerciaux', 'value' => $location->commercial_id],
+                    'vendeur_id' => ['uuid' => 'vendeur_uuid', 'table' => 'vendeurs', 'value' => $location->vendeur_id],
+                    'mode_paiement_id' => ['uuid' => 'mode_paiement_uuid', 'table' => 'mode_paiements', 'value' => $location->mode_paiement_id],
+                ])),
+            );
+
+            if (! SuiviCreance::query()->where('facture_id', $factureCreance->id)->exists()) {
+                SuiviCreance::create(array_merge([
+                    'reference' => $referenceCreance,
+                    'facture_id' => $factureCreance->id,
+                    'client_id' => $location->client_id,
+                    'montant_initial' => $montantTtc,
+                    'acompte_initial' => 0,
+                    'montant_restant' => $montantTtc,
+                    'pourcentage_paye' => 0,
+                    'statut_suivi' => 'actif',
+                    'nombre_relances' => 0,
+                    'nombre_rappel' => 0,
+                    'commentaires_suivi' => 'Créance prolongation '.$prolongation->code_prolongation.' — location '.$location->code_location,
+                    'facture_uuid' => $factureCreance->uuid,
+                ], $this->foreignKeyAttributes('suivi_creances', [
+                    'client_uuid' => ['uuid' => 'client_uuid', 'table' => 'clients', 'value' => $location->client_id],
+                ])));
+            }
 
             return $facture;
         });

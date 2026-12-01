@@ -27,6 +27,10 @@ class SortieStock extends Model
         // Champs spécifiques pour Livraison Client
         'client',
         'numero_commande',
+        'exploitation_id',
+        'exploitation_uuid',
+        'exploitation_ligne_id',
+        'exploitation_ligne_uuid',
         'date_commande',
         'mode_livraison',
         // Champs spécifiques pour Transfert
@@ -154,6 +158,21 @@ class SortieStock extends Model
     public function lignes()
     {
         return $this->syncHasMany(LigneSortieStock::class, 'sortie_stock_uuid', 'sortie_stock_id');
+    }
+
+    public function exploitation()
+    {
+        return $this->syncBelongsTo(Exploitation::class, 'exploitation_uuid', 'exploitation_id');
+    }
+
+    public function exploitationLigne()
+    {
+        return $this->syncBelongsTo(ExploitationLigne::class, 'exploitation_ligne_uuid', 'exploitation_ligne_id');
+    }
+
+    public function bsLignesExploitation()
+    {
+        return $this->syncHasMany(ExploitationBsLigne::class, 'sortie_stock_uuid', 'sortie_stock_id');
     }
 
     // Scopes pour filtrer par statut
@@ -1091,6 +1110,8 @@ class SortieStock extends Model
             'entrepot_destination' => ['uuid' => 'entrepot_destination_uuid', 'table' => 'agences'],
             'entrepot_id' => ['uuid' => 'entrepot_uuid', 'table' => 'agences'],
             'valide_par' => ['uuid' => 'valide_par_uuid', 'table' => 'users'],
+            'exploitation_id' => ['uuid' => 'exploitation_uuid', 'table' => 'exploitations'],
+            'exploitation_ligne_id' => ['uuid' => 'exploitation_ligne_uuid', 'table' => 'exploitation_lignes'],
         ];
     }
 }

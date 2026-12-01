@@ -52,11 +52,15 @@ class CaissierController extends Controller
 
         // Si l'utilisateur est superviseur/super admin, permettre un filtre manuel par agence
         $user = \Illuminate\Support\Facades\Auth::user();
-        $agenceId = UuidForeignKeyResolver::value($request, 'agence', 'agences') ?? $request->input('agence_id');
-        if ($user && $user->canViewAllAgencies() && $agenceId) {
+        $agenceId = $request->input('agence_id');
+        if (UuidForeignKeyResolver::isUuid($agenceId)) {
+            $agenceId = UuidForeignKeyResolver::idForUuid('agences', $agenceId);
+        }
+        $agenceUuid = UuidForeignKeyResolver::uuidForId('agences', $agenceId);
+        if ($user && $user->canViewAllAgencies() && $agenceUuid) {
             // Vérifier que l'agence n'est pas en construction (si l'option n'est pas activée)
             if (in_array((int) $agenceId, array_map('intval', $validAgencyIds), true)) {
-                $query->where('agence_uuid', UuidForeignKeyResolver::uuidForId('agences', $agenceId));
+                $query->where('agence_uuid', $agenceUuid);
             }
         }
 

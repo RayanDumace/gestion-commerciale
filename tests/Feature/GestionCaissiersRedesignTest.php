@@ -156,6 +156,12 @@ it('filters the paginated caissiers without losing the server pagination', funct
         ->assertJsonPath('per_page', 1)
         ->assertJsonPath('last_page', 2)
         ->assertJsonCount(1, 'data');
+
+    $this->getJson('/caissiers?page=2&per_page=1&agence_uuid='.$agenceA->uuid)
+        ->assertOk()
+        ->assertJsonPath('current_page', 2)
+        ->assertJsonPath('last_page', 2)
+        ->assertJsonCount(1, 'data');
 });
 
 it('keeps the legacy flat response for callers that do not request pagination', function (): void {

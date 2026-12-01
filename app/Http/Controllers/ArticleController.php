@@ -923,7 +923,7 @@ class ArticleController extends Controller
 
             // Pagination pour éviter de charger tous les articles
             $perPage = request()->get('per_page', 50);
-            $articles = $query->paginate($perPage);
+            $articles = $articles->paginate($perPage);
 
             // Calculer le stock total pour chaque article (somme des stocks uniquement des agences, pas des dépôts)
             $articles->getCollection()->transform(function ($article) use ($agenceIds) {

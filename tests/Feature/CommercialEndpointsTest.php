@@ -863,6 +863,53 @@ it('pagine les proformas sans leurs lignes et charge le détail à la demande', 
         ->and(collect($recherche->json('data'))->pluck('code_proforma')->every(fn (string $code): bool => str_contains($code, 'PR-00')))->toBeTrue();
 });
 
+it('filtre les proformas par agence pour un superviseur', function (): void {
+    $utilisateur = creerUtilisateurCommercialEndpoints();
+    $agenceA = creerAgenceCommercialEndpoints('Agence proformas filtre A');
+    $agenceB = creerAgenceCommercialEndpoints('Agence proformas filtre B');
+    $client = creerClientCommercialEndpoints('Client filtre proformas');
+
+    foreach (range(1, 2) as $index) {
+        DB::table('proformas')->insert([
+            'code_proforma' => 'PRF-'.$index,
+            'client_id' => $client,
+            'agence_id' => $agenceA->id,
+            'statut' => 'en_attente',
+            'converti' => false,
+            'total_ht' => 1000,
+            'montant_ht' => 1000,
+            'montant_ttc' => 1180,
+            'total_ttc' => 1180,
+            'date_proforma' => '2026-03-0'.$index,
+            'created_at' => '2026-03-0'.$index.' 08:00:00',
+            'updated_at' => '2026-03-0'.$index.' 08:00:00',
+        ]);
+    }
+
+    DB::table('proformas')->insert([
+        'code_proforma' => 'PRF-B',
+        'client_id' => $client,
+        'agence_id' => $agenceB->id,
+        'statut' => 'en_attente',
+        'converti' => false,
+        'total_ht' => 1000,
+        'montant_ht' => 1000,
+        'montant_ttc' => 1180,
+        'total_ttc' => 1180,
+        'date_proforma' => '2026-03-03',
+        'created_at' => '2026-03-03 08:00:00',
+        'updated_at' => '2026-03-03 08:00:00',
+    ]);
+
+    $parId = $this->actingAs($utilisateur)->getJson('/api/proformas/consultation?per_page=1&agence_id='.$agenceA->id)
+        ->assertOk()
+        ->assertJsonPath('pagination.total', 2)
+        ->assertJsonPath('pagination.last_page', 2)
+        ->assertJsonCount(1, 'data');
+
+    expect(collect($parId->json('data'))->pluck('code_proforma'))->not->toContain('PRF-B');
+});
+
 it('renvoie les avoirs sans lignes et exclut les factures des agences en construction', function (): void {
     $utilisateur = creerUtilisateurCommercialEndpoints();
     $agence = creerAgenceCommercialEndpoints('Agence avoirs');

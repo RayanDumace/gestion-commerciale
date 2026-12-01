@@ -47,6 +47,31 @@ class FactureController extends Controller
     }
 
     /**
+     * Classe une créance par origine métier. La liste est volontairement ouverte :
+     * de nouveaux types pourront être ajoutés sans casser les filtres existants.
+     */
+    private function typeCreancePourDocument($facture): string
+    {
+        if (! $facture) {
+            return 'manuelle';
+        }
+
+        if ($facture instanceof Facture && ($facture->source_location_id || $facture->source_location_uuid)) {
+            return 'location';
+        }
+
+        if ($facture instanceof FactureVenteDirect && in_array($facture->type_document, ['Sur location', 'location', 'Sur Location'], true)) {
+            return 'location';
+        }
+
+        if ($facture instanceof FactureVenteDirect && in_array($facture->type_document, ['creance_manuelle', 'proforma'], true)) {
+            return 'manuelle';
+        }
+
+        return 'vente';
+    }
+
+    /**
      * Pagine une collection déjà filtrée (plusieurs sources de créances sont combinées en mémoire).
      *
      * @param  Collection<int, mixed>  $elements
@@ -1093,6 +1118,7 @@ class FactureController extends Controller
                     'agence_nom' => $facture->agence ? ($facture->agence->libelle ?? $facture->agence->nom) : null,
                     'agence_libelle' => $facture->agence ? $facture->agence->libelle : null,
                     'source' => 'suivi_creances',
+                    'type_creance' => $this->typeCreancePourDocument($facture),
                 ];
             })->filter()->values();
 
@@ -1157,6 +1183,7 @@ class FactureController extends Controller
                     'agence_nom' => $facture->agence ? ($facture->agence->libelle ?? $facture->agence->nom) : null,
                     'agence_libelle' => $facture->agence ? $facture->agence->libelle : null,
                     'source' => 'factures', // Créances calculées depuis la table factures (factures converties)
+                    'type_creance' => $this->typeCreancePourDocument($facture),
                 ];
             })->filter()->values();
 
@@ -1167,6 +1194,14 @@ class FactureController extends Controller
             if ($request->filled('statut')) {
                 $creances = $creances->filter(function ($creance) use ($request) {
                     return $creance['statut'] === $request->statut;
+                })->values();
+            }
+
+            // Filtrer par origine de la créance (manuelle, vente, location, ...)
+            if ($request->filled('type_creance')) {
+                $typeCreance = $request->string('type_creance')->toString();
+                $creances = $creances->filter(function ($creance) use ($typeCreance) {
+                    return ($creance['type_creance'] ?? null) === $typeCreance;
                 })->values();
             }
 

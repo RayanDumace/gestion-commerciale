@@ -1073,7 +1073,11 @@ const totalTTCModification = computed(() => {
 });
 
 // Méthodes
+let derniereRequeteProformas = 0;
+
 const chargerProformas = async () => {
+    const identifiantRequete = ++derniereRequeteProformas;
+
     try {
         const params = {
             page: pagination.current_page,
@@ -1082,6 +1086,11 @@ const chargerProformas = async () => {
         };
 
         const response = await axiosInstance.get('/api/proformas/consultation', { params });
+
+        if (identifiantRequete !== derniereRequeteProformas) {
+            return;
+        }
+
         proformas.value = response.data.data || [];
 
         // Mettre à jour la pagination
@@ -1091,8 +1100,16 @@ const chargerProformas = async () => {
 
         // Charger les statistiques
         const statsResponse = await axiosInstance.get('/api/proformas/stats');
+
+        if (identifiantRequete !== derniereRequeteProformas) {
+            return;
+        }
+
         Object.assign(stats, statsResponse.data);
     } catch (error) {
+        if (identifiantRequete !== derniereRequeteProformas) {
+            return;
+        }
         console.error('Erreur lors du chargement des proformas:', error);
         proformas.value = [];
     }

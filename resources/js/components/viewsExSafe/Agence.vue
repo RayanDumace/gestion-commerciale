@@ -1146,6 +1146,7 @@ const ongletActif = ref('general');
 const triActif = ref('created_at');
 const triOrdre = ref('desc');
 const pagination = ref(null);
+const pageAgences = ref(1);
 const suggestionsRegions = ref([]);
 const suggestionsSearch = ref([]);
 const searchTimeout = ref(null);
@@ -1354,6 +1355,7 @@ async function fetchAgences() {
         if (filtres.value.ville) params.append('ville', filtres.value.ville);
         params.append('sort_by', triActif.value);
         params.append('sort_order', triOrdre.value);
+        params.append('page', String(pageAgences.value));
         params.append('tous_types', '1'); // Charger tous les types d'agences
 
         const response = await axiosInstance.get(`/agences?${params.toString()}`);
@@ -1363,7 +1365,7 @@ async function fetchAgences() {
         }
 
         agences.value = response.data.data || response.data;
-        pagination.value = response.data.meta || null;
+        pagination.value = response.data.meta || (response.data.current_page !== undefined ? response.data : null);
     } catch (error) {
         if (identifiantRequete !== derniereRequeteAgences) {
             return;
@@ -1831,23 +1833,23 @@ function highlightMatch(text, searchTerm) {
     return text.replace(regex, '<mark class="bg-yellow-200 font-semibold">$1</mark>');
 }
 
-function allerPage(page) {
+function allerPage(page: number) {
     if (pagination.value) {
-        pagination.value.current_page = page;
+        pageAgences.value = page;
         fetchAgences();
     }
 }
 
 function pagePrecedente() {
-    if (pagination.value && pagination.value.current_page > 1) {
-        pagination.value.current_page--;
+    if (pagination.value && pageAgences.value > 1) {
+        pageAgences.value--;
         fetchAgences();
     }
 }
 
 function pageSuivante() {
-    if (pagination.value && pagination.value.current_page < pagination.value.last_page) {
-        pagination.value.current_page++;
+    if (pagination.value && pageAgences.value < pagination.value.last_page) {
+        pageAgences.value++;
         fetchAgences();
     }
 }
@@ -1954,6 +1956,7 @@ function hideToast() {
 watch(
     filtres,
     () => {
+        pageAgences.value = 1;
         if (pagination.value) {
             pagination.value.current_page = 1;
         }

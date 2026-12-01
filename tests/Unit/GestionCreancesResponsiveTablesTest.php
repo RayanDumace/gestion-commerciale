@@ -48,3 +48,21 @@ test('les tableaux de créances conservent la pagination et les états de charge
         ->toContain('chargement.echeances && echeances.length === 0')
         ->toContain('Aucune échéance');
 });
+
+test('les échéances proposent un filtre et une colonne type de créance extensibles', function (): void {
+    $source = sourceGestionCreances();
+
+    expect($source)
+        ->toContain('🧾 Type de créance')
+        ->toContain('v-model="filtres.type_creance"')
+        ->toContain("valeur: 'manuelle'")
+        ->toContain("valeur: 'vente'")
+        ->toContain("valeur: 'location'")
+        ->toContain("params.append('type_creance'")
+        ->toContain('filtres.value.type_creance,')
+        ->toContain("type_creance: '',")
+        ->toContain('type_creance: creance.type_creance')
+        ->toContain('libelleTypeCreance(echeance.type_creance)')
+        ->toContain('classeTypeCreance(echeance.type_creance)')
+        ->toContain("reinitialiserPage('echeances');");
+});

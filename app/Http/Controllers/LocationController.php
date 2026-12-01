@@ -12,16 +12,22 @@ use App\Models\Facture;
 use App\Models\LigneBonCommande;
 use App\Models\LigneBordereauLivraison;
 use App\Models\LigneFacture;
+use App\Models\LigneLocation;
+use App\Models\LigneLocationProlongation;
+use App\Models\LigneLocationRetour;
+use App\Models\LigneProforma;
 use App\Models\Location;
 use App\Models\LocationProlongation;
 use App\Models\LocationRetour;
 use App\Models\ModePaiement;
+use App\Models\Proforma;
 use App\Models\Vendeur;
 use App\Models\Ville;
 use App\Services\LocationService;
 use App\Services\UuidForeignKeyResolver;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -68,13 +74,37 @@ class LocationController extends Controller
         }
     }
 
+    private function applyForeignKeyFilter($query, Request $request, string $key, string $column, string $table): void
+    {
+        if (! $request->filled($key)) {
+            return;
+        }
+
+        $ids = UuidForeignKeyResolver::ids($table, $request->input($key));
+        if (empty($ids)) {
+            return;
+        }
+
+        $filteredColumn = UuidForeignKeyResolver::columnFor('locations', $column);
+        $value = str_ends_with($filteredColumn, '_uuid')
+            ? UuidForeignKeyResolver::keyValue($table, $ids[0])
+            : $ids[0];
+
+        $query->where($filteredColumn, $value);
+    }
+
     public function index(Request $request)
     {
         if ($request->filled('client_uuid') && ! $request->filled('client_id')) {
             $request->merge(['client_id' => \App\Services\UuidForeignKeyResolver::value($request, 'client', 'clients')]);
         }
         $query = Location::with(['client', 'agence', 'commercial', 'vendeur', 'facture'])
-            ->withCount(['lignes', 'retours', 'prolongations'])
+            ->withCount([
+                'lignes',
+                'retours',
+                'prolongations',
+                'prolongations as prolongations_en_attente_count' => fn ($q) => $q->where('statut', 'en_attente'),
+            ])
             ->filterByAgency()
             ->orderByDesc('created_at');
 
@@ -89,21 +119,51 @@ class LocationController extends Controller
         if ($request->filled('statut')) {
             $query->where('statut', $request->statut);
         }
-        if ($request->filled('client_id')) {
-            $clientIds = UuidForeignKeyResolver::ids('clients', $request->client_id);
 
-            if (! empty($clientIds)) {
-                $query->where(
-                    UuidForeignKeyResolver::columnFor('locations', 'client_uuid'),
-                    UuidForeignKeyResolver::pivotValue('locations', 'client_uuid', 'clients', $clientIds[0])
-                );
+        $this->applyForeignKeyFilter($query, $request, 'client_id', 'client_id', 'clients');
+        $this->applyForeignKeyFilter($query, $request, 'agence_id', 'agence_id', 'agences');
+        $this->applyForeignKeyFilter($query, $request, 'mode_paiement_id', 'mode_paiement_id', 'mode_paiements');
+        $this->applyForeignKeyFilter($query, $request, 'commercial_id', 'commercial_id', 'commerciaux');
+        $this->applyForeignKeyFilter($query, $request, 'vendeur_id', 'vendeur_id', 'vendeurs');
+
+        if ($request->filled('mode_facturation')) {
+            $modes = array_values(array_intersect(
+                Arr::wrap($request->input('mode_facturation')),
+                ['par_article', 'globale', 'journee', 'distance', 'autre']
+            ));
+            $query->whereIn('mode_facturation', $modes);
+        }
+
+        if ($request->filled('caution')) {
+            $caution = $request->string('caution')->toString();
+            if ($caution === 'avec') {
+                $query->where('caution_active', true);
+            } elseif ($caution === 'sans') {
+                $query->where(function ($q) {
+                    $q->where('caution_active', false)->orWhereNull('caution_active');
+                });
             }
         }
+
+        if ($request->filled('statut_caution')) {
+            $statuts = array_values(array_intersect(
+                Arr::wrap($request->input('statut_caution')),
+                ['a_encaisser', 'non_requise', 'encaissee', 'partiellement_restituee', 'restituee']
+            ));
+            $query->whereIn('statut_caution', $statuts);
+        }
+
+        if ($request->filled('prorata')) {
+            $query->where('prorata_actif', $request->boolean('prorata'));
+        }
+
+        $champPeriode = $request->input('periode_champ') === 'creation' ? 'date_location' : 'date_debut';
+        $champFin = $request->input('periode_champ') === 'creation' ? 'date_location' : 'date_fin_prevue';
         if ($request->filled('date_debut')) {
-            $query->whereDate('date_location', '>=', $request->date_debut);
+            $query->whereDate($champPeriode, '>=', $request->date_debut);
         }
         if ($request->filled('date_fin')) {
-            $query->whereDate('date_location', '<=', $request->date_fin);
+            $query->whereDate($champFin, '<=', $request->date_fin);
         }
 
         $locations = $query->paginate($request->integer('per_page', 15));
@@ -175,6 +235,46 @@ class LocationController extends Controller
         return response()->json($location->load(['client', 'agence', 'lignes.article']));
     }
 
+    public function destroy(Location $location)
+    {
+        $this->authorizeLocation($location);
+        $this->ensurePermission('location.create', 'location.action');
+
+        if ($location->isValidee()) {
+            throw ValidationException::withMessages([
+                'statut' => 'Une location déjà validée ou en cours ne peut plus être supprimée.',
+            ]);
+        }
+
+        DB::transaction(function () use ($location) {
+            $retourIds = LocationRetour::where('location_id', $location->id)->pluck('id');
+            $prolongationIds = LocationProlongation::where('location_id', $location->id)->pluck('id');
+
+            if ($retourIds->isNotEmpty()) {
+                LigneLocationRetour::whereIn('location_retour_id', $retourIds)->delete();
+            }
+            if ($prolongationIds->isNotEmpty()) {
+                LigneLocationProlongation::whereIn('location_prolongation_id', $prolongationIds)->delete();
+            }
+
+            LocationRetour::where('location_id', $location->id)->delete();
+            LocationProlongation::where('location_id', $location->id)->delete();
+            LigneLocation::where('location_id', $location->id)->delete();
+
+            if ($location->proforma_id) {
+                $proforma = Proforma::find($location->proforma_id);
+                if ($proforma && $proforma->statut !== 'validee') {
+                    LigneProforma::where('proforma_id', $proforma->id)->delete();
+                    $proforma->delete();
+                }
+            }
+
+            $location->delete();
+        });
+
+        return response()->json(['message' => 'Location supprimée avec succès.']);
+    }
+
     public function valider(Location $location)
     {
         $this->authorizeLocation($location);
@@ -242,6 +342,7 @@ class LocationController extends Controller
         $validated = $request->validate([
             'type' => 'required|in:prorogation,avenant',
             'date_fin_apres' => 'nullable|date',
+            'date_echeance' => 'nullable|date',
             'jours_prolongation' => 'required|numeric|min:0',
             'motif' => 'nullable|string',
             'empechement' => 'nullable|string',
@@ -270,9 +371,70 @@ class LocationController extends Controller
             'lignes.*.total_ligne_ttc' => 'nullable|numeric|min:0',
         ]);
 
-        $prolongation = $this->locationService->createProlongation($location, $validated, $validated['lignes'] ?? []);
+        $prolongation = $this->locationService->createProlongation($location, $validated, $validated['lignes'] ?? [], false);
 
-        return response()->json(['message' => 'Prolongation enregistrée.', 'prolongation' => $prolongation, 'location' => $location->fresh(['prolongations.lignes', 'lignes.article'])], 201);
+        return response()->json([
+            'message' => 'Prolongation enregistrée. Elle est en attente d’application.',
+            'prolongation' => $prolongation,
+            'location' => $location->fresh(['prolongations.lignes', 'lignes.article']),
+        ], 201);
+    }
+
+    public function updateProlongation(Request $request, LocationProlongation $prolongation)
+    {
+        $this->authorizeLocation($prolongation->location);
+        $this->ensurePermission('location.extension.create', 'location.action');
+
+        $validated = $request->validate([
+            'type' => 'required|in:prorogation,avenant',
+            'date_fin_apres' => 'nullable|date',
+            'date_echeance' => 'nullable|date',
+            'jours_prolongation' => 'required|numeric|min:0',
+            'motif' => 'nullable|string',
+            'empechement' => 'nullable|string',
+            'impact_financier' => 'nullable|boolean',
+            'mode_facturation' => 'nullable|string|max:50',
+            'montant_ht' => 'nullable|numeric|min:0',
+            'montant_tva' => 'nullable|numeric|min:0',
+            'montant_ttc' => 'nullable|numeric|min:0',
+            'commentaire' => 'nullable|string',
+            'lignes' => 'nullable|array',
+            'lignes.*.article_id' => 'nullable|exists:articles,id',
+            'lignes.*.nom' => 'required_with:lignes|string',
+            'lignes.*.description' => 'nullable|string',
+            'lignes.*.quantite' => 'nullable|numeric|min:0.001',
+            'lignes.*.unite' => 'nullable|string',
+            'lignes.*.type_unite' => 'nullable|in:piece,pack',
+            'lignes.*.multiplicateur' => 'nullable|numeric|min:1',
+            'lignes.*.type_article_location' => 'nullable|in:retournable,consommable',
+            'lignes.*.prix_unitaire_ht' => 'nullable|numeric|min:0',
+            'lignes.*.remise' => 'nullable|numeric|min:0',
+            'lignes.*.taux_tva' => 'nullable|numeric|min:0',
+            'lignes.*.total_ligne_ht' => 'nullable|numeric|min:0',
+            'lignes.*.total_ligne_ttc' => 'nullable|numeric|min:0',
+        ]);
+
+        $prolongation = $this->locationService->updatePendingProlongation($prolongation, $validated, $validated['lignes'] ?? []);
+
+        return response()->json([
+            'message' => 'Prolongation mise à jour.',
+            'prolongation' => $prolongation,
+            'location' => $prolongation->location,
+        ]);
+    }
+
+    public function appliquerProlongation(LocationProlongation $prolongation)
+    {
+        $this->authorizeLocation($prolongation->location);
+        $this->ensurePermission('location.extension.create', 'location.action');
+
+        $prolongation = $this->locationService->appliquerProlongation($prolongation, Auth::id());
+
+        return response()->json([
+            'message' => 'Prolongation appliquée avec succès.',
+            'prolongation' => $prolongation,
+            'location' => $prolongation->location,
+        ]);
     }
 
     public function terminer(Request $request, Location $location)
@@ -474,12 +636,14 @@ class LocationController extends Controller
 
             'mode_paiement_uuid' => 'nullable|exists:mode_paiements,uuid',
             'date_location' => 'nullable|date',
-            'date_debut' => 'nullable|date',
-            'date_fin_prevue' => 'nullable|date',
+            'date_debut' => 'required|date',
+            'date_fin_prevue' => 'required|date|after:date_debut',
+            'date_echeance' => 'nullable|date',
             'duree_valeur' => 'nullable|numeric|min:0',
             'duree_unite' => 'nullable|string|max:20',
             'lieu_nom' => 'nullable|string|max:255',
             'adresse_location' => 'nullable|string',
+            'ville_libre' => 'nullable|string|max:100',
             'ville_id' => 'nullable|exists:villes,id',
 
             'ville_uuid' => 'nullable|exists:villes,uuid',
@@ -550,10 +714,12 @@ class LocationController extends Controller
             'date_location' => $validated['date_location'] ?? now()->toDateString(),
             'date_debut' => $validated['date_debut'] ?? null,
             'date_fin_prevue' => $validated['date_fin_prevue'] ?? null,
+            'date_echeance' => $validated['date_echeance'] ?? null,
             'duree_valeur' => $validated['duree_valeur'] ?? null,
             'duree_unite' => $validated['duree_unite'] ?? null,
             'lieu_nom' => $validated['lieu_nom'] ?? null,
             'adresse_location' => $validated['adresse_location'] ?? null,
+            'ville_libre' => $validated['ville_libre'] ?? null,
             'contact_sur_place' => $validated['contact_sur_place'] ?? null,
             'telephone_sur_place' => $validated['telephone_sur_place'] ?? null,
             'instructions_lieu' => $validated['instructions_lieu'] ?? null,

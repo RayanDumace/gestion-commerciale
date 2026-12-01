@@ -1295,6 +1295,9 @@ const viewMap: Record<string, string> = {
     'Créer Location': 'LocationManager',
     'Action Location': 'LocationManager',
     'Afficher Location': 'LocationManager',
+    'Créer Exploitation': 'ExploitationCreate',
+    'Action Exploitation': 'ExploitationAction',
+    'Afficher Exploitation': 'ExploitationView',
     // 'Règlement': 'ConsultReglement',
     'Saisie des règles*': 'SaisieRegles',
     'B. commande': 'BonCommande',
@@ -1498,6 +1501,23 @@ const originalMenuItems: MenuItemType[] = [
                     {
                         label: 'Afficher',
                         children: ['Afficher Location'],
+                    },
+                ],
+            },
+            {
+                label: 'Exploitation',
+                children: [
+                    {
+                        label: 'Créer',
+                        children: ['Créer Exploitation'],
+                    },
+                    {
+                        label: 'Action',
+                        children: ['Action Exploitation'],
+                    },
+                    {
+                        label: 'Afficher',
+                        children: ['Afficher Exploitation'],
                     },
                 ],
             },

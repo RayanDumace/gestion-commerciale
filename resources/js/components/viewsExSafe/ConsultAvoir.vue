@@ -142,7 +142,6 @@
                         v-model="filtres.client"
                         type="text"
                         placeholder="Nom du client..."
-                        @input="rechercherAvoirs"
                         class="w-full rounded-md border border-gray-300 px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"
                     />
                 </div>
@@ -153,7 +152,6 @@
                         v-model="filtres.numeroAvoir"
                         type="text"
                         placeholder="Numéro..."
-                        @input="rechercherAvoirs"
                         class="w-full rounded-md border border-gray-300 px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"
                     />
                 </div>
@@ -162,7 +160,6 @@
                     <label class="mb-2 block text-sm font-medium text-gray-700">Agence</label>
                     <select
                         v-model="filtres.agence_id"
-                        @change="rechercherAvoirs"
                         class="w-full rounded-md border border-gray-300 px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"
                     >
                         <option value="">Toutes les agences</option>
@@ -176,7 +173,6 @@
                     <label class="mb-2 block text-sm font-medium text-gray-700">Statut</label>
                     <select
                         v-model="filtres.statut"
-                        @change="rechercherAvoirs"
                         class="w-full rounded-md border border-gray-300 px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"
                     >
                         <option value="">Tous les statuts</option>
@@ -191,7 +187,6 @@
                     <input
                         v-model="filtres.dateDebut"
                         type="date"
-                        @change="rechercherAvoirs"
                         class="w-full rounded-md border border-gray-300 px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"
                     />
                 </div>
@@ -201,7 +196,6 @@
                     <input
                         v-model="filtres.dateFin"
                         type="date"
-                        @change="rechercherAvoirs"
                         class="w-full rounded-md border border-gray-300 px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"
                     />
                 </div>

@@ -1,217 +1,233 @@
 <template>
     <div class="min-h-screen bg-slate-50">
         <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-            <!-- En-tête avec design amélioré -->
-            <div class="mb-8 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-                <div class="mb-6 flex flex-col items-start justify-between lg:flex-row lg:items-center">
-                    <div class="mb-4 lg:mb-0">
-                        <div class="flex items-center space-x-3">
-                            <div class="rounded-lg bg-indigo-600 p-2.5">
-                                <svg class="h-8 w-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        stroke-width="2"
-                                        d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
-                                    ></path>
-                                </svg>
-                            </div>
-                            <div>
-                                <h1 class="text-2xl font-semibold tracking-tight text-slate-900">Gestion des Créances & Échéances</h1>
-                                <p class="mt-1 text-sm text-slate-500">Suivi complet des créances clients et gestion des échéances</p>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="flex space-x-3">
-                        <button @click="rechargerDonnees" class="btn-secondary-modern">
-                            <svg class="mr-2 h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    stroke-width="2"
-                                    d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                                ></path>
-                            </svg>
-                            Actualiser
-                        </button>
-                        <button @click="exporterDonnees" class="btn-primary-modern">
-                            <svg class="mr-2 h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    stroke-width="2"
-                                    d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                                ></path>
-                            </svg>
-                            Exporter
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Statistiques avec design moderne -->
-                <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
-                    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <div class="flex items-center justify-between">
-                            <div class="flex-1">
-                                <p class="text-xs font-medium tracking-wide text-slate-500 uppercase">Total Créances</p>
-                                <p class="mt-2 text-xl font-semibold text-slate-900">{{ formatMontant(statistiques.total_echeances) }}</p>
-                                <p class="mt-1 text-xs text-slate-500">{{ statistiques.nombre_echeances }} facture(s)</p>
-                            </div>
-                            <div class="ml-3 flex-shrink-0 rounded-lg bg-indigo-50 p-2.5 text-indigo-600">
-                                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        stroke-width="2"
-                                        d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
-                                    ></path>
-                                </svg>
+            <!-- En-tête -->
+            <div class="mb-8 overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm">
+                <div class="relative overflow-hidden bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 px-6 py-7 sm:px-8">
+                    <div class="pointer-events-none absolute -top-24 -right-16 h-64 w-64 rounded-full bg-white/10 blur-3xl"></div>
+                    <div class="pointer-events-none absolute -bottom-28 -left-10 h-64 w-64 rounded-full bg-fuchsia-300/20 blur-3xl"></div>
+                    <div class="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+                        <div class="flex items-start gap-4">
+                            <span
+                                class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-white ring-1 ring-white/25 backdrop-blur"
+                            >
+                                <ChartColumn class="h-6 w-6" />
+                            </span>
+                            <div class="min-w-0">
+                                <span
+                                    class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-bold tracking-[0.16em] text-white uppercase ring-1 ring-white/20"
+                                >
+                                    <Sparkles class="h-3 w-3" /> Suivi financier
+                                </span>
+                                <h1 class="mt-2 text-2xl font-black tracking-tight text-white sm:text-[28px]">
+                                    Gestion des Créances &amp; Échéances
+                                </h1>
+                                <p class="mt-1 max-w-xl text-sm text-indigo-100">Suivi complet des créances clients et gestion des échéances</p>
                             </div>
                         </div>
-                    </div>
-
-                    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <div class="flex items-center justify-between">
-                            <div class="flex-1">
-                                <p class="text-xs font-medium tracking-wide text-slate-500 uppercase">À Venir (7j)</p>
-                                <p class="mt-2 text-xl font-semibold text-slate-900">{{ formatMontant(statistiques.a_venir_7j) }}</p>
-                                <p class="mt-1 text-xs text-slate-500">{{ statistiques.nombre_a_venir_7j }} facture(s)</p>
-                            </div>
-                            <div class="ml-3 flex-shrink-0 rounded-lg bg-emerald-50 p-2.5 text-emerald-600">
-                                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        stroke-width="2"
-                                        d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-                                    ></path>
-                                </svg>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <div class="flex items-center justify-between">
-                            <div class="flex-1">
-                                <p class="text-xs font-medium tracking-wide text-slate-500 uppercase">En Retard</p>
-                                <p class="mt-2 text-xl font-semibold text-slate-900">{{ formatMontant(statistiques.en_retard) }}</p>
-                                <p class="mt-1 text-xs text-slate-500">{{ statistiques.nombre_en_retard }} facture(s)</p>
-                                <p v-if="statistiques.nombre_recouvrement_escalade > 0" class="mt-1 text-xs text-amber-600">
-                                    dont retard &gt; 30 j (escalade) : {{ statistiques.nombre_recouvrement_escalade }} facture(s),
-                                    {{ formatMontant(statistiques.recouvrement_escalade) }}
-                                </p>
-                            </div>
-                            <div class="ml-3 flex-shrink-0 rounded-lg bg-amber-50 p-2.5 text-amber-600">
-                                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        stroke-width="2"
-                                        d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"
-                                    ></path>
-                                </svg>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <div class="flex items-center justify-between">
-                            <div class="flex-1">
-                                <p class="text-xs font-medium tracking-wide text-slate-500 uppercase">Recouvrement</p>
-                                <p class="mt-2 text-xl font-semibold text-slate-900">{{ formatMontant(statistiques.recouvrement) }}</p>
-                                <p class="mt-1 text-xs text-slate-500">{{ statistiques.nombre_recouvrement }} facture(s)</p>
-                                <p v-if="statistiques.nombre_recouvrement_escalade > 0" class="mt-1 text-xs text-rose-600">
-                                    dont retard &gt; 30 j (escalade) : {{ statistiques.nombre_recouvrement_escalade }} facture(s),
-                                    {{ formatMontant(statistiques.recouvrement_escalade) }}
-                                </p>
-                            </div>
-                            <div class="ml-3 flex-shrink-0 rounded-lg bg-rose-50 p-2.5 text-rose-600">
-                                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
-                                </svg>
-                            </div>
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <button
+                                @click="rechargerDonnees"
+                                class="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20"
+                            >
+                                <RefreshCw class="h-4 w-4" /> Actualiser
+                            </button>
+                            <button
+                                @click="exporterDonnees"
+                                class="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-indigo-700 shadow-lg shadow-indigo-950/20 transition hover:bg-indigo-50"
+                            >
+                                <Download class="h-4 w-4" /> Exporter
+                            </button>
                         </div>
                     </div>
                 </div>
 
-                <!-- Section Alertes -->
-                <div v-if="alertes.length > 0" class="mt-6 rounded-xl border border-red-200 bg-gradient-to-r from-red-50 to-orange-50 p-4">
-                    <div class="mb-4 flex items-center justify-between">
-                        <div class="flex items-center space-x-2">
-                            <div class="rounded-lg bg-red-500 p-2">
-                                <svg class="h-5 w-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        stroke-width="2"
-                                        d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"
-                                    ></path>
-                                </svg>
-                            </div>
-                            <h3 class="text-lg font-semibold text-red-800">🚨 Alertes Créances</h3>
-                        </div>
-                        <button @click="actualiserAlertes" class="text-red-600 hover:text-red-800">
-                            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    stroke-width="2"
-                                    d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                                ></path>
-                            </svg>
-                        </button>
-                    </div>
-
-                    <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-                        <div v-for="alerte in alertes" :key="alerte.id" class="rounded-lg border-l-4 border-red-500 bg-white p-4 shadow-sm">
-                            <div class="flex items-start justify-between">
-                                <div class="flex-1">
-                                    <div class="mb-2 flex items-center space-x-2">
-                                        <span class="rounded-full px-2 py-1 text-xs font-semibold" :class="getAlerteClass(alerte.type)">
-                                            {{ getAlerteLabel(alerte.type) }}
-                                        </span>
-                                        <span class="text-xs text-gray-500">{{ alerte.date_echeance }}</span>
-                                    </div>
-                                    <h4 class="mb-1 font-medium text-gray-900">{{ alerte.client_nom }}</h4>
-                                    <p class="mb-2 text-sm text-gray-600">{{ alerte.numero_facture }}</p>
-                                    <div class="flex items-center justify-between">
-                                        <span class="text-lg font-bold text-red-600">{{ formatMontant(alerte.montant) }}</span>
-                                        <span class="text-sm" :class="getJoursClass(alerte.jours_retard)">
-                                            {{
-                                                alerte.jours_retard > 0
-                                                    ? alerte.jours_retard + ' jours retard'
-                                                    : alerte.jours_restants + ' jours restants'
-                                            }}
-                                        </span>
-                                    </div>
+                <div class="px-4 pt-5 pb-6 sm:px-6">
+                    <!-- Statistiques -->
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                        <div
+                            class="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                        >
+                            <span class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-500 to-violet-500"></span>
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <p class="text-[11px] font-bold tracking-widest text-slate-400 uppercase">Total créances</p>
+                                    <p class="mt-2 truncate text-xl font-black text-slate-900 tabular-nums">
+                                        {{ formatMontant(statistiques.total_echeances) }}
+                                    </p>
+                                    <p class="mt-1 inline-flex items-center gap-1 text-xs text-slate-500">
+                                        <FileText class="h-3 w-3" /> {{ statistiques.nombre_echeances }} facture(s)
+                                    </p>
                                 </div>
-                                <div class="ml-2 flex space-x-1">
-                                    <button @click="voirDetailsAlerte(alerte)" class="p-1 text-blue-600 hover:text-blue-800">
-                                        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                stroke-width="2"
-                                                d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                                            ></path>
-                                            <path
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                stroke-width="2"
-                                                d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
-                                            ></path>
-                                        </svg>
-                                    </button>
-                                    <button @click="enregistrerPaiement(alerte)" class="p-1 text-green-600 hover:text-green-800">
-                                        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                stroke-width="2"
-                                                d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"
-                                            ></path>
-                                        </svg>
-                                    </button>
+                                <span
+                                    class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100"
+                                >
+                                    <Wallet class="h-5 w-5" />
+                                </span>
+                            </div>
+                        </div>
+
+                        <div
+                            class="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                        >
+                            <span class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-500 to-teal-500"></span>
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <p class="text-[11px] font-bold tracking-widest text-slate-400 uppercase">À venir (7j)</p>
+                                    <p class="mt-2 truncate text-xl font-black text-slate-900 tabular-nums">
+                                        {{ formatMontant(statistiques.a_venir_7j) }}
+                                    </p>
+                                    <p class="mt-1 inline-flex items-center gap-1 text-xs text-slate-500">
+                                        <CalendarClock class="h-3 w-3" /> {{ statistiques.nombre_a_venir_7j }} facture(s)
+                                    </p>
+                                </div>
+                                <span
+                                    class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100"
+                                >
+                                    <Clock class="h-5 w-5" />
+                                </span>
+                            </div>
+                        </div>
+
+                        <div
+                            class="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                        >
+                            <span class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-500 to-orange-500"></span>
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <p class="text-[11px] font-bold tracking-widest text-slate-400 uppercase">En retard</p>
+                                    <p class="mt-2 truncate text-xl font-black text-slate-900 tabular-nums">
+                                        {{ formatMontant(statistiques.en_retard) }}
+                                    </p>
+                                    <p class="mt-1 inline-flex items-center gap-1 text-xs text-slate-500">
+                                        <TriangleAlert class="h-3 w-3" /> {{ statistiques.nombre_en_retard }} facture(s)
+                                    </p>
+                                    <p
+                                        v-if="statistiques.nombre_recouvrement_escalade > 0"
+                                        class="mt-1.5 rounded-lg bg-amber-50 px-2 py-1 text-[11px] leading-snug text-amber-700"
+                                    >
+                                        dont &gt; 30 j (escalade) : {{ statistiques.nombre_recouvrement_escalade }} facture(s),
+                                        {{ formatMontant(statistiques.recouvrement_escalade) }}
+                                    </p>
+                                </div>
+                                <span
+                                    class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 ring-1 ring-amber-100"
+                                >
+                                    <TriangleAlert class="h-5 w-5" />
+                                </span>
+                            </div>
+                        </div>
+
+                        <div
+                            class="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                        >
+                            <span class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-rose-500 to-pink-500"></span>
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <p class="text-[11px] font-bold tracking-widest text-slate-400 uppercase">Recouvrement</p>
+                                    <p class="mt-2 truncate text-xl font-black text-slate-900 tabular-nums">
+                                        {{ formatMontant(statistiques.recouvrement) }}
+                                    </p>
+                                    <p class="mt-1 inline-flex items-center gap-1 text-xs text-slate-500">
+                                        <TrendingUp class="h-3 w-3" /> {{ statistiques.nombre_recouvrement }} facture(s)
+                                    </p>
+                                    <p
+                                        v-if="statistiques.nombre_recouvrement_escalade > 0"
+                                        class="mt-1.5 rounded-lg bg-rose-50 px-2 py-1 text-[11px] leading-snug text-rose-700"
+                                    >
+                                        dont &gt; 30 j (escalade) : {{ statistiques.nombre_recouvrement_escalade }} facture(s),
+                                        {{ formatMontant(statistiques.recouvrement_escalade) }}
+                                    </p>
+                                </div>
+                                <span
+                                    class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 ring-1 ring-rose-100"
+                                >
+                                    <Zap class="h-5 w-5" />
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Section Alertes -->
+                    <div
+                        v-if="alertes.length > 0"
+                        class="mt-5 overflow-hidden rounded-2xl border border-rose-200/80 bg-gradient-to-br from-rose-50 via-orange-50 to-amber-50"
+                    >
+                        <div class="flex items-center justify-between gap-3 border-b border-rose-200/60 px-4 py-3.5 sm:px-5">
+                            <div class="flex items-center gap-2.5">
+                                <span
+                                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-rose-600 text-white shadow-sm shadow-rose-600/30"
+                                >
+                                    <TriangleAlert class="h-4 w-4" />
+                                </span>
+                                <div>
+                                    <h3 class="text-sm font-bold text-rose-900">Alertes créances</h3>
+                                    <p class="text-[11px] text-rose-700/80">Échéances à surveiller</p>
+                                </div>
+                                <span class="ml-1 rounded-full bg-rose-600/10 px-2 py-0.5 text-[10px] font-bold text-rose-700">
+                                    {{ alertes.length }}
+                                </span>
+                            </div>
+                            <button
+                                @click="actualiserAlertes"
+                                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/70 text-rose-600 ring-1 ring-rose-200 transition hover:bg-white"
+                                title="Actualiser les alertes"
+                            >
+                                <RefreshCw class="h-4 w-4" />
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-1 gap-3 p-4 md:grid-cols-2 xl:grid-cols-3">
+                            <div
+                                v-for="alerte in alertes"
+                                :key="alerte.id"
+                                class="group relative overflow-hidden rounded-xl border border-white bg-white p-4 shadow-sm ring-1 ring-rose-100/60 transition hover:-translate-y-0.5 hover:shadow-md"
+                            >
+                                <span class="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-rose-500 to-orange-500"></span>
+                                <div class="flex items-start justify-between gap-3">
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <span class="rounded-full px-2 py-0.5 text-[10px] font-bold" :class="getAlerteClass(alerte.type)">
+                                                {{ getAlerteLabel(alerte.type) }}
+                                            </span>
+                                            <span class="inline-flex items-center gap-1 text-[11px] text-slate-400">
+                                                <CalendarDays class="h-3 w-3" /> {{ alerte.date_echeance }}
+                                            </span>
+                                        </div>
+                                        <h4 class="mt-2 truncate text-sm font-bold text-slate-900">{{ alerte.client_nom }}</h4>
+                                        <p class="truncate text-xs text-slate-500">{{ alerte.numero_facture }}</p>
+                                        <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+                                            <span class="text-base font-black text-rose-600 tabular-nums">
+                                                {{ formatMontant(alerte.montant) }}
+                                            </span>
+                                            <span
+                                                class="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                                                :class="getJoursClass(alerte.jours_retard)"
+                                            >
+                                                {{
+                                                    alerte.jours_retard > 0
+                                                        ? alerte.jours_retard + ' j retard'
+                                                        : alerte.jours_restants + ' j restants'
+                                                }}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div class="flex shrink-0 flex-col gap-1.5">
+                                        <button
+                                            @click="voirDetailsAlerte(alerte)"
+                                            class="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-50 text-slate-500 ring-1 ring-slate-200 transition hover:bg-indigo-50 hover:text-indigo-600"
+                                            title="Voir le détail"
+                                        >
+                                            <Search class="h-3.5 w-3.5" />
+                                        </button>
+                                        <button
+                                            @click="enregistrerPaiement(alerte)"
+                                            class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100 transition hover:bg-emerald-100"
+                                            title="Enregistrer un paiement"
+                                        >
+                                            <Banknote class="h-3.5 w-3.5" />
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -220,89 +236,90 @@
             </div>
 
             <!-- Onglets -->
-            <div class="mb-8 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-                <div class="border-b border-gray-200">
-                    <nav class="flex space-x-8 px-6" aria-label="Tabs">
+            <div class="mb-8 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div class="border-b border-slate-100 p-2 sm:p-3">
+                    <nav class="flex gap-1.5 overflow-x-auto" aria-label="Tabs">
                         <button
                             @click="ongletActif = 'echeances'"
                             :class="
                                 ongletActif === 'echeances'
-                                    ? 'border-blue-500 bg-blue-50/50 text-blue-600'
-                                    : 'border-transparent text-gray-500 hover:border-blue-300 hover:bg-blue-50/30 hover:text-blue-600'
+                                    ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-600/30'
+                                    : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'
                             "
-                            class="rounded-t-lg border-b-2 px-4 py-4 text-sm font-semibold whitespace-nowrap transition-all duration-300"
+                            class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold whitespace-nowrap transition"
                         >
-                            📊 Échéances
+                            <ChartColumn class="h-4 w-4" /> Échéances
                         </button>
                         <button
                             @click="ongletActif = 'clients'"
                             :class="
                                 ongletActif === 'clients'
-                                    ? 'border-green-500 bg-green-50/50 text-green-600'
-                                    : 'border-transparent text-gray-500 hover:border-green-300 hover:bg-green-50/30 hover:text-green-600'
+                                    ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-600/30'
+                                    : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'
                             "
-                            class="rounded-t-lg border-b-2 px-4 py-4 text-sm font-semibold whitespace-nowrap transition-all duration-300"
+                            class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold whitespace-nowrap transition"
                         >
-                            👥 Clients
+                            <Users class="h-4 w-4" /> Clients
                         </button>
                         <button
                             @click="ongletActif = 'paiements'"
                             :class="
                                 ongletActif === 'paiements'
-                                    ? 'border-purple-500 bg-purple-50/50 text-purple-600'
-                                    : 'border-transparent text-gray-500 hover:border-purple-300 hover:bg-purple-50/30 hover:text-purple-600'
+                                    ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-600/30'
+                                    : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'
                             "
-                            class="rounded-t-lg border-b-2 px-4 py-4 text-sm font-semibold whitespace-nowrap transition-all duration-300"
+                            class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold whitespace-nowrap transition"
                         >
-                            💳 Paiements
+                            <CreditCard class="h-4 w-4" /> Paiements
                         </button>
                         <button
                             @click="ongletActif = 'recouvrement'"
                             :class="
                                 ongletActif === 'recouvrement'
-                                    ? 'border-red-500 bg-red-50/50 text-red-600'
-                                    : 'border-transparent text-gray-500 hover:border-red-300 hover:bg-red-50/30 hover:text-red-600'
+                                    ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-600/30'
+                                    : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'
                             "
-                            class="rounded-t-lg border-b-2 px-4 py-4 text-sm font-semibold whitespace-nowrap transition-all duration-300"
+                            class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold whitespace-nowrap transition"
                         >
-                            🚨 Recouvrement
+                            <TriangleAlert class="h-4 w-4" /> Recouvrement
                         </button>
                         <button
                             @click="ongletActif = 'soldees'"
                             :class="
                                 ongletActif === 'soldees'
-                                    ? 'border-green-500 bg-green-50/50 text-green-600'
-                                    : 'border-transparent text-gray-500 hover:border-green-300 hover:bg-green-50/30 hover:text-green-600'
+                                    ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-600/30'
+                                    : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'
                             "
-                            class="rounded-t-lg border-b-2 px-4 py-4 text-sm font-semibold whitespace-nowrap transition-all duration-300"
+                            class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold whitespace-nowrap transition"
                         >
-                            ✅ Créances Soldées
+                            <CircleCheck class="h-4 w-4" /> Créances soldées
                         </button>
                     </nav>
                 </div>
 
                 <!-- Contenu des onglets -->
-                <div class="space-y-8 p-6">
+                <div class="space-y-6 p-4 sm:p-6">
                     <!-- Onglet Échéances -->
                     <div v-if="ongletActif === 'echeances'" class="space-y-6">
                         <!-- Filtres Échéances -->
-                        <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-                            <div class="mb-6 flex items-center space-x-3 border-b border-slate-100 pb-4">
-                                <div class="rounded-lg bg-indigo-600 p-2.5">
-                                    <svg class="h-5 w-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path
-                                            stroke-linecap="round"
-                                            stroke-linejoin="round"
-                                            stroke-width="2"
-                                            d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.207A1 1 0 013 6.5V4z"
-                                        ></path>
-                                    </svg>
+                        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                            <div class="mb-5 flex flex-wrap items-center gap-3 border-b border-slate-100 pb-4">
+                                <span
+                                    class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100"
+                                >
+                                    <ListFilter class="h-4 w-4" />
+                                </span>
+                                <div class="min-w-0 flex-1">
+                                    <h3 class="text-sm font-bold text-slate-900">Filtres Échéances</h3>
+                                    <p class="text-[11px] text-slate-500">Affinez la liste des échéances à afficher.</p>
                                 </div>
-                                <h3 class="text-lg font-semibold text-slate-900">🔍 Filtres Échéances</h3>
+                                <span class="rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-600">
+                                    {{ pagination.echeances.total }} résultat(s)
+                                </span>
                             </div>
                             <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                                 <div class="relative">
-                                    <label class="mb-2 block text-sm font-semibold text-gray-700">🔍 Code Facture</label>
+                                    <label class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase">Code facture</label>
                                     <input
                                         type="text"
                                         v-model="filtres.code_facture"
@@ -315,11 +332,10 @@
                                     <!-- Suggestions de factures -->
                                     <div
                                         v-if="showFactureSuggestions"
-                                        class="absolute z-50 mt-1 w-auto min-w-full rounded-lg border border-blue-200 bg-white shadow-2xl"
-                                        style="min-width: 500px"
+                                        class="absolute z-50 mt-1 w-full rounded-xl border border-slate-200 bg-white shadow-2xl sm:min-w-[500px]"
                                     >
                                         <div class="border-b border-blue-200 bg-gradient-to-r from-blue-50 to-indigo-50 px-4 py-2">
-                                            <span class="text-sm font-semibold text-gray-700">
+                                            <span class="text-sm font-semibold text-slate-700">
                                                 {{
                                                     loadingSuggestionsFacture
                                                         ? '🔄 Recherche...'
@@ -332,11 +348,11 @@
                                             <div
                                                 class="inline-block h-6 w-6 animate-spin rounded-full border-2 border-blue-600 border-t-transparent"
                                             ></div>
-                                            <p class="mt-2 text-sm text-gray-600">Recherche en cours...</p>
+                                            <p class="mt-2 text-sm text-slate-600">Recherche en cours...</p>
                                         </div>
                                         <!-- Aucun résultat -->
                                         <div v-else-if="facturesSuggestions.length === 0" class="px-4 py-6 text-center">
-                                            <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <svg class="mx-auto h-12 w-12 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path
                                                     stroke-linecap="round"
                                                     stroke-linejoin="round"
@@ -344,7 +360,7 @@
                                                     d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
                                                 ></path>
                                             </svg>
-                                            <p class="mt-2 text-sm text-gray-500">Aucune facture trouvée</p>
+                                            <p class="mt-2 text-sm text-slate-500">Aucune facture trouvée</p>
                                         </div>
                                         <!-- Résultats -->
                                         <div v-else class="max-h-72 overflow-y-auto">
@@ -352,18 +368,18 @@
                                                 v-for="facture in facturesSuggestions"
                                                 :key="facture.id"
                                                 @click="selectionnerFacture(facture)"
-                                                class="cursor-pointer border-b border-gray-100 px-5 py-3 transition-all duration-200 hover:bg-gradient-to-r hover:from-blue-50 hover:to-indigo-50"
+                                                class="cursor-pointer border-b border-slate-100 px-5 py-3 transition-all duration-200 hover:bg-gradient-to-r hover:from-blue-50 hover:to-indigo-50"
                                             >
                                                 <div class="flex items-center justify-between gap-4">
                                                     <div class="min-w-0 flex-1">
                                                         <div class="text-base font-bold text-blue-700">{{ facture.code_facture }}</div>
-                                                        <div class="mt-1 text-sm text-gray-600">👤 {{ facture.client_nom }}</div>
+                                                        <div class="mt-1 text-sm text-slate-600">👤 {{ facture.client_nom }}</div>
                                                     </div>
                                                     <div class="flex-shrink-0 text-right">
-                                                        <div class="text-base font-semibold whitespace-nowrap text-gray-900">
+                                                        <div class="text-base font-semibold whitespace-nowrap text-slate-900">
                                                             {{ formatMontant(facture.montant) }}
                                                         </div>
-                                                        <div class="mt-1 text-xs whitespace-nowrap text-gray-500">
+                                                        <div class="mt-1 text-xs whitespace-nowrap text-slate-500">
                                                             📅 {{ formatDate(facture.date_echeance) }}
                                                         </div>
                                                     </div>
@@ -373,7 +389,7 @@
                                     </div>
                                 </div>
                                 <div class="relative">
-                                    <label class="mb-2 block text-sm font-bold text-gray-800">👤 Client</label>
+                                    <label class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase">Client</label>
                                     <input
                                         type="text"
                                         v-model="filtres.client_nom"
@@ -386,11 +402,10 @@
                                     <!-- Suggestions de clients -->
                                     <div
                                         v-if="showClientSuggestions && clientsSuggestions.length > 0"
-                                        class="absolute z-50 mt-1 w-auto min-w-full rounded-lg border border-blue-200 bg-white shadow-2xl"
-                                        style="min-width: 350px"
+                                        class="absolute z-50 mt-1 w-full rounded-xl border border-slate-200 bg-white shadow-2xl sm:min-w-[350px]"
                                     >
                                         <div class="border-b border-blue-200 bg-gradient-to-r from-blue-50 to-indigo-50 px-4 py-2">
-                                            <span class="text-sm font-semibold text-gray-700"
+                                            <span class="text-sm font-semibold text-slate-700"
                                                 >{{ clientsSuggestions.length }} client(s) trouvé(s)</span
                                             >
                                         </div>
@@ -399,12 +414,12 @@
                                                 v-for="client in clientsSuggestions"
                                                 :key="client.id"
                                                 @click="selectionnerClient(client)"
-                                                class="cursor-pointer border-b border-gray-100 px-5 py-3 transition-all duration-200 hover:bg-gradient-to-r hover:from-blue-50 hover:to-indigo-50"
+                                                class="cursor-pointer border-b border-slate-100 px-5 py-3 transition-all duration-200 hover:bg-gradient-to-r hover:from-blue-50 hover:to-indigo-50"
                                             >
                                                 <div class="flex items-center justify-between">
                                                     <div class="flex-1">
                                                         <div class="text-base font-bold text-blue-700">{{ client.nom }}</div>
-                                                        <div class="mt-1 text-sm text-gray-600">📋 Code: {{ client.code }}</div>
+                                                        <div class="mt-1 text-sm text-slate-600">📋 Code: {{ client.code }}</div>
                                                     </div>
                                                     <div class="ml-3 flex-shrink-0">
                                                         <svg class="h-5 w-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -422,7 +437,7 @@
                                     </div>
                                 </div>
                                 <div>
-                                    <label class="mb-2 block text-sm font-bold text-gray-800">🏢 Agence</label>
+                                    <label class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase">Agence</label>
                                     <select v-model="filtres.agence_id" class="input-modern w-full">
                                         <option value="">Toutes les agences</option>
                                         <option v-for="agence in agences" :key="agence.id" :value="agence.id">
@@ -431,7 +446,7 @@
                                     </select>
                                 </div>
                                 <div>
-                                    <label class="mb-2 block text-sm font-bold text-gray-800">📊 Statut</label>
+                                    <label class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase">Statut</label>
                                     <select v-model="filtres.statut" class="input-modern w-full">
                                         <option value="">Tous les statuts</option>
                                         <option value="a_venir">À venir</option>
@@ -439,93 +454,116 @@
                                     </select>
                                 </div>
                                 <div>
-                                    <label class="mb-2 block text-sm font-bold text-gray-800">📅 Date échéance début</label>
+                                    <label class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase"
+                                        >🧾 Type de créance</label
+                                    >
+                                    <select v-model="filtres.type_creance" class="input-modern w-full">
+                                        <option value="">Tous les types</option>
+                                        <option v-for="type in typesCreance" :key="type.valeur" :value="type.valeur">
+                                            {{ type.libelle }}
+                                        </option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase"
+                                        >Date échéance début</label
+                                    >
                                     <input type="date" v-model="filtres.date_debut" class="input-modern w-full" />
                                 </div>
                                 <div>
-                                    <label class="mb-2 block text-sm font-bold text-gray-800">📅 Date échéance fin</label>
+                                    <label class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase">Date échéance fin</label>
                                     <input type="date" v-model="filtres.date_fin" class="input-modern w-full" />
                                 </div>
                                 <div>
-                                    <label class="mb-2 block text-sm font-bold text-gray-800">💰 Montant min (FCFA)</label>
+                                    <label class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase"
+                                        >Montant min (FCFA)</label
+                                    >
                                     <input type="number" v-model="filtres.montant_min" class="input-modern w-full" placeholder="0" />
                                 </div>
                                 <div>
-                                    <label class="mb-2 block text-sm font-bold text-gray-800">💰 Montant max (FCFA)</label>
+                                    <label class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase"
+                                        >Montant max (FCFA)</label
+                                    >
                                     <input type="number" v-model="filtres.montant_max" class="input-modern w-full" placeholder="∞" />
                                 </div>
                             </div>
-                            <div class="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                                <button @click="reinitialiserFiltresEcheances" class="btn-secondary-modern flex items-center justify-center">
-                                    <svg class="mr-2 h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path
-                                            stroke-linecap="round"
-                                            stroke-linejoin="round"
-                                            stroke-width="2"
-                                            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                                        ></path>
-                                    </svg>
-                                    Réinitialiser
+                            <div class="mt-5 flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+                                <button @click="reinitialiserFiltresEcheances" class="btn-secondary-modern">
+                                    <RefreshCw class="h-4 w-4" /> Réinitialiser
                                 </button>
                                 <div
-                                    class="rounded-lg border-2 border-blue-300 bg-white/80 px-6 py-3 text-center text-base font-bold text-gray-800 shadow-md backdrop-blur-sm"
+                                    class="inline-flex items-center gap-2 rounded-xl bg-slate-50 px-4 py-2 text-sm font-semibold text-slate-600 ring-1 ring-slate-200"
                                 >
-                                    📊 {{ pagination.echeances.total }} échéance(s) trouvée(s)
+                                    <ChartColumn class="h-4 w-4 text-indigo-500" />
+                                    {{ pagination.echeances.total }} échéance(s) trouvée(s)
                                 </div>
                             </div>
                         </div>
 
                         <!-- Tableau des échéances -->
-                        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                        <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                             <div class="overflow-x-auto">
-                                <table class="tableau-creances min-w-full divide-y divide-gray-200">
-                                    <thead class="bg-gray-50">
+                                <table class="tableau-creances min-w-full divide-y divide-slate-200">
+                                    <thead class="bg-slate-50">
                                         <tr>
-                                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Client</th>
+                                            <th class="px-6 py-3 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase">Client</th>
                                             <th
-                                                class="hidden px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase lg:table-cell"
+                                                class="hidden px-6 py-3 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase lg:table-cell"
                                             >
                                                 Agence
                                             </th>
                                             <th
-                                                class="hidden px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase md:table-cell"
+                                                class="hidden px-6 py-3 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase md:table-cell"
                                             >
                                                 Facture
                                             </th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Montant</th>
                                             <th
-                                                class="hidden px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase xl:table-cell"
+                                                class="hidden px-6 py-3 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase md:table-cell"
+                                            >
+                                                Type
+                                            </th>
+                                            <th class="px-6 py-3 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase">Montant</th>
+                                            <th
+                                                class="hidden px-6 py-3 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase xl:table-cell"
                                             >
                                                 Taux de Remboursement
                                             </th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">
+                                            <th class="px-6 py-3 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase">
                                                 Jours Restants/Retard
                                             </th>
                                             <!-- <th
-                                                class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                                class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">
                                                 Statut
                                             </th> -->
-                                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Actions</th>
+                                            <th class="px-6 py-3 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase">Actions</th>
                                         </tr>
                                     </thead>
-                                    <tbody class="divide-y divide-gray-200 bg-white">
-                                        <tr v-for="echeance in echeances" :key="echeance.id" class="hover:bg-gray-50">
+                                    <tbody class="divide-y divide-slate-100 bg-white">
+                                        <tr v-for="echeance in echeances" :key="echeance.id" class="hover:bg-slate-50/70">
                                             <td class="px-6 py-4 whitespace-nowrap">
-                                                <div class="text-sm font-medium text-gray-900">{{ echeance.client_nom || 'N/A' }}</div>
-                                                <div class="text-sm text-gray-500">{{ echeance.client_code || 'N/A' }}</div>
-                                                <div class="text-xs text-gray-400 md:hidden">{{ echeance.numero_facture || 'N/A' }}</div>
+                                                <div class="text-sm font-medium text-slate-900">{{ echeance.client_nom || 'N/A' }}</div>
+                                                <div class="text-sm text-slate-500">{{ echeance.client_code || 'N/A' }}</div>
+                                                <div class="text-xs text-slate-400 md:hidden">{{ echeance.numero_facture || 'N/A' }}</div>
                                             </td>
                                             <td class="hidden px-6 py-4 whitespace-nowrap lg:table-cell">
-                                                <div class="text-sm font-medium text-gray-900">
+                                                <div class="text-sm font-medium text-slate-900">
                                                     {{ echeance.agence_nom || echeance.agence_libelle || 'N/A' }}
                                                 </div>
                                             </td>
                                             <td class="hidden px-6 py-4 whitespace-nowrap md:table-cell">
-                                                <div class="text-sm text-gray-900">{{ echeance.numero_facture || 'N/A' }}</div>
+                                                <div class="text-sm text-slate-900">{{ echeance.numero_facture || 'N/A' }}</div>
+                                            </td>
+                                            <td class="hidden px-6 py-4 whitespace-nowrap md:table-cell">
+                                                <span
+                                                    class="inline-flex rounded-full px-2 py-0.5 text-xs font-semibold"
+                                                    :class="classeTypeCreance(echeance.type_creance)"
+                                                >
+                                                    {{ libelleTypeCreance(echeance.type_creance) }}
+                                                </span>
                                             </td>
 
                                             <td class="px-6 py-4 whitespace-nowrap">
-                                                <div class="text-sm font-medium text-gray-900">{{ formatMontant(echeance.montant) }}</div>
+                                                <div class="text-sm font-medium text-slate-900">{{ formatMontant(echeance.montant) }}</div>
                                             </td>
                                             <td class="hidden px-6 py-4 whitespace-nowrap xl:table-cell">
                                                 <div class="flex items-center space-x-2">
@@ -535,7 +573,7 @@
                                                     >
                                                         {{ trimDecimalZeros((echeance.taux_remboursement || 0).toFixed(2)) }}%
                                                     </div>
-                                                    <div class="h-2 w-16 overflow-hidden rounded-full bg-gray-200">
+                                                    <div class="h-2 w-16 overflow-hidden rounded-full bg-slate-200">
                                                         <div
                                                             class="h-full transition-all duration-300"
                                                             :class="getTauxRemboursementBarClass(echeance.taux_remboursement || 0)"
@@ -627,23 +665,24 @@
                     <!-- Onglet Clients -->
                     <div v-if="ongletActif === 'clients'" class="space-y-6">
                         <!-- Filtres Clients -->
-                        <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-                            <div class="mb-4 flex items-center space-x-2">
-                                <div class="rounded-lg bg-emerald-600 p-2">
-                                    <svg class="h-5 w-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path
-                                            stroke-linecap="round"
-                                            stroke-linejoin="round"
-                                            stroke-width="2"
-                                            d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
-                                        ></path>
-                                    </svg>
+                        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                            <div class="mb-5 flex flex-wrap items-center gap-3 border-b border-slate-100 pb-4">
+                                <span
+                                    class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100"
+                                >
+                                    <Users class="h-4 w-4" />
+                                </span>
+                                <div class="min-w-0 flex-1">
+                                    <h3 class="text-sm font-bold text-slate-900">Filtres Clients</h3>
+                                    <p class="text-[11px] text-slate-500">Segmentez les clients selon leur profil.</p>
                                 </div>
-                                <h3 class="text-lg font-semibold text-slate-900">👥 Filtres Clients</h3>
+                                <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-600">
+                                    {{ pagination.clients.total }} client(s)
+                                </span>
                             </div>
-                            <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
+                            <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
                                 <div>
-                                    <label class="mb-1 block text-sm font-medium text-gray-700">Type de client</label>
+                                    <label class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase">Type de client</label>
                                     <select v-model="filtresClients.type_client" class="input-modern">
                                         <option value="">Tous les types</option>
                                         <option value="particulier">Particulier</option>
@@ -652,82 +691,75 @@
                                     </select>
                                 </div>
                                 <div>
-                                    <label class="mb-1 block text-sm font-medium text-gray-700">Délai échéance min (jours)</label>
+                                    <label class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase"
+                                        >Délai échéance min (jours)</label
+                                    >
                                     <input type="number" v-model="filtresClients.delai_min" class="input-modern" placeholder="0" />
                                 </div>
                                 <div>
-                                    <label class="mb-1 block text-sm font-medium text-gray-700">Délai échéance max (jours)</label>
+                                    <label class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase"
+                                        >Délai échéance max (jours)</label
+                                    >
                                     <input type="number" v-model="filtresClients.delai_max" class="input-modern" placeholder="∞" />
                                 </div>
                                 <div>
-                                    <label class="mb-1 block text-sm font-medium text-gray-700">Montant total min (FCFA)</label>
+                                    <label class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase"
+                                        >Montant total min (FCFA)</label
+                                    >
                                     <input type="number" v-model="filtresClients.montant_min" class="input-modern" placeholder="0" />
                                 </div>
                             </div>
-                            <div class="mt-6 flex items-center justify-between">
+                            <div class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
                                 <button @click="reinitialiserFiltresClients" class="btn-secondary-modern">
-                                    <svg class="mr-2 h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path
-                                            stroke-linecap="round"
-                                            stroke-linejoin="round"
-                                            stroke-width="2"
-                                            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                                        ></path>
-                                    </svg>
-                                    Réinitialiser
+                                    <RefreshCw class="h-4 w-4" /> Réinitialiser
                                 </button>
-                                <div class="flex items-center space-x-3">
-                                    <div class="rounded-lg bg-white/50 px-4 py-2 text-sm font-medium text-gray-700 backdrop-blur-sm">
-                                        👥 {{ pagination.clients.total }} client(s) trouvé(s)
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <div
+                                        class="inline-flex items-center gap-2 rounded-xl bg-slate-50 px-4 py-2 text-sm font-semibold text-slate-600 ring-1 ring-slate-200"
+                                    >
+                                        <Users class="h-4 w-4 text-emerald-500" />
+                                        {{ pagination.clients.total }} client(s) trouvé(s)
                                     </div>
                                     <button
                                         @click="exporterPDFClients"
-                                        class="rounded-md bg-red-100 px-4 py-2 text-red-600 transition-colors hover:bg-red-200"
+                                        class="inline-flex items-center gap-2 rounded-xl bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-600 ring-1 ring-rose-100 transition hover:bg-rose-100"
                                     >
-                                        <svg class="mr-2 inline h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                stroke-width="2"
-                                                d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"
-                                            ></path>
-                                        </svg>
-                                        📄 PDF
+                                        <FileText class="h-4 w-4" /> PDF
                                     </button>
                                 </div>
                             </div>
                         </div>
 
-                        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                        <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                             <div class="overflow-x-auto">
-                                <table class="tableau-creances min-w-full divide-y divide-gray-200">
-                                    <thead class="bg-gradient-to-r from-gray-50 to-gray-100">
+                                <table class="tableau-creances min-w-full divide-y divide-slate-100">
+                                    <thead class="bg-slate-50">
                                         <tr>
-                                            <th class="px-6 py-4 text-left text-xs font-semibold tracking-wider text-gray-600 uppercase">Client</th>
+                                            <th class="px-6 py-4 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase">Client</th>
                                             <th
-                                                class="hidden px-6 py-4 text-left text-xs font-semibold tracking-wider text-gray-600 uppercase md:table-cell"
+                                                class="hidden px-6 py-4 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase md:table-cell"
                                             >
                                                 Type
                                             </th>
                                             <th
-                                                class="hidden px-6 py-4 text-left text-xs font-semibold tracking-wider text-gray-600 uppercase lg:table-cell"
+                                                class="hidden px-6 py-4 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase lg:table-cell"
                                             >
                                                 Délai Échéance
                                             </th>
-                                            <th class="px-6 py-4 text-left text-xs font-semibold tracking-wider text-gray-600 uppercase">
+                                            <th class="px-6 py-4 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase">
                                                 Échéances Actives
                                             </th>
-                                            <th class="px-6 py-4 text-left text-xs font-semibold tracking-wider text-gray-600 uppercase">
+                                            <th class="px-6 py-4 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase">
                                                 Montant Total
                                             </th>
                                         </tr>
                                     </thead>
-                                    <tbody class="divide-y divide-gray-200 bg-white">
-                                        <tr v-for="client in clientsListe" :key="client.id" class="hover:bg-gray-50">
+                                    <tbody class="divide-y divide-slate-100 bg-white">
+                                        <tr v-for="client in clientsListe" :key="client.id" class="hover:bg-slate-50/70">
                                             <td class="px-6 py-4 whitespace-nowrap">
-                                                <div class="text-sm font-medium text-gray-900">{{ client.nom }}</div>
-                                                <div class="text-sm text-gray-500">{{ client.code }}</div>
-                                                <div class="text-xs text-gray-400 md:hidden">{{ getTypeClientLabel(client.type_client) }}</div>
+                                                <div class="text-sm font-medium text-slate-900">{{ client.nom }}</div>
+                                                <div class="text-sm text-slate-500">{{ client.code }}</div>
+                                                <div class="text-xs text-slate-400 md:hidden">{{ getTypeClientLabel(client.type_client) }}</div>
                                             </td>
                                             <td class="hidden px-6 py-4 whitespace-nowrap md:table-cell">
                                                 <span
@@ -754,14 +786,14 @@
                                                     </button>
                                                     <span
                                                         v-else
-                                                        class="inline-flex items-center rounded-full bg-gray-100 px-3 py-1 text-sm font-semibold text-gray-500"
+                                                        class="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-500"
                                                     >
                                                         0
                                                     </span>
                                                 </div>
                                             </td>
                                             <td class="px-6 py-4 whitespace-nowrap">
-                                                <div class="text-sm font-bold text-gray-900">{{ formatMontant(client.montant_total) }}</div>
+                                                <div class="text-sm font-bold text-slate-900">{{ formatMontant(client.montant_total) }}</div>
                                             </td>
                                         </tr>
                                     </tbody>
@@ -788,111 +820,102 @@
                     <!-- Onglet Paiements -->
                     <div v-if="ongletActif === 'paiements'" class="space-y-6">
                         <!-- Statistiques des paiements -->
-                        <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
-                            <div class="rounded-lg border-l-4 border-blue-500 bg-white p-4 shadow">
-                                <div class="flex items-center">
-                                    <div class="rounded-lg bg-blue-100 p-2">
-                                        <svg class="h-6 w-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                stroke-width="2"
-                                                d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1"
-                                            ></path>
-                                        </svg>
-                                    </div>
-                                    <div class="ml-4">
-                                        <p class="text-sm font-medium text-gray-600">Total Paiements</p>
-                                        <p class="text-2xl font-bold text-gray-900">{{ formatNombre(statsPaiements.totalPaiements) }}</p>
+                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                                <div class="flex items-center gap-3">
+                                    <span
+                                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100"
+                                    >
+                                        <Wallet class="h-5 w-5" />
+                                    </span>
+                                    <div class="min-w-0">
+                                        <p class="text-[10px] font-bold tracking-widest text-slate-400 uppercase">Total paiements</p>
+                                        <p class="truncate text-lg font-black text-slate-900 tabular-nums">
+                                            {{ formatNombre(statsPaiements.totalPaiements) }}
+                                        </p>
                                     </div>
                                 </div>
                             </div>
 
-                            <div class="rounded-lg border-l-4 border-green-500 bg-white p-4 shadow">
-                                <div class="flex items-center">
-                                    <div class="rounded-lg bg-green-100 p-2">
-                                        <svg class="h-6 w-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                stroke-width="2"
-                                                d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                                            ></path>
-                                        </svg>
-                                    </div>
-                                    <div class="ml-4">
-                                        <p class="text-sm font-medium text-gray-600">Montant Total</p>
-                                        <p class="text-2xl font-bold text-gray-900">{{ formatMontant(statsPaiements.montantTotal) }}</p>
+                            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                                <div class="flex items-center gap-3">
+                                    <span
+                                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100"
+                                    >
+                                        <Banknote class="h-5 w-5" />
+                                    </span>
+                                    <div class="min-w-0">
+                                        <p class="text-[10px] font-bold tracking-widest text-slate-400 uppercase">Montant total</p>
+                                        <p class="truncate text-lg font-black text-slate-900 tabular-nums">
+                                            {{ formatMontant(statsPaiements.montantTotal) }}
+                                        </p>
                                     </div>
                                 </div>
                             </div>
 
-                            <div class="rounded-lg border-l-4 border-yellow-500 bg-white p-4 shadow">
-                                <div class="flex items-center">
-                                    <div class="rounded-lg bg-yellow-100 p-2">
-                                        <svg class="h-6 w-6 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                stroke-width="2"
-                                                d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-                                            ></path>
-                                        </svg>
-                                    </div>
-                                    <div class="ml-4">
-                                        <p class="text-sm font-medium text-gray-600">En Attente</p>
-                                        <p class="text-2xl font-bold text-gray-900">{{ statsPaiements.enAttente }}</p>
+                            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                                <div class="flex items-center gap-3">
+                                    <span
+                                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 ring-1 ring-amber-100"
+                                    >
+                                        <Clock class="h-5 w-5" />
+                                    </span>
+                                    <div class="min-w-0">
+                                        <p class="text-[10px] font-bold tracking-widest text-slate-400 uppercase">En attente</p>
+                                        <p class="truncate text-lg font-black text-slate-900 tabular-nums">
+                                            {{ statsPaiements.enAttente }}
+                                        </p>
                                     </div>
                                 </div>
                             </div>
 
-                            <div class="rounded-lg border-l-4 border-purple-500 bg-white p-4 shadow">
-                                <div class="flex items-center">
-                                    <div class="rounded-lg bg-purple-100 p-2">
-                                        <svg class="h-6 w-6 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                stroke-width="2"
-                                                d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"
-                                            ></path>
-                                        </svg>
-                                    </div>
-                                    <div class="ml-4">
-                                        <p class="text-sm font-medium text-gray-600">Modes Utilisés</p>
-                                        <p class="text-2xl font-bold text-gray-900">{{ statsPaiements.modesPaiement }}</p>
-                                        <p class="text-xs text-gray-500">{{ statsPaiements.totalModesDisponibles }} disponibles</p>
+                            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                                <div class="flex items-center gap-3">
+                                    <span
+                                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600 ring-1 ring-violet-100"
+                                    >
+                                        <CreditCard class="h-5 w-5" />
+                                    </span>
+                                    <div class="min-w-0">
+                                        <p class="text-[10px] font-bold tracking-widest text-slate-400 uppercase">Modes utilisés</p>
+                                        <p class="truncate text-lg font-black text-slate-900 tabular-nums">
+                                            {{ statsPaiements.modesPaiement }}
+                                            <span class="text-[11px] font-semibold text-slate-400">
+                                                / {{ statsPaiements.totalModesDisponibles }}
+                                            </span>
+                                        </p>
                                     </div>
                                 </div>
                             </div>
                         </div>
 
                         <!-- Filtres Paiements -->
-                        <div class="rounded-xl border border-purple-100 bg-gradient-to-r from-purple-50 via-pink-50 to-rose-50 p-6 shadow-lg">
-                            <div class="mb-4 flex items-center space-x-2">
-                                <div class="rounded-lg bg-purple-500 p-2">
-                                    <svg class="h-5 w-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path
-                                            stroke-linecap="round"
-                                            stroke-linejoin="round"
-                                            stroke-width="2"
-                                            d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"
-                                        ></path>
-                                    </svg>
+                        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                            <div class="mb-5 flex flex-wrap items-center gap-3 border-b border-slate-100 pb-4">
+                                <span
+                                    class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600 ring-1 ring-violet-100"
+                                >
+                                    <CreditCard class="h-4 w-4" />
+                                </span>
+                                <div class="min-w-0 flex-1">
+                                    <h3 class="text-sm font-bold text-slate-900">Filtres Paiements</h3>
+                                    <p class="text-[11px] text-slate-500">Retrouvez un encaissement par client, mode ou période.</p>
                                 </div>
-                                <h3 class="text-xl font-bold text-gray-900">💳 Filtres Paiements</h3>
+                                <span class="rounded-full bg-violet-50 px-2.5 py-1 text-[11px] font-bold text-violet-600">
+                                    {{ pagination.paiements.total }} paiement(s)
+                                </span>
                             </div>
-                            <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-5">
+                            <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-5">
                                 <div>
-                                    <label class="mb-1 block text-sm font-medium text-gray-700">Client</label>
+                                    <label class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase">Client</label>
                                     <input v-model="filtresPaiements.client" type="text" placeholder="Nom du client..." class="input-modern" />
                                 </div>
                                 <div>
-                                    <label class="mb-1 block text-sm font-medium text-gray-700">Numéro Règlement</label>
+                                    <label class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase">Numéro Règlement</label>
                                     <input v-model="filtresPaiements.numeroReglement" type="text" placeholder="Numéro..." class="input-modern" />
                                 </div>
                                 <div>
-                                    <label class="mb-1 block text-sm font-medium text-gray-700">Mode de paiement</label>
+                                    <label class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase">Mode de paiement</label>
                                     <select v-model="filtresPaiements.mode_paiement" class="input-modern">
                                         <option value="">Tous les modes</option>
                                         <option value="especes">💵 Espèces</option>
@@ -903,85 +926,80 @@
                                     </select>
                                 </div>
                                 <div>
-                                    <label class="mb-1 block text-sm font-medium text-gray-700">Date début</label>
+                                    <label class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase">Date début</label>
                                     <input type="date" v-model="filtresPaiements.date_debut" class="input-modern" />
                                 </div>
                                 <div>
-                                    <label class="mb-1 block text-sm font-medium text-gray-700">Date fin</label>
+                                    <label class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase">Date fin</label>
                                     <input type="date" v-model="filtresPaiements.date_fin" class="input-modern" />
                                 </div>
                             </div>
-                            <div class="mt-6 flex items-center justify-between">
+                            <div class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
                                 <button @click="reinitialiserFiltresPaiements" class="btn-secondary-modern">
-                                    <svg class="mr-2 h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path
-                                            stroke-linecap="round"
-                                            stroke-linejoin="round"
-                                            stroke-width="2"
-                                            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                                        ></path>
-                                    </svg>
-                                    Réinitialiser
+                                    <RefreshCw class="h-4 w-4" /> Réinitialiser
                                 </button>
-                                <div class="flex space-x-2">
+                                <div class="flex flex-wrap items-center gap-2">
                                     <button
                                         @click="exporterExcelPaiements"
-                                        class="rounded-md bg-green-100 px-4 py-2 text-green-600 transition-colors hover:bg-green-200"
+                                        class="inline-flex items-center gap-2 rounded-xl bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-600 ring-1 ring-emerald-100 transition hover:bg-emerald-100"
                                     >
-                                        📊 Excel
+                                        <FileText class="h-4 w-4" /> Excel
                                     </button>
                                     <button
                                         @click="exporterPDFPaiements"
-                                        class="rounded-md bg-red-100 px-4 py-2 text-red-600 transition-colors hover:bg-red-200"
+                                        class="inline-flex items-center gap-2 rounded-xl bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-600 ring-1 ring-rose-100 transition hover:bg-rose-100"
                                     >
-                                        📄 PDF
+                                        <FileText class="h-4 w-4" /> PDF
                                     </button>
-                                </div>
-                                <div class="rounded-lg bg-white/50 px-4 py-2 text-sm font-medium text-gray-700 backdrop-blur-sm">
-                                    💳 {{ pagination.paiements.total }} paiement(s) trouvé(s)
+                                    <div
+                                        class="inline-flex items-center gap-2 rounded-xl bg-slate-50 px-4 py-2 text-sm font-semibold text-slate-600 ring-1 ring-slate-200"
+                                    >
+                                        <CreditCard class="h-4 w-4 text-violet-500" />
+                                        {{ pagination.paiements.total }} paiement(s) trouvé(s)
+                                    </div>
                                 </div>
                             </div>
                         </div>
 
                         <!-- Tableau des paiements -->
-                        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                        <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                             <div class="overflow-x-auto">
-                                <table class="tableau-creances min-w-full divide-y divide-gray-200">
-                                    <thead class="bg-gradient-to-r from-gray-50 to-gray-100">
+                                <table class="tableau-creances min-w-full divide-y divide-slate-100">
+                                    <thead class="bg-slate-50">
                                         <tr>
                                             <th
-                                                class="hidden px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase md:table-cell"
+                                                class="hidden px-6 py-3 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase md:table-cell"
                                             >
                                                 Numéro
                                             </th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Client</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Date</th>
+                                            <th class="px-6 py-3 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase">Client</th>
+                                            <th class="px-6 py-3 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase">Date</th>
                                             <th
-                                                class="hidden px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase lg:table-cell"
+                                                class="hidden px-6 py-3 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase lg:table-cell"
                                             >
                                                 Mode Paiement
                                             </th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Montant</th>
+                                            <th class="px-6 py-3 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase">Montant</th>
                                             <th
-                                                class="hidden px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase xl:table-cell"
+                                                class="hidden px-6 py-3 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase xl:table-cell"
                                             >
                                                 Référence
                                             </th>
-                                            <!-- <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Statut</th> -->
-                                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Actions</th>
+                                            <!-- <th class="px-6 py-3 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase">Statut</th> -->
+                                            <th class="px-6 py-3 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase">Actions</th>
                                         </tr>
                                     </thead>
-                                    <tbody class="divide-y divide-gray-200 bg-white">
-                                        <tr v-for="paiement in paiements" :key="paiement.id" class="hover:bg-gray-50">
-                                            <td class="hidden px-6 py-4 text-sm font-medium whitespace-nowrap text-gray-900 md:table-cell">
+                                    <tbody class="divide-y divide-slate-100 bg-white">
+                                        <tr v-for="paiement in paiements" :key="paiement.id" class="hover:bg-slate-50/70">
+                                            <td class="hidden px-6 py-4 text-sm font-medium whitespace-nowrap text-slate-900 md:table-cell">
                                                 {{ paiement.numero_facture || 'N/A' }}
                                             </td>
                                             <td class="px-6 py-4 whitespace-nowrap">
-                                                <div class="text-sm font-medium text-gray-900">{{ paiement.client_nom }}</div>
-                                                <div class="text-xs text-gray-400 md:hidden">{{ paiement.numero_facture || 'N/A' }}</div>
+                                                <div class="text-sm font-medium text-slate-900">{{ paiement.client_nom }}</div>
+                                                <div class="text-xs text-slate-400 md:hidden">{{ paiement.numero_facture || 'N/A' }}</div>
                                             </td>
                                             <td class="px-6 py-4 whitespace-nowrap">
-                                                <div class="text-sm text-gray-900">{{ formatDate(paiement.date_paiement) }}</div>
+                                                <div class="text-sm text-slate-900">{{ formatDate(paiement.date_paiement) }}</div>
                                             </td>
                                             <td class="hidden px-6 py-4 whitespace-nowrap lg:table-cell">
                                                 <span
@@ -992,10 +1010,10 @@
                                                 </span>
                                             </td>
                                             <td class="px-6 py-4 whitespace-nowrap">
-                                                <div class="text-sm font-medium text-gray-900">{{ formatMontant(paiement.montant) }}</div>
+                                                <div class="text-sm font-medium text-slate-900">{{ formatMontant(paiement.montant) }}</div>
                                             </td>
                                             <td class="hidden px-6 py-4 whitespace-nowrap xl:table-cell">
-                                                <div class="text-sm text-gray-900">{{ paiement.reference || '-' }}</div>
+                                                <div class="text-sm text-slate-900">{{ paiement.reference || '-' }}</div>
                                             </td>
                                             <!-- <td class="px-6 py-4 whitespace-nowrap">
                                                 <span
@@ -1068,202 +1086,126 @@
                     <!-- Onglet Recouvrement -->
                     <div v-if="ongletActif === 'recouvrement'" class="space-y-6">
                         <!-- Statistiques du recouvrement -->
-                        <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
-                            <div class="rounded-lg border-l-4 border-red-500 bg-white p-4 shadow">
-                                <div class="flex items-center">
-                                    <div class="rounded-lg bg-red-100 p-2">
-                                        <svg class="h-6 w-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                stroke-width="2"
-                                                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"
-                                            ></path>
-                                        </svg>
-                                    </div>
-                                    <div class="ml-4">
-                                        <p class="text-sm font-medium text-gray-600">Total Recouvrement</p>
-                                        <p class="text-2xl font-bold text-gray-900">{{ formatNombre(statsRecouvrement.totalCreances) }}</p>
+                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                                <div class="flex items-center gap-3">
+                                    <span
+                                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 ring-1 ring-rose-100"
+                                    >
+                                        <TriangleAlert class="h-5 w-5" />
+                                    </span>
+                                    <div class="min-w-0">
+                                        <p class="text-[10px] font-bold tracking-widest text-slate-400 uppercase">Total recouvrement</p>
+                                        <p class="truncate text-lg font-black text-slate-900 tabular-nums">
+                                            {{ formatNombre(statsRecouvrement.totalCreances) }}
+                                        </p>
                                     </div>
                                 </div>
                             </div>
 
-                            <div class="rounded-lg border-l-4 border-orange-500 bg-white p-4 shadow">
-                                <div class="flex items-center">
-                                    <div class="rounded-lg bg-orange-100 p-2">
-                                        <svg class="h-6 w-6 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                stroke-width="2"
-                                                d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1"
-                                            ></path>
-                                        </svg>
-                                    </div>
-                                    <div class="ml-4">
-                                        <p class="text-sm font-medium text-gray-600">Montant Total</p>
-                                        <p class="text-2xl font-bold text-gray-900">{{ formatMontant(statsRecouvrement.montantTotal) }}</p>
+                            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                                <div class="flex items-center gap-3">
+                                    <span
+                                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600 ring-1 ring-orange-100"
+                                    >
+                                        <Wallet class="h-5 w-5" />
+                                    </span>
+                                    <div class="min-w-0">
+                                        <p class="text-[10px] font-bold tracking-widest text-slate-400 uppercase">Montant total</p>
+                                        <p class="truncate text-lg font-black text-slate-900 tabular-nums">
+                                            {{ formatMontant(statsRecouvrement.montantTotal) }}
+                                        </p>
                                     </div>
                                 </div>
                             </div>
 
-                            <div class="rounded-lg border-l-4 border-yellow-500 bg-white p-4 shadow">
-                                <div class="flex items-center">
-                                    <div class="rounded-lg bg-yellow-100 p-2">
-                                        <svg class="h-6 w-6 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                stroke-width="2"
-                                                d="M3 8l7.89 7.89a2 2 0 002.83 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
-                                            ></path>
-                                        </svg>
-                                    </div>
-                                    <div class="ml-4">
-                                        <p class="text-sm font-medium text-gray-600">Relances Envoyées</p>
-                                        <p class="text-2xl font-bold text-gray-900">{{ formatNombre(statsRecouvrement.totalRelances) }}</p>
+                            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                                <div class="flex items-center gap-3">
+                                    <span
+                                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 ring-1 ring-amber-100"
+                                    >
+                                        <MessageSquareText class="h-5 w-5" />
+                                    </span>
+                                    <div class="min-w-0">
+                                        <p class="text-[10px] font-bold tracking-widest text-slate-400 uppercase">Relances envoyées</p>
+                                        <p class="truncate text-lg font-black text-slate-900 tabular-nums">
+                                            {{ formatNombre(statsRecouvrement.totalRelances) }}
+                                        </p>
                                     </div>
                                 </div>
                             </div>
 
-                            <div class="rounded-lg border-l-4 border-pink-500 bg-white p-4 shadow">
-                                <div class="flex items-center">
-                                    <div class="rounded-lg bg-pink-100 p-2">
-                                        <svg class="h-6 w-6 text-pink-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                stroke-width="2"
-                                                d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-                                            ></path>
-                                        </svg>
-                                    </div>
-                                    <div class="ml-4">
-                                        <p class="text-sm font-medium text-gray-600">Retard Moyen</p>
-                                        <p class="text-2xl font-bold text-gray-900">{{ statsRecouvrement.retardMoyen }} j</p>
+                            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                                <div class="flex items-center gap-3">
+                                    <span
+                                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-pink-50 text-pink-600 ring-1 ring-pink-100"
+                                    >
+                                        <Hourglass class="h-5 w-5" />
+                                    </span>
+                                    <div class="min-w-0">
+                                        <p class="text-[10px] font-bold tracking-widest text-slate-400 uppercase">Retard moyen</p>
+                                        <p class="truncate text-lg font-black text-slate-900 tabular-nums">{{ statsRecouvrement.retardMoyen }} j</p>
                                     </div>
                                 </div>
                             </div>
                         </div>
 
                         <!-- Statistiques des Relances -->
-                        <div class="rounded-xl border border-blue-100 bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50 p-6 shadow-lg">
-                            <div class="mb-4 flex items-center space-x-2">
-                                <div class="rounded-lg bg-blue-500 p-2">
-                                    <svg class="h-5 w-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path
-                                            stroke-linecap="round"
-                                            stroke-linejoin="round"
-                                            stroke-width="2"
-                                            d="M3 8l7.89 7.89a2 2 0 002.83 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
-                                        ></path>
-                                    </svg>
+                        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                            <div class="mb-4 flex items-center gap-3 border-b border-slate-100 pb-4">
+                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600 ring-1 ring-sky-100">
+                                    <MessageSquareText class="h-4 w-4" />
+                                </span>
+                                <div class="min-w-0 flex-1">
+                                    <h3 class="text-sm font-bold text-slate-900">Statistiques des relances</h3>
+                                    <p class="text-[11px] text-slate-500">Suivi de l’efficacité des relances clients.</p>
                                 </div>
-                                <h3 class="text-xl font-bold text-gray-900">📊 Statistiques des Relances</h3>
                             </div>
-                            <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
-                                <div class="rounded-lg border-l-4 border-blue-500 bg-white p-4 shadow">
-                                    <div class="flex items-center">
-                                        <div class="rounded-lg bg-blue-100 p-2">
-                                            <svg class="h-6 w-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path
-                                                    stroke-linecap="round"
-                                                    stroke-linejoin="round"
-                                                    stroke-width="2"
-                                                    d="M3 8l7.89 7.89a2 2 0 002.83 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 002 2v10a2 2 0 002 2z"
-                                                ></path>
-                                            </svg>
-                                        </div>
-                                        <div class="ml-4">
-                                            <p class="text-sm font-medium text-gray-600">Total Relances</p>
-                                            <p class="text-2xl font-bold text-gray-900">{{ formatNombre(statsRelances.totalRelances || 0) }}</p>
-                                        </div>
-                                    </div>
+                            <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                                <div class="rounded-xl bg-slate-50 p-3.5 ring-1 ring-slate-100">
+                                    <p class="text-[10px] font-bold tracking-widest text-slate-400 uppercase">Total relances</p>
+                                    <p class="mt-1 text-lg font-black text-slate-900 tabular-nums">
+                                        {{ formatNombre(statsRelances.totalRelances || 0) }}
+                                    </p>
                                 </div>
-
-                                <div class="rounded-lg border-l-4 border-green-500 bg-white p-4 shadow">
-                                    <div class="flex items-center">
-                                        <div class="rounded-lg bg-green-100 p-2">
-                                            <svg class="h-6 w-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path
-                                                    stroke-linecap="round"
-                                                    stroke-linejoin="round"
-                                                    stroke-width="2"
-                                                    d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                                                ></path>
-                                            </svg>
-                                        </div>
-                                        <div class="ml-4">
-                                            <p class="text-sm font-medium text-gray-600">Relances Traitées</p>
-                                            <p class="text-2xl font-bold text-gray-900">{{ statsRelances.relancesTraitees || 0 }}</p>
-                                        </div>
-                                    </div>
+                                <div class="rounded-xl bg-emerald-50/60 p-3.5 ring-1 ring-emerald-100/70">
+                                    <p class="text-[10px] font-bold tracking-widest text-emerald-600/80 uppercase">Traitées</p>
+                                    <p class="mt-1 text-lg font-black text-emerald-700 tabular-nums">
+                                        {{ statsRelances.relancesTraitees || 0 }}
+                                    </p>
                                 </div>
-
-                                <div class="rounded-lg border-l-4 border-orange-500 bg-white p-4 shadow">
-                                    <div class="flex items-center">
-                                        <div class="rounded-lg bg-orange-100 p-2">
-                                            <svg class="h-6 w-6 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path
-                                                    stroke-linecap="round"
-                                                    stroke-linejoin="round"
-                                                    stroke-width="2"
-                                                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                                                ></path>
-                                                <path
-                                                    stroke-linecap="round"
-                                                    stroke-linejoin="round"
-                                                    stroke-width="2"
-                                                    d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
-                                                ></path>
-                                            </svg>
-                                        </div>
-                                        <div class="ml-4">
-                                            <p class="text-sm font-medium text-gray-600">Relances Lues</p>
-                                            <p class="text-2xl font-bold text-gray-900">{{ statsRelances.relancesLues || 0 }}</p>
-                                        </div>
-                                    </div>
+                                <div class="rounded-xl bg-amber-50/60 p-3.5 ring-1 ring-amber-100/70">
+                                    <p class="text-[10px] font-bold tracking-widest text-amber-600/80 uppercase">Lues</p>
+                                    <p class="mt-1 text-lg font-black text-amber-700 tabular-nums">
+                                        {{ statsRelances.relancesLues || 0 }}
+                                    </p>
                                 </div>
-
-                                <div class="rounded-lg border-l-4 border-purple-500 bg-white p-4 shadow">
-                                    <div class="flex items-center">
-                                        <div class="rounded-lg bg-purple-100 p-2">
-                                            <svg class="h-6 w-6 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path
-                                                    stroke-linecap="round"
-                                                    stroke-linejoin="round"
-                                                    stroke-width="2"
-                                                    d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-                                                ></path>
-                                            </svg>
-                                        </div>
-                                        <div class="ml-4">
-                                            <p class="text-sm font-medium text-gray-600">Taux de Réponse</p>
-                                            <p class="text-2xl font-bold text-gray-900">{{ statsRelances.tauxReponse || 0 }}%</p>
-                                        </div>
-                                    </div>
+                                <div class="rounded-xl bg-violet-50/60 p-3.5 ring-1 ring-violet-100/70">
+                                    <p class="text-[10px] font-bold tracking-widest text-violet-600/80 uppercase">Taux de réponse</p>
+                                    <p class="mt-1 text-lg font-black text-violet-700 tabular-nums">{{ statsRelances.tauxReponse || 0 }}%</p>
                                 </div>
                             </div>
                         </div>
 
                         <!-- Filtres Recouvrement -->
-                        <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-                            <div class="mb-4 flex items-center space-x-2">
-                                <div class="rounded-lg bg-rose-600 p-2">
-                                    <svg class="h-5 w-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path
-                                            stroke-linecap="round"
-                                            stroke-linejoin="round"
-                                            stroke-width="2"
-                                            d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"
-                                        ></path>
-                                    </svg>
+                        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                            <div class="mb-5 flex flex-wrap items-center gap-3 border-b border-slate-100 pb-4">
+                                <span
+                                    class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 ring-1 ring-rose-100"
+                                >
+                                    <TriangleAlert class="h-4 w-4" />
+                                </span>
+                                <div class="min-w-0 flex-1">
+                                    <h3 class="text-sm font-bold text-slate-900">Filtres Recouvrement</h3>
+                                    <p class="text-[11px] text-slate-500">Ciblez les créances à relancer en priorité.</p>
                                 </div>
-                                <h3 class="text-lg font-semibold text-slate-900">🚨 Filtres Recouvrement</h3>
+                                <span class="rounded-full bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-600">
+                                    {{ pagination.recouvrement.total }} créance(s)
+                                </span>
                             </div>
-                            <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-5">
+                            <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-5">
                                 <div>
-                                    <label class="mb-1 block text-sm font-medium text-gray-700">Client</label>
+                                    <label class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase">Client</label>
                                     <select v-model="filtresRecouvrement.client_id" class="input-modern">
                                         <option value="">Tous les clients</option>
                                         <option v-for="client in clients" :key="client.id" :value="client.id">
@@ -1272,109 +1214,114 @@
                                     </select>
                                 </div>
                                 <div>
-                                    <label class="mb-1 block text-sm font-medium text-gray-700">Jours de retard min</label>
+                                    <label class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase"
+                                        >Jours de retard min</label
+                                    >
                                     <input type="number" v-model="filtresRecouvrement.jours_retard_min" class="input-modern" placeholder="1" />
                                 </div>
                                 <div>
-                                    <label class="mb-1 block text-sm font-medium text-gray-700">Nombre de relances min</label>
+                                    <label class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase"
+                                        >Nombre de relances min</label
+                                    >
                                     <input type="number" v-model="filtresRecouvrement.relances_min" class="input-modern" placeholder="1" />
                                 </div>
                                 <div>
-                                    <label class="mb-1 block text-sm font-medium text-gray-700">Montant min (FCFA)</label>
+                                    <label class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase"
+                                        >Montant min (FCFA)</label
+                                    >
                                     <input type="number" v-model="filtresRecouvrement.montant_min" class="input-modern" placeholder="0" />
                                 </div>
                                 <div>
-                                    <label class="mb-1 block text-sm font-medium text-gray-700">Montant max (FCFA)</label>
+                                    <label class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase"
+                                        >Montant max (FCFA)</label
+                                    >
                                     <input type="number" v-model="filtresRecouvrement.montant_max" class="input-modern" placeholder="∞" />
                                 </div>
                             </div>
-                            <div class="mt-6 flex items-center justify-between">
+                            <div class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
                                 <button @click="reinitialiserFiltresRecouvrement" class="btn-secondary-modern">
-                                    <svg class="mr-2 h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path
-                                            stroke-linecap="round"
-                                            stroke-linejoin="round"
-                                            stroke-width="2"
-                                            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                                        ></path>
-                                    </svg>
-                                    Réinitialiser
+                                    <RefreshCw class="h-4 w-4" /> Réinitialiser
                                 </button>
-                                <div class="flex space-x-2">
+                                <div class="flex flex-wrap items-center gap-2">
                                     <button
                                         @click="exporterExcelRecouvrement"
-                                        class="rounded-md bg-green-100 px-4 py-2 text-green-600 transition-colors hover:bg-green-200"
+                                        class="inline-flex items-center gap-2 rounded-xl bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-600 ring-1 ring-emerald-100 transition hover:bg-emerald-100"
                                     >
-                                        📊 Excel
+                                        <FileText class="h-4 w-4" /> Excel
                                     </button>
                                     <button
                                         @click="exporterPDFRecouvrement"
-                                        class="rounded-md bg-red-100 px-4 py-2 text-red-600 transition-colors hover:bg-red-200"
+                                        class="inline-flex items-center gap-2 rounded-xl bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-600 ring-1 ring-rose-100 transition hover:bg-rose-100"
                                     >
-                                        📄 PDF
+                                        <FileText class="h-4 w-4" /> PDF
                                     </button>
                                     <button
                                         @click="genererRapportRecouvrement"
-                                        class="rounded-md bg-blue-100 px-4 py-2 text-blue-600 transition-colors hover:bg-blue-200"
+                                        class="inline-flex items-center gap-2 rounded-xl bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-600 ring-1 ring-indigo-100 transition hover:bg-indigo-100"
                                     >
-                                        📋 Rapport
+                                        <ChartColumn class="h-4 w-4" /> Rapport
                                     </button>
                                     <button
                                         @click="genererDonneesTest"
-                                        class="rounded-md bg-purple-100 px-4 py-2 text-purple-600 transition-colors hover:bg-purple-200"
+                                        class="inline-flex items-center gap-2 rounded-xl bg-violet-50 px-4 py-2 text-sm font-semibold text-violet-600 ring-1 ring-violet-100 transition hover:bg-violet-100"
                                         title="Générer 10 factures de test avec différents niveaux de recouvrement"
                                     >
-                                        🧪 Données Test
+                                        <Sparkles class="h-4 w-4" /> Données test
                                     </button>
-                                </div>
-                                <div class="rounded-lg bg-white/50 px-4 py-2 text-sm font-medium text-gray-700 backdrop-blur-sm">
-                                    🚨 {{ pagination.recouvrement.total }} créance(s) en recouvrement
+                                    <div
+                                        class="inline-flex items-center gap-2 rounded-xl bg-slate-50 px-4 py-2 text-sm font-semibold text-slate-600 ring-1 ring-slate-200"
+                                    >
+                                        <TriangleAlert class="h-4 w-4 text-rose-500" />
+                                        {{ pagination.recouvrement.total }} créance(s) en recouvrement
+                                    </div>
                                 </div>
                             </div>
                         </div>
 
                         <!-- Tableau des créances en recouvrement -->
-                        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                        <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                             <div class="overflow-x-auto">
-                                <table class="tableau-creances min-w-full divide-y divide-gray-200">
+                                <table class="tableau-creances min-w-full divide-y divide-slate-100">
                                     <thead class="bg-gradient-to-r from-red-50 to-orange-50">
                                         <tr>
-                                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Client</th>
+                                            <th class="px-6 py-3 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase">Client</th>
                                             <th
-                                                class="hidden px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase md:table-cell"
+                                                class="hidden px-6 py-3 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase md:table-cell"
                                             >
                                                 Facture
                                             </th>
-                                            <!-- <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">
+                                            <!-- <th class="px-6 py-3 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase">
                                                 Date Facture
                                             </th> -->
                                             <th
-                                                class="hidden px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase lg:table-cell"
+                                                class="hidden px-6 py-3 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase lg:table-cell"
                                             >
                                                 Date Échéance
                                             </th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Montant Dû</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">
+                                            <th class="px-6 py-3 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase">
+                                                Montant Dû
+                                            </th>
+                                            <th class="px-6 py-3 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase">
                                                 Jours de Retard
                                             </th>
                                             <th
-                                                class="hidden px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase xl:table-cell"
+                                                class="hidden px-6 py-3 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase xl:table-cell"
                                             >
                                                 ⚠️ Niveau / Action
                                             </th>
-                                            <!-- <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">
+                                            <!-- <th class="px-6 py-3 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase">
                                                 📊 Suivi Relances
                                             </th> -->
-                                            <!-- <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">
+                                            <!-- <th class="px-6 py-3 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase">
                                                 📅 Dernière Relance
                                             </th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">
+                                            <th class="px-6 py-3 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase">
                                                 📈 Historique
                                             </th> -->
-                                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Actions</th>
+                                            <th class="px-6 py-3 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase">Actions</th>
                                         </tr>
                                     </thead>
-                                    <tbody class="divide-y divide-gray-200 bg-white">
+                                    <tbody class="divide-y divide-slate-100 bg-white">
                                         <tr v-for="creance in creancesRecouvrement" :key="creance.id" class="hover:bg-red-50">
                                             <td class="px-6 py-4 whitespace-nowrap">
                                                 <div class="flex items-center">
@@ -1391,22 +1338,22 @@
                                                         </div>
                                                     </div>
                                                     <div class="sm:ml-4">
-                                                        <div class="text-sm font-medium text-gray-900">{{ creance.client_nom || 'N/A' }}</div>
-                                                        <div class="text-sm text-gray-500">{{ creance.client_code || 'N/A' }}</div>
-                                                        <div class="text-xs text-gray-400 md:hidden">{{ creance.numero_facture || 'N/A' }}</div>
+                                                        <div class="text-sm font-medium text-slate-900">{{ creance.client_nom || 'N/A' }}</div>
+                                                        <div class="text-sm text-slate-500">{{ creance.client_code || 'N/A' }}</div>
+                                                        <div class="text-xs text-slate-400 md:hidden">{{ creance.numero_facture || 'N/A' }}</div>
                                                     </div>
                                                 </div>
                                             </td>
                                             <!-- <td class="px-6 py-4 whitespace-nowrap">
-                                                <div class="text-sm text-gray-900">{{ creance.numero_facture || 'N/A' }}</div>
+                                                <div class="text-sm text-slate-900">{{ creance.numero_facture || 'N/A' }}</div>
                                             </td> -->
                                             <td class="hidden px-6 py-4 whitespace-nowrap md:table-cell">
-                                                <div class="text-sm text-gray-900">
+                                                <div class="text-sm text-slate-900">
                                                     {{ formatDate(creance.date_creation || creance.date_facture) }}
                                                 </div>
                                             </td>
                                             <td class="hidden px-6 py-4 whitespace-nowrap lg:table-cell">
-                                                <div class="text-sm text-gray-900">{{ formatDate(creance.date_echeance) }}</div>
+                                                <div class="text-sm text-slate-900">{{ formatDate(creance.date_echeance) }}</div>
                                             </td>
                                             <td class="px-6 py-4 whitespace-nowrap">
                                                 <div class="text-sm font-bold text-red-600">{{ formatMontant(creance.montant) }}</div>
@@ -1423,18 +1370,18 @@
 
                                                     <!-- Barre de progression des niveaux de recouvrement -->
                                                     <div class="hidden w-full sm:block">
-                                                        <div class="mb-1 flex justify-between text-xs text-gray-600">
+                                                        <div class="mb-1 flex justify-between text-xs text-slate-600">
                                                             <span>{{ getNiveauRecouvrement(creance.jours_retard).label }}</span>
                                                             <span>Niveau {{ getNiveauRecouvrement(creance.jours_retard).niveau }}/4</span>
                                                         </div>
-                                                        <div class="h-2 w-full overflow-hidden rounded-full bg-gray-200">
+                                                        <div class="h-2 w-full overflow-hidden rounded-full bg-slate-200">
                                                             <div
                                                                 class="h-full rounded-full transition-all duration-500 ease-out"
                                                                 :class="getBarreProgressionClass(creance.jours_retard)"
                                                                 :style="{ width: getProgressionWidth(creance.jours_retard) + '%' }"
                                                             ></div>
                                                         </div>
-                                                        <div class="mt-1 text-xs text-gray-500">
+                                                        <div class="mt-1 text-xs text-slate-500">
                                                             {{ getNiveauRecouvrement(creance.jours_retard).description }}
                                                         </div>
                                                     </div>
@@ -1474,7 +1421,7 @@
                                             </td>
 
                                             <!-- <td class="px-6 py-4 whitespace-nowrap">
-                                                <div class="text-sm text-gray-900">
+                                                <div class="text-sm text-slate-900">
                                                     {{ creance.date_derniere_relance ? formatDate(creance.date_derniere_relance) : 'Aucune' }}
                                                 </div>
                                             </td> -->
@@ -1586,102 +1533,89 @@
                     <!-- Onglet Créances Soldées -->
                     <div v-if="ongletActif === 'soldees'" class="space-y-6">
                         <!-- Statistiques des créances soldées -->
-                        <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
-                            <div class="rounded-lg border-l-4 border-green-500 bg-white p-4 shadow">
-                                <div class="flex items-center">
-                                    <div class="rounded-lg bg-green-100 p-2">
-                                        <svg class="h-6 w-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                stroke-width="2"
-                                                d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                                            ></path>
-                                        </svg>
-                                    </div>
-                                    <div class="ml-4">
-                                        <p class="text-sm font-medium text-gray-600">Total Soldées</p>
-                                        <p class="text-2xl font-bold text-gray-900">{{ formatNombre(statsSoldees.totalCreances) }}</p>
+                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                                <div class="flex items-center gap-3">
+                                    <span
+                                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100"
+                                    >
+                                        <CircleCheck class="h-5 w-5" />
+                                    </span>
+                                    <div class="min-w-0">
+                                        <p class="text-[10px] font-bold tracking-widest text-slate-400 uppercase">Total soldées</p>
+                                        <p class="truncate text-lg font-black text-slate-900 tabular-nums">
+                                            {{ formatNombre(statsSoldees.totalCreances) }}
+                                        </p>
                                     </div>
                                 </div>
                             </div>
 
-                            <div class="rounded-lg border-l-4 border-blue-500 bg-white p-4 shadow">
-                                <div class="flex items-center">
-                                    <div class="rounded-lg bg-blue-100 p-2">
-                                        <svg class="h-6 w-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                stroke-width="2"
-                                                d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1"
-                                            ></path>
-                                        </svg>
-                                    </div>
-                                    <div class="ml-4">
-                                        <p class="text-sm font-medium text-gray-600">Montant Total Soldé</p>
-                                        <p class="text-2xl font-bold text-gray-900">{{ formatMontant(statsSoldees.montantTotal) }}</p>
+                            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                                <div class="flex items-center gap-3">
+                                    <span
+                                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100"
+                                    >
+                                        <Wallet class="h-5 w-5" />
+                                    </span>
+                                    <div class="min-w-0">
+                                        <p class="text-[10px] font-bold tracking-widest text-slate-400 uppercase">Montant soldé</p>
+                                        <p class="truncate text-lg font-black text-slate-900 tabular-nums">
+                                            {{ formatMontant(statsSoldees.montantTotal) }}
+                                        </p>
                                     </div>
                                 </div>
                             </div>
 
-                            <div class="rounded-lg border-l-4 border-purple-500 bg-white p-4 shadow">
-                                <div class="flex items-center">
-                                    <div class="rounded-lg bg-purple-100 p-2">
-                                        <svg class="h-6 w-6 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                stroke-width="2"
-                                                d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-                                            ></path>
-                                        </svg>
-                                    </div>
-                                    <div class="ml-4">
-                                        <p class="text-sm font-medium text-gray-600">Délai Moyen de Règlement</p>
-                                        <p class="text-2xl font-bold text-gray-900">{{ statsSoldees.delaiMoyenReglement }} j</p>
+                            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                                <div class="flex items-center gap-3">
+                                    <span
+                                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600 ring-1 ring-violet-100"
+                                    >
+                                        <Hourglass class="h-5 w-5" />
+                                    </span>
+                                    <div class="min-w-0">
+                                        <p class="text-[10px] font-bold tracking-widest text-slate-400 uppercase">Délai moyen</p>
+                                        <p class="truncate text-lg font-black text-slate-900 tabular-nums">
+                                            {{ statsSoldees.delaiMoyenReglement }} j
+                                        </p>
                                     </div>
                                 </div>
                             </div>
 
-                            <div class="rounded-lg border-l-4 border-orange-500 bg-white p-4 shadow">
-                                <div class="flex items-center">
-                                    <div class="rounded-lg bg-orange-100 p-2">
-                                        <svg class="h-6 w-6 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                stroke-width="2"
-                                                d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"
-                                            ></path>
-                                        </svg>
-                                    </div>
-                                    <div class="ml-4">
-                                        <p class="text-sm font-medium text-gray-600">Taux de Recouvrement</p>
-                                        <p class="text-2xl font-bold text-gray-900">{{ statsSoldees.tauxRecouvrement }}%</p>
+                            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                                <div class="flex items-center gap-3">
+                                    <span
+                                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-600 ring-1 ring-teal-100"
+                                    >
+                                        <TrendingUp class="h-5 w-5" />
+                                    </span>
+                                    <div class="min-w-0">
+                                        <p class="text-[10px] font-bold tracking-widest text-slate-400 uppercase">Taux de recouvrement</p>
+                                        <p class="truncate text-lg font-black text-slate-900 tabular-nums">{{ statsSoldees.tauxRecouvrement }}%</p>
                                     </div>
                                 </div>
                             </div>
                         </div>
 
                         <!-- Filtres Créances Soldées -->
-                        <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-                            <div class="mb-4 flex items-center space-x-2">
-                                <div class="rounded-lg bg-emerald-600 p-2">
-                                    <svg class="h-5 w-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path
-                                            stroke-linecap="round"
-                                            stroke-linejoin="round"
-                                            stroke-width="2"
-                                            d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                                        ></path>
-                                    </svg>
+                        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                            <div class="mb-5 flex flex-wrap items-center gap-3 border-b border-slate-100 pb-4">
+                                <span
+                                    class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-600 ring-1 ring-teal-100"
+                                >
+                                    <CircleCheck class="h-4 w-4" />
+                                </span>
+                                <div class="min-w-0 flex-1">
+                                    <h3 class="text-sm font-bold text-slate-900">Filtres Créances Soldées</h3>
+                                    <p class="text-[11px] text-slate-500">Consultez l’historique des créances réglées.</p>
                                 </div>
-                                <h3 class="text-lg font-semibold text-slate-900">✅ Filtres Créances Soldées</h3>
+                                <span class="rounded-full bg-teal-50 px-2.5 py-1 text-[11px] font-bold text-teal-600">
+                                    {{ pagination.soldees.total }} créance(s)
+                                </span>
                             </div>
-                            <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-5">
+                            <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-5">
                                 <div>
-                                    <label class="mb-2 block text-sm font-semibold text-gray-700">👤 Client</label>
+                                    <label class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase">Client</label>
                                     <select v-model="filtresSoldees.client_id" class="input-modern">
                                         <option value="">Tous les clients</option>
                                         <option v-for="client in clients" :key="client.id" :value="client.id">
@@ -1690,172 +1624,149 @@
                                     </select>
                                 </div>
                                 <div>
-                                    <label class="mb-2 block text-sm font-semibold text-gray-700">📅 Date début</label>
+                                    <label class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase">Date début</label>
                                     <input type="date" v-model="filtresSoldees.date_debut" class="input-modern" />
                                 </div>
                                 <div>
-                                    <label class="mb-2 block text-sm font-semibold text-gray-700">📅 Date fin</label>
+                                    <label class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase">Date fin</label>
                                     <input type="date" v-model="filtresSoldees.date_fin" class="input-modern" />
                                 </div>
                                 <div>
-                                    <label class="mb-2 block text-sm font-semibold text-gray-700">💰 Montant min (FCFA)</label>
+                                    <label class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase"
+                                        >Montant min (FCFA)</label
+                                    >
                                     <input type="number" v-model="filtresSoldees.montant_min" class="input-modern" placeholder="0" />
                                 </div>
                                 <div>
-                                    <label class="mb-2 block text-sm font-semibold text-gray-700">💰 Montant max (FCFA)</label>
+                                    <label class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase"
+                                        >Montant max (FCFA)</label
+                                    >
                                     <input type="number" v-model="filtresSoldees.montant_max" class="input-modern" placeholder="∞" />
                                 </div>
                             </div>
-                            <div class="mt-6 flex items-center justify-between">
+                            <div class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
                                 <button @click="reinitialiserFiltresSoldees" class="btn-secondary-modern">
-                                    <svg class="mr-2 h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path
-                                            stroke-linecap="round"
-                                            stroke-linejoin="round"
-                                            stroke-width="2"
-                                            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                                        ></path>
-                                    </svg>
-                                    Réinitialiser
+                                    <RefreshCw class="h-4 w-4" /> Réinitialiser
                                 </button>
-                                <div class="flex space-x-3">
+                                <div class="flex flex-wrap items-center gap-2">
                                     <button @click="exporterCreancesSoldees" class="btn-action btn-action-secondary">
-                                        <svg class="mr-2 h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                stroke-width="2"
-                                                d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                                            ></path>
-                                        </svg>
-                                        Export Excel
+                                        <Download class="h-4 w-4" /> Export Excel
                                     </button>
-                                    <div class="rounded-lg bg-white/50 px-4 py-2 text-sm font-medium text-gray-700 backdrop-blur-sm">
-                                        ✅ {{ pagination.soldees.total }} créance(s) soldée(s)
+                                    <div
+                                        class="inline-flex items-center gap-2 rounded-xl bg-slate-50 px-4 py-2 text-sm font-semibold text-slate-600 ring-1 ring-slate-200"
+                                    >
+                                        <CircleCheck class="h-4 w-4 text-teal-500" />
+                                        {{ pagination.soldees.total }} créance(s) soldée(s)
                                     </div>
                                 </div>
                             </div>
                         </div>
 
                         <!-- Actions en lot -->
-                        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                            <div class="flex flex-wrap items-center justify-between gap-4">
-                                <div class="flex items-center space-x-2">
-                                    <svg class="h-5 w-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path
-                                            stroke-linecap="round"
-                                            stroke-linejoin="round"
-                                            stroke-width="2"
-                                            d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                                        ></path>
-                                    </svg>
-                                    <h3 class="text-lg font-bold text-gray-900">Actions sur les créances soldées</h3>
+                        <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <div class="flex items-center gap-2.5">
+                                    <span
+                                        class="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100"
+                                    >
+                                        <Sparkles class="h-4 w-4" />
+                                    </span>
+                                    <div>
+                                        <h3 class="text-sm font-bold text-slate-900">Actions sur les créances soldées</h3>
+                                        <p class="text-[11px] text-slate-500">Générez un rapport ou exportez les données.</p>
+                                    </div>
                                 </div>
-                                <div class="flex space-x-3">
+                                <div class="flex flex-wrap items-center gap-2">
                                     <button @click="genererRapportSoldees" class="btn-action btn-action-primary">
-                                        <svg class="mr-2 h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                stroke-width="2"
-                                                d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                                            ></path>
-                                        </svg>
-                                        Rapport de Recouvrement
+                                        <ChartColumn class="h-4 w-4" /> Rapport de recouvrement
                                     </button>
                                     <button @click="exporterPDFSoldees" class="btn-action btn-action-secondary">
-                                        <svg class="mr-2 h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                stroke-width="2"
-                                                d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"
-                                            ></path>
-                                        </svg>
-                                        Export PDF
+                                        <FileText class="h-4 w-4" /> Export PDF
                                     </button>
                                 </div>
                             </div>
                         </div>
 
                         <!-- Tableau des créances soldées -->
-                        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                        <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                             <div class="overflow-x-auto">
-                                <table class="tableau-creances min-w-full divide-y divide-gray-200">
-                                    <thead class="bg-gray-50">
+                                <table class="tableau-creances min-w-full divide-y divide-slate-100">
+                                    <thead class="bg-slate-50">
                                         <tr>
-                                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Client</th>
+                                            <th class="px-6 py-3 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase">Client</th>
                                             <th
-                                                class="hidden px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase md:table-cell"
+                                                class="hidden px-6 py-3 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase md:table-cell"
                                             >
                                                 Facture
                                             </th>
                                             <th
-                                                class="hidden px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase lg:table-cell"
+                                                class="hidden px-6 py-3 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase lg:table-cell"
                                             >
                                                 Date Facture
                                             </th>
                                             <th
-                                                class="hidden px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase lg:table-cell"
+                                                class="hidden px-6 py-3 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase lg:table-cell"
                                             >
                                                 Date Échéance
                                             </th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">
+                                            <th class="px-6 py-3 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase">
                                                 Montant Initial
                                             </th>
                                             <th
-                                                class="hidden px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase md:table-cell"
+                                                class="hidden px-6 py-3 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase md:table-cell"
                                             >
                                                 Date Soldé
                                             </th>
                                             <th
-                                                class="hidden px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase xl:table-cell"
+                                                class="hidden px-6 py-3 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase xl:table-cell"
                                             >
                                                 Délai Règlement
                                             </th>
                                             <th
-                                                class="hidden px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase xl:table-cell"
+                                                class="hidden px-6 py-3 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase xl:table-cell"
                                             >
                                                 📈 Historique
                                             </th>
-                                            <th class="px-6 py-3 text-right text-xs font-medium tracking-wider text-gray-500 uppercase">Actions</th>
+                                            <th class="px-6 py-3 text-right text-[11px] font-bold tracking-wider text-slate-500 uppercase">
+                                                Actions
+                                            </th>
                                         </tr>
                                     </thead>
-                                    <tbody class="divide-y divide-gray-200 bg-white">
+                                    <tbody class="divide-y divide-slate-100 bg-white">
                                         <tr
                                             v-for="creance in creancesSoldees"
                                             :key="creance.id"
-                                            class="transition-colors duration-200 hover:bg-gray-50"
+                                            class="transition-colors duration-200 hover:bg-slate-50/70"
                                         >
                                             <td class="px-6 py-4 whitespace-nowrap">
                                                 <div class="flex items-center">
                                                     <div class="sm:ml-2">
-                                                        <div class="text-sm font-medium text-gray-900">{{ creance.client_nom }}</div>
-                                                        <div class="text-sm text-gray-500">{{ creance.client_code }}</div>
-                                                        <div class="text-xs text-gray-400 md:hidden">{{ creance.numero_facture }}</div>
+                                                        <div class="text-sm font-medium text-slate-900">{{ creance.client_nom }}</div>
+                                                        <div class="text-sm text-slate-500">{{ creance.client_code }}</div>
+                                                        <div class="text-xs text-slate-400 md:hidden">{{ creance.numero_facture }}</div>
                                                     </div>
                                                 </div>
                                             </td>
                                             <td class="hidden px-6 py-4 whitespace-nowrap md:table-cell">
-                                                <div class="text-sm font-medium text-gray-900">{{ creance.numero_facture }}</div>
+                                                <div class="text-sm font-medium text-slate-900">{{ creance.numero_facture }}</div>
                                             </td>
                                             <td class="hidden px-6 py-4 whitespace-nowrap lg:table-cell">
-                                                <div class="text-sm text-gray-900">
+                                                <div class="text-sm text-slate-900">
                                                     {{ formatDate(creance.date_facture) }}
                                                 </div>
                                             </td>
                                             <td class="hidden px-6 py-4 whitespace-nowrap lg:table-cell">
-                                                <div class="text-sm text-gray-900">
+                                                <div class="text-sm text-slate-900">
                                                     {{ formatDate(creance.date_echeance) }}
                                                 </div>
                                             </td>
                                             <td class="px-6 py-4 whitespace-nowrap">
-                                                <div class="text-sm font-medium text-gray-900">
+                                                <div class="text-sm font-medium text-slate-900">
                                                     {{ formatMontant(creance.montant_initial || creance.montant) }}
                                                 </div>
                                             </td>
                                             <td class="hidden px-6 py-4 whitespace-nowrap md:table-cell">
-                                                <div class="text-sm text-gray-900">
+                                                <div class="text-sm text-slate-900">
                                                     {{ formatDate(creance.date_dernier_paiement) }}
                                                 </div>
                                             </td>
@@ -1940,7 +1851,7 @@
 
                             <!-- État vide -->
                             <div v-else-if="!chargement.soldees && creancesSoldees.length === 0" class="py-12 text-center">
-                                <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <svg class="mx-auto h-12 w-12 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path
                                         stroke-linecap="round"
                                         stroke-linejoin="round"
@@ -1948,8 +1859,8 @@
                                         d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
                                     ></path>
                                 </svg>
-                                <h3 class="mt-2 text-sm font-medium text-gray-900">Aucune créance soldée</h3>
-                                <p class="mt-1 text-sm text-gray-500">Aucune créance soldée ne correspond à vos critères de recherche.</p>
+                                <h3 class="mt-2 text-sm font-medium text-slate-900">Aucune créance soldée</h3>
+                                <p class="mt-1 text-sm text-slate-500">Aucune créance soldée ne correspond à vos critères de recherche.</p>
                             </div>
 
                             <PaginationSimple
@@ -2163,7 +2074,7 @@
 
                     <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
                         <!-- Section 1: Informations de base -->
-                        <div class="rounded-xl border border-gray-200 bg-white p-6 shadow-sm transition-all hover:shadow-md">
+                        <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-all hover:shadow-md">
                             <div class="mb-4 flex items-center space-x-2">
                                 <div class="rounded-lg bg-blue-100 p-2">
                                     <svg class="h-5 w-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -2175,15 +2086,15 @@
                                         ></path>
                                     </svg>
                                 </div>
-                                <h4 class="text-lg font-semibold text-gray-900">Informations de base</h4>
+                                <h4 class="text-lg font-semibold text-slate-900">Informations de base</h4>
                             </div>
                             <div class="space-y-4">
-                                <div class="rounded-lg bg-gray-50 p-3">
-                                    <span class="text-xs font-medium tracking-wider text-gray-500 uppercase">Client</span>
-                                    <p class="mt-1 text-base font-semibold text-gray-900">
+                                <div class="rounded-lg bg-slate-50 p-3">
+                                    <span class="text-[11px] font-bold tracking-wider text-slate-500 uppercase">Client</span>
+                                    <p class="mt-1 text-base font-semibold text-slate-900">
                                         {{ echeanceSelectionnee.client_nom || echeanceSelectionnee.client?.nom || 'N/A' }}
                                     </p>
-                                    <p class="mt-1 text-sm text-gray-600">
+                                    <p class="mt-1 text-sm text-slate-600">
                                         Code:
                                         <span class="font-mono font-medium">{{
                                             echeanceSelectionnee.client_code || echeanceSelectionnee.client?.code || 'N/A'
@@ -2202,14 +2113,14 @@
                                     </div>
                                 </div>
                                 <div class="grid grid-cols-2 gap-3">
-                                    <div class="rounded-lg border border-gray-200 bg-white p-3">
-                                        <span class="text-xs font-medium text-gray-500">N° Facture</span>
-                                        <p class="mt-1 font-mono text-sm font-bold text-gray-900">
+                                    <div class="rounded-lg border border-slate-200 bg-white p-3">
+                                        <span class="text-xs font-medium text-slate-500">N° Facture</span>
+                                        <p class="mt-1 font-mono text-sm font-bold text-slate-900">
                                             {{ echeanceSelectionnee.numero_facture || echeanceSelectionnee.facture?.code_facture || 'N/A' }}
                                         </p>
                                     </div>
-                                    <div class="rounded-lg border border-gray-200 bg-white p-3">
-                                        <span class="text-xs font-medium text-gray-500">Statut</span>
+                                    <div class="rounded-lg border border-slate-200 bg-white p-3">
+                                        <span class="text-xs font-medium text-slate-500">Statut</span>
                                         <p class="mt-1">
                                             <span
                                                 class="inline-flex rounded-full px-2 py-1 text-xs leading-5 font-semibold"
@@ -2221,9 +2132,9 @@
                                     </div>
                                 </div>
                                 <div class="grid grid-cols-2 gap-3">
-                                    <div class="rounded-lg border border-gray-200 bg-white p-3">
-                                        <span class="text-xs font-medium text-gray-500">Date Facturation</span>
-                                        <p class="mt-1 text-sm font-medium text-gray-900">
+                                    <div class="rounded-lg border border-slate-200 bg-white p-3">
+                                        <span class="text-xs font-medium text-slate-500">Date Facturation</span>
+                                        <p class="mt-1 text-sm font-medium text-slate-900">
                                             {{
                                                 echeanceSelectionnee.facture?.date_facture
                                                     ? formatDate(echeanceSelectionnee.facture.date_facture)
@@ -2235,9 +2146,9 @@
                                             }}
                                         </p>
                                     </div>
-                                    <div class="rounded-lg border border-gray-200 bg-white p-3">
-                                        <span class="text-xs font-medium text-gray-500">Date Échéance</span>
-                                        <p class="mt-1 text-sm font-medium text-gray-900">
+                                    <div class="rounded-lg border border-slate-200 bg-white p-3">
+                                        <span class="text-xs font-medium text-slate-500">Date Échéance</span>
+                                        <p class="mt-1 text-sm font-medium text-slate-900">
                                             {{
                                                 echeanceSelectionnee.facture?.date_echeance
                                                     ? formatDate(echeanceSelectionnee.facture.date_echeance)
@@ -2256,15 +2167,15 @@
                                     "
                                     class="mt-3 grid grid-cols-2 gap-3"
                                 >
-                                    <div class="rounded-lg border border-gray-200 bg-white p-3">
-                                        <span class="text-xs font-medium text-gray-500">Créé par</span>
-                                        <p class="mt-1 text-sm font-medium text-gray-900">
+                                    <div class="rounded-lg border border-slate-200 bg-white p-3">
+                                        <span class="text-xs font-medium text-slate-500">Créé par</span>
+                                        <p class="mt-1 text-sm font-medium text-slate-900">
                                             {{ echeanceSelectionnee.facture?.cree_par_nom || '—' }}
                                         </p>
                                     </div>
-                                    <div class="rounded-lg border border-gray-200 bg-white p-3">
-                                        <span class="text-xs font-medium text-gray-500">Créée le</span>
-                                        <p class="mt-1 text-sm font-medium text-gray-900">
+                                    <div class="rounded-lg border border-slate-200 bg-white p-3">
+                                        <span class="text-xs font-medium text-slate-500">Créée le</span>
+                                        <p class="mt-1 text-sm font-medium text-slate-900">
                                             {{ formatDate(creanceDetaillee?.created_at || echeanceSelectionnee.facture?.created_at) || '—' }}
                                         </p>
                                     </div>
@@ -2273,7 +2184,7 @@
                         </div>
 
                         <!-- Section 2: Délais et échéances -->
-                        <div class="rounded-xl border border-gray-200 bg-white p-6 shadow-sm transition-all hover:shadow-md">
+                        <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-all hover:shadow-md">
                             <div class="mb-4 flex items-center space-x-2">
                                 <div class="rounded-lg bg-purple-100 p-2">
                                     <svg class="h-5 w-5 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -2285,7 +2196,7 @@
                                         ></path>
                                     </svg>
                                 </div>
-                                <h4 class="text-lg font-semibold text-gray-900">Délais & Échéances</h4>
+                                <h4 class="text-lg font-semibold text-slate-900">Délais & Échéances</h4>
                             </div>
                             <div class="space-y-4">
                                 <!-- Jours restants ou retard -->
@@ -2346,7 +2257,7 @@
                                 </div>
 
                                 <div class="grid grid-cols-2 gap-3">
-                                    <div class="rounded-lg border border-gray-200 bg-white p-3">
+                                    <div class="rounded-lg border border-slate-200 bg-white p-3">
                                         <div class="flex items-center space-x-2">
                                             <svg class="h-4 w-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path
@@ -2356,9 +2267,9 @@
                                                     d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"
                                                 ></path>
                                             </svg>
-                                            <span class="text-xs font-medium text-gray-500">Dernier Paiement</span>
+                                            <span class="text-xs font-medium text-slate-500">Dernier Paiement</span>
                                         </div>
-                                        <p class="mt-2 text-sm font-medium text-gray-900">
+                                        <p class="mt-2 text-sm font-medium text-slate-900">
                                             {{
                                                 echeanceSelectionnee.date_dernier_paiement
                                                     ? formatDate(echeanceSelectionnee.date_dernier_paiement)
@@ -2366,7 +2277,7 @@
                                             }}
                                         </p>
                                     </div>
-                                    <div class="rounded-lg border border-gray-200 bg-white p-3">
+                                    <div class="rounded-lg border border-slate-200 bg-white p-3">
                                         <div class="flex items-center space-x-2">
                                             <svg class="h-4 w-4 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path
@@ -2376,9 +2287,9 @@
                                                     d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
                                                 ></path>
                                             </svg>
-                                            <span class="text-xs font-medium text-gray-500">Dernière Relance</span>
+                                            <span class="text-xs font-medium text-slate-500">Dernière Relance</span>
                                         </div>
-                                        <p class="mt-2 text-sm font-medium text-gray-900">
+                                        <p class="mt-2 text-sm font-medium text-slate-900">
                                             {{
                                                 echeanceSelectionnee.date_derniere_relance
                                                     ? formatDate(echeanceSelectionnee.date_derniere_relance)
@@ -2391,7 +2302,7 @@
                         </div>
 
                         <!-- Section 3: Commercial et vendeur -->
-                        <div class="rounded-xl border border-gray-200 bg-white p-6 shadow-sm transition-all hover:shadow-md">
+                        <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-all hover:shadow-md">
                             <div class="mb-4 flex items-center space-x-2">
                                 <div class="rounded-lg bg-indigo-100 p-2">
                                     <svg class="h-5 w-5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -2403,12 +2314,12 @@
                                         ></path>
                                     </svg>
                                 </div>
-                                <h4 class="text-lg font-semibold text-gray-900">Commercial & Vendeur</h4>
+                                <h4 class="text-lg font-semibold text-slate-900">Commercial & Vendeur</h4>
                             </div>
                             <div class="space-y-4">
                                 <!-- Informations du commercial -->
                                 <div v-if="echeanceSelectionnee.facture?.commercial">
-                                    <span class="text-sm font-medium text-gray-500">Commercial:</span>
+                                    <span class="text-sm font-medium text-slate-500">Commercial:</span>
                                     <div class="mt-1 rounded-lg bg-blue-50 p-3">
                                         <p class="text-sm font-semibold text-blue-900">
                                             {{
@@ -2433,13 +2344,13 @@
                                     </div>
                                 </div>
                                 <div v-else>
-                                    <span class="text-sm font-medium text-gray-500">Commercial:</span>
-                                    <p class="text-sm text-gray-500 italic">Aucun commercial assigné</p>
+                                    <span class="text-sm font-medium text-slate-500">Commercial:</span>
+                                    <p class="text-sm text-slate-500 italic">Aucun commercial assigné</p>
                                 </div>
 
                                 <!-- Informations du vendeur -->
                                 <div v-if="echeanceSelectionnee.facture?.vendeur">
-                                    <span class="text-sm font-medium text-gray-500">Vendeur:</span>
+                                    <span class="text-sm font-medium text-slate-500">Vendeur:</span>
                                     <div class="mt-1 rounded-lg bg-green-50 p-3">
                                         <p class="text-sm font-semibold text-green-900">
                                             {{
@@ -2468,8 +2379,8 @@
                                     </div>
                                 </div>
                                 <div v-else>
-                                    <span class="text-sm font-medium text-gray-500">Vendeur:</span>
-                                    <p class="text-sm text-gray-500 italic">Aucun vendeur assigné</p>
+                                    <span class="text-sm font-medium text-slate-500">Vendeur:</span>
+                                    <p class="text-sm text-slate-500 italic">Aucun vendeur assigné</p>
                                 </div>
                             </div>
                         </div>
@@ -2490,7 +2401,7 @@
                                         ></path>
                                     </svg>
                                 </div>
-                                <h4 class="text-lg font-semibold text-gray-900">Avoirs Appliqués</h4>
+                                <h4 class="text-lg font-semibold text-slate-900">Avoirs Appliqués</h4>
                                 <span class="rounded-full bg-purple-100 px-2 py-1 text-xs font-medium text-purple-700">
                                     {{ echeanceSelectionnee.avoirs_valides.length }}
                                 </span>
@@ -2545,7 +2456,7 @@
                         </div>
 
                         <!-- Section 5: Suivi et relances -->
-                        <div class="rounded-xl border border-gray-200 bg-white p-6 shadow-sm transition-all hover:shadow-md">
+                        <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-all hover:shadow-md">
                             <div class="mb-4 flex items-center space-x-2">
                                 <div class="rounded-lg bg-orange-100 p-2">
                                     <svg class="h-5 w-5 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -2557,7 +2468,7 @@
                                         ></path>
                                     </svg>
                                 </div>
-                                <h4 class="text-lg font-semibold text-gray-900">Suivi & Relances</h4>
+                                <h4 class="text-lg font-semibold text-slate-900">Suivi & Relances</h4>
                             </div>
                             <div class="space-y-4">
                                 <div class="grid grid-cols-2 gap-3">
@@ -2586,9 +2497,14 @@
                                         <p class="text-xs text-red-600">Rappels</p>
                                     </div>
                                 </div>
-                                <div v-if="echeanceSelectionnee.commentaires_suivi" class="rounded-lg bg-gray-50 p-3">
+                                <div v-if="echeanceSelectionnee.commentaires_suivi" class="rounded-lg bg-slate-50 p-3">
                                     <div class="flex items-start space-x-2">
-                                        <svg class="mt-0.5 h-5 w-5 flex-shrink-0 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <svg
+                                            class="mt-0.5 h-5 w-5 flex-shrink-0 text-slate-400"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            viewBox="0 0 24 24"
+                                        >
                                             <path
                                                 stroke-linecap="round"
                                                 stroke-linejoin="round"
@@ -2597,12 +2513,12 @@
                                             ></path>
                                         </svg>
                                         <div class="flex-1">
-                                            <span class="text-xs font-medium text-gray-500">Commentaires:</span>
-                                            <p class="mt-1 text-sm text-gray-900">{{ echeanceSelectionnee.commentaires_suivi }}</p>
+                                            <span class="text-xs font-medium text-slate-500">Commentaires:</span>
+                                            <p class="mt-1 text-sm text-slate-900">{{ echeanceSelectionnee.commentaires_suivi }}</p>
                                         </div>
                                     </div>
                                 </div>
-                                <div v-else class="rounded-lg bg-gray-50 p-3 text-center text-sm text-gray-500 italic">
+                                <div v-else class="rounded-lg bg-slate-50 p-3 text-center text-sm text-slate-500 italic">
                                     Aucun commentaire de suivi
                                 </div>
                             </div>
@@ -2612,7 +2528,7 @@
                     <!-- Section 5: Historique des paiements -->
                     <div
                         v-if="historiquePaiements && historiquePaiements.length > 0"
-                        class="mt-6 rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
+                        class="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
                     >
                         <div class="mb-6 flex items-center justify-between">
                             <div class="flex items-center space-x-2">
@@ -2626,7 +2542,7 @@
                                         ></path>
                                     </svg>
                                 </div>
-                                <h4 class="text-lg font-semibold text-gray-900">Historique des Paiements</h4>
+                                <h4 class="text-lg font-semibold text-slate-900">Historique des Paiements</h4>
                             </div>
                             <span class="inline-flex items-center rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
                                 {{ historiquePaiements.length }} transaction{{ historiquePaiements.length > 1 ? 's' : '' }}
@@ -2634,25 +2550,27 @@
                         </div>
 
                         <!-- Table responsive -->
-                        <div class="overflow-hidden rounded-lg border border-gray-200">
-                            <table class="tableau-creances min-w-full divide-y divide-gray-200">
-                                <thead class="bg-gradient-to-r from-gray-50 to-gray-100">
+                        <div class="overflow-hidden rounded-lg border border-slate-200">
+                            <table class="tableau-creances min-w-full divide-y divide-slate-100">
+                                <thead class="bg-slate-50">
                                     <tr>
-                                        <th class="px-4 py-3 text-left text-xs font-semibold tracking-wider text-gray-700 uppercase">Date</th>
-                                        <th class="px-4 py-3 text-left text-xs font-semibold tracking-wider text-gray-700 uppercase">Type</th>
-                                        <th class="px-4 py-3 text-right text-xs font-semibold tracking-wider text-gray-700 uppercase">Montant</th>
-                                        <th class="px-4 py-3 text-left text-xs font-semibold tracking-wider text-gray-700 uppercase">Mode</th>
-                                        <th class="px-4 py-3 text-right text-xs font-semibold tracking-wider text-gray-700 uppercase">Reste après</th>
-                                        <th class="px-4 py-3 text-right text-xs font-semibold tracking-wider text-gray-700 uppercase">Cumul Payé</th>
-                                        <th class="px-4 py-3 text-left text-xs font-semibold tracking-wider text-gray-700 uppercase">Référence</th>
-                                        <th class="px-4 py-3 text-center text-xs font-semibold tracking-wider text-gray-700 uppercase">Actions</th>
+                                        <th class="px-4 py-3 text-left text-xs font-semibold tracking-wider text-slate-700 uppercase">Date</th>
+                                        <th class="px-4 py-3 text-left text-xs font-semibold tracking-wider text-slate-700 uppercase">Type</th>
+                                        <th class="px-4 py-3 text-right text-xs font-semibold tracking-wider text-slate-700 uppercase">Montant</th>
+                                        <th class="px-4 py-3 text-left text-xs font-semibold tracking-wider text-slate-700 uppercase">Mode</th>
+                                        <th class="px-4 py-3 text-right text-xs font-semibold tracking-wider text-slate-700 uppercase">
+                                            Reste après
+                                        </th>
+                                        <th class="px-4 py-3 text-right text-xs font-semibold tracking-wider text-slate-700 uppercase">Cumul Payé</th>
+                                        <th class="px-4 py-3 text-left text-xs font-semibold tracking-wider text-slate-700 uppercase">Référence</th>
+                                        <th class="px-4 py-3 text-center text-xs font-semibold tracking-wider text-slate-700 uppercase">Actions</th>
                                     </tr>
                                 </thead>
-                                <tbody class="divide-y divide-gray-200 bg-white">
+                                <tbody class="divide-y divide-slate-100 bg-white">
                                     <tr v-for="(paiement, index) in historiquePaiements" :key="index" class="transition-colors hover:bg-blue-50">
                                         <td class="px-4 py-3 whitespace-nowrap">
                                             <div class="flex items-center space-x-2">
-                                                <svg class="h-4 w-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <svg class="h-4 w-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                     <path
                                                         stroke-linecap="round"
                                                         stroke-linejoin="round"
@@ -2660,7 +2578,7 @@
                                                         d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
                                                     ></path>
                                                 </svg>
-                                                <span class="text-sm font-medium text-gray-900">{{
+                                                <span class="text-sm font-medium text-slate-900">{{
                                                     formatDate(paiement.date || paiement.date_paiement)
                                                 }}</span>
                                             </div>
@@ -2703,7 +2621,7 @@
                                         </td>
                                         <td class="px-4 py-3 whitespace-nowrap">
                                             <span
-                                                class="inline-flex items-center rounded-md bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-800"
+                                                class="inline-flex items-center rounded-md bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-800"
                                             >
                                                 {{ paiement.mode_paiement || '-' }}
                                             </span>
@@ -2729,7 +2647,7 @@
                                             </div>
                                         </td>
                                         <td class="px-4 py-3 whitespace-nowrap">
-                                            <span class="font-mono text-xs text-gray-600">
+                                            <span class="font-mono text-xs text-slate-600">
                                                 {{ paiement.reference || '-' }}
                                             </span>
                                         </td>
@@ -2752,7 +2670,7 @@
                                                 </svg>
                                                 Reçu
                                             </button>
-                                            <span v-else-if="paiement.type === 'encaissement_caisse'" class="text-xs text-gray-500">—</span>
+                                            <span v-else-if="paiement.type === 'encaissement_caisse'" class="text-xs text-slate-500">—</span>
                                         </td>
                                     </tr>
                                 </tbody>
@@ -2831,8 +2749,8 @@
                     </div>
 
                     <!-- Message si aucun paiement -->
-                    <div v-else class="mt-6 rounded-lg border border-gray-200 bg-gray-50 p-4 text-center">
-                        <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <div v-else class="mt-6 rounded-lg border border-slate-200 bg-slate-50 p-4 text-center">
+                        <svg class="mx-auto h-12 w-12 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path
                                 stroke-linecap="round"
                                 stroke-linejoin="round"
@@ -2840,26 +2758,26 @@
                                 d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"
                             ></path>
                         </svg>
-                        <h4 class="mt-2 font-medium text-gray-900">Aucun paiement enregistré</h4>
-                        <p class="mt-1 text-sm text-gray-500">Cette facture n'a pas encore reçu de paiement.</p>
+                        <h4 class="mt-2 font-medium text-slate-900">Aucun paiement enregistré</h4>
+                        <p class="mt-1 text-sm text-slate-500">Cette facture n'a pas encore reçu de paiement.</p>
                     </div>
 
                     <!-- Section 7: Alertes et relances -->
                     <div
                         v-if="echeanceSelectionnee.facture?.alertes_creances && echeanceSelectionnee.facture.alertes_creances.length > 0"
-                        class="mt-6 rounded-lg border border-gray-200 p-4"
+                        class="mt-6 rounded-lg border border-slate-200 p-4"
                     >
-                        <h4 class="mb-4 font-medium text-gray-900">🚨 Alertes et relances</h4>
+                        <h4 class="mb-4 font-medium text-slate-900">🚨 Alertes et relances</h4>
                         <div class="space-y-3">
                             <div
                                 v-for="alerte in echeanceSelectionnee.facture.alertes_creances"
                                 :key="alerte.id"
-                                class="rounded-lg border border-gray-200 p-3"
+                                class="rounded-lg border border-slate-200 p-3"
                             >
                                 <div class="flex items-center justify-between">
                                     <div>
-                                        <p class="text-sm font-medium text-gray-900">{{ alerte.type_alerte }}</p>
-                                        <p class="text-xs text-gray-500">{{ formatDate(alerte.date_alerte) }}</p>
+                                        <p class="text-sm font-medium text-slate-900">{{ alerte.type_alerte }}</p>
+                                        <p class="text-xs text-slate-500">{{ formatDate(alerte.date_alerte) }}</p>
                                     </div>
                                     <span
                                         class="inline-flex rounded-full px-2 text-xs leading-5 font-semibold"
@@ -2868,7 +2786,7 @@
                                         {{ alerte.statut_alerte }}
                                     </span>
                                 </div>
-                                <p class="mt-2 text-sm text-gray-600">{{ alerte.contenu_message || 'Aucun message' }}</p>
+                                <p class="mt-2 text-sm text-slate-600">{{ alerte.contenu_message || 'Aucun message' }}</p>
                             </div>
                         </div>
                     </div>
@@ -2877,14 +2795,14 @@
                 </div>
 
                 <!-- Footer avec actions -->
-                <div class="sticky bottom-0 mt-6 rounded-b-2xl border-t border-gray-200 bg-gradient-to-r from-gray-50 to-gray-100 px-8 py-5">
+                <div class="sticky bottom-0 mt-6 rounded-b-2xl border-t border-slate-200 bg-slate-50 px-8 py-5">
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <button
                             @click="modalDetails = false"
-                            class="group inline-flex items-center rounded-lg border-2 border-gray-300 bg-white px-5 py-2.5 text-sm font-medium text-gray-700 shadow-sm transition-all duration-200 hover:border-gray-400 hover:bg-gray-50 hover:shadow-md"
+                            class="group inline-flex items-center rounded-lg border-2 border-slate-300 bg-white px-5 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition-all duration-200 hover:border-slate-400 hover:bg-slate-50/70 hover:shadow-md"
                         >
                             <svg
-                                class="mr-2 h-5 w-5 text-gray-500 transition-transform group-hover:scale-110"
+                                class="mr-2 h-5 w-5 text-slate-500 transition-transform group-hover:scale-110"
                                 fill="none"
                                 stroke="currentColor"
                                 viewBox="0 0 24 24"
@@ -2963,401 +2881,594 @@
         </div>
 
         <!-- Modal de paiement -->
-        <div
-            v-if="modalPaiement"
-            class="bg-opacity-50 fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black py-8 backdrop-blur-sm transition-all duration-300"
-        >
-            <div class="relative mx-4 my-8 w-full max-w-4xl transform rounded-2xl bg-white shadow-2xl transition-all duration-300">
-                <!-- En-tête du modal avec gradient amélioré -->
-                <div
-                    class="relative overflow-hidden rounded-t-2xl bg-gradient-to-br from-blue-500 via-indigo-500 to-purple-500 p-6 text-white shadow-lg"
-                >
-                    <div class="absolute inset-0 bg-gradient-to-r from-blue-400/20 via-indigo-400/20 to-purple-400/20"></div>
-                    <div class="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent"></div>
-                    <div class="relative flex items-center justify-between">
-                        <div class="flex items-center space-x-3">
-                            <div class="rounded-xl bg-white/20 p-3 shadow-lg backdrop-blur-sm">
-                                <svg class="h-8 w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        stroke-width="2"
-                                        d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"
-                                    ></path>
-                                </svg>
-                            </div>
-                            <div>
-                                <h3 class="text-2xl font-bold">💳 Enregistrer un paiement</h3>
-                                <p class="font-medium text-blue-50">Saisissez les informations du paiement</p>
-                            </div>
-                        </div>
-                        <button
-                            @click="fermerModalPaiement"
-                            class="rounded-full bg-white/20 p-3 text-white shadow-lg backdrop-blur-sm transition-all duration-300 hover:scale-110 hover:bg-white/30 hover:shadow-xl"
+        <div v-if="modalPaiement" class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/70 p-4 backdrop-blur-md">
+            <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="paiement-modal-title"
+                class="relative my-auto flex max-h-[calc(100vh-2rem)] w-full max-w-5xl flex-col overflow-hidden rounded-[28px] border border-white/70 bg-white shadow-2xl ring-1 shadow-slate-950/30 ring-slate-900/5"
+            >
+                <div class="h-1 w-full shrink-0 bg-gradient-to-r from-indigo-500 via-violet-500 to-fuchsia-500"></div>
+                <header class="flex shrink-0 items-start justify-between gap-4 border-b border-slate-100 bg-white px-5 py-5 sm:px-6">
+                    <div class="flex min-w-0 items-center gap-3">
+                        <span
+                            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-lg shadow-indigo-600/30"
                         >
-                            <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-                            </svg>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Informations de la créance -->
-                <div class="modal-scrollable max-h-[70vh] overflow-y-auto p-6">
-                    <div class="mb-8 rounded-xl border border-blue-200 bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 p-6 shadow-sm">
-                        <div class="mb-4 flex items-center space-x-3">
-                            <div class="rounded-lg bg-blue-500 p-2">
-                                <svg class="h-5 w-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        stroke-width="2"
-                                        d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                                    ></path>
-                                </svg>
-                            </div>
-                            <h4 class="text-lg font-semibold text-blue-900">📋 Informations de la créance</h4>
-                        </div>
-                        <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
-                            <div class="rounded-lg border border-blue-200 bg-white p-4 shadow-sm transition-all duration-300 hover:shadow-md">
-                                <div class="mb-2 flex items-center space-x-2">
-                                    <svg class="h-4 w-4 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path
-                                            stroke-linecap="round"
-                                            stroke-linejoin="round"
-                                            stroke-width="2"
-                                            d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
-                                        ></path>
-                                    </svg>
-                                    <span class="text-sm font-medium text-blue-600">Client</span>
-                                </div>
-                                <p class="text-lg font-semibold text-gray-900">{{ paiement.client_nom }}</p>
-                            </div>
-                            <div class="rounded-lg border border-blue-200 bg-white p-4 shadow-sm transition-all duration-300 hover:shadow-md">
-                                <div class="mb-2 flex items-center space-x-2">
-                                    <svg class="h-4 w-4 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path
-                                            stroke-linecap="round"
-                                            stroke-linejoin="round"
-                                            stroke-width="2"
-                                            d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                                        ></path>
-                                    </svg>
-                                    <span class="text-sm font-medium text-blue-600">Facture</span>
-                                </div>
-                                <p class="text-lg font-semibold text-gray-900">{{ paiement.numero_facture }}</p>
-                            </div>
-                            <div class="rounded-lg border border-green-200 bg-white p-4 shadow-sm transition-all duration-300 hover:shadow-md">
-                                <div class="mb-2 flex items-center space-x-2">
-                                    <svg class="h-4 w-4 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path
-                                            stroke-linecap="round"
-                                            stroke-linejoin="round"
-                                            stroke-width="2"
-                                            d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1"
-                                        ></path>
-                                    </svg>
-                                    <span class="text-sm font-medium text-green-600">Montant total</span>
-                                </div>
-                                <p class="text-lg font-semibold text-gray-900">{{ formatMontant(paiement.montant_total) }}</p>
-                            </div>
-                            <div class="rounded-lg border border-red-200 bg-white p-4 shadow-sm transition-all duration-300 hover:shadow-md">
-                                <div class="mb-2 flex items-center space-x-2">
-                                    <svg class="h-4 w-4 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path
-                                            stroke-linecap="round"
-                                            stroke-linejoin="round"
-                                            stroke-width="2"
-                                            d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1"
-                                        ></path>
-                                    </svg>
-                                    <span class="text-sm font-medium text-red-600">Reste à payer</span>
-                                </div>
-                                <p class="text-lg font-semibold text-red-600">{{ formatMontant(paiement.reste_a_payer) }}</p>
-                            </div>
+                            <CreditCard class="h-5 w-5" />
+                        </span>
+                        <div class="min-w-0">
+                            <p class="text-[10px] font-bold tracking-[0.18em] text-indigo-500 uppercase">Encaissement</p>
+                            <h3 id="paiement-modal-title" class="truncate text-lg font-bold tracking-tight text-slate-900">
+                                Enregistrer un paiement
+                            </h3>
+                            <p class="truncate text-xs text-slate-500">Saisissez les informations du paiement</p>
                         </div>
                     </div>
+                    <button
+                        type="button"
+                        @click="fermerModalPaiement"
+                        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-400 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-700"
+                        aria-label="Fermer"
+                    >
+                        <X class="h-4 w-4" />
+                    </button>
+                </header>
 
-                    <form @submit.prevent="confirmerPaiement" class="space-y-8">
-                        <!-- Section 1: Informations de base -->
-                        <div
-                            class="rounded-xl border border-gray-200 bg-gradient-to-br from-gray-50 via-blue-50 to-indigo-50 p-6 shadow-sm transition-all duration-300 hover:shadow-md"
-                        >
-                            <div class="mb-6 flex items-center space-x-3">
-                                <div class="rounded-lg bg-blue-500 p-2">
-                                    <svg class="h-5 w-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path
-                                            stroke-linecap="round"
-                                            stroke-linejoin="round"
-                                            stroke-width="2"
-                                            d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                                        ></path>
-                                    </svg>
-                                </div>
-                                <h4 class="text-lg font-semibold text-gray-900">📝 Informations de base</h4>
-                            </div>
-                            <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
-                                <div>
-                                    <label class="mb-1 block text-sm font-medium text-gray-700">
-                                        Montant du paiement <span class="text-red-500">*</span>
-                                    </label>
-                                    <div class="mb-2 flex gap-2">
-                                        <button
-                                            type="button"
-                                            @click="paiement.montant = parseFloat(paiement.reste_a_payer.toFixed(2))"
-                                            class="rounded-lg bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700 transition-colors hover:bg-blue-200"
-                                        >
-                                            Montant total
-                                        </button>
-                                        <button
-                                            type="button"
-                                            @click="paiement.montant = parseFloat((paiement.reste_a_payer / 2).toFixed(2))"
-                                            class="rounded-lg bg-green-100 px-3 py-1 text-xs font-medium text-green-700 transition-colors hover:bg-green-200"
-                                        >
-                                            50%
-                                        </button>
-                                        <button
-                                            type="button"
-                                            @click="paiement.montant = 0"
-                                            class="rounded-lg bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700 transition-colors hover:bg-gray-200"
-                                        >
-                                            Effacer
-                                        </button>
+                <form @submit.prevent="confirmerPaiement" class="flex min-h-0 flex-1 flex-col">
+                    <div class="modal-scrollable min-h-0 flex-1 overflow-y-auto">
+                        <div class="grid gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+                            <div class="min-w-0 space-y-5">
+                                <section
+                                    class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-900 p-5 text-white shadow-lg shadow-slate-900/20"
+                                >
+                                    <div
+                                        class="pointer-events-none absolute -top-16 -right-10 h-40 w-40 rounded-full bg-indigo-500/30 blur-3xl"
+                                    ></div>
+                                    <div
+                                        class="pointer-events-none absolute -bottom-16 -left-10 h-40 w-40 rounded-full bg-violet-500/20 blur-3xl"
+                                    ></div>
+                                    <div class="relative">
+                                        <div class="flex flex-wrap items-center justify-between gap-2">
+                                            <div class="flex items-center gap-2 text-[10px] font-bold tracking-[0.18em] text-indigo-200 uppercase">
+                                                <FileText class="h-3.5 w-3.5" /> Informations de la créance
+                                            </div>
+                                            <span
+                                                class="inline-flex max-w-full items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-semibold text-indigo-100 ring-1 ring-white/15"
+                                            >
+                                                <Receipt class="h-3 w-3 shrink-0" />
+                                                <span class="truncate">{{ paiement.numero_facture || '—' }}</span>
+                                            </span>
+                                        </div>
+                                        <div class="mt-3">
+                                            <p class="text-[10px] font-semibold tracking-wide text-slate-400 uppercase">Client</p>
+                                            <p class="truncate text-lg font-bold">{{ paiement.client_nom || '—' }}</p>
+                                        </div>
+                                        <div class="mt-4 grid grid-cols-2 gap-3 border-t border-white/10 pt-4">
+                                            <div class="min-w-0">
+                                                <p class="flex items-center gap-1.5 text-[10px] font-semibold tracking-wide text-slate-400 uppercase">
+                                                    <Wallet class="h-3 w-3" /> Montant total
+                                                </p>
+                                                <p class="mt-0.5 truncate text-sm font-bold tabular-nums">
+                                                    {{ formatMontant(paiement.montant_total) }}
+                                                </p>
+                                            </div>
+                                            <div class="min-w-0 text-right">
+                                                <p
+                                                    class="flex items-center justify-end gap-1.5 text-[10px] font-semibold tracking-wide text-amber-300 uppercase"
+                                                >
+                                                    <CircleAlert class="h-3 w-3" /> Reste à payer
+                                                </p>
+                                                <p class="mt-0.5 truncate text-sm font-black text-amber-300 tabular-nums">
+                                                    {{ formatMontant(paiement.reste_a_payer) }}
+                                                </p>
+                                            </div>
+                                        </div>
                                     </div>
-                                    <input
-                                        type="number"
-                                        v-model.number="paiement.montant"
-                                        step="0.01"
-                                        min="0.01"
-                                        :max="paiement.reste_a_payer"
-                                        class="w-full rounded-lg border border-gray-300 px-4 py-2 text-base focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                                        required
-                                        placeholder="Saisir le montant à payer"
-                                        @focus="$event.target.select()"
-                                    />
-                                    <p
-                                        class="mt-2 rounded-lg border border-blue-200 bg-gradient-to-r from-blue-50 to-indigo-50 p-3 text-xs text-gray-600 shadow-sm"
-                                    >
-                                        💡 Reste à payer :
-                                        <span class="font-semibold text-blue-700">{{ formatMontant(paiement.reste_a_payer) }}</span>
-                                    </p>
-                                </div>
-                                <div>
-                                    <label class="mb-2 block text-sm font-semibold text-gray-700">
-                                        Type de paiement <span class="text-red-500">*</span>
-                                    </label>
-                                    <select v-model="paiement.type_paiement" class="input-modern" required>
-                                        <option value="paiement_partiel">Paiement partiel</option>
-                                        <option value="acompte">Acompte</option>
-                                        <option value="paiement_final">Paiement final</option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label class="mb-2 block text-sm font-semibold text-gray-700">
-                                        Mode de paiement <span class="text-red-500">*</span>
-                                    </label>
-                                    <select v-model="paiement.mode_paiement" class="input-modern" required @change="onModePaiementChange">
-                                        <option value="">Sélectionner un mode de paiement</option>
-                                        <option v-for="mode in modesPaiement" :key="mode.id" :value="mode.id">
-                                            {{ mode.libelle }}
-                                        </option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label class="mb-2 block text-sm font-semibold text-gray-700">
-                                        Date de paiement <span class="text-red-500">*</span>
-                                    </label>
-                                    <input type="date" v-model="paiement.date_paiement" class="input-modern" required />
-                                </div>
-                                <div>
-                                    <label class="mb-2 block text-sm font-semibold text-gray-700"> Caisse <span class="text-red-500">*</span> </label>
-                                    <select v-model="paiement.caisse_id" class="input-modern" required>
-                                        <option value="">Sélectionner une caisse</option>
-                                        <option v-for="caisse in caissesActives" :key="caisse.id" :value="caisse.id">
-                                            {{ caisse.libelle_complet }} - Solde: {{ Number(caisse.solde_actuel).toLocaleString('fr-FR') }} FCFA
-                                        </option>
-                                    </select>
-                                    <p class="mt-1 text-xs text-gray-500">💰 Sélectionnez la caisse dans laquelle le paiement sera enregistré</p>
-                                </div>
-                            </div>
-                        </div>
+                                </section>
 
-                        <!-- Section 2: Informations spécifiques au mode de paiement -->
-                        <div
-                            v-if="paiement.mode_paiement"
-                            class="rounded-xl border border-gray-200 bg-gradient-to-br from-purple-50 via-pink-50 to-rose-50 p-6 shadow-sm transition-all duration-300 hover:shadow-md"
-                        >
-                            <div v-if="paiement.mode_paiement_selectionne" class="mb-6 flex items-center space-x-3">
-                                <div class="rounded-lg bg-purple-500 p-2">
-                                    <span class="text-2xl">{{ getModePaiementIcon(paiement.mode_paiement_selectionne.libelle) }}</span>
-                                </div>
-                                <h4 class="text-lg font-semibold text-gray-900">
-                                    {{ paiement.mode_paiement_selectionne.libelle }}
-                                </h4>
-                            </div>
-                            <div v-else class="mb-6">
-                                <h4 class="text-lg font-semibold text-gray-900">Mode de paiement sélectionné</h4>
-                            </div>
+                                <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                                    <div class="mb-5 flex items-center gap-3">
+                                        <span
+                                            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100"
+                                        >
+                                            <Coins class="h-4 w-4" />
+                                        </span>
+                                        <div class="min-w-0 flex-1">
+                                            <h4 class="text-sm font-bold text-slate-900">Informations de base</h4>
+                                            <p class="text-[11px] text-slate-500">Montant, type, mode, date et caisse.</p>
+                                        </div>
+                                        <span class="text-[10px] font-black tracking-widest text-slate-200">01</span>
+                                    </div>
+                                    <div class="grid gap-5 border-t border-slate-100 pt-5 sm:grid-cols-2">
+                                        <div class="sm:col-span-2">
+                                            <div
+                                                class="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50/80 via-white to-white p-4"
+                                            >
+                                                <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                                                    <label
+                                                        for="montant-paiement"
+                                                        class="text-[11px] font-bold tracking-wide text-slate-500 uppercase"
+                                                    >
+                                                        Montant du paiement <span class="text-rose-500">*</span>
+                                                    </label>
+                                                    <span
+                                                        class="rounded-full bg-white px-2.5 py-1 text-[10px] font-bold text-indigo-600 ring-1 ring-indigo-100"
+                                                    >
+                                                        {{ pourcentagePaiement }}% du reste
+                                                    </span>
+                                                </div>
+                                                <div class="flex flex-wrap gap-1.5 rounded-xl bg-slate-100/80 p-1">
+                                                    <button
+                                                        type="button"
+                                                        @click="paiement.montant = toMontantPaiement(paiement.reste_a_payer)"
+                                                        class="flex-1 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition"
+                                                        :class="
+                                                            pourcentagePaiement === 100
+                                                                ? 'bg-white text-indigo-700 shadow-sm'
+                                                                : 'text-slate-500 hover:text-slate-700'
+                                                        "
+                                                    >
+                                                        Montant total
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        @click="
+                                                            paiement.montant = parseFloat((toMontantPaiement(paiement.reste_a_payer) / 2).toFixed(2))
+                                                        "
+                                                        class="flex-1 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition"
+                                                        :class="
+                                                            pourcentagePaiement === 50
+                                                                ? 'bg-white text-indigo-700 shadow-sm'
+                                                                : 'text-slate-500 hover:text-slate-700'
+                                                        "
+                                                    >
+                                                        50%
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        @click="paiement.montant = 0"
+                                                        class="rounded-lg px-3 py-1.5 text-[11px] font-semibold text-slate-400 transition hover:text-slate-600"
+                                                    >
+                                                        Effacer
+                                                    </button>
+                                                </div>
+                                                <div class="relative mt-3">
+                                                    <input
+                                                        id="montant-paiement"
+                                                        type="number"
+                                                        v-model.number="paiement.montant"
+                                                        step="0.01"
+                                                        min="0.01"
+                                                        :max="paiement.reste_a_payer"
+                                                        class="champ-paiement h-14 w-full pr-16 text-xl font-black text-slate-900 tabular-nums"
+                                                        required
+                                                        placeholder="0"
+                                                        @focus="$event.target.select()"
+                                                    />
+                                                    <span
+                                                        class="pointer-events-none absolute inset-y-0 right-4 flex items-center text-xs font-bold text-slate-400"
+                                                    >
+                                                        FCFA
+                                                    </span>
+                                                </div>
+                                                <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                                                    <span class="text-slate-500">
+                                                        Reste à régler :
+                                                        <b class="font-semibold text-slate-700">{{ formatMontant(paiement.reste_a_payer) }}</b>
+                                                    </span>
+                                                    <span :class="resteApresPaiement > 0 ? 'text-amber-600' : 'text-emerald-600'">
+                                                        Après paiement : <b class="font-bold">{{ formatMontant(resteApresPaiement) }}</b>
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <label
+                                                for="type-paiement"
+                                                class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase"
+                                            >
+                                                Type de paiement <span class="text-rose-500">*</span>
+                                            </label>
+                                            <div class="relative">
+                                                <select
+                                                    id="type-paiement"
+                                                    v-model="paiement.type_paiement"
+                                                    class="champ-paiement h-11 w-full appearance-none pr-9"
+                                                    required
+                                                >
+                                                    <option value="paiement_partiel">Paiement partiel</option>
+                                                    <option value="acompte">Acompte</option>
+                                                    <option value="paiement_final">Paiement final</option>
+                                                </select>
+                                                <ChevronDown
+                                                    class="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+                                                />
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <label
+                                                for="mode-paiement"
+                                                class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase"
+                                            >
+                                                Mode de paiement <span class="text-rose-500">*</span>
+                                            </label>
+                                            <div class="relative">
+                                                <select
+                                                    id="mode-paiement"
+                                                    v-model="paiement.mode_paiement"
+                                                    class="champ-paiement h-11 w-full appearance-none pr-9"
+                                                    required
+                                                    @change="onModePaiementChange"
+                                                >
+                                                    <option value="">Sélectionner un mode de paiement</option>
+                                                    <option v-for="mode in modesPaiement" :key="mode.id" :value="mode.id">
+                                                        {{ mode.libelle }}
+                                                    </option>
+                                                </select>
+                                                <ChevronDown
+                                                    class="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+                                                />
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <label
+                                                for="date-paiement"
+                                                class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase"
+                                            >
+                                                Date de paiement <span class="text-rose-500">*</span>
+                                            </label>
+                                            <input
+                                                id="date-paiement"
+                                                type="date"
+                                                v-model="paiement.date_paiement"
+                                                class="champ-paiement h-11 w-full"
+                                                required
+                                            />
+                                        </div>
+                                        <div>
+                                            <label
+                                                for="caisse-paiement"
+                                                class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase"
+                                            >
+                                                Caisse <span class="text-rose-500">*</span>
+                                            </label>
+                                            <div class="relative">
+                                                <select
+                                                    id="caisse-paiement"
+                                                    v-model="paiement.caisse_id"
+                                                    class="champ-paiement h-11 w-full appearance-none pr-9"
+                                                    required
+                                                >
+                                                    <option value="">Sélectionner une caisse</option>
+                                                    <option v-for="caisse in caissesActives" :key="caisse.id" :value="caisse.id">
+                                                        {{ caisse.libelle_complet }} - Solde:
+                                                        {{ Number(caisse.solde_actuel).toLocaleString('fr-FR') }} FCFA
+                                                    </option>
+                                                </select>
+                                                <ChevronDown
+                                                    class="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+                                                />
+                                            </div>
+                                            <p class="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-500">
+                                                <Landmark class="h-3 w-3 shrink-0 text-slate-400" />
+                                                <span v-if="caisseSelectionnee">
+                                                    Solde disponible : {{ formatMontant(caisseSelectionnee.solde_actuel) }}
+                                                </span>
+                                                <span v-else-if="!caissesActives.length" class="font-medium text-amber-600">
+                                                    Aucune caisse active disponible.
+                                                </span>
+                                                <span v-else>Caisse qui recevra le paiement.</span>
+                                            </p>
+                                        </div>
+                                    </div>
+                                </section>
 
-                            <!-- Champ référence général (obligatoire) -->
-                            <div class="mb-4">
-                                <label class="mb-1 block text-sm font-medium text-gray-700"> Référence <span class="text-red-500">*</span> </label>
-                                <input
-                                    type="text"
-                                    v-model="paiement.reference"
-                                    class="input"
-                                    placeholder="Référence du paiement (numéro de transaction, chèque, etc.)"
-                                    required
-                                />
-                                <p class="mt-1 text-xs text-gray-500">Ex: Numéro de chèque, référence bancaire, numéro de transaction, etc.</p>
-                            </div>
+                                <section v-if="paiement.mode_paiement" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                                    <div class="mb-5 flex items-center gap-3">
+                                        <span
+                                            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-violet-50 text-violet-600 ring-1 ring-violet-100"
+                                        >
+                                            <Receipt class="h-4 w-4" />
+                                        </span>
+                                        <div class="min-w-0 flex-1">
+                                            <h4 class="truncate text-sm font-bold text-slate-900">
+                                                {{ paiement.mode_paiement_selectionne?.libelle || 'Mode de paiement sélectionné' }}
+                                            </h4>
+                                            <p class="text-[11px] text-slate-500">Référence et informations complémentaires.</p>
+                                        </div>
+                                        <span v-if="paiement.mode_paiement_selectionne" class="text-lg">
+                                            {{ getModePaiementIcon(paiement.mode_paiement_selectionne.libelle) }}
+                                        </span>
+                                        <span class="text-[10px] font-black tracking-widest text-slate-200">02</span>
+                                    </div>
+                                    <div class="space-y-4 border-t border-slate-100 pt-5">
+                                        <div>
+                                            <label
+                                                for="reference-paiement"
+                                                class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase"
+                                            >
+                                                Référence <span class="text-rose-500">*</span>
+                                            </label>
+                                            <input
+                                                id="reference-paiement"
+                                                type="text"
+                                                v-model="paiement.reference"
+                                                class="champ-paiement h-11"
+                                                placeholder="Numéro de transaction, de chèque, référence bancaire..."
+                                                required
+                                            />
+                                            <p class="mt-1.5 text-[11px] text-slate-500">
+                                                Ex. : numéro de chèque, référence bancaire, numéro de transaction.
+                                            </p>
+                                        </div>
+                                        <div
+                                            v-if="
+                                                paiement.mode_paiement_selectionne &&
+                                                paiement.mode_paiement_selectionne.libelle.toLowerCase().includes('chèque')
+                                            "
+                                            class="grid gap-4 sm:grid-cols-2"
+                                        >
+                                            <div>
+                                                <label
+                                                    for="numero-cheque"
+                                                    class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase"
+                                                >
+                                                    Numéro de chèque <span class="text-rose-500">*</span>
+                                                </label>
+                                                <input
+                                                    id="numero-cheque"
+                                                    type="text"
+                                                    v-model="paiement.numero_cheque"
+                                                    class="champ-paiement h-11"
+                                                    placeholder="Numéro du chèque"
+                                                    required
+                                                />
+                                            </div>
+                                            <div>
+                                                <label
+                                                    for="banque-emetteur"
+                                                    class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase"
+                                                >
+                                                    Banque émettrice <span class="text-rose-500">*</span>
+                                                </label>
+                                                <input
+                                                    id="banque-emetteur"
+                                                    type="text"
+                                                    v-model="paiement.banque_emetteur"
+                                                    class="champ-paiement h-11"
+                                                    placeholder="Nom de la banque"
+                                                    required
+                                                />
+                                            </div>
+                                        </div>
+                                        <div
+                                            v-if="paiement.mode_paiement_selectionne"
+                                            class="flex items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-[11px] text-slate-600"
+                                        >
+                                            <CircleAlert class="mt-0.5 h-3.5 w-3.5 shrink-0 text-indigo-500" />
+                                            <p v-if="paiement.mode_paiement_selectionne.libelle.toLowerCase().includes('chèque')">
+                                                Utilisez le numéro de chèque comme référence et remplissez les informations bancaires.
+                                            </p>
+                                            <p v-else-if="paiement.mode_paiement_selectionne.libelle.toLowerCase().includes('virement')">
+                                                Utilisez la référence bancaire comme référence.
+                                            </p>
+                                            <p v-else-if="paiement.mode_paiement_selectionne.libelle.toLowerCase().includes('carte')">
+                                                Utilisez le numéro de transaction comme référence.
+                                            </p>
+                                            <p
+                                                v-else-if="
+                                                    paiement.mode_paiement_selectionne.libelle.toLowerCase().includes('mobile') ||
+                                                    paiement.mode_paiement_selectionne.libelle.toLowerCase().includes('money')
+                                                "
+                                            >
+                                                Utilisez le numéro de téléphone comme référence.
+                                            </p>
+                                            <p v-else>Utilisez une référence interne ou un numéro de reçu.</p>
+                                        </div>
+                                    </div>
+                                </section>
 
-                            <!-- Champs pour Chèque -->
-                            <div
-                                v-if="
-                                    paiement.mode_paiement_selectionne && paiement.mode_paiement_selectionne.libelle.toLowerCase().includes('chèque')
-                                "
-                                class="grid grid-cols-1 gap-4 md:grid-cols-2"
-                            >
-                                <div>
-                                    <label class="mb-1 block text-sm font-medium text-gray-700">
-                                        Numéro de chèque <span class="text-red-500">*</span>
-                                    </label>
-                                    <input type="text" v-model="paiement.numero_cheque" class="input" placeholder="Numéro du chèque" required />
-                                </div>
-                                <div>
-                                    <label class="mb-1 block text-sm font-medium text-gray-700">
-                                        Banque émettrice <span class="text-red-500">*</span>
-                                    </label>
-                                    <input type="text" v-model="paiement.banque_emetteur" class="input" placeholder="Nom de la banque" required />
-                                </div>
-                            </div>
-
-                            <!-- Informations spécifiques selon le mode de paiement -->
-                            <div v-if="paiement.mode_paiement_selectionne">
-                                <div v-if="paiement.mode_paiement_selectionne.libelle.toLowerCase().includes('chèque')" class="text-sm text-gray-600">
-                                    <p>
-                                        💡 <strong>Pour un chèque :</strong> Utilisez le numéro de chèque comme référence et remplissez les
-                                        informations bancaires ci-dessous.
-                                    </p>
-                                </div>
-
-                                <div
-                                    v-else-if="paiement.mode_paiement_selectionne.libelle.toLowerCase().includes('virement')"
-                                    class="text-sm text-gray-600"
-                                >
-                                    <p>💡 <strong>Pour un virement :</strong> Utilisez la référence bancaire comme référence.</p>
-                                </div>
-
-                                <div
-                                    v-else-if="paiement.mode_paiement_selectionne.libelle.toLowerCase().includes('carte')"
-                                    class="text-sm text-gray-600"
-                                >
-                                    <p>💡 <strong>Pour une carte :</strong> Utilisez le numéro de transaction comme référence.</p>
-                                </div>
-
-                                <div
-                                    v-else-if="
-                                        paiement.mode_paiement_selectionne.libelle.toLowerCase().includes('mobile') ||
-                                        paiement.mode_paiement_selectionne.libelle.toLowerCase().includes('money')
-                                    "
-                                    class="text-sm text-gray-600"
-                                >
-                                    <p>💡 <strong>Pour Mobile Money :</strong> Utilisez le numéro de téléphone comme référence.</p>
-                                </div>
-
-                                <div v-else class="text-sm text-gray-600">
-                                    <p>💡 <strong>Pour les espèces :</strong> Utilisez une référence interne ou un numéro de reçu.</p>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Section 3: Observations générales -->
-                        <div
-                            class="rounded-lg border border-gray-200 bg-gradient-to-br from-gray-50 to-white p-4 shadow-sm transition-all duration-300 hover:shadow-md"
-                        >
-                            <h4 class="mb-4 font-medium text-gray-900">📝 Observations générales</h4>
-                            <div class="space-y-4">
-                                <div>
-                                    <label class="mb-1 block text-sm font-medium text-gray-700"> Observations </label>
+                                <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                                    <div class="mb-5 flex items-center gap-3">
+                                        <span
+                                            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-sky-50 text-sky-600 ring-1 ring-sky-100"
+                                        >
+                                            <MessageSquareText class="h-4 w-4" />
+                                        </span>
+                                        <div class="min-w-0 flex-1">
+                                            <h4 class="text-sm font-bold text-slate-900">Observations</h4>
+                                            <p class="text-[11px] text-slate-500">Précisions utiles pour le suivi du règlement.</p>
+                                        </div>
+                                        <span class="text-[10px] font-black tracking-widest text-slate-200">03</span>
+                                    </div>
+                                    <label for="observations-paiement" class="sr-only">Observations</label>
                                     <textarea
+                                        id="observations-paiement"
                                         v-model="paiement.observations"
-                                        class="input"
                                         rows="3"
+                                        class="champ-paiement resize-none"
                                         placeholder="Commentaires sur le paiement, conditions particulières, notes importantes..."
                                     ></textarea>
-                                </div>
-                            </div>
-                        </div>
+                                </section>
 
-                        <!-- Section 4: Validation du paiement -->
-                        <div
-                            class="rounded-lg border border-gray-200 bg-gradient-to-br from-green-50 to-emerald-50 p-4 shadow-sm transition-all duration-300 hover:shadow-md"
-                        >
-                            <h4 class="mb-4 font-medium text-gray-900">✅ Validation du paiement</h4>
-                            <div class="space-y-4">
-                                <div class="flex items-center space-x-3">
-                                    <input
-                                        type="checkbox"
-                                        v-model="paiement.validation_automatique"
-                                        id="validation_automatique"
-                                        class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                                    />
-                                    <label for="validation_automatique" class="text-sm font-medium text-gray-700"> Validation automatique </label>
-                                </div>
-
-                                <div v-if="!paiement.validation_automatique" class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                    <div>
-                                        <label class="mb-1 block text-sm font-medium text-gray-700"> Validé par (ID utilisateur) </label>
-                                        <input
-                                            type="number"
-                                            v-model="paiement.valide_par"
-                                            class="input"
-                                            placeholder="ID de l'utilisateur validateur"
-                                        />
+                                <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                                    <div class="mb-5 flex items-center gap-3">
+                                        <span
+                                            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100"
+                                        >
+                                            <ShieldCheck class="h-4 w-4" />
+                                        </span>
+                                        <div class="min-w-0 flex-1">
+                                            <h4 class="text-sm font-bold text-slate-900">Validation</h4>
+                                            <p class="text-[11px] text-slate-500">Contrôle de la validation du paiement.</p>
+                                        </div>
+                                        <span class="text-[10px] font-black tracking-widest text-slate-200">04</span>
                                     </div>
-                                    <div>
-                                        <label class="mb-1 block text-sm font-medium text-gray-700"> Date de validation </label>
-                                        <input type="datetime-local" v-model="paiement.date_validation" class="input" />
+                                    <div class="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+                                        <div>
+                                            <p class="text-sm font-semibold text-slate-800">Validation automatique</p>
+                                            <p class="text-[11px] text-slate-500">Valider le paiement dès l’enregistrement.</p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            role="switch"
+                                            :aria-checked="paiement.validation_automatique"
+                                            @click="paiement.validation_automatique = !paiement.validation_automatique"
+                                            class="relative h-6 w-11 shrink-0 rounded-full transition-colors duration-200"
+                                            :class="paiement.validation_automatique ? 'bg-indigo-600' : 'bg-slate-300'"
+                                            aria-label="Validation automatique"
+                                        >
+                                            <span
+                                                class="absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200"
+                                                :class="paiement.validation_automatique ? 'translate-x-[22px]' : 'translate-x-0.5'"
+                                            ></span>
+                                        </button>
+                                    </div>
+                                    <div v-if="!paiement.validation_automatique" class="mt-4 grid gap-4 sm:grid-cols-2">
+                                        <div>
+                                            <label for="valide-par" class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase">
+                                                Validé par (ID utilisateur)
+                                            </label>
+                                            <input
+                                                id="valide-par"
+                                                type="number"
+                                                v-model="paiement.valide_par"
+                                                class="champ-paiement h-11"
+                                                placeholder="ID de l'utilisateur validateur"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label
+                                                for="date-validation"
+                                                class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase"
+                                            >
+                                                Date de validation
+                                            </label>
+                                            <input
+                                                id="date-validation"
+                                                type="datetime-local"
+                                                v-model="paiement.date_validation"
+                                                class="champ-paiement h-11"
+                                            />
+                                        </div>
+                                    </div>
+                                </section>
+                            </div>
+
+                            <aside>
+                                <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:sticky lg:top-2">
+                                    <div class="border-b border-slate-100 bg-gradient-to-br from-indigo-50 via-white to-white px-5 py-4">
+                                        <div class="flex items-center gap-2 text-[10px] font-bold tracking-widest text-indigo-600 uppercase">
+                                            <Sparkles class="h-3.5 w-3.5" /> Aperçu
+                                        </div>
+                                        <p class="mt-0.5 text-sm font-bold text-slate-900">Résumé du paiement</p>
+                                    </div>
+                                    <div class="p-5">
+                                        <p class="text-[10px] font-semibold tracking-wide text-slate-500 uppercase">Reste après paiement</p>
+                                        <p
+                                            class="mt-1 text-3xl font-black tabular-nums"
+                                            :class="resteApresPaiement > 0 ? 'text-amber-700' : 'text-emerald-700'"
+                                        >
+                                            {{ formatMontant(resteApresPaiement) }}
+                                        </p>
+                                        <div class="mt-4">
+                                            <div class="flex items-center justify-between text-[11px]">
+                                                <span class="text-slate-500">Progression</span>
+                                                <span class="font-bold text-indigo-600">{{ pourcentagePaiement }}%</span>
+                                            </div>
+                                            <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100">
+                                                <div
+                                                    class="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-all duration-500"
+                                                    :style="{ width: pourcentagePaiement + '%' }"
+                                                ></div>
+                                            </div>
+                                        </div>
+                                        <dl class="mt-5 space-y-2.5 border-t border-dashed border-slate-200 pt-4 text-xs">
+                                            <div class="flex items-center justify-between gap-3">
+                                                <dt class="text-slate-500">Solde initial</dt>
+                                                <dd class="font-semibold text-slate-700 tabular-nums">
+                                                    {{ formatMontant(paiement.montant_total) }}
+                                                </dd>
+                                            </div>
+                                            <div class="flex items-center justify-between gap-3">
+                                                <dt class="text-slate-500">Montant saisi</dt>
+                                                <dd class="font-bold text-slate-900 tabular-nums">{{ formatMontant(paiement.montant) }}</dd>
+                                            </div>
+                                            <div class="flex items-center justify-between gap-3">
+                                                <dt class="text-slate-500">Mode</dt>
+                                                <dd class="max-w-[55%] truncate font-semibold text-slate-700">
+                                                    {{ libelleModePaiement || '—' }}
+                                                </dd>
+                                            </div>
+                                            <div class="flex items-center justify-between gap-3">
+                                                <dt class="text-slate-500">Caisse</dt>
+                                                <dd class="max-w-[55%] truncate font-semibold text-slate-700">
+                                                    {{ caisseSelectionnee?.libelle_complet || '—' }}
+                                                </dd>
+                                            </div>
+                                            <div class="flex items-center justify-between gap-3">
+                                                <dt class="text-slate-500">Date</dt>
+                                                <dd class="font-semibold text-slate-700">{{ paiement.date_paiement || '—' }}</dd>
+                                            </div>
+                                        </dl>
+                                        <div
+                                            class="mt-5 rounded-xl px-3.5 py-3"
+                                            :class="
+                                                resteApresPaiement > 0 ? 'bg-amber-50 ring-1 ring-amber-100' : 'bg-emerald-50 ring-1 ring-emerald-100'
+                                            "
+                                        >
+                                            <div class="flex items-center gap-2">
+                                                <CircleAlert v-if="resteApresPaiement > 0" class="h-4 w-4 text-amber-600" />
+                                                <CircleCheck v-else class="h-4 w-4 text-emerald-600" />
+                                                <p
+                                                    class="text-[11px] font-bold"
+                                                    :class="resteApresPaiement > 0 ? 'text-amber-800' : 'text-emerald-800'"
+                                                >
+                                                    {{ resteApresPaiement > 0 ? 'Paiement partiel' : 'Paiement complet' }}
+                                                </p>
+                                            </div>
+                                            <p
+                                                class="mt-1 text-[11px] leading-relaxed"
+                                                :class="resteApresPaiement > 0 ? 'text-amber-700' : 'text-emerald-700'"
+                                            >
+                                                {{
+                                                    resteApresPaiement > 0
+                                                        ? 'Il restera ' + formatMontant(resteApresPaiement) + ' à régler.'
+                                                        : 'La créance sera entièrement soldée.'
+                                                }}
+                                            </p>
+                                        </div>
                                     </div>
                                 </div>
-                            </div>
+                            </aside>
                         </div>
+                    </div>
 
-                        <!-- Section 4: Résumé du paiement -->
-                        <div
-                            class="rounded-lg bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 p-4 shadow-sm transition-all duration-300 hover:shadow-md"
-                        >
-                            <h4 class="mb-4 font-medium text-gray-900">📊 Résumé du paiement</h4>
-                            <div class="grid grid-cols-2 gap-4 text-sm">
-                                <div>
-                                    <span class="text-gray-600">Montant payé:</span>
-                                    <p class="font-medium text-green-600">{{ formatMontant(paiement.montant) }}</p>
-                                </div>
-                                <div>
-                                    <span class="text-gray-600">Reste après paiement:</span>
-                                    <p class="font-medium text-red-600">{{ formatMontant(paiement.reste_a_payer - paiement.montant) }}</p>
-                                </div>
-                            </div>
+                    <footer class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-5 py-4 sm:px-6">
+                        <div class="min-w-0">
+                            <p class="text-[10px] font-semibold tracking-wide text-slate-500 uppercase">Montant à enregistrer</p>
+                            <p class="truncate text-base font-black text-slate-900 tabular-nums">{{ formatMontant(paiement.montant) }}</p>
                         </div>
-
-                        <!-- Actions -->
-                        <div class="flex justify-end space-x-4 border-t border-gray-200 pt-6">
-                            <button type="button" @click="fermerModalPaiement" class="btn-action btn-action-secondary">
-                                <svg class="mr-2 h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-                                </svg>
-                                Annuler
+                        <div class="flex flex-wrap items-center justify-end gap-3">
+                            <button
+                                type="button"
+                                @click="fermerModalPaiement"
+                                class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
+                            >
+                                <X class="h-4 w-4" /> Annuler
                             </button>
-                            <button type="submit" class="btn-action btn-action-primary">
-                                <svg class="mr-2 h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
-                                </svg>
-                                Enregistrer le paiement
+                            <button
+                                type="submit"
+                                :disabled="enregistrementPaiementEnCours"
+                                class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-indigo-600/25 transition hover:from-indigo-700 hover:to-violet-700 hover:shadow-xl disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                                <LoaderCircle v-if="enregistrementPaiementEnCours" class="h-4 w-4 animate-spin" />
+                                <CircleCheck v-else class="h-4 w-4" />
+                                {{ enregistrementPaiementEnCours ? 'Enregistrement...' : 'Enregistrer le paiement' }}
                             </button>
                         </div>
-                    </form>
-                </div>
+                    </footer>
+                </form>
             </div>
         </div>
 
@@ -3409,7 +3520,7 @@
                         <div class="rounded-xl border border-blue-100 bg-gradient-to-br from-blue-50 to-indigo-50 p-4">
                             <div class="flex items-center justify-between">
                                 <div>
-                                    <p class="text-sm font-medium text-gray-600">Délai Échéance</p>
+                                    <p class="text-sm font-medium text-slate-600">Délai Échéance</p>
                                     <p class="mt-1 text-2xl font-bold text-blue-700">{{ clientSelectionne?.delai_echeance }} jours</p>
                                 </div>
                                 <div class="rounded-full bg-blue-100 p-3">
@@ -3427,7 +3538,7 @@
                         <div class="rounded-xl border border-green-100 bg-gradient-to-br from-green-50 to-emerald-50 p-4">
                             <div class="flex items-center justify-between">
                                 <div>
-                                    <p class="text-sm font-medium text-gray-600">Échéances Actives</p>
+                                    <p class="text-sm font-medium text-slate-600">Échéances Actives</p>
                                     <p class="mt-1 text-2xl font-bold text-green-700">{{ creancesClientSelectionnees.length }}</p>
                                 </div>
                                 <div class="rounded-full bg-green-100 p-3">
@@ -3445,7 +3556,7 @@
                         <div class="rounded-xl border border-orange-100 bg-gradient-to-br from-orange-50 to-red-50 p-4">
                             <div class="flex items-center justify-between">
                                 <div>
-                                    <p class="text-sm font-medium text-gray-600">Montant Total</p>
+                                    <p class="text-sm font-medium text-slate-600">Montant Total</p>
                                     <p class="mt-1 text-2xl font-bold text-orange-700">{{ formatMontant(clientSelectionne?.montant_total) }}</p>
                                 </div>
                                 <div class="rounded-full bg-orange-100 p-3">
@@ -3463,33 +3574,33 @@
                     </div>
 
                     <!-- Tableau des créances -->
-                    <div class="overflow-hidden rounded-xl border border-gray-200 shadow-lg">
-                        <table class="tableau-creances min-w-full divide-y divide-gray-200">
-                            <thead class="bg-gradient-to-r from-gray-50 to-gray-100">
+                    <div class="overflow-hidden rounded-xl border border-slate-200 shadow-lg">
+                        <table class="tableau-creances min-w-full divide-y divide-slate-100">
+                            <thead class="bg-slate-50">
                                 <tr>
-                                    <th class="px-6 py-4 text-left text-xs font-semibold tracking-wider text-gray-700 uppercase">Facture</th>
-                                    <th class="px-6 py-4 text-left text-xs font-semibold tracking-wider text-gray-700 uppercase">Date Facture</th>
-                                    <th class="px-6 py-4 text-left text-xs font-semibold tracking-wider text-gray-700 uppercase">Date Échéance</th>
-                                    <th class="px-6 py-4 text-left text-xs font-semibold tracking-wider text-gray-700 uppercase">Montant TTC</th>
-                                    <th class="px-6 py-4 text-left text-xs font-semibold tracking-wider text-gray-700 uppercase">Avance</th>
-                                    <th class="px-6 py-4 text-left text-xs font-semibold tracking-wider text-gray-700 uppercase">Reste à Payer</th>
-                                    <th class="px-6 py-4 text-left text-xs font-semibold tracking-wider text-gray-700 uppercase">Statut</th>
-                                    <th class="px-6 py-4 text-left text-xs font-semibold tracking-wider text-gray-700 uppercase">Actions</th>
+                                    <th class="px-6 py-4 text-left text-xs font-semibold tracking-wider text-slate-700 uppercase">Facture</th>
+                                    <th class="px-6 py-4 text-left text-xs font-semibold tracking-wider text-slate-700 uppercase">Date Facture</th>
+                                    <th class="px-6 py-4 text-left text-xs font-semibold tracking-wider text-slate-700 uppercase">Date Échéance</th>
+                                    <th class="px-6 py-4 text-left text-xs font-semibold tracking-wider text-slate-700 uppercase">Montant TTC</th>
+                                    <th class="px-6 py-4 text-left text-xs font-semibold tracking-wider text-slate-700 uppercase">Avance</th>
+                                    <th class="px-6 py-4 text-left text-xs font-semibold tracking-wider text-slate-700 uppercase">Reste à Payer</th>
+                                    <th class="px-6 py-4 text-left text-xs font-semibold tracking-wider text-slate-700 uppercase">Statut</th>
+                                    <th class="px-6 py-4 text-left text-xs font-semibold tracking-wider text-slate-700 uppercase">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-gray-200 bg-white">
+                            <tbody class="divide-y divide-slate-100 bg-white">
                                 <tr v-for="creance in creancesClientSelectionnees" :key="creance.id" class="transition-colors hover:bg-blue-50">
                                     <td class="px-6 py-4">
-                                        <div class="font-semibold text-gray-900">{{ creance.numero_facture }}</div>
+                                        <div class="font-semibold text-slate-900">{{ creance.numero_facture }}</div>
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap">
-                                        <div class="text-sm text-gray-600">{{ formatDate(creance.date_facture) }}</div>
+                                        <div class="text-sm text-slate-600">{{ formatDate(creance.date_facture) }}</div>
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap">
-                                        <div class="text-sm text-gray-900">{{ formatDate(creance.date_echeance) }}</div>
+                                        <div class="text-sm text-slate-900">{{ formatDate(creance.date_echeance) }}</div>
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap">
-                                        <div class="text-sm font-medium text-gray-700">{{ formatMontant(creance.montant_ttc) }}</div>
+                                        <div class="text-sm font-medium text-slate-700">{{ formatMontant(creance.montant_ttc) }}</div>
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap">
                                         <div class="text-sm font-medium text-green-600">
@@ -3547,7 +3658,7 @@
         <div class="w-full max-w-2xl transform rounded-2xl bg-white shadow-2xl transition-all">
             <div class="p-8">
                 <!-- En-tête -->
-                <div class="mb-6 flex items-center justify-between border-b border-gray-200 pb-4">
+                <div class="mb-6 flex items-center justify-between border-b border-slate-200 pb-4">
                     <div class="flex items-center space-x-3">
                         <div class="flex h-12 w-12 items-center justify-center rounded-full bg-amber-100">
                             <svg class="h-6 w-6 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -3560,11 +3671,11 @@
                             </svg>
                         </div>
                         <div>
-                            <h3 class="text-xl font-bold text-gray-900">⚠️ Confirmation de paiement</h3>
-                            <p class="text-sm text-gray-500">Veuillez vérifier les informations avant de confirmer</p>
+                            <h3 class="text-xl font-bold text-slate-900">⚠️ Confirmation de paiement</h3>
+                            <p class="text-sm text-slate-500">Veuillez vérifier les informations avant de confirmer</p>
                         </div>
                     </div>
-                    <button @click="modalConfirmationPaiement = false" class="text-gray-400 transition-colors hover:text-gray-600">
+                    <button @click="modalConfirmationPaiement = false" class="text-slate-400 transition-colors hover:text-slate-600">
                         <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
                         </svg>
@@ -3596,21 +3707,21 @@
 
                     <!-- Détails -->
                     <div class="grid grid-cols-2 gap-3">
-                        <div class="rounded-lg bg-gray-50 p-3">
-                            <p class="mb-1 text-xs text-gray-600">Mode de paiement</p>
-                            <p class="text-sm font-semibold text-gray-900">{{ paiement.mode_paiement_selectionne?.libelle || 'N/A' }}</p>
+                        <div class="rounded-lg bg-slate-50 p-3">
+                            <p class="mb-1 text-xs text-slate-600">Mode de paiement</p>
+                            <p class="text-sm font-semibold text-slate-900">{{ paiement.mode_paiement_selectionne?.libelle || 'N/A' }}</p>
                         </div>
-                        <div class="rounded-lg bg-gray-50 p-3">
-                            <p class="mb-1 text-xs text-gray-600">Date</p>
-                            <p class="text-sm font-semibold text-gray-900">{{ formatDate(paiement.date_paiement) }}</p>
+                        <div class="rounded-lg bg-slate-50 p-3">
+                            <p class="mb-1 text-xs text-slate-600">Date</p>
+                            <p class="text-sm font-semibold text-slate-900">{{ formatDate(paiement.date_paiement) }}</p>
                         </div>
-                        <div class="rounded-lg bg-gray-50 p-3">
-                            <p class="mb-1 text-xs text-gray-600">Référence</p>
-                            <p class="font-mono text-sm font-semibold text-gray-900">{{ paiement.reference }}</p>
+                        <div class="rounded-lg bg-slate-50 p-3">
+                            <p class="mb-1 text-xs text-slate-600">Référence</p>
+                            <p class="font-mono text-sm font-semibold text-slate-900">{{ paiement.reference }}</p>
                         </div>
-                        <div class="rounded-lg bg-gray-50 p-3">
-                            <p class="mb-1 text-xs text-gray-600">Type</p>
-                            <p class="text-sm font-semibold text-gray-900">
+                        <div class="rounded-lg bg-slate-50 p-3">
+                            <p class="mb-1 text-xs text-slate-600">Type</p>
+                            <p class="text-sm font-semibold text-slate-900">
                                 {{ paiement.type_paiement === 'paiement_partiel' ? 'Partiel' : 'Final' }}
                             </p>
                         </div>
@@ -3708,12 +3819,12 @@
         <div class="w-full max-w-3xl transform rounded-2xl bg-white shadow-2xl transition-all">
             <div class="max-h-[90vh] overflow-y-auto p-8">
                 <!-- En-tête -->
-                <div class="mb-8 flex items-start justify-between border-b border-gray-200 pb-6">
+                <div class="mb-8 flex items-start justify-between border-b border-slate-200 pb-6">
                     <div>
-                        <h2 class="text-3xl font-bold text-gray-900">🧾 Reçu de Paiement</h2>
-                        <p class="mt-2 text-sm text-gray-500">Paiement N° {{ paiementSelectionne.numero }}</p>
+                        <h2 class="text-3xl font-bold text-slate-900">🧾 Reçu de Paiement</h2>
+                        <p class="mt-2 text-sm text-slate-500">Paiement N° {{ paiementSelectionne.numero }}</p>
                     </div>
-                    <button @click="modalRecuPaiement = false" class="text-gray-400 transition-colors hover:text-gray-600">
+                    <button @click="modalRecuPaiement = false" class="text-slate-400 transition-colors hover:text-slate-600">
                         <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
                         </svg>
@@ -3755,11 +3866,11 @@
 
                 <!-- Détails du paiement -->
                 <div class="mb-8">
-                    <h3 class="mb-4 text-lg font-semibold text-gray-900">📋 Détails du paiement</h3>
+                    <h3 class="mb-4 text-lg font-semibold text-slate-900">📋 Détails du paiement</h3>
                     <div class="space-y-3">
-                        <div class="flex justify-between rounded-lg bg-gray-50 p-3">
-                            <span class="text-sm font-medium text-gray-600">Type de paiement</span>
-                            <span class="text-sm font-semibold text-gray-900">
+                        <div class="flex justify-between rounded-lg bg-slate-50 p-3">
+                            <span class="text-sm font-medium text-slate-600">Type de paiement</span>
+                            <span class="text-sm font-semibold text-slate-900">
                                 <span
                                     v-if="paiementSelectionne.type_paiement === 'paiement_partiel'"
                                     class="inline-flex rounded-full bg-yellow-100 px-3 py-1 text-xs font-semibold text-yellow-800"
@@ -3772,30 +3883,30 @@
                                 >
                                     Final
                                 </span>
-                                <span v-else class="inline-flex rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-800">
+                                <span v-else class="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-800">
                                     {{ paiementSelectionne.type_paiement }}
                                 </span>
                             </span>
                         </div>
 
-                        <div class="flex justify-between rounded-lg bg-gray-50 p-3">
-                            <span class="text-sm font-medium text-gray-600">Référence</span>
-                            <span class="font-mono text-sm font-semibold text-gray-900">{{ paiementSelectionne.reference || '-' }}</span>
+                        <div class="flex justify-between rounded-lg bg-slate-50 p-3">
+                            <span class="text-sm font-medium text-slate-600">Référence</span>
+                            <span class="font-mono text-sm font-semibold text-slate-900">{{ paiementSelectionne.reference || '-' }}</span>
                         </div>
 
-                        <div v-if="paiementSelectionne.numero_cheque" class="flex justify-between rounded-lg bg-gray-50 p-3">
-                            <span class="text-sm font-medium text-gray-600">N° Chèque</span>
-                            <span class="font-mono text-sm font-semibold text-gray-900">{{ paiementSelectionne.numero_cheque }}</span>
+                        <div v-if="paiementSelectionne.numero_cheque" class="flex justify-between rounded-lg bg-slate-50 p-3">
+                            <span class="text-sm font-medium text-slate-600">N° Chèque</span>
+                            <span class="font-mono text-sm font-semibold text-slate-900">{{ paiementSelectionne.numero_cheque }}</span>
                         </div>
 
-                        <div v-if="paiementSelectionne.banque_emetteur" class="flex justify-between rounded-lg bg-gray-50 p-3">
-                            <span class="text-sm font-medium text-gray-600">Banque émettrice</span>
-                            <span class="text-sm font-semibold text-gray-900">{{ paiementSelectionne.banque_emetteur }}</span>
+                        <div v-if="paiementSelectionne.banque_emetteur" class="flex justify-between rounded-lg bg-slate-50 p-3">
+                            <span class="text-sm font-medium text-slate-600">Banque émettrice</span>
+                            <span class="text-sm font-semibold text-slate-900">{{ paiementSelectionne.banque_emetteur }}</span>
                         </div>
 
-                        <div class="flex justify-between rounded-lg bg-gray-50 p-3">
-                            <span class="text-sm font-medium text-gray-600">Enregistré par</span>
-                            <span class="text-sm font-semibold text-gray-900">{{ paiementSelectionne.utilisateur || 'N/A' }}</span>
+                        <div class="flex justify-between rounded-lg bg-slate-50 p-3">
+                            <span class="text-sm font-medium text-slate-600">Enregistré par</span>
+                            <span class="text-sm font-semibold text-slate-900">{{ paiementSelectionne.utilisateur || 'N/A' }}</span>
                         </div>
                     </div>
                 </div>
@@ -3807,9 +3918,9 @@
                 </div>
 
                 <!-- Pied de page -->
-                <div class="border-t border-gray-200 pt-6">
+                <div class="border-t border-slate-200 pt-6">
                     <div class="flex items-center justify-between">
-                        <p class="text-xs text-gray-500">Document généré le {{ new Date().toLocaleString('fr-FR') }}</p>
+                        <p class="text-xs text-slate-500">Document généré le {{ new Date().toLocaleString('fr-FR') }}</p>
                         <div class="flex gap-3">
                             <button @click="imprimerPaiement(paiementSelectionne)" class="btn-secondary-modern">
                                 <svg class="mr-2 h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -3833,31 +3944,31 @@
     <!-- Modal Note pour Impression Facture -->
     <div v-if="showNoteFactureModal" class="bg-opacity-50 fixed inset-0 z-50 flex items-center justify-center bg-black">
         <div class="w-full max-w-2xl rounded-lg bg-white p-6 shadow-xl">
-            <h3 class="mb-4 text-lg font-bold text-gray-800">📝 Note pour impression</h3>
-            <p class="mb-4 text-sm text-gray-600">
+            <h3 class="mb-4 text-lg font-bold text-slate-800">📝 Note pour impression</h3>
+            <p class="mb-4 text-sm text-slate-600">
                 Ajoutez une note formatée qui sera affichée en haut de la facture. Cette note sera enregistrée et réutilisable.
             </p>
 
             <!-- Barre d'outils de formatage -->
-            <div class="mb-2 flex space-x-2 rounded border border-gray-300 bg-gray-50 p-2">
-                <button @click="appliquerFormatage('bold')" class="rounded bg-white px-3 py-1 font-bold hover:bg-gray-200" title="Gras">B</button>
-                <button @click="appliquerFormatage('italic')" class="rounded bg-white px-3 py-1 italic hover:bg-gray-200" title="Italique">I</button>
-                <button @click="appliquerFormatage('underline')" class="rounded bg-white px-3 py-1 underline hover:bg-gray-200" title="Souligné">
+            <div class="mb-2 flex space-x-2 rounded border border-slate-300 bg-slate-50 p-2">
+                <button @click="appliquerFormatage('bold')" class="rounded bg-white px-3 py-1 font-bold hover:bg-slate-200" title="Gras">B</button>
+                <button @click="appliquerFormatage('italic')" class="rounded bg-white px-3 py-1 italic hover:bg-slate-200" title="Italique">I</button>
+                <button @click="appliquerFormatage('underline')" class="rounded bg-white px-3 py-1 underline hover:bg-slate-200" title="Souligné">
                     U
                 </button>
-                <button @click="insererSautDeLigne" class="rounded bg-white px-3 py-1 hover:bg-gray-200" title="Saut de ligne">↵</button>
+                <button @click="insererSautDeLigne" class="rounded bg-white px-3 py-1 hover:bg-slate-200" title="Saut de ligne">↵</button>
             </div>
 
             <textarea
                 ref="textareaNote"
                 v-model="noteFacture"
-                class="w-full rounded border border-gray-300 p-3"
+                class="w-full rounded border border-slate-300 p-3"
                 rows="6"
                 placeholder="Ajoutez votre note ici..."
             ></textarea>
 
             <div class="mt-4 flex justify-end space-x-3">
-                <button @click="fermerModalNote" class="rounded bg-gray-300 px-4 py-2 hover:bg-gray-400">Annuler</button>
+                <button @click="fermerModalNote" class="rounded bg-slate-300 px-4 py-2 hover:bg-slate-400">Annuler</button>
                 <button @click="imprimerSansNote" class="rounded bg-blue-500 px-4 py-2 text-white hover:bg-blue-600">Imprimer sans note</button>
                 <button @click="confirmerEtImprimer" class="rounded bg-green-500 px-4 py-2 text-white hover:bg-green-600">
                     Enregistrer et imprimer
@@ -3869,39 +3980,39 @@
     <!-- Modal Note pour Export Liste -->
     <div v-if="showNoteExportModal" class="bg-opacity-50 fixed inset-0 z-50 flex items-center justify-center bg-black">
         <div class="w-full max-w-2xl rounded-lg bg-white p-6 shadow-xl">
-            <h3 class="mb-4 text-lg font-bold text-gray-800">📝 Note pour l'export de la liste</h3>
-            <p class="mb-4 text-sm text-gray-600">
+            <h3 class="mb-4 text-lg font-bold text-slate-800">📝 Note pour l'export de la liste</h3>
+            <p class="mb-4 text-sm text-slate-600">
                 Ajoutez une note formatée qui sera affichée en haut du PDF exporté. Cette note est temporaire et ne sera pas enregistrée.
             </p>
 
             <!-- Barre d'outils de formatage -->
-            <div class="mb-2 flex space-x-2 rounded border border-gray-300 bg-gray-50 p-2">
-                <button @click="appliquerFormatageExport('bold')" class="rounded bg-white px-3 py-1 font-bold hover:bg-gray-200" title="Gras">
+            <div class="mb-2 flex space-x-2 rounded border border-slate-300 bg-slate-50 p-2">
+                <button @click="appliquerFormatageExport('bold')" class="rounded bg-white px-3 py-1 font-bold hover:bg-slate-200" title="Gras">
                     B
                 </button>
-                <button @click="appliquerFormatageExport('italic')" class="rounded bg-white px-3 py-1 italic hover:bg-gray-200" title="Italique">
+                <button @click="appliquerFormatageExport('italic')" class="rounded bg-white px-3 py-1 italic hover:bg-slate-200" title="Italique">
                     I
                 </button>
                 <button
                     @click="appliquerFormatageExport('underline')"
-                    class="rounded bg-white px-3 py-1 underline hover:bg-gray-200"
+                    class="rounded bg-white px-3 py-1 underline hover:bg-slate-200"
                     title="Souligné"
                 >
                     U
                 </button>
-                <button @click="insererSautDeLigneExport" class="rounded bg-white px-3 py-1 hover:bg-gray-200" title="Saut de ligne">↵</button>
+                <button @click="insererSautDeLigneExport" class="rounded bg-white px-3 py-1 hover:bg-slate-200" title="Saut de ligne">↵</button>
             </div>
 
             <textarea
                 ref="textareaExport"
                 v-model="noteExport"
-                class="w-full rounded border border-gray-300 p-3"
+                class="w-full rounded border border-slate-300 p-3"
                 rows="6"
                 placeholder="Ajoutez une note formatée pour cet export..."
             ></textarea>
 
             <div class="mt-4 flex justify-end space-x-3">
-                <button @click="fermerModalExport" class="rounded bg-gray-300 px-4 py-2 hover:bg-gray-400">Annuler</button>
+                <button @click="fermerModalExport" class="rounded bg-slate-300 px-4 py-2 hover:bg-slate-400">Annuler</button>
                 <button @click="exporterSansNote" class="rounded bg-blue-500 px-4 py-2 text-white hover:bg-blue-600">Exporter sans note</button>
                 <button @click="exporterAvecNote" class="rounded bg-green-500 px-4 py-2 text-white hover:bg-green-600">Exporter avec note</button>
             </div>
@@ -3918,6 +4029,36 @@ import axiosInstance from '@/lib/axios';
 import { trimDecimalZeros } from '@/lib/numberDisplay';
 import { getDownloadUrl } from '@/utils/url';
 import { usePage } from '@inertiajs/vue3';
+import {
+    Banknote,
+    CalendarClock,
+    CalendarDays,
+    ChartColumn,
+    ChevronDown,
+    CircleAlert,
+    CircleCheck,
+    Clock,
+    Coins,
+    CreditCard,
+    Download,
+    FileText,
+    Hourglass,
+    Landmark,
+    ListFilter,
+    LoaderCircle,
+    MessageSquareText,
+    Receipt,
+    RefreshCw,
+    Search,
+    ShieldCheck,
+    Sparkles,
+    TrendingUp,
+    TriangleAlert,
+    Users,
+    Wallet,
+    X,
+    Zap,
+} from 'lucide-vue-next';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 
 // Déclaration des props
@@ -3997,7 +4138,8 @@ interface Echeance {
     original_id?: number; // ID numérique original
     suivi_creance_id?: number; // ID du SuiviCreance si créance manuelle
     facture_original_id?: number; // ID de la facture si créance calculée
-    source?: string; // 'suivi_creances' ou 'facture_vente_directs'
+    source?: string; // 'suivi_creances', 'facture_vente_directs' ou 'factures'
+    type_creance?: TypeCreance | string; // manuelle, vente, location (extensible)
     client_id: number;
     client_nom: string;
     client_code: string;
@@ -4186,6 +4328,24 @@ const reinitialiserPage = (onglet: string): void => {
     pagination.value[onglet].current_page = 1;
 };
 
+/** Types de créance disponibles : ajouter une entrée ici étend le filtre et le badge. */
+const typesCreance = [
+    { valeur: 'manuelle', libelle: 'Créance manuelle' },
+    { valeur: 'vente', libelle: 'Sur vente' },
+    { valeur: 'location', libelle: 'Sur location' },
+] as const;
+
+type TypeCreance = (typeof typesCreance)[number]['valeur'];
+
+const libelleTypeCreance = (type?: string | null): string => typesCreance.find((item) => item.valeur === type)?.libelle || 'Autre';
+
+const classeTypeCreance = (type?: string | null): string => {
+    if (type === 'manuelle') return 'bg-indigo-100 text-indigo-700';
+    if (type === 'vente') return 'bg-emerald-100 text-emerald-700';
+    if (type === 'location') return 'bg-amber-100 text-amber-700';
+    return 'bg-slate-100 text-slate-600';
+};
+
 const filtres = ref({
     code_facture: '',
     client_id: '',
@@ -4194,6 +4354,7 @@ const filtres = ref({
     agence_id: '',
     agence_uuid: null,
     statut: '',
+    type_creance: '' as TypeCreance | '',
     date_debut: '',
     date_fin: '',
     montant_min: '',
@@ -4324,6 +4485,32 @@ const paiement = ref({
     caisse_id: null as number | null,
 });
 
+const toMontantPaiement = (valeur: unknown): number => {
+    if (typeof valeur === 'number') {
+        return Number.isFinite(valeur) ? valeur : 0;
+    }
+
+    const nettoye = String(valeur ?? '').replace(/[^\d.-]/g, '');
+    const nombre = Number(nettoye);
+
+    return Number.isFinite(nombre) ? nombre : 0;
+};
+
+const caisseSelectionnee = computed(() => caissesActives.value.find((caisse) => String(caisse.id) === String(paiement.value.caisse_id)) ?? null);
+
+const libelleModePaiement = computed(() => paiement.value.mode_paiement_selectionne?.libelle ?? '');
+
+const resteApresPaiement = computed(() => Math.max(0, toMontantPaiement(paiement.value.reste_a_payer) - toMontantPaiement(paiement.value.montant)));
+
+const pourcentagePaiement = computed(() => {
+    const reste = toMontantPaiement(paiement.value.reste_a_payer);
+    if (reste <= 0) {
+        return 0;
+    }
+
+    return Math.min(100, Math.max(0, Math.round((toMontantPaiement(paiement.value.montant) / reste) * 100)));
+});
+
 // Méthodes
 const rechargerDonnees = async () => {
     chargement.value.echeances = true;
@@ -4344,6 +4531,9 @@ const rechargerDonnees = async () => {
         }
         if (filtres.value.statut) {
             params.append('statut', filtres.value.statut);
+        }
+        if (filtres.value.type_creance) {
+            params.append('type_creance', String(filtres.value.type_creance));
         }
         if (filtres.value.date_debut) {
             params.append('date_debut', filtres.value.date_debut);
@@ -4419,6 +4609,7 @@ const rechargerDonnees = async () => {
                     statut: creance.statut,
                     facture_id: creance.facture_id,
                     source: creance.source,
+                    type_creance: creance.type_creance,
                     agence_nom: creance.agence_nom || creance.agence?.nom || creance.agence?.libelle || null,
                     agence_libelle: creance.agence_libelle || creance.agence?.libelle || creance.agence?.nom || null,
                 };
@@ -5394,6 +5585,7 @@ const reinitialiserFiltresEcheances = () => {
         agence_id: '',
         agence_uuid: null,
         statut: '',
+        type_creance: '',
         date_debut: '',
         date_fin: '',
         montant_min: '',
@@ -5403,6 +5595,7 @@ const reinitialiserFiltresEcheances = () => {
     clientsSuggestions.value = [];
     showFactureSuggestions.value = false;
     showClientSuggestions.value = false;
+    reinitialiserPage('echeances');
     rechargerDonnees();
 };
 
@@ -5606,7 +5799,7 @@ const getJoursRetardClass = (jours: number) => {
     if (jours > 30) return 'text-red-600 font-bold';
     if (jours > 15) return 'text-orange-600 font-medium';
     if (jours > 0) return 'text-yellow-600';
-    return 'text-gray-600';
+    return 'text-slate-600';
 };
 
 const getTauxRemboursementClass = (taux: number) => {
@@ -5636,7 +5829,7 @@ const getStatutClass = (statut: string) => {
         case 'recouvrement':
             return 'bg-purple-100 text-purple-800';
         default:
-            return 'bg-gray-100 text-gray-800';
+            return 'bg-slate-100 text-slate-800';
     }
 };
 
@@ -5716,7 +5909,7 @@ const getTypeClientClass = (type: string) => {
         case 'gouvernement':
             return 'bg-purple-100 text-purple-800';
         default:
-            return 'bg-gray-100 text-gray-800';
+            return 'bg-slate-100 text-slate-800';
     }
 };
 
@@ -5763,7 +5956,7 @@ const getAlerteClass = (type: string) => {
         case 'recouvrement':
             return 'bg-red-100 text-red-800';
         default:
-            return 'bg-gray-100 text-gray-800';
+            return 'bg-slate-100 text-slate-800';
     }
 };
 
@@ -5812,7 +6005,7 @@ const getModePaiementClass = (mode: string) => {
         carte: 'bg-orange-100 text-orange-800',
         traite: 'bg-yellow-100 text-yellow-800',
     };
-    return classes[mode] || 'bg-gray-100 text-gray-800';
+    return classes[mode] || 'bg-slate-100 text-slate-800';
 };
 
 const getModePaiementLabel = (mode: string) => {
@@ -6205,7 +6398,7 @@ const genererRapportRecouvrement = () => {
 
 // Méthodes pour le suivi des relances
 const getStatutSuiviClass = (statut: string | undefined) => {
-    if (!statut) return 'bg-gray-100 text-gray-800';
+    if (!statut) return 'bg-slate-100 text-slate-800';
 
     switch (statut) {
         case 'actif':
@@ -6217,7 +6410,7 @@ const getStatutSuiviClass = (statut: string | undefined) => {
         case 'solde':
             return 'bg-blue-100 text-blue-800';
         default:
-            return 'bg-gray-100 text-gray-800';
+            return 'bg-slate-100 text-slate-800';
     }
 };
 
@@ -6428,7 +6621,9 @@ watch(
 watch(
     () => [
         filtres.value.client_id,
+        filtres.value.agence_id,
         filtres.value.statut,
+        filtres.value.type_creance,
         filtres.value.date_debut,
         filtres.value.date_fin,
         filtres.value.montant_min,
@@ -6610,21 +6805,23 @@ useDataRefresh(
 onMounted(rafraichirModule);
 </script>
 
-<style module>
+<style scoped>
+@reference '../../../css/app.css';
+
 .btn-primary-modern {
-    @apply inline-flex items-center justify-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700 focus:ring-2 focus:ring-indigo-500/30 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-indigo-600/20 transition hover:from-indigo-700 hover:to-violet-700 hover:shadow-xl focus:ring-2 focus:ring-indigo-500/30 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60;
 }
 
 .btn-secondary-modern {
-    @apply inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:bg-slate-50 focus:ring-2 focus:ring-slate-400/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 focus:ring-2 focus:ring-slate-400/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60;
 }
 
 .input {
-    @apply w-full rounded-lg border border-slate-300 px-3 py-2 transition-colors focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none;
+    @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10 focus:outline-none;
 }
 
 .input-modern {
-    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm transition-colors placeholder:text-slate-400 hover:border-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none;
+    @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 shadow-sm transition placeholder:font-normal placeholder:text-slate-400 hover:border-slate-300 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10 focus:outline-none;
 }
 
 /* Animations pour le modal */
@@ -6670,11 +6867,11 @@ onMounted(rafraichirModule);
 
 /* Améliorations pour les tableaux */
 .table-container {
-    @apply overflow-hidden rounded-xl border border-gray-100 shadow-xl;
+    @apply overflow-hidden rounded-xl border border-slate-100 shadow-xl;
 }
 
 .table-header {
-    @apply bg-gradient-to-r from-gray-50 via-gray-100 to-gray-50;
+    @apply bg-gradient-to-r from-slate-50 via-slate-100 to-slate-50;
 }
 
 .table-row {
@@ -6713,7 +6910,7 @@ onMounted(rafraichirModule);
 
 /* Styles pour les sections du formulaire */
 .form-section {
-    @apply rounded-xl border border-gray-200 bg-gradient-to-r from-gray-50 to-white p-6 shadow-sm transition-all duration-300 hover:shadow-md;
+    @apply rounded-xl border border-slate-200 bg-gradient-to-r from-slate-50 to-white p-6 shadow-sm transition-all duration-300 hover:shadow-md;
 }
 
 .form-section-header {
@@ -6725,7 +6922,7 @@ onMounted(rafraichirModule);
 }
 
 .form-section-title {
-    @apply text-lg font-semibold text-gray-900;
+    @apply text-lg font-semibold text-slate-900;
 }
 
 /* Styles pour les cartes d'information */
@@ -6747,32 +6944,47 @@ onMounted(rafraichirModule);
 
 /* Styles pour les boutons d'action */
 .btn-action {
-    @apply transform rounded-xl px-6 py-3 font-semibold text-white shadow-lg transition-all duration-300 hover:scale-105 hover:shadow-xl;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold shadow-sm transition focus:outline-none disabled:cursor-not-allowed disabled:opacity-60;
 }
 
 .btn-action-primary {
-    @apply bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800;
+    @apply bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-indigo-600/20 hover:from-indigo-700 hover:to-violet-700;
 }
 
 .btn-action-secondary {
-    @apply bg-gradient-to-r from-gray-500 to-gray-600 hover:from-gray-600 hover:to-gray-700;
+    @apply border border-slate-200 bg-white text-slate-700 hover:bg-slate-50;
 }
 
 /* Styles pour les tooltips et infos */
 .tooltip-info {
-    @apply rounded-lg border border-blue-200 bg-blue-50 p-2 text-xs text-gray-600;
+    @apply rounded-lg border border-blue-200 bg-blue-50 p-2 text-xs text-slate-600;
 }
 
 .tooltip-warning {
-    @apply rounded-lg border border-yellow-200 bg-yellow-50 p-2 text-xs text-gray-600;
+    @apply rounded-lg border border-yellow-200 bg-yellow-50 p-2 text-xs text-slate-600;
 }
 
 .tooltip-success {
-    @apply rounded-lg border border-green-200 bg-green-50 p-2 text-xs text-gray-600;
+    @apply rounded-lg border border-green-200 bg-green-50 p-2 text-xs text-slate-600;
 }
 </style>
 
 <style scoped>
+@reference '../../../css/app.css';
+
+/* Champs du modal de paiement : rendu homogène, focus doux et coins arrondis. */
+.champ-paiement {
+    @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50;
+}
+
+select.champ-paiement {
+    @apply cursor-pointer appearance-none;
+}
+
+textarea.champ-paiement {
+    @apply py-3;
+}
+
 /* Tableaux responsives : la colonne Actions reste épinglée à droite (toujours visible,
    sans défilement horizontal) et les cellules sont compactées sur petit écran. */
 .tableau-creances tbody tr {

@@ -1148,7 +1148,7 @@
                                 class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
                             >
                                 <option value="piece">{{ conditionnementSelectionne.libelle || 'Pièce' }}</option>
-                                <option v-if="conditionnementSelectionne.sousConditionnement" value="sous_pack">{{ conditionnementSelectionne.sousConditionnement.conditionnement }}</option>
+                                <option v-if="conditionnementSelectionne.sousConditionnement && Number(conditionnementSelectionne.sousConditionnement.multiplicateur) > 1" value="sous_pack">{{ conditionnementSelectionne.sousConditionnement.conditionnement }}</option>
                                 <option value="pack">{{ conditionnementSelectionne.conditionnement }}</option>
                             </select>
                         </div>

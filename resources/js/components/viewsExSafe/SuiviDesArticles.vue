@@ -140,7 +140,7 @@
 <script setup lang="ts">
 import { useDataRefresh } from '@/composables/useDataRefresh';
 import axiosInstance from '@/lib/axios';
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import ArbreParcours from './SuiviDesArticles/ArbreParcours.vue';
 
 const filterOptions = ref<{
@@ -228,6 +228,13 @@ function goPage(page: number) {
     filters.value.page = page;
     rechercher();
 }
+
+watch(
+    () => [filters.value.article_id, filters.value.agency_id, filters.value.date_from, filters.value.date_to, filters.value.type],
+    () => {
+        filters.value.page = 1;
+    },
+);
 
 useDataRefresh(['stock', 'entrees-stock', 'sorties-stock', 'inventaires', 'articles', 'agences'], async () => {
     await loadFilterOptions();
