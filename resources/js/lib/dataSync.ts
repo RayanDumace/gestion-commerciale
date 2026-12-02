@@ -173,6 +173,7 @@ const fallbackRules: FallbackRule[] = [
     { pattern: /^articles(?:\/|$)/i, tags: ['articles'] },
     { pattern: /^(?:api\/)?categories(?:\/|$)/i, tags: ['categories-articles', 'articles'] },
     { pattern: /^api\/(?:ordres-production|productions|ecritures-comptables-production|matieres-premieres|marchandises)/i, tags: ['production'] },
+    { pattern: /^api\/projets(?:\/|$)/i, tags: ['projets', 'stock'] },
     { pattern: /^api\/sync\/sync-all$/i, tags: ['import'] },
 ];
 

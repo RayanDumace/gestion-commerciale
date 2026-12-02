@@ -79,6 +79,7 @@ require __DIR__.'/auth.php';
 require __DIR__.'/exsafe.php';
 require __DIR__.'/api.php';
 require __DIR__.'/recouvrement.php';
+require __DIR__.'/projets.php';
 
 // Routes du module bancaire (sans middleware auth pour le développement)
 // Routes des banques

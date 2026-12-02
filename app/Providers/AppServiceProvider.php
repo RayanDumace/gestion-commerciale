@@ -7,7 +7,9 @@ use App\Models\CategorieArticle;
 use App\Models\Commercial;
 use App\Models\EntreeStock;
 use App\Models\Magasinier;
+use App\Models\Projet;
 use App\Models\SortieStock;
+use App\Models\TacheProjet;
 use App\Models\Vendeur;
 use App\Observers\CaissierObserver;
 use App\Observers\CategorieArticleObserver;
@@ -16,7 +18,10 @@ use App\Observers\EntreeStockObserver;
 use App\Observers\MagasinierObserver;
 use App\Observers\SortieStockObserver;
 use App\Observers\VendeurObserver;
+use App\Policies\ProjetPolicy;
+use App\Policies\TachePolicy;
 use App\Support\DataChanges;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
 
@@ -53,5 +58,8 @@ class AppServiceProvider extends ServiceProvider
 
         // Enregistrer l'Observer pour les champs d'audit des sorties en stock
         SortieStock::observe(SortieStockObserver::class);
+
+        Gate::policy(Projet::class, ProjetPolicy::class);
+        Gate::policy(TacheProjet::class, TachePolicy::class);
     }
 }

@@ -180,6 +180,7 @@ return [
         ['pattern' => '#^articles(?:/|$)#', 'tags' => ['articles']],
         ['pattern' => '#^categories(?:/|$)#', 'tags' => ['categories-articles', 'articles']],
         ['pattern' => '#^api/(?:ordres-production|productions|ecritures-comptables-production)#', 'tags' => ['production']],
+        ['pattern' => '#^api/projets(?:/|$)#', 'tags' => ['projets', 'stock']],
         ['pattern' => '#^api/sync/sync-all#', 'tags' => ['import', 'factures', 'proformas', 'avoirs', 'bons-commandes', 'livraisons', 'bordereaux', 'stock', 'articles', 'clients', 'creances', 'reglements', 'production', 'comptabilite']],
     ],
 

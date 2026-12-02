@@ -53,18 +53,18 @@ class ProformaController extends Controller
             // Validation des données
             $request->validate([
                 'client_type' => 'required|in:client,comptoir',
-                'client_id' => 'required_without:client_uuid|nullable_if:client_type,client|nullable|exists:clients,id',
+                'client_id' => 'required_without:client_uuid|nullable|exists:clients,id',
                 'client_uuid' => ('required_without:client_id|nullable|exists:clients,uuid' ?? \App\Services\UuidForeignKeyResolver::uuidForId('clients', $request->client_type === 'comptoir' ? null : $request->client_id)),
                 'client_detail' => 'required_if:client_type,comptoir|nullable|string',
                 'agence_id' => 'required',
                 // Peut être un ID d'agence ou un nom de ville
-                'commercial_id' => 'nullable|exists:commerciaux, id',
+                'commercial_id' => 'nullable|exists:commerciaux,id',
 
-                'commercial_uuid' => 'nullable|exists:commerciaux, uuid',
+                'commercial_uuid' => 'nullable|exists:commerciaux,uuid',
                 'acheteur' => 'nullable|string',
-                'vendeur_id' => 'nullable|exists:vendeurs, id',
+                'vendeur_id' => 'nullable|exists:vendeurs,id',
 
-                'vendeur_uuid' => 'nullable|exists:vendeurs, uuid',
+                'vendeur_uuid' => 'nullable|exists:vendeurs,uuid',
                 'vendeur' => 'nullable|string',
                 'detailParLigne' => 'boolean',
                 'remise_global' => 'nullable|numeric|min:0|max:100',
@@ -77,18 +77,18 @@ class ProformaController extends Controller
                 'articles.*.nom' => 'required|string',
                 'articles.*.quantite' => 'required|numeric|min:0.01',
                 'articles.*.unite' => 'nullable|string',
-                'articles.*.type_unite' => 'nullable|in:piece, pack',
-                'articles.*.prix_pour' => 'nullable|in:piece, pack',
+                'articles.*.type_unite' => 'nullable|in:piece,pack',
+                'articles.*.prix_pour' => 'nullable|in:piece,pack',
                 'articles.*.prix_vente_ht' => 'required|numeric|min:0',
                 'articles.*.remise' => 'nullable|numeric|min:0|max:100',
                 'articles.*.taux_tva' => 'required|numeric|min:0',
                 'reference_externe' => 'nullable|string',
-                'remise_id' => 'nullable|exists:remises, id',
+                'remise_id' => 'nullable|exists:remises,id',
 
-                'remise_uuid' => 'nullable|exists:remises, uuid',
-                'motif_remise_id' => 'nullable|exists:motifs_remise, id',
+                'remise_uuid' => 'nullable|exists:remises,uuid',
+                'motif_remise_id' => 'nullable|exists:motifs_remise,id',
 
-                'motif_remise_uuid' => 'nullable|exists:motifs_remise, uuid',
+                'motif_remise_uuid' => 'nullable|exists:motifs_remise,uuid',
                 'remise_info.justification' => 'nullable|string|max:1000',
                 'commentaire' => 'nullable|string|max:2000',
                 'articles.*.multiplicateur' => 'nullable|numeric|min:0.001',
@@ -1536,7 +1536,7 @@ class ProformaController extends Controller
             // Validation des données
             $request->validate([
                 'client_type' => 'required|in:client,comptoir',
-                'client_id' => 'required_without:client_uuid|nullable_if:client_type,client|nullable|exists:clients,id',
+                'client_id' => 'required_without:client_uuid|nullable|exists:clients,id',
 
                 'client_uuid' => 'required_without:client_id|nullable|exists:clients,uuid',
                 'client_detail' => 'required_if:client_type,comptoir|nullable|string',

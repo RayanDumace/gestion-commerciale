@@ -20,6 +20,9 @@ class SortieStock extends Model
 
     protected $fillable = [
         'numero',
+        'reference_evenement',
+        'tache_id',
+        'tache_uuid',
         'date_sortie',
         'motif',
         'entrepot_id',
@@ -1112,6 +1115,7 @@ class SortieStock extends Model
             'valide_par' => ['uuid' => 'valide_par_uuid', 'table' => 'users'],
             'exploitation_id' => ['uuid' => 'exploitation_uuid', 'table' => 'exploitations'],
             'exploitation_ligne_id' => ['uuid' => 'exploitation_ligne_uuid', 'table' => 'exploitation_lignes'],
+            'tache_id' => ['uuid' => 'tache_uuid', 'table' => 'taches_projet'],
         ];
     }
 }

@@ -72,6 +72,9 @@ const allAccess = {
         'Commande fournisseur': 'Commande fournisseur',
         'Ordre de production': 'Ordre de production',
     },
+    'gestion projets': {
+        Projets: 'Projets',
+    },
 };
 
 const groupedAccess = allAccess;

@@ -46,8 +46,8 @@
             </div>
 
             <template v-else>
-                <FormSection title="Client, commercial & agence" tone="indigo" step="1" overflow-visible compact class="relative z-40">
-                    <div class="space-y-2">
+                <FormSection title="Client, commercial & agence" tone="indigo" step="1" overflow-visible compact>
+                    <div class="space-y-3">
                         <div class="flex flex-wrap items-center gap-2">
                             <label class="shrink-0 text-xs font-medium whitespace-nowrap text-slate-700">Type de client</label>
                             <div class="flex shrink-0 items-center gap-2">
@@ -84,15 +84,14 @@
                                     Client comptoir
                                 </button>
                             </div>
+                        </div>
 
-                            <div
-                                v-if="form.client_type === 'client'"
-                                class="relative flex min-w-[180px] flex-1 flex-wrap items-center gap-2"
-                                style="z-index: 50"
-                            >
-                                <label class="shrink-0 text-xs font-medium whitespace-nowrap text-slate-700">
-                                    <Search class="mr-1 inline h-4 w-4 text-slate-400" />Client enregistré <span class="text-rose-500">*</span>
-                                </label>
+                        <div v-if="form.client_type === 'client'" class="min-w-0">
+                            <label class="mb-1 block text-xs font-medium text-slate-700">
+                                <Search class="mr-1 inline h-4 w-4 text-slate-400" />Client enregistré <span class="text-rose-500">*</span>
+                            </label>
+
+                            <template v-if="!clientSelectionne">
                                 <input
                                     v-model="clientRecherche"
                                     @input="onClientRechercheInput"
@@ -102,16 +101,16 @@
                                     type="text"
                                     aria-label="Rechercher un client"
                                     title="Rechercher un client"
-                                    class="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm shadow-sm transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
+                                    class="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm shadow-sm transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
                                     placeholder="Rechercher un client…"
                                 />
 
                                 <div
                                     v-if="showClientSuggestions && filteredClients.length > 0"
-                                    class="absolute top-full left-0 z-[100] mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-2xl"
+                                    class="mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl"
                                 >
                                     <div
-                                        v-for="client in filteredClients"
+                                        v-for="client in filteredClients.slice(0, 20)"
                                         :key="client.id"
                                         @mousedown="selectClient(client)"
                                         class="cursor-pointer border-b border-slate-100 px-3.5 py-2.5 last:border-b-0 hover:bg-indigo-50"
@@ -126,106 +125,121 @@
                                         </div>
                                     </div>
                                 </div>
-
-                                <div
-                                    v-if="clientSelectionne && !showClientSuggestions"
-                                    class="mt-1.5 flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs text-slate-600"
+                                <p
+                                    v-else-if="showClientSuggestions && clientRecherche.trim()"
+                                    class="mt-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-500"
                                 >
-                                    <span class="inline-flex min-w-0 items-center gap-1.5 font-semibold text-emerald-800">
-                                        <Check class="h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                                        <span class="max-w-[180px] truncate" :title="clientSelectionne.nom">{{ clientSelectionne.nom }}</span>
-                                    </span>
-                                    <span v-if="clientSelectionne.code"
-                                        >Code : <span class="font-medium text-slate-700">{{ clientSelectionne.code }}</span></span
-                                    >
-                                    <span v-if="clientSelectionne.telephone">
-                                        Tél : <span class="font-medium text-slate-700">{{ clientSelectionne.telephone }}</span>
-                                    </span>
-                                    <span v-if="clientSelectionne.ville"
-                                        >Ville : <span class="font-medium text-slate-700">{{ clientSelectionne.ville }}</span></span
-                                    >
-                                    <span v-if="clientSelectionne.taux_tva">
-                                        TVA :
-                                        <span class="font-medium text-slate-700">
-                                            {{
-                                                typeof clientSelectionne.taux_tva === 'object' && clientSelectionne.taux_tva !== null
-                                                    ? `${clientSelectionne.taux_tva.libelle} (${clientSelectionne.taux_tva.taux_tva}%)`
-                                                    : `${clientSelectionne.taux_tva}%`
-                                            }}
-                                        </span>
-                                    </span>
-                                    <span v-if="clientSelectionne.taux_precompte">
-                                        Précompte :
-                                        <span class="font-medium text-slate-700">
-                                            {{
-                                                typeof clientSelectionne.taux_precompte === 'object' && clientSelectionne.taux_precompte !== null
-                                                    ? `${clientSelectionne.taux_precompte.libelle} (${clientSelectionne.taux_precompte.taux_precompte}%)`
-                                                    : `${clientSelectionne.taux_precompte}%`
-                                            }}
-                                        </span>
-                                    </span>
-                                    <button
-                                        type="button"
-                                        @click="clearClientSelection"
-                                        class="ml-auto shrink-0 font-medium text-rose-600 transition hover:text-rose-800 hover:underline"
-                                    >
-                                        Changer
-                                    </button>
-                                </div>
-                                <input type="hidden" v-model="form.client_id" />
-                            </div>
+                                    Aucun client trouvé pour « {{ clientRecherche }} ».
+                                </p>
+                            </template>
 
-                            <div v-else class="flex min-w-[200px] flex-1 items-center gap-2">
-                                <label class="shrink-0 text-xs font-medium whitespace-nowrap text-slate-700">
-                                    <FileText class="mr-1 inline h-4 w-4 text-slate-400" />Détails du client comptoir
-                                    <span class="text-rose-500">*</span>
-                                </label>
-                                <input
-                                    v-model="form.client_detail"
-                                    type="text"
-                                    aria-label="Détails du client comptoir"
-                                    title="Détails du client comptoir"
-                                    class="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm shadow-sm transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
-                                    placeholder="Nom, téléphone, adresse…"
-                                />
+                            <div
+                                v-else
+                                class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs text-slate-600"
+                            >
+                                <span class="inline-flex min-w-0 items-center gap-1.5 font-semibold text-emerald-800">
+                                    <Check class="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                                    <span class="max-w-[220px] truncate" :title="clientSelectionne.nom">{{ clientSelectionne.nom }}</span>
+                                </span>
+                                <span v-if="clientSelectionne.code"
+                                    >Code : <span class="font-medium text-slate-700">{{ clientSelectionne.code }}</span></span
+                                >
+                                <span v-if="clientSelectionne.telephone">
+                                    Tél : <span class="font-medium text-slate-700">{{ clientSelectionne.telephone }}</span>
+                                </span>
+                                <span v-if="clientSelectionne.ville"
+                                    >Ville : <span class="font-medium text-slate-700">{{ clientSelectionne.ville }}</span></span
+                                >
+                                <span v-if="clientSelectionne.taux_tva">
+                                    TVA :
+                                    <span class="font-medium text-slate-700">
+                                        {{
+                                            typeof clientSelectionne.taux_tva === 'object' && clientSelectionne.taux_tva !== null
+                                                ? `${clientSelectionne.taux_tva.libelle} (${clientSelectionne.taux_tva.taux_tva}%)`
+                                                : `${clientSelectionne.taux_tva}%`
+                                        }}
+                                    </span>
+                                </span>
+                                <span v-if="clientSelectionne.taux_precompte">
+                                    Précompte :
+                                    <span class="font-medium text-slate-700">
+                                        {{
+                                            typeof clientSelectionne.taux_precompte === 'object' && clientSelectionne.taux_precompte !== null
+                                                ? `${clientSelectionne.taux_precompte.libelle} (${clientSelectionne.taux_precompte.taux_precompte}%)`
+                                                : `${clientSelectionne.taux_precompte}%`
+                                        }}
+                                    </span>
+                                </span>
+                                <button
+                                    type="button"
+                                    @click="clearClientSelection"
+                                    class="ml-auto shrink-0 font-medium text-rose-600 transition hover:text-rose-800 hover:underline"
+                                >
+                                    Changer
+                                </button>
                             </div>
+                            <input type="hidden" v-model="form.client_id" />
                         </div>
 
-                        <div class="flex flex-wrap items-center gap-2">
-                            <div class="relative flex min-w-[160px] flex-1 items-center gap-2" style="z-index: 50">
-                                <label class="shrink-0 text-xs font-medium whitespace-nowrap text-slate-700">
+                        <div v-else class="min-w-0">
+                            <label class="mb-1 block text-xs font-medium text-slate-700">
+                                <FileText class="mr-1 inline h-4 w-4 text-slate-400" />Détails du client comptoir
+                                <span class="text-rose-500">*</span>
+                            </label>
+                            <input
+                                v-model="form.client_detail"
+                                type="text"
+                                aria-label="Détails du client comptoir"
+                                title="Détails du client comptoir"
+                                class="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm shadow-sm transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
+                                placeholder="Nom, téléphone, adresse…"
+                            />
+                        </div>
+
+                        <div class="grid gap-2 sm:grid-cols-2">
+                            <div class="min-w-0">
+                                <label class="mb-1 block text-xs font-medium text-slate-700">
                                     <UserCheck class="mr-1 inline h-4 w-4 text-slate-400" />Commercial
                                 </label>
-                                <input
-                                    v-model="commercialRecherche"
-                                    @input="onCommercialRechercheInput"
-                                    @focus="showCommercialSuggestions = true"
-                                    @blur="hideCommercialSuggestions"
-                                    type="text"
-                                    aria-label="Rechercher un commercial"
-                                    title="Rechercher un commercial"
-                                    class="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm shadow-sm transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
-                                    placeholder="Rechercher un commercial…"
-                                />
 
-                                <div
-                                    v-if="showCommercialSuggestions && filteredCommerciaux.length > 0"
-                                    class="absolute top-full left-0 z-[100] mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-2xl"
-                                >
+                                <template v-if="!commercialSelectionne">
+                                    <input
+                                        v-model="commercialRecherche"
+                                        @input="onCommercialRechercheInput"
+                                        @focus="showCommercialSuggestions = true"
+                                        @blur="hideCommercialSuggestions"
+                                        type="text"
+                                        aria-label="Rechercher un commercial"
+                                        title="Rechercher un commercial"
+                                        class="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm shadow-sm transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
+                                        placeholder="Rechercher un commercial…"
+                                    />
+
                                     <div
-                                        v-for="commercial in filteredCommerciaux"
-                                        :key="commercial.id"
-                                        @mousedown="selectCommercial(commercial)"
-                                        class="cursor-pointer border-b border-slate-100 px-3.5 py-2.5 last:border-b-0 hover:bg-indigo-50"
+                                        v-if="showCommercialSuggestions && filteredCommerciaux.length > 0"
+                                        class="mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl"
                                     >
-                                        <div class="font-medium text-slate-900">{{ commercial.nom_complet || commercial.nom }}</div>
-                                        <div v-if="commercial.email" class="text-xs text-slate-500">📧 {{ commercial.email }}</div>
+                                        <div
+                                            v-for="commercial in filteredCommerciaux.slice(0, 20)"
+                                            :key="commercial.id"
+                                            @mousedown="selectCommercial(commercial)"
+                                            class="cursor-pointer border-b border-slate-100 px-3.5 py-2.5 last:border-b-0 hover:bg-indigo-50"
+                                        >
+                                            <div class="font-medium text-slate-900">{{ commercial.nom_complet || commercial.nom }}</div>
+                                            <div v-if="commercial.email" class="text-xs text-slate-500">📧 {{ commercial.email }}</div>
+                                        </div>
                                     </div>
-                                </div>
+                                    <p
+                                        v-else-if="showCommercialSuggestions && commercialRecherche.trim()"
+                                        class="mt-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-500"
+                                    >
+                                        Aucun commercial trouvé pour « {{ commercialRecherche }} ».
+                                    </p>
+                                </template>
 
                                 <div
-                                    v-if="commercialSelectionne && !showCommercialSuggestions"
-                                    class="absolute top-full left-0 z-[100] mt-1 flex w-full items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 shadow-lg"
+                                    v-else
+                                    class="flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5"
                                 >
                                     <span class="min-w-0 truncate text-xs font-medium text-emerald-800">
                                         {{ commercialSelectionne.nom_complet || commercialSelectionne.nom }}
@@ -241,8 +255,8 @@
                                 <input type="hidden" v-model="form.commercial_id" />
                             </div>
 
-                            <div class="flex min-w-[180px] flex-1 items-center gap-2">
-                                <label class="shrink-0 text-xs font-medium whitespace-nowrap text-slate-700">
+                            <div class="min-w-0">
+                                <label class="mb-1 block text-xs font-medium text-slate-700">
                                     <User class="mr-1 inline h-4 w-4 text-slate-400" />Acheteur <span class="text-rose-500">*</span>
                                 </label>
                                 <input
@@ -250,41 +264,41 @@
                                     type="text"
                                     aria-label="Acheteur"
                                     title="Acheteur"
-                                    class="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm shadow-sm transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
+                                    class="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm shadow-sm transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
                                     placeholder="Nom complet du client"
                                 />
                             </div>
                         </div>
 
-                        <div class="flex flex-wrap items-center gap-2">
-                            <label class="shrink-0 text-xs font-medium whitespace-nowrap text-slate-700">
+                        <div class="min-w-0">
+                            <label class="mb-1 block text-xs font-medium text-slate-700">
                                 <Building class="mr-1 inline h-4 w-4 text-slate-400" />Agence / dépôt <span class="text-rose-500">*</span>
                             </label>
-                            <div class="relative flex min-w-[160px] flex-1 items-center">
-                                <Search class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                                <input
-                                    ref="champAgenceRef"
-                                    v-model="agenceRecherche"
-                                    @input="onAgenceRechercheInput"
-                                    @focus="afficherSuggestionsAgence"
-                                    @blur="masquerSuggestionsAgence"
-                                    @keydown="onAgenceKeydown"
-                                    :disabled="!canSelectAgence"
-                                    :readonly="!canSelectAgence"
-                                    type="text"
-                                    autocomplete="off"
-                                    aria-label="Rechercher une agence, dépôt ou entrepôt"
-                                    title="Rechercher une agence, dépôt ou entrepôt"
-                                    class="w-full rounded-lg border border-slate-300 bg-white py-2 pr-3 pl-9 text-sm shadow-sm transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
-                                    placeholder="Rechercher une agence, dépôt ou entrepôt…"
-                                />
-                            </div>
 
-                            <Teleport to="body">
+                            <template v-if="!agenceSelectionnee">
+                                <div class="relative">
+                                    <Search class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                                    <input
+                                        ref="champAgenceRef"
+                                        v-model="agenceRecherche"
+                                        @input="onAgenceRechercheInput"
+                                        @focus="afficherSuggestionsAgence"
+                                        @blur="masquerSuggestionsAgence"
+                                        @keydown="onAgenceKeydown"
+                                        :disabled="!canSelectAgence"
+                                        :readonly="!canSelectAgence"
+                                        type="text"
+                                        autocomplete="off"
+                                        aria-label="Rechercher une agence, dépôt ou entrepôt"
+                                        title="Rechercher une agence, dépôt ou entrepôt"
+                                        class="w-full rounded-lg border border-slate-300 bg-white py-2 pr-3 pl-9 text-sm shadow-sm transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
+                                        placeholder="Rechercher une agence, dépôt ou entrepôt…"
+                                    />
+                                </div>
+
                                 <div
                                     v-if="showAgenceSuggestions && canSelectAgence"
-                                    :style="styleSuggestionsAgence"
-                                    class="z-[9999] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-2xl"
+                                    class="mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl"
                                 >
                                     <p class="px-2.5 py-1.5 text-[11px] font-semibold tracking-wide text-slate-400 uppercase">
                                         {{ agenceRecherche.trim() ? `${filteredAgences.length} résultat(s)` : 'Agences disponibles' }}
@@ -316,14 +330,18 @@
                                         Aucune agence trouvée. Essayez un autre nom ou une autre ville.
                                     </p>
                                 </div>
-                            </Teleport>
+                            </template>
 
                             <div
-                                v-if="agenceSelectionnee"
-                                class="flex shrink-0 items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs"
+                                v-else
+                                class="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs"
                             >
                                 <Check class="h-4 w-4 shrink-0 text-emerald-600" />
                                 <span class="font-medium text-emerald-800">{{ agenceSelectionnee.libelle || agenceSelectionnee.nom }}</span>
+                                <span class="text-slate-500">
+                                    {{ getLibelleTypeAgence(agenceSelectionnee.type_agence) }}
+                                    <template v-if="agenceSelectionnee.ville"> · {{ agenceSelectionnee.ville }}</template>
+                                </span>
                                 <button
                                     v-if="canSelectAgence"
                                     type="button"
@@ -340,7 +358,7 @@
                     </div>
                 </FormSection>
 
-                <FormSection title="Articles à facturer" tone="purple" step="2" compact>
+                <FormSection title="Articles à facturer" tone="purple" step="2" overflow-visible compact class="relative z-40">
                     <template #actions>
                         <button
                             type="button"
@@ -372,7 +390,7 @@
                                     />
                                     <ul
                                         v-if="ligne.suggestions?.length"
-                                        class="absolute top-full left-0 z-[100] mt-1 max-h-48 w-full overflow-auto rounded-xl border border-slate-200 bg-white text-sm shadow-2xl"
+                                        class="absolute top-full left-0 z-[120] mt-1 max-h-72 w-full overflow-auto rounded-xl border border-slate-200 bg-white text-sm shadow-2xl"
                                     >
                                         <li
                                             v-for="s in ligne.suggestions"
@@ -480,7 +498,15 @@
                                         class="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm shadow-sm transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
                                     >
                                         <option value="piece">🔹 1 {{ conditionnementArticle(ligne).libelle }}</option>
-                                        <option value="pack">📦 1 {{ conditionnementArticle(ligne).conditionnement }}</option>
+                                        <option
+                                            v-if="
+                                                conditionnementArticle(ligne).conditionnement !== conditionnementArticle(ligne).libelle ||
+                                                Number(conditionnementArticle(ligne).multiplicateur) > 1
+                                            "
+                                            value="pack"
+                                        >
+                                            📦 1 {{ conditionnementArticle(ligne).conditionnement }}
+                                        </option>
                                     </select>
                                 </div>
 
@@ -519,7 +545,7 @@
                                     v-else-if="ligne.stock_actuel !== null && ligne.stock_actuel !== undefined"
                                     :class="ligne.quantite > ligne.stock_actuel ? 'font-semibold text-rose-600' : ''"
                                 >
-                                    Stock : {{ displayNumber(ligne.stock_actuel) }} {{ conditionnementArticle(ligne).libelle }}
+                                    Stock : {{ displayNumber(ligne.stock_actuel) }} {{ libelleConditionnementComplet(ligne) }}
                                 </span>
                                 <span v-if="ligne.nom && agenceSelectionnee">🏢 {{ agenceSelectionnee.libelle || agenceSelectionnee.nom }}</span>
                             </div>
@@ -958,10 +984,10 @@ import SummaryRow from '@/components/shared/SummaryRow.vue';
 import SalesDocumentFilledFields from '@/components/ui/SalesDocumentFilledFields.vue';
 import { displayNumber } from '@/lib/numberDisplay';
 import { usePage } from '@inertiajs/vue3';
-import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
 import { usePermissions } from '../../composables/usePermissions';
 import axiosInstance from '../../lib/axios';
-import { conditionnementArticle, conversionConditionnement } from '../../lib/conditionnement';
+import { conditionnementArticle, conversionConditionnement, libelleConditionnementComplet } from '../../lib/conditionnement';
 
 import { Boxes, Building, Calculator, Check, FileText, Plus, Printer, Search, Trash, User, UserCheck, Users } from 'lucide-vue-next';
 
@@ -1145,7 +1171,6 @@ const agenceRecherche = ref('');
 const agenceSelectionnee = ref(null); // Agence sélectionnée
 const showAgenceSuggestions = ref(false);
 const champAgenceRef = ref(null);
-const styleSuggestionsAgence = ref({});
 
 // Options de recherche de commercial
 const commercialRecherche = ref('');
@@ -1326,45 +1351,17 @@ function getLibelleTypeAgence(type) {
     return labels[type?.toLowerCase()] || 'Agence';
 }
 
-// La liste est téléportée dans le body : elle ne peut plus être coupée par la carte du formulaire.
-function mettreAJourPositionSuggestionsAgence() {
-    const champ = champAgenceRef.value;
-    if (!champ) {
-        return;
-    }
-
-    const rect = champ.getBoundingClientRect();
-    const hauteurMax = 288;
-    const ouvrirAuDessus = window.innerHeight - rect.bottom < hauteurMax + 16 && rect.top > hauteurMax;
-
-    styleSuggestionsAgence.value = {
-        position: 'fixed',
-        left: `${rect.left}px`,
-        width: `${rect.width}px`,
-        maxHeight: `${hauteurMax}px`,
-        ...(ouvrirAuDessus ? { bottom: `${window.innerHeight - rect.top + 4}px` } : { top: `${rect.bottom + 4}px` }),
-    };
-}
-
 function afficherSuggestionsAgence() {
     if (!canSelectAgence.value) {
         return;
     }
-    mettreAJourPositionSuggestionsAgence();
     showAgenceSuggestions.value = true;
-    nextTick(mettreAJourPositionSuggestionsAgence);
 }
 
 function masquerSuggestionsAgence() {
     setTimeout(() => {
         showAgenceSuggestions.value = false;
     }, 200);
-}
-
-function suivrePositionSuggestionsAgence() {
-    if (showAgenceSuggestions.value) {
-        mettreAJourPositionSuggestionsAgence();
-    }
 }
 
 function onAgenceKeydown(event) {
@@ -1428,7 +1425,7 @@ function clearAgenceSelection() {
     form.value.articles = [];
     tousLesArticles.value = [];
     afficherSuggestionsAgence();
-    champAgenceRef.value?.focus();
+    nextTick(() => champAgenceRef.value?.focus());
 }
 
 // Fonction pour gérer la saisie de l'agence
@@ -1555,9 +1552,6 @@ const form = ref({
 });
 
 onMounted(async () => {
-    window.addEventListener('scroll', suivrePositionSuggestionsAgence, true);
-    window.addEventListener('resize', suivrePositionSuggestionsAgence);
-
     await Promise.all([chargerParametreFacturation(), rechargerDonnees()]);
 
     // Pré-remplir le commercial si l'utilisateur connecté est un commercial
@@ -1590,11 +1584,6 @@ onMounted(async () => {
     if (modeEdition.value && proformaId.value) {
         await chargerProforma(proformaId.value);
     }
-});
-
-onUnmounted(() => {
-    window.removeEventListener('scroll', suivrePositionSuggestionsAgence, true);
-    window.removeEventListener('resize', suivrePositionSuggestionsAgence);
 });
 
 function addArticle() {
@@ -1692,9 +1681,14 @@ function choisirArticle(index, article) {
     const conditionnement = conditionnementArticle(article);
     ligne.conditionnement_libelle = conditionnement.libelle;
     ligne.conditionnement_multiplicateur = conditionnement.multiplicateur;
+    ligne.conditionnement_nom = conditionnement.conditionnement;
+    ligne.sous_conditionnement_nom = conditionnement.sousConditionnement?.conditionnement || '';
+    ligne.sous_conditionnement_libelle = conditionnement.sousConditionnement?.libelle || '';
+    ligne.sous_conditionnement_multiplicateur = conditionnement.sousConditionnement?.multiplicateur ?? null;
     ligne.unite = ligne.type === 'service' ? article.unite || 'Service' : conditionnement.conditionnement;
+    const aPackDistinct = conditionnement.conditionnement !== conditionnement.libelle || Number(conditionnement.multiplicateur) > 1;
     ligne.type_prix = '';
-    ligne.prix_pour = ligne.type === 'service' ? 'piece' : 'pack';
+    ligne.prix_pour = ligne.type === 'service' || !aPackDistinct ? 'piece' : 'pack';
     ligne.multiplicateur = ligne.type === 'service' ? 1 : conditionnement.multiplicateur;
     ligne.prix_vente_ht = article.prix_vente_ht || 0;
 
@@ -1715,7 +1709,7 @@ function choisirArticle(index, article) {
     ligne.prix_special = article.prix_special || 0;
 
     // Initialiser les champs de prix personnalisé
-    ligne.prix_personnalise_type = ligne.type === 'service' ? 'piece' : 'pack';
+    ligne.prix_personnalise_type = ligne.type === 'service' || !aPackDistinct ? 'piece' : 'pack';
     ligne.prix_personnalise_saisi = 0;
 
     // Prix par défaut : grossiste > détaillant > 0

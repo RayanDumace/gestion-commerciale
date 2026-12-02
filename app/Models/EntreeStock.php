@@ -21,6 +21,9 @@ class EntreeStock extends Model
 
     protected $fillable = [
         'numero',
+        'reference_evenement',
+        'tache_id',
+        'tache_uuid',
         'date_entree',
         'motif',
         'document_source',
@@ -1149,6 +1152,7 @@ class EntreeStock extends Model
             'cree_par' => ['uuid' => 'cree_par_uuid', 'table' => 'users'],
             'modifie_par' => ['uuid' => 'modifie_par_uuid', 'table' => 'users'],
             'supprime_par' => ['uuid' => 'supprime_par_uuid', 'table' => 'users'],
+            'tache_id' => ['uuid' => 'tache_uuid', 'table' => 'taches_projet'],
         ];
     }
 }

@@ -105,6 +105,10 @@ const specialMappings = {
     'Paramètres trésorerie': ['view.configuration_caisses'],
     'Configuration caisses': ['view.configuration_caisses', 'create.configuration_caisses'],
 
+    // Gestion de projets
+    'Gestion de Projets': ['view.projets'],
+    Projets: ['view.projets'],
+
     // Production
     'Ordre de production': ['view.ordre_production', 'create.ordre_production'],
     Production: ['view.production', 'create.production'],

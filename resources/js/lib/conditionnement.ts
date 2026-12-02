@@ -37,9 +37,7 @@ export function conditionnementArticle(article?: ArticleConditionne | null): Con
 
     // Si le sous-conditionnement a multiplicateur 1, c'est l'unité de base réelle
     const libelleEffectif =
-        sousConditionnement && sousConditionnement.multiplicateur === 1 && sousConditionnement.libelle
-            ? sousConditionnement.libelle
-            : libelle;
+        sousConditionnement && sousConditionnement.multiplicateur === 1 && sousConditionnement.libelle ? sousConditionnement.libelle : libelle;
 
     if (Number.isFinite(multiplicateurConfigure) && multiplicateurConfigure >= 1) {
         return { conditionnement, libelle: libelleEffectif, multiplicateur: multiplicateurConfigure, sousConditionnement };
@@ -57,6 +55,20 @@ export function conditionnementArticle(article?: ArticleConditionne | null): Con
         multiplicateur: Number.isFinite(multiplicateurHistorique) && multiplicateurHistorique >= 1 ? multiplicateurHistorique : 1,
         sousConditionnement,
     };
+}
+
+export function libelleConditionnementComplet(article?: ArticleConditionne | null): string {
+    const details = conditionnementArticle(article);
+    const conditionnement = details.conditionnement.trim();
+    const sous = details.sousConditionnement;
+    if (sous && !memeLibelle(sous.libelle || sous.conditionnement, conditionnement) && !memeLibelle(sous.conditionnement, conditionnement)) {
+        return `${conditionnement} / ${sous.libelle || sous.conditionnement}`;
+    }
+    return conditionnement;
+}
+
+function memeLibelle(a: string, b: string): boolean {
+    return normaliserLibelle(a) === normaliserLibelle(b);
 }
 
 export function uniteConditionnee(article: ArticleConditionne | null | undefined, type: 'piece' | 'pack'): string {

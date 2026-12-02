@@ -1352,6 +1352,8 @@ const viewMap: Record<string, string> = {
     // 'Régularisation': 'Regularisation',
     // 'Comptes Tresorerie': 'CompteTresorerie',
 
+    'Gestion de Projets': 'gestionProjets/GestionProjets',
+    Projets: 'gestionProjets/GestionProjets',
     'Ordre de production': 'OrdreProduction',
     Production: 'Production',
     'Écritures comptables de production': 'EcrituresComptablesProduction',
@@ -1588,6 +1590,10 @@ const originalMenuItems: MenuItemType[] = [
                 children: ['Paramètres comptables GesPro'],
             },
         ],
+    },
+    {
+        label: 'Gestion de Projets',
+        children: ['Projets'],
     },
     {
         label: 'Rapports & Analyses',

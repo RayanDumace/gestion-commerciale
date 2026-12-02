@@ -674,6 +674,12 @@ it('renvoie les stocks de toutes les agences pour un article sans requête par a
     $response->assertOk()
         ->assertJsonCount(1)
         ->assertJsonPath('0.id', $article->id)
+        ->assertJsonPath('0.conditionnement_nom', 'Pack')
+        ->assertJsonPath('0.conditionnement_libelle', 'Pack')
+        ->assertJsonPath('0.conditionnement_multiplicateur', 1)
+        ->assertJsonPath('0.sous_conditionnement_nom', null)
+        ->assertJsonPath('0.sous_conditionnement_libelle', null)
+        ->assertJsonPath('0.sous_conditionnement_multiplicateur', null)
         ->assertJsonCount(2, '0.stocks_par_agence');
 
     $stocksParAgence = collect($response->json('0.stocks_par_agence'))->keyBy('agence_id');
