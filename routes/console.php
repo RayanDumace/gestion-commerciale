@@ -9,7 +9,7 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Schedule::command('sync:reconcile')
+Schedule::command('sync:run')
     ->everyFiveMinutes()
     ->when(function (): bool {
         if ((string) config('sync.remote_url') === '' || (string) config('sync.remote_token') === '') {

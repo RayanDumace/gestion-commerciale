@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\SyncLog;
 use App\Services\DatabaseConfigService;
 use App\Services\DatabaseMigrationService;
 use App\Services\Sync\SyncService;
@@ -646,6 +647,54 @@ class DatabaseSettingsController extends Controller
                     'conflict_count' => $lastPull->conflict_count,
                     'error' => $lastPull->error,
                 ] : null,
+            ],
+        ]);
+    }
+
+    /**
+     * Rapport détaillé des dernières synchronisations (par table et historique).
+     */
+    public function getSyncReport(Request $request): JsonResponse
+    {
+        $limit = min(max((int) $request->integer('limit', 20), 1), 50);
+
+        $runs = SyncLog::query()
+            ->orderByDesc('id')
+            ->limit($limit * 5)
+            ->get()
+            ->reject(function (SyncLog $log): bool {
+                return is_array($log->meta) && ($log->meta['parent_id'] ?? null) !== null;
+            })
+            ->take($limit)
+            ->map(function (SyncLog $log): array {
+                $meta = is_array($log->meta) ? $log->meta : [];
+                $isComplete = ($meta['mode'] ?? null) === 'reconcile';
+                $durationMs = $log->started_at && $log->finished_at
+                    ? (int) $log->started_at->diffInMilliseconds($log->finished_at)
+                    : null;
+
+                return [
+                    'id' => $log->id,
+                    'type' => $isComplete ? 'complete' : 'partial',
+                    'direction' => $log->direction,
+                    'status' => $log->status,
+                    'started_at' => $log->started_at?->toIso8601String(),
+                    'finished_at' => $log->finished_at?->toIso8601String(),
+                    'duration_ms' => $durationMs,
+                    'pushed_count' => (int) $log->pushed_count,
+                    'pulled_count' => (int) $log->pulled_count,
+                    'conflict_count' => (int) $log->conflict_count,
+                    'pending_count' => (int) ($meta['pending'] ?? 0),
+                    'tables' => is_array($meta['tables'] ?? null) ? $meta['tables'] : [],
+                    'error' => $log->error,
+                ];
+            })
+            ->values();
+
+        return response()->json([
+            'success' => true,
+            'report' => [
+                'runs' => $runs,
             ],
         ]);
     }

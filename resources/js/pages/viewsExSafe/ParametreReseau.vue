@@ -5,7 +5,7 @@
         <div class="pointer-events-none absolute -top-24 right-0 h-80 w-80 rounded-full bg-teal-200/30 blur-3xl"></div>
         <div class="pointer-events-none absolute top-1/3 -left-32 h-72 w-72 rounded-full bg-cyan-100/50 blur-3xl"></div>
 
-        <div class="relative mx-auto max-w-6xl space-y-6 p-4 sm:p-6 lg:p-8">
+        <div class="relative mx-auto max-w-7xl space-y-8 p-4 sm:p-6 lg:p-8">
             <!-- En-tête -->
             <section
                 class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-700 p-6 text-white shadow-2xl shadow-emerald-900/20 sm:p-8"
@@ -570,7 +570,7 @@
                                 </dd>
                             </div>
                             <div class="flex items-center justify-between gap-3">
-                                <dt class="text-slate-500">Dernière synchronisation</dt>
+                                <dt class="text-slate-500">Dernier transfert</dt>
                                 <dd class="font-medium text-slate-700">{{ lastMigrationDate ? formatDate(lastMigrationDate) : '—' }}</dd>
                             </div>
                         </dl>
@@ -592,15 +592,15 @@
                         <ul class="mt-4 space-y-3 text-sm leading-relaxed text-slate-200">
                             <li class="flex gap-2.5">
                                 <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400"></span>
-                                Le mode local garde vos données sur cet appareil.
+                                La synchronisation partielle suffit pour le travail quotidien.
                             </li>
                             <li class="flex gap-2.5">
                                 <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400"></span>
-                                Le mode en ligne synchronise vos données en toute sécurité.
+                                La synchronisation complète réaligne tout le snapshot : à lancer ponctuellement.
                             </li>
                             <li class="flex gap-2.5">
                                 <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400"></span>
-                                Vous pouvez changer de mode à tout moment.
+                                Testez la connexion distante après un changement de réseau ou de serveur.
                             </li>
                         </ul>
                     </div>
@@ -623,9 +623,7 @@
                         </span>
                         <div>
                             <h2 class="text-lg font-semibold text-slate-900">Synchronisation des données</h2>
-                            <p class="text-xs text-slate-500">
-                                Envoie les données locales, récupère les données en ligne et aligne tout le monde sur les mêmes données.
-                            </p>
+                            <p class="text-xs text-slate-500">Réglez le rythme, lancez une action et vérifiez la connexion au serveur.</p>
                         </div>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
@@ -658,11 +656,18 @@
                         {{ syncFeedback.text }}
                     </div>
 
-                    <div class="grid gap-6 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
-                        <div class="space-y-5">
-                            <div>
-                                <p class="mb-3 text-xs font-semibold tracking-[0.18em] text-slate-400 uppercase">Mode de synchronisation</p>
-                                <div class="grid gap-3 sm:grid-cols-2">
+                    <div class="grid gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]">
+                        <!-- Réglages et actions -->
+                        <div class="space-y-6">
+                            <div class="rounded-2xl border border-slate-200 bg-white p-5">
+                                <div>
+                                    <p class="text-xs font-semibold tracking-[0.18em] text-slate-400 uppercase">Mode de synchronisation</p>
+                                    <p class="mt-1 text-xs leading-relaxed text-slate-500">
+                                        La partielle peut se lancer seule à intervalle régulier. La complète reste toujours manuelle.
+                                    </p>
+                                </div>
+
+                                <div class="mt-4 grid gap-3 sm:grid-cols-2">
                                     <label
                                         class="relative flex cursor-pointer items-start gap-3 rounded-2xl border-2 p-4 transition-all"
                                         :class="
@@ -681,7 +686,7 @@
                                         <div>
                                             <p class="text-sm font-semibold text-slate-900">Manuelle</p>
                                             <p class="mt-1 text-xs leading-relaxed text-slate-500">
-                                                Vous lancez la synchronisation quand vous le souhaitez.
+                                                Vous lancez la synchronisation partielle quand vous le souhaitez.
                                             </p>
                                         </div>
                                     </label>
@@ -706,120 +711,112 @@
                                         <div>
                                             <p class="text-sm font-semibold text-slate-900">Automatique</p>
                                             <p class="mt-1 text-xs leading-relaxed text-slate-500">
-                                                La synchronisation s’exécute périodiquement pendant que la page est ouverte.
+                                                La synchronisation partielle se lance périodiquement pendant que la page est ouverte.
                                             </p>
                                         </div>
                                     </label>
                                 </div>
-                            </div>
 
-                            <div v-if="form.sync_mode === 'automatic'" class="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
-                                <label for="sync_interval" class="mb-2 block text-sm font-medium text-slate-700">Fréquence automatique</label>
-                                <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
-                                    <select
-                                        id="sync_interval"
-                                        v-model.number="form.sync_interval_minutes"
-                                        @change="saveSyncSettings"
-                                        class="block w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 sm:max-w-xs"
-                                    >
-                                        <option v-for="minutes in syncIntervalOptions" :key="minutes" :value="minutes">
-                                            Toutes les {{ minutes }} minutes
-                                        </option>
-                                    </select>
-                                    <p class="text-xs text-slate-500">L’auto-sync fonctionne tant que cette page/session est active.</p>
+                                <div v-if="form.sync_mode === 'automatic'" class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                                    <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                                        <label for="sync_interval" class="text-sm font-medium text-slate-700">Fréquence automatique</label>
+                                        <select
+                                            id="sync_interval"
+                                            v-model.number="form.sync_interval_minutes"
+                                            @change="saveSyncSettings"
+                                            class="block rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 sm:w-56"
+                                        >
+                                            <option v-for="minutes in syncIntervalOptions" :key="minutes" :value="minutes">
+                                                Toutes les {{ minutes }} minutes
+                                            </option>
+                                        </select>
+                                    </div>
+                                    <p class="mt-2 text-xs leading-relaxed text-slate-500">
+                                        La synchronisation partielle se lance toutes les {{ form.sync_interval_minutes }} minutes tant que cette page
+                                        est ouverte.
+                                    </p>
                                 </div>
                             </div>
 
-                            <div class="flex flex-wrap gap-3">
-                                <button
-                                    type="button"
-                                    @click="runManualSync()"
-                                    :disabled="!canRunSync"
-                                    class="inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-emerald-600/20 transition-all hover:-translate-y-0.5 hover:from-emerald-500 hover:to-teal-500 disabled:cursor-not-allowed disabled:opacity-60"
-                                >
-                                    <svg v-if="syncing" class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                                        <path
-                                            class="opacity-75"
-                                            fill="currentColor"
-                                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                                        ></path>
-                                    </svg>
-                                    <svg v-else class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path
-                                            stroke-linecap="round"
-                                            stroke-linejoin="round"
-                                            stroke-width="2"
-                                            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                                        />
-                                    </svg>
-                                    {{ syncing ? 'Synchronisation...' : 'Synchroniser maintenant' }}
-                                </button>
+                            <div class="rounded-2xl border border-slate-200 bg-white p-5">
+                                <div>
+                                    <p class="text-xs font-semibold tracking-[0.18em] text-slate-400 uppercase">Actions</p>
+                                    <p class="mt-1 text-xs leading-relaxed text-slate-500">
+                                        Utilisez la partielle au quotidien. Lancez la complète pour réaligner tout le snapshot.
+                                    </p>
+                                </div>
 
-                                <button
-                                    type="button"
-                                    @click="testRemoteSyncConnection"
-                                    :disabled="testingRemoteSync || !syncStatus?.remote_configured"
-                                    class="inline-flex items-center justify-center gap-2 rounded-2xl border border-sky-200 bg-sky-50 px-5 py-3 text-sm font-semibold text-sky-800 shadow-sm transition-all hover:bg-sky-100 disabled:cursor-not-allowed disabled:opacity-60"
-                                >
-                                    <svg v-if="testingRemoteSync" class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                                        <path
-                                            class="opacity-75"
-                                            fill="currentColor"
-                                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                                        ></path>
-                                    </svg>
-                                    <svg v-else class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path
-                                            stroke-linecap="round"
-                                            stroke-linejoin="round"
-                                            stroke-width="2"
-                                            d="M9 12l2 2 4-4m5 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                                        />
-                                    </svg>
-                                    {{ testingRemoteSync ? 'Test en cours...' : 'Tester la connexion distante' }}
-                                </button>
-
-                                <button
-                                    type="button"
-                                    @click="loadSyncStatus"
-                                    :disabled="loadingSyncStatus"
-                                    class="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-medium text-slate-700 shadow-sm transition-all hover:bg-slate-50 disabled:opacity-60"
-                                >
-                                    <svg
-                                        :class="['h-4 w-4', loadingSyncStatus ? 'animate-spin' : '']"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        viewBox="0 0 24 24"
+                                <div class="mt-4 grid gap-3 sm:grid-cols-2">
+                                    <button
+                                        type="button"
+                                        @click="runPartialSync()"
+                                        :disabled="!canRunSync"
+                                        class="group flex flex-col items-start rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-left transition-all hover:-translate-y-0.5 hover:border-emerald-300 hover:bg-emerald-100/70 hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
                                     >
-                                        <path
-                                            stroke-linecap="round"
-                                            stroke-linejoin="round"
-                                            stroke-width="2"
-                                            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                                        />
-                                    </svg>
-                                    Actualiser l’état
-                                </button>
-                            </div>
+                                        <span class="flex items-center gap-2 text-sm font-semibold text-emerald-900">
+                                            <svg v-if="syncing" class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                                <path
+                                                    class="opacity-75"
+                                                    fill="currentColor"
+                                                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                                                ></path>
+                                            </svg>
+                                            <svg v-else class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path
+                                                    stroke-linecap="round"
+                                                    stroke-linejoin="round"
+                                                    stroke-width="2"
+                                                    d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                                                />
+                                            </svg>
+                                            {{ syncing ? 'Synchronisation...' : 'Synchronisation partielle' }}
+                                        </span>
+                                        <span class="mt-1.5 text-xs leading-relaxed text-emerald-800/80">
+                                            Envoie et reçoit les opérations récentes. Rapide, à utiliser régulièrement.
+                                        </span>
+                                        <span
+                                            class="mt-3 inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700"
+                                        >
+                                            Rapide
+                                        </span>
+                                    </button>
 
-                            <div
-                                v-if="remoteSyncTestResult"
-                                class="rounded-2xl border px-4 py-3 text-sm"
-                                :class="
-                                    remoteSyncTestResult.type === 'success'
-                                        ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                                        : 'border-rose-200 bg-rose-50 text-rose-800'
-                                "
-                            >
-                                <p class="font-medium">
-                                    {{ remoteSyncTestResult.type === 'success' ? 'Connexion distante établie' : 'Connexion distante non établie' }}
-                                </p>
-                                <p class="mt-1 text-xs leading-relaxed">
-                                    {{ remoteSyncTestResult.text }}
-                                    <span v-if="remoteSyncTestResult.durationMs != null"> ({{ remoteSyncTestResult.durationMs }} ms)</span>
-                                </p>
+                                    <button
+                                        type="button"
+                                        @click="runFullSync()"
+                                        :disabled="!canRunSync"
+                                        class="group flex flex-col items-start rounded-2xl border border-cyan-200 bg-cyan-50/70 p-4 text-left transition-all hover:-translate-y-0.5 hover:border-cyan-300 hover:bg-cyan-100/70 hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
+                                    >
+                                        <span class="flex items-center gap-2 text-sm font-semibold text-cyan-900">
+                                            <svg v-if="syncing" class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                                <path
+                                                    class="opacity-75"
+                                                    fill="currentColor"
+                                                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                                                ></path>
+                                            </svg>
+                                            <svg v-else class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path
+                                                    stroke-linecap="round"
+                                                    stroke-linejoin="round"
+                                                    stroke-width="2"
+                                                    d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"
+                                                />
+                                            </svg>
+                                            Synchronisation complète
+                                        </span>
+                                        <span class="mt-1.5 text-xs leading-relaxed text-cyan-800/80">
+                                            Snapshot distant + envoi complet. À lancer manuellement pour un alignement total.
+                                        </span>
+                                        <span
+                                            class="mt-3 inline-flex items-center rounded-full bg-cyan-100 px-2 py-0.5 text-[11px] font-semibold text-cyan-700"
+                                        >
+                                            Manuelle uniquement
+                                        </span>
+                                    </button>
+                                </div>
                             </div>
 
                             <p
@@ -840,94 +837,192 @@
                             </p>
                         </div>
 
-                        <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-5">
-                            <p class="text-xs font-semibold tracking-[0.18em] text-slate-400 uppercase">État de la synchronisation</p>
-                            <dl class="mt-4 space-y-4 text-sm">
-                                <div class="flex items-start justify-between gap-3">
-                                    <dt class="text-slate-500">Serveur distant</dt>
-                                    <dd class="max-w-[60%] text-right">
-                                        <p class="font-medium break-all text-slate-900">{{ syncStatus?.remote_url || 'Non configuré' }}</p>
-                                        <p class="text-xs" :class="syncStatus?.remote_configured ? 'text-emerald-600' : 'text-amber-600'">
-                                            {{ syncStatus?.remote_configured ? 'URL et token renseignés' : 'Configuration incomplète' }}
-                                        </p>
-                                    </dd>
-                                </div>
+                        <!-- État et connexion -->
+                        <div class="space-y-6">
+                            <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-5">
                                 <div class="flex items-center justify-between gap-3">
-                                    <dt class="text-slate-500">Connexion distante</dt>
-                                    <dd>
+                                    <p class="text-xs font-semibold tracking-[0.18em] text-slate-400 uppercase">Serveur distant</p>
+                                    <span
+                                        class="inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                                        :class="syncStatus?.remote_configured ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'"
+                                    >
+                                        {{ syncStatus?.remote_configured ? 'Configuré' : 'Incomplet' }}
+                                    </span>
+                                </div>
+
+                                <p class="mt-3 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium break-all text-slate-700">
+                                    {{ syncStatus?.remote_url || 'Non configuré' }}
+                                </p>
+
+                                <div class="mt-4 flex items-center justify-between gap-3 text-sm">
+                                    <span class="text-slate-500">Connexion</span>
+                                    <span
+                                        class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold"
+                                        :class="
+                                            remoteSyncTestResult?.type === 'success'
+                                                ? 'bg-emerald-100 text-emerald-700'
+                                                : remoteSyncTestResult?.type === 'error'
+                                                  ? 'bg-rose-100 text-rose-700'
+                                                  : 'bg-slate-200 text-slate-600'
+                                        "
+                                    >
                                         <span
-                                            class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold"
+                                            class="h-1.5 w-1.5 rounded-full"
                                             :class="
                                                 remoteSyncTestResult?.type === 'success'
-                                                    ? 'bg-emerald-100 text-emerald-700'
+                                                    ? 'bg-emerald-500'
                                                     : remoteSyncTestResult?.type === 'error'
-                                                      ? 'bg-rose-100 text-rose-700'
-                                                      : 'bg-slate-200 text-slate-600'
+                                                      ? 'bg-rose-500'
+                                                      : 'bg-slate-400'
                                             "
-                                        >
-                                            <span
-                                                class="h-1.5 w-1.5 rounded-full"
-                                                :class="
-                                                    remoteSyncTestResult?.type === 'success'
-                                                        ? 'bg-emerald-500'
-                                                        : remoteSyncTestResult?.type === 'error'
-                                                          ? 'bg-rose-500'
-                                                          : 'bg-slate-400'
-                                                "
-                                            ></span>
-                                            {{
-                                                remoteSyncTestResult?.type === 'success'
-                                                    ? 'Établie'
-                                                    : remoteSyncTestResult?.type === 'error'
-                                                      ? 'Non établie'
-                                                      : 'Non testée'
-                                            }}
-                                        </span>
-                                    </dd>
+                                        ></span>
+                                        {{
+                                            remoteSyncTestResult?.type === 'success'
+                                                ? 'Établie'
+                                                : remoteSyncTestResult?.type === 'error'
+                                                  ? 'Non établie'
+                                                  : 'Non testée'
+                                        }}
+                                    </span>
                                 </div>
+
+                                <button
+                                    type="button"
+                                    @click="testRemoteSyncConnection"
+                                    :disabled="testingRemoteSync || !syncStatus?.remote_configured"
+                                    class="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm font-semibold text-sky-800 shadow-sm transition-all hover:bg-sky-100 disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                    <svg v-if="testingRemoteSync" class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                        <path
+                                            class="opacity-75"
+                                            fill="currentColor"
+                                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                                        ></path>
+                                    </svg>
+                                    <svg v-else class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path
+                                            stroke-linecap="round"
+                                            stroke-linejoin="round"
+                                            stroke-width="2"
+                                            d="M9 12l2 2 4-4m5 2a9 9 0 11-18 0 9 9 0 0118 0z"
+                                        />
+                                    </svg>
+                                    {{ testingRemoteSync ? 'Test en cours...' : 'Tester la connexion distante' }}
+                                </button>
+
+                                <div
+                                    v-if="remoteSyncTestResult"
+                                    class="mt-3 rounded-xl border px-3 py-2 text-xs"
+                                    :class="
+                                        remoteSyncTestResult.type === 'success'
+                                            ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                                            : 'border-rose-200 bg-rose-50 text-rose-800'
+                                    "
+                                >
+                                    <p class="font-semibold">
+                                        {{ remoteSyncTestResult.type === 'success' ? 'Connexion établie' : 'Connexion non établie' }}
+                                    </p>
+                                    <p class="mt-1 leading-relaxed">
+                                        {{ remoteSyncTestResult.text }}
+                                        <span v-if="remoteSyncTestResult.durationMs != null"> ({{ remoteSyncTestResult.durationMs }} ms)</span>
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-5">
                                 <div class="flex items-center justify-between gap-3">
-                                    <dt class="text-slate-500">Changements en attente</dt>
-                                    <dd class="font-semibold text-slate-900">{{ syncStatus?.pending_changes ?? 0 }}</dd>
+                                    <p class="text-xs font-semibold tracking-[0.18em] text-slate-400 uppercase">Dernière activité</p>
+                                    <button
+                                        type="button"
+                                        @click="loadSyncStatus"
+                                        :disabled="loadingSyncStatus"
+                                        class="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-600 shadow-sm transition-all hover:bg-slate-50 disabled:opacity-50"
+                                    >
+                                        <svg
+                                            :class="['h-3 w-3', loadingSyncStatus ? 'animate-spin' : '']"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            viewBox="0 0 24 24"
+                                        >
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                stroke-width="2"
+                                                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                                            />
+                                        </svg>
+                                        Actualiser
+                                    </button>
                                 </div>
-                                <div class="flex items-start justify-between gap-3">
-                                    <dt class="text-slate-500">Dernier envoi (push)</dt>
-                                    <dd class="text-right">
-                                        <p class="font-medium text-slate-900">{{ formatDateTime(syncStatus?.last_push?.finished_at) }}</p>
-                                        <p class="text-xs text-slate-500">
-                                            {{
-                                                syncStatus?.last_push
-                                                    ? `${syncStatus.last_push.status} · ${syncStatus.last_push.pushed_count ?? 0} envoyés`
-                                                    : 'Aucun'
-                                            }}
-                                        </p>
-                                    </dd>
-                                </div>
-                                <div class="flex items-start justify-between gap-3">
-                                    <dt class="text-slate-500">Dernière réception (pull)</dt>
-                                    <dd class="text-right">
-                                        <p class="font-medium text-slate-900">{{ formatDateTime(syncStatus?.last_pull?.finished_at) }}</p>
-                                        <p class="text-xs text-slate-500">
-                                            {{
-                                                syncStatus?.last_pull
-                                                    ? `${syncStatus.last_pull.status} · ${syncStatus.last_pull.pulled_count ?? 0} reçus`
-                                                    : 'Aucun'
-                                            }}
-                                        </p>
-                                    </dd>
-                                </div>
+                                <dl class="mt-4 space-y-4 text-sm">
+                                    <div class="flex items-center justify-between gap-3">
+                                        <dt class="text-slate-500">Changements en attente</dt>
+                                        <dd>
+                                            <span
+                                                class="inline-flex min-w-8 items-center justify-center rounded-full bg-white px-2.5 py-1 text-sm font-semibold text-slate-900 ring-1 ring-slate-200"
+                                            >
+                                                {{ syncStatus?.pending_changes ?? 0 }}
+                                            </span>
+                                        </dd>
+                                    </div>
+                                    <div class="flex items-start justify-between gap-3">
+                                        <dt class="text-slate-500">Dernier envoi</dt>
+                                        <dd class="text-right">
+                                            <p class="font-medium text-slate-900">{{ formatDateTime(syncStatus?.last_push?.finished_at) }}</p>
+                                            <p class="text-xs text-slate-500">
+                                                {{
+                                                    syncStatus?.last_push
+                                                        ? `${syncStatus.last_push.status} · ${syncStatus.last_push.pushed_count ?? 0} envoyés`
+                                                        : 'Aucun'
+                                                }}
+                                            </p>
+                                        </dd>
+                                    </div>
+                                    <div class="flex items-start justify-between gap-3">
+                                        <dt class="text-slate-500">Dernière réception</dt>
+                                        <dd class="text-right">
+                                            <p class="font-medium text-slate-900">{{ formatDateTime(syncStatus?.last_pull?.finished_at) }}</p>
+                                            <p class="text-xs text-slate-500">
+                                                {{
+                                                    syncStatus?.last_pull
+                                                        ? `${syncStatus.last_pull.status} · ${syncStatus.last_pull.pulled_count ?? 0} reçus`
+                                                        : 'Aucun'
+                                                }}
+                                            </p>
+                                        </dd>
+                                    </div>
+                                </dl>
                                 <div
                                     v-if="syncStatus?.last_push?.error || syncStatus?.last_pull?.error"
-                                    class="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
+                                    class="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
                                 >
                                     {{ syncStatus?.last_push?.error || syncStatus?.last_pull?.error }}
                                 </div>
-                            </dl>
+
+                                <button
+                                    type="button"
+                                    @click="loadSyncReport()"
+                                    :disabled="loadingSyncReport"
+                                    class="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition-all hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                    <svg class="h-4 w-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path
+                                            stroke-linecap="round"
+                                            stroke-linejoin="round"
+                                            stroke-width="2"
+                                            d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                                        />
+                                    </svg>
+                                    Voir le rapport détaillé
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
             </section>
 
-            <!-- Historique des synchronisations -->
+            <!-- Historique des transferts de données -->
             <section
                 v-if="form.type === 'mysql' && config.type === 'sqlite'"
                 class="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm"
@@ -945,8 +1040,8 @@
                             </svg>
                         </span>
                         <div>
-                            <h2 class="text-lg font-semibold text-slate-900">Historique des synchronisations</h2>
-                            <p class="text-xs text-slate-500">Retrouvez le détail de chaque transfert de données.</p>
+                            <h2 class="text-lg font-semibold text-slate-900">Historique des transferts de données</h2>
+                            <p class="text-xs text-slate-500">Retrouvez les transferts effectués entre le mode local et l’espace en ligne.</p>
                         </div>
                     </div>
                     <button
@@ -991,7 +1086,7 @@
                             />
                         </svg>
                     </span>
-                    <p class="mt-4 text-sm font-medium text-slate-700">Aucune synchronisation pour le moment</p>
+                    <p class="mt-4 text-sm font-medium text-slate-700">Aucun transfert pour le moment</p>
                     <p class="mt-1 text-xs text-slate-500">Vos prochains transferts apparaîtront ici.</p>
                 </div>
 
@@ -1122,7 +1217,7 @@
             </div>
         </div>
 
-        <!-- Modal de détails de synchronisation -->
+        <!-- Modal de détails du transfert -->
         <div
             v-if="showMigrationDetailsModal"
             class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
@@ -1142,7 +1237,7 @@
                             </svg>
                         </div>
                         <div>
-                            <h3 class="text-lg font-semibold text-slate-900">Détails de la synchronisation</h3>
+                            <h3 class="text-lg font-semibold text-slate-900">Détails du transfert</h3>
                             <p v-if="selectedMigration" class="text-sm text-slate-500">
                                 {{
                                     new Date(selectedMigration.date_execution).toLocaleDateString('fr-FR', {
@@ -1227,7 +1322,7 @@
                         </div>
 
                         <div>
-                            <h4 class="mb-3 text-base font-semibold text-slate-900">Sections synchronisées</h4>
+                            <h4 class="mb-3 text-base font-semibold text-slate-900">Sections transférées</h4>
                             <div v-if="getMigrationTables(selectedMigration).length > 0" class="overflow-hidden rounded-2xl border border-slate-100">
                                 <table class="min-w-full divide-y divide-slate-100">
                                     <thead class="bg-slate-50">
@@ -1252,7 +1347,7 @@
                                     </tfoot>
                                 </table>
                             </div>
-                            <div v-else class="rounded-2xl bg-slate-50 py-6 text-center text-sm text-slate-500">Aucune section synchronisée</div>
+                            <div v-else class="rounded-2xl bg-slate-50 py-6 text-center text-sm text-slate-500">Aucune section transférée</div>
                         </div>
 
                         <div v-if="selectedMigration.erreurs && Array.isArray(selectedMigration.erreurs) && selectedMigration.erreurs.length > 0">
@@ -1281,7 +1376,7 @@
             </div>
         </div>
 
-        <!-- Modal de synchronisation -->
+        <!-- Modal de transfert des données -->
         <div v-if="showMigrationModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
             <div class="relative z-10 w-full max-w-lg overflow-hidden rounded-3xl bg-white shadow-2xl" @click.stop>
                 <div class="flex items-center justify-between border-b border-slate-100 px-6 py-5">
@@ -1296,7 +1391,7 @@
                                 />
                             </svg>
                         </div>
-                        <h3 id="modal-title" class="text-lg font-semibold text-slate-900">Synchronisation des données</h3>
+                        <h3 id="modal-title" class="text-lg font-semibold text-slate-900">Transférer les données vers l’espace en ligne</h3>
                     </div>
                     <button
                         @click="showMigrationModal = false"
@@ -1310,25 +1405,21 @@
 
                 <div class="px-6 py-5">
                     <p class="text-sm leading-relaxed text-slate-600">
-                        Cette action va transférer vos données vers votre espace en ligne depuis la dernière synchronisation.
+                        Cette action va transférer vos données vers votre espace en ligne depuis le dernier transfert.
                     </p>
 
                     <div v-if="lastMigrationDate" class="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
-                        <p class="text-sm font-medium text-emerald-900">
-                            <strong>Dernière synchronisation :</strong> {{ formatDate(lastMigrationDate) }}
-                        </p>
+                        <p class="text-sm font-medium text-emerald-900"><strong>Dernier transfert :</strong> {{ formatDate(lastMigrationDate) }}</p>
                         <p class="mt-1 text-xs text-emerald-700">Seules les données ajoutées depuis cette date seront transférées.</p>
                     </div>
 
                     <div v-else class="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4">
-                        <p class="text-sm font-medium text-amber-900">
-                            <strong>Première synchronisation :</strong> toutes vos données seront transférées.
-                        </p>
+                        <p class="text-sm font-medium text-amber-900"><strong>Premier transfert :</strong> toutes vos données seront transférées.</p>
                     </div>
 
                     <div v-if="hasMigrationToday" class="mt-4 rounded-2xl border border-orange-200 bg-orange-50 p-4">
                         <p class="text-sm font-medium text-orange-900">
-                            <strong>⚠️ Attention :</strong> une synchronisation a déjà été effectuée aujourd'hui. Elle sera remplacée.
+                            <strong>⚠️ Attention :</strong> un transfert a déjà été effectué aujourd’hui. Il sera remplacé.
                         </p>
                     </div>
                 </div>
@@ -1355,7 +1446,7 @@
                                 d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
                             ></path>
                         </svg>
-                        {{ migrating ? 'Synchronisation en cours...' : 'Lancer la synchronisation' }}
+                        {{ migrating ? 'Transfert en cours...' : 'Lancer le transfert' }}
                     </button>
                 </div>
             </div>
@@ -1464,6 +1555,164 @@
                 </div>
             </div>
         </div>
+        <!-- Modal de rapport de synchronisation -->
+        <div
+            v-if="showSyncReportModal"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
+            role="dialog"
+            aria-modal="true"
+            @click="showSyncReportModal = false"
+        >
+            <div class="relative z-10 flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl" @click.stop>
+                <div class="flex items-center justify-between border-b border-slate-100 bg-slate-50/80 px-6 py-5">
+                    <div class="flex items-center gap-3">
+                        <div class="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+                            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="2"
+                                    d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                                />
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-semibold text-slate-900">Rapport de synchronisation</h3>
+                            <p class="text-sm text-slate-500">Derniers envois et réceptions, avec le détail par section.</p>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        @click="showSyncReportModal = false"
+                        class="rounded-xl p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+                    >
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+
+                <div class="max-h-[calc(90vh-150px)] overflow-y-auto px-6 py-6">
+                    <div v-if="syncReportError" class="mb-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+                        {{ syncReportError }}
+                    </div>
+
+                    <div v-if="loadingSyncReport" class="flex flex-col items-center justify-center py-12">
+                        <div class="h-9 w-9 animate-spin rounded-full border-2 border-slate-200 border-t-emerald-600"></div>
+                        <p class="mt-3 text-sm text-slate-500">Chargement du rapport...</p>
+                    </div>
+
+                    <div v-else-if="(syncReport?.runs?.length ?? 0) === 0" class="flex flex-col items-center justify-center px-6 py-12 text-center">
+                        <span class="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+                            <svg class="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="2"
+                                    d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                                />
+                            </svg>
+                        </span>
+                        <p class="mt-4 text-sm font-medium text-slate-700">Aucune synchronisation enregistrée</p>
+                        <p class="mt-1 text-xs text-slate-500">Lancez une synchronisation partielle ou complète pour voir le rapport.</p>
+                    </div>
+
+                    <div v-else class="space-y-4">
+                        <article v-for="run in syncReport?.runs ?? []" :key="run.id" class="rounded-2xl border border-slate-200 bg-white p-4">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span
+                                        class="inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                                        :class="run.type === 'complete' ? 'bg-cyan-100 text-cyan-700' : 'bg-emerald-100 text-emerald-700'"
+                                    >
+                                        {{ run.type === 'complete' ? 'Complète' : 'Partielle' }}
+                                    </span>
+                                    <span
+                                        class="inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                                        :class="{
+                                            'bg-emerald-100 text-emerald-700': run.status === 'success',
+                                            'bg-rose-100 text-rose-700': run.status === 'failed',
+                                            'bg-amber-100 text-amber-700': run.status === 'running',
+                                        }"
+                                    >
+                                        {{ run.status === 'success' ? 'Réussie' : run.status === 'failed' ? 'Échec' : 'En cours' }}
+                                    </span>
+                                    <span class="text-xs text-slate-500">{{ formatDateTime(run.finished_at || run.started_at) }}</span>
+                                </div>
+                                <span class="text-xs font-medium text-slate-500">{{ formatSyncDuration(run.duration_ms) }}</span>
+                            </div>
+
+                            <dl class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                                <div class="rounded-xl bg-slate-50 px-3 py-2">
+                                    <dt class="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">Envoyés</dt>
+                                    <dd class="mt-0.5 text-sm font-semibold text-slate-900">{{ run.pushed_count }}</dd>
+                                </div>
+                                <div class="rounded-xl bg-slate-50 px-3 py-2">
+                                    <dt class="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">Reçus</dt>
+                                    <dd class="mt-0.5 text-sm font-semibold text-slate-900">{{ run.pulled_count }}</dd>
+                                </div>
+                                <div class="rounded-xl bg-slate-50 px-3 py-2">
+                                    <dt class="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">Conflits</dt>
+                                    <dd class="mt-0.5 text-sm font-semibold text-slate-900">{{ run.conflict_count }}</dd>
+                                </div>
+                                <div class="rounded-xl bg-slate-50 px-3 py-2">
+                                    <dt class="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">En attente</dt>
+                                    <dd class="mt-0.5 text-sm font-semibold text-slate-900">{{ run.pending_count }}</dd>
+                                </div>
+                            </dl>
+
+                            <div v-if="reportTableEntries(run.tables).length > 0" class="mt-3 overflow-hidden rounded-xl border border-slate-100">
+                                <table class="min-w-full divide-y divide-slate-100 text-xs">
+                                    <thead class="bg-slate-50">
+                                        <tr>
+                                            <th class="px-3 py-2 text-left font-semibold tracking-wider text-slate-500 uppercase">Section</th>
+                                            <th class="px-3 py-2 text-right font-semibold tracking-wider text-slate-500 uppercase">Envoyés</th>
+                                            <th class="px-3 py-2 text-right font-semibold tracking-wider text-slate-500 uppercase">Appliqués</th>
+                                            <th class="px-3 py-2 text-right font-semibold tracking-wider text-slate-500 uppercase">Conflits</th>
+                                            <th class="px-3 py-2 text-right font-semibold tracking-wider text-slate-500 uppercase">En attente</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100 bg-white">
+                                        <tr v-for="[table, counts] in reportTableEntries(run.tables)" :key="table">
+                                            <td class="px-3 py-2 font-medium text-slate-900">{{ formatTableLabel(table) }}</td>
+                                            <td class="px-3 py-2 text-right text-slate-600">{{ counts.sent ?? 0 }}</td>
+                                            <td class="px-3 py-2 text-right text-slate-600">{{ counts.applied ?? 0 }}</td>
+                                            <td class="px-3 py-2 text-right text-slate-600">{{ counts.conflicts ?? 0 }}</td>
+                                            <td class="px-3 py-2 text-right text-slate-600">{{ counts.pending ?? 0 }}</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <p v-else class="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">
+                                Détail par section indisponible pour cette exécution.
+                            </p>
+
+                            <p v-if="run.error" class="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                                {{ run.error }}
+                            </p>
+                        </article>
+                    </div>
+                </div>
+
+                <div class="flex flex-col-reverse gap-3 border-t border-slate-100 bg-slate-50/80 px-6 py-4 sm:flex-row sm:justify-end">
+                    <button
+                        type="button"
+                        @click="loadSyncReport()"
+                        :disabled="loadingSyncReport"
+                        class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 focus:ring-2 focus:ring-emerald-500/30 focus:outline-none disabled:opacity-50"
+                    >
+                        Actualiser
+                    </button>
+                    <button
+                        type="button"
+                        @click="showSyncReportModal = false"
+                        class="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-emerald-600/20 transition-colors hover:bg-emerald-500 focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 focus:outline-none"
+                    >
+                        Fermer
+                    </button>
+                </div>
+            </div>
+        </div>
     </div>
 </template>
 
@@ -1504,6 +1753,29 @@ interface SyncStatus {
         conflict_count: number | null;
         error: string | null;
     } | null;
+}
+
+interface SyncRunTableBreakdown {
+    sent?: number;
+    applied?: number;
+    conflicts?: number;
+    pending?: number;
+}
+
+interface SyncRunReport {
+    id: number;
+    type: 'complete' | 'partial';
+    direction: string;
+    status: string;
+    started_at: string | null;
+    finished_at: string | null;
+    duration_ms: number | null;
+    pushed_count: number;
+    pulled_count: number;
+    conflict_count: number;
+    pending_count: number;
+    tables: Record<string, SyncRunTableBreakdown>;
+    error: string | null;
 }
 
 // Initialiser le formulaire avec des valeurs vides, elles seront chargées depuis l'API
@@ -1561,7 +1833,7 @@ const friendlyText = (text: string): string => {
         .replace(/\bMySQL\b/gi, 'le serveur')
         .replace(/\bSQLite\b/gi, 'le mode local')
         .replace(/\bSQL\b/gi, 'données')
-        .replace(/\bmigrations?\b/gi, 'synchronisation');
+        .replace(/\bmigrations?\b/gi, 'transfert');
 };
 
 const friendlyMessage = computed(() => friendlyText(message.value));
@@ -1579,6 +1851,10 @@ const selectedMigration = ref<any>(null);
 const syncStatus = ref<SyncStatus | null>(null);
 const syncFeedback = ref<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
 const remoteSyncTestResult = ref<{ type: 'success' | 'error'; text: string; durationMs?: number | null } | null>(null);
+const showSyncReportModal = ref(false);
+const loadingSyncReport = ref(false);
+const syncReport = ref<{ runs: SyncRunReport[] } | null>(null);
+const syncReportError = ref('');
 let syncTimer: ReturnType<typeof setInterval> | null = null;
 const showConfirmSaveModal = ref(false);
 const showSwitchOnlineErrorModal = ref(false);
@@ -1967,6 +2243,38 @@ const loadSyncStatus = async () => {
     }
 };
 
+const formatSyncDuration = (durationMs: number | null): string => {
+    if (durationMs === null || Number.isNaN(durationMs)) return '—';
+    if (durationMs < 1000) return `${Math.max(0, Math.round(durationMs))} ms`;
+    return `${(durationMs / 1000).toFixed(1)} s`;
+};
+
+const formatTableLabel = (table: string): string => table.replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+
+const reportTableEntries = (tables: Record<string, SyncRunTableBreakdown> | null | undefined): Array<[string, SyncRunTableBreakdown]> =>
+    Object.entries(tables ?? {}).sort(([left], [right]) => left.localeCompare(right));
+
+const loadSyncReport = async (open = true) => {
+    loadingSyncReport.value = true;
+    syncReportError.value = '';
+    if (open) {
+        showSyncReportModal.value = true;
+    }
+
+    try {
+        const response = await axiosInstance.get('/api/database-settings/sync-report');
+        if (response.data.success) {
+            syncReport.value = response.data.report ?? { runs: [] };
+        } else {
+            syncReportError.value = response.data.message || 'Impossible de charger le rapport de synchronisation.';
+        }
+    } catch (error: any) {
+        syncReportError.value = error.response?.data?.message || 'Impossible de charger le rapport de synchronisation.';
+    } finally {
+        loadingSyncReport.value = false;
+    }
+};
+
 const applySyncTimer = () => {
     if (syncTimer) {
         clearInterval(syncTimer);
@@ -1980,7 +2288,7 @@ const applySyncTimer = () => {
     const intervalMs = Math.max(5, Number(form.sync_interval_minutes || 30)) * 60 * 1000;
     syncTimer = setInterval(() => {
         if (!syncing.value && !document.hidden) {
-            void runManualSync(true);
+            void runPartialSync(true);
         }
     }, intervalMs);
 };
@@ -2041,43 +2349,78 @@ const testRemoteSyncConnection = async () => {
     }
 };
 
-const runManualSync = async (silent = false) => {
+const runPartialSync = async (silent = false) => {
     if (syncing.value) return;
     syncing.value = true;
     if (!silent) {
-        syncFeedback.value = { type: 'info', text: 'Alignement complet en cours (envoi du local + récupération du distant)...' };
+        syncFeedback.value = { type: 'info', text: 'Synchronisation partielle en cours (envoi/réception des opérations récentes)...' };
     }
 
     try {
-        const response = await axiosInstance.post('/api/database-settings/sync-reconcile');
+        const response = await axiosInstance.post('/api/database-settings/sync-run', { direction: 'both' });
+        syncStatus.value = response.data.sync ?? syncStatus.value;
+
         if (response.data.success) {
-            syncStatus.value = response.data.sync ?? syncStatus.value;
             if (!silent) {
-                const snapshot = response.data.result?.snapshot ?? {};
-                const pushes = response.data.result?.pushes ?? [];
-                const pulls = response.data.result?.pulls ?? [];
-                const pushed = pushes.reduce((sum: number, p: any) => sum + (Number(p.pushed) || 0), 0);
-                const pulled = pulls.reduce((sum: number, p: any) => sum + (Number(p.pulled) || 0), 0) + (Number(snapshot.applied) || 0);
-                const conflicts = pulls.reduce((sum: number, p: any) => sum + (Number(p.conflicts) || 0), 0) + (Number(snapshot.conflicts) || 0);
-                const pending = pulls.length ? Number(pulls[pulls.length - 1]?.pending) || 0 : Number(snapshot.pending) || 0;
+                const pushed = Number(response.data.result?.push?.pushed ?? 0);
+                const pulled = Number(response.data.result?.pull?.pulled ?? 0);
+                const conflicts = Number(response.data.result?.pull?.conflicts ?? 0) + Number(response.data.result?.push?.conflicts ?? 0);
+                const pending = Number(response.data.result?.pull?.pending ?? 0) + Number(response.data.result?.push?.pending ?? 0);
                 syncFeedback.value = {
                     type: pending > 0 ? 'info' : 'success',
-                    text: `Alignement terminé. Envoyés: ${pushed}, reçus/appliqués: ${pulled}, conflits: ${conflicts}${pending > 0 ? `, en attente: ${pending}` : ''}.`,
+                    text: `Synchronisation partielle terminée. Envoyés: ${pushed}, reçus: ${pulled}, conflits: ${conflicts}${pending > 0 ? `, en attente: ${pending}` : ''}.`,
                 };
+                await loadSyncReport();
             }
-        } else {
-            syncStatus.value = response.data.sync ?? syncStatus.value;
-            if (!silent) {
-                syncFeedback.value = { type: 'error', text: response.data.message || 'Erreur lors de l’alignement.' };
-            }
+        } else if (!silent) {
+            syncFeedback.value = { type: 'error', text: response.data.message || 'Erreur lors de la synchronisation partielle.' };
         }
     } catch (error: any) {
+        syncStatus.value = error.response?.data?.sync ?? syncStatus.value;
         if (!silent) {
             syncFeedback.value = {
                 type: 'error',
-                text: error.response?.data?.message || 'Erreur lors de l’alignement.',
+                text: error.response?.data?.message || 'Erreur lors de la synchronisation partielle.',
             };
         }
+    } finally {
+        syncing.value = false;
+        await loadSyncStatus();
+        applySyncTimer();
+    }
+};
+
+const runFullSync = async () => {
+    if (syncing.value) return;
+    syncing.value = true;
+    syncFeedback.value = { type: 'info', text: 'Synchronisation complète en cours (snapshot distant + alignement local)...' };
+
+    try {
+        const response = await axiosInstance.post('/api/database-settings/sync-reconcile');
+        syncStatus.value = response.data.sync ?? syncStatus.value;
+
+        if (response.data.success) {
+            const snapshot = response.data.result?.snapshot ?? {};
+            const pushes = response.data.result?.pushes ?? [];
+            const pulls = response.data.result?.pulls ?? [];
+            const pushed = pushes.reduce((sum: number, p: any) => sum + (Number(p.pushed) || 0), 0);
+            const pulled = pulls.reduce((sum: number, p: any) => sum + (Number(p.pulled) || 0), 0) + (Number(snapshot.applied) || 0);
+            const conflicts = pulls.reduce((sum: number, p: any) => sum + (Number(p.conflicts) || 0), 0) + (Number(snapshot.conflicts) || 0);
+            const pending = pulls.length ? Number(pulls[pulls.length - 1]?.pending) || 0 : Number(snapshot.pending) || 0;
+            syncFeedback.value = {
+                type: pending > 0 ? 'info' : 'success',
+                text: `Synchronisation complète terminée. Envoyés: ${pushed}, reçus/appliqués: ${pulled}, conflits: ${conflicts}${pending > 0 ? `, en attente: ${pending}` : ''}.`,
+            };
+            await loadSyncReport();
+        } else {
+            syncFeedback.value = { type: 'error', text: response.data.message || 'Erreur lors de la synchronisation complète.' };
+        }
+    } catch (error: any) {
+        syncStatus.value = error.response?.data?.sync ?? syncStatus.value;
+        syncFeedback.value = {
+            type: 'error',
+            text: error.response?.data?.message || 'Erreur lors de la synchronisation complète.',
+        };
     } finally {
         syncing.value = false;
         await loadSyncStatus();

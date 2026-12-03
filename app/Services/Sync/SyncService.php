@@ -20,7 +20,7 @@ class SyncService
     /** @var list<string>|null */
     private ?array $tableOrderCache = null;
 
-    public function push(): array
+    public function push(?int $parentLogId = null): array
     {
         $remoteUrl = rtrim((string) config('sync.remote_url'), '/');
         $token = (string) config('sync.remote_token');
@@ -65,7 +65,16 @@ class SyncService
 
             $accepted = collect($response->json('accepted', []));
             $now = now();
+            $tables = [];
+            $appliedCount = 0;
+            $pendingCount = 0;
+            $conflictCount = 0;
+
             foreach ($changes as $change) {
+                $table = (string) $change->table_name;
+                $tables[$table] ??= ['sent' => 0, 'applied' => 0, 'pending' => 0, 'conflicts' => 0];
+                $tables[$table]['sent']++;
+
                 $match = $accepted->first(function ($item) use ($change): bool {
                     return ($item['table'] ?? null) === $change->table_name
                         && ($item['uuid'] ?? null) === $change->record_uuid
@@ -75,19 +84,29 @@ class SyncService
                 $result = is_array($match) ? ($match['result'] ?? 'applied') : ($accepted->isEmpty() ? 'applied' : 'pending');
                 if ($result !== 'pending') {
                     $change->update(['synced_at' => $now, 'last_error' => $result === 'conflict' ? 'conflict: local newer' : null]);
+                    $tables[$table]['applied']++;
+                    $appliedCount++;
+                    if ($result === 'conflict') {
+                        $tables[$table]['conflicts']++;
+                        $conflictCount++;
+                    }
                 } else {
                     $change->increment('attempts');
                     $change->update(['last_error' => 'pending: FK dependency not synced yet']);
+                    $tables[$table]['pending']++;
+                    $pendingCount++;
                 }
             }
 
             $log->update([
                 'status' => 'success',
                 'finished_at' => now(),
-                'pushed_count' => $changes->count(),
+                'pushed_count' => $appliedCount,
+                'conflict_count' => $conflictCount,
+                'meta' => ['pending' => $pendingCount, 'tables' => $tables, 'parent_id' => $parentLogId],
             ]);
 
-            return ['pushed' => $changes->count()];
+            return ['pushed' => $appliedCount, 'pending' => $pendingCount, 'conflicts' => $conflictCount, 'tables' => $tables];
         } catch (\Throwable $e) {
             $log->update([
                 'status' => 'failed',
@@ -98,7 +117,7 @@ class SyncService
         }
     }
 
-    public function pull(): array
+    public function pull(?int $parentLogId = null): array
     {
         $remoteUrl = rtrim((string) config('sync.remote_url'), '/');
         $token = (string) config('sync.remote_token');
@@ -128,15 +147,22 @@ class SyncService
             $applied = 0;
             $conflicts = 0;
             $pending = 0;
+            $tables = [];
 
             foreach ($changes as $change) {
+                $table = (string) ($change['table'] ?? 'inconnue');
+                $tables[$table] ??= ['applied' => 0, 'conflicts' => 0, 'pending' => 0];
+
                 $result = $this->applyRemoteChange($change);
                 if ($result === 'applied') {
                     $applied++;
+                    $tables[$table]['applied']++;
                 } elseif ($result === 'conflict') {
                     $conflicts++;
+                    $tables[$table]['conflicts']++;
                 } elseif ($result === 'pending') {
                     $pending++;
+                    $tables[$table]['pending']++;
                 }
             }
 
@@ -150,10 +176,10 @@ class SyncService
                 'finished_at' => now(),
                 'pulled_count' => $applied,
                 'conflict_count' => $conflicts,
-                'meta' => ['pending' => $pending],
+                'meta' => ['pending' => $pending, 'tables' => $tables, 'parent_id' => $parentLogId],
             ]);
 
-            return ['pulled' => $applied, 'conflicts' => $conflicts, 'pending' => $pending];
+            return ['pulled' => $applied, 'conflicts' => $conflicts, 'pending' => $pending, 'tables' => $tables];
         } catch (\Throwable $e) {
             $log->update([
                 'status' => 'failed',
@@ -459,9 +485,11 @@ class SyncService
         $applied = 0;
         $pending = 0;
         $conflicts = 0;
+        $tableSummary = [];
 
         foreach ($tables as $table) {
             $afterId = 0;
+            $tableSummary[$table] ??= ['applied' => 0, 'pending' => 0, 'conflicts' => 0];
             do {
                 $response = Http::withToken($token)
                     ->acceptJson()
@@ -481,10 +509,13 @@ class SyncService
                     $result = $this->applyRemoteChange($change);
                     if ($result === 'applied') {
                         $applied++;
+                        $tableSummary[$table]['applied']++;
                     } elseif ($result === 'pending') {
                         $pending++;
+                        $tableSummary[$table]['pending']++;
                     } elseif ($result === 'conflict') {
                         $conflicts++;
+                        $tableSummary[$table]['conflicts']++;
                     }
                 }
 
@@ -493,7 +524,7 @@ class SyncService
             } while (! $done);
         }
 
-        return ['applied' => $applied, 'pending' => $pending, 'conflicts' => $conflicts];
+        return ['applied' => $applied, 'pending' => $pending, 'conflicts' => $conflicts, 'tables' => $tableSummary];
     }
 
     /**
@@ -530,10 +561,10 @@ class SyncService
             $summary['queued'] = $this->queueFullPush();
 
             for ($pass = 1; $pass <= $maxPasses; $pass++) {
-                $push = $this->push();
+                $push = $this->push($log->id);
                 $summary['pushes'][] = $push + ['pass' => $pass];
 
-                $pull = $this->pull();
+                $pull = $this->pull($log->id);
                 $summary['pulls'][] = $pull + ['pass' => $pass];
 
                 $pendingOutbox = SyncOutbox::query()->whereNull('synced_at')->count();
@@ -547,6 +578,34 @@ class SyncService
             }
 
             // Dernier snapshot léger non nécessaire; le curseur pull est avancé par pull() quand pending==0.
+            $aggregateTables = [];
+            $addTableCounts = function (string $table, array $counts) use (&$aggregateTables): void {
+                $aggregateTables[$table] ??= ['sent' => 0, 'applied' => 0, 'conflicts' => 0, 'pending' => 0];
+                foreach (['sent', 'applied', 'conflicts', 'pending'] as $key) {
+                    $aggregateTables[$table][$key] += (int) ($counts[$key] ?? 0);
+                }
+            };
+
+            foreach (($summary['snapshot']['tables'] ?? []) as $table => $counts) {
+                $addTableCounts((string) $table, $counts);
+            }
+            foreach ($summary['pushes'] as $push) {
+                foreach (($push['tables'] ?? []) as $table => $counts) {
+                    $addTableCounts((string) $table, $counts);
+                }
+            }
+            foreach ($summary['pulls'] as $pull) {
+                foreach (($pull['tables'] ?? []) as $table => $counts) {
+                    $addTableCounts((string) $table, $counts);
+                }
+            }
+
+            $summary['tables'] = $aggregateTables;
+            $lastPull = collect($summary['pulls'])->last();
+            $summary['pending'] = SyncOutbox::query()->whereNull('synced_at')->count()
+                + (int) (is_array($lastPull) ? ($lastPull['pending'] ?? 0) : 0);
+            $summary['mode'] = 'reconcile';
+
             $log->update([
                 'status' => 'success',
                 'finished_at' => now(),

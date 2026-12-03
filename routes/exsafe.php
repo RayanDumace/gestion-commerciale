@@ -368,6 +368,7 @@ Route::prefix('api/database-settings')->group(function () {
     Route::get('/migration-history', [DatabaseSettingsController::class, 'getMigrationHistory'])->middleware('auth');
     Route::get('/last-migration-date', [DatabaseSettingsController::class, 'getLastMigrationDate'])->middleware('auth');
     Route::get('/sync-status', [DatabaseSettingsController::class, 'getSyncStatus'])->middleware('auth');
+    Route::get('/sync-report', [DatabaseSettingsController::class, 'getSyncReport'])->middleware('auth');
     Route::post('/sync-test', [DatabaseSettingsController::class, 'testSyncConnection'])->middleware('auth');
     Route::post('/sync-run', [DatabaseSettingsController::class, 'runSync'])->middleware('auth');
     Route::post('/sync-reconcile', [DatabaseSettingsController::class, 'reconcileSync'])->middleware('auth');

@@ -21,6 +21,12 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
+        $middleware->validateCsrfTokens(except: [
+            'api/sync/push',
+            'api/sync/pull',
+            'api/sync/snapshot',
+        ]);
+
         $middleware->web(append: [
             \App\Http\Middleware\TrackUserPresence::class,
             HandleAppearance::class,
