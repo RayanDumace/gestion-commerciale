@@ -131,6 +131,15 @@
                         </div>
                         <button
                             type="button"
+                            class="inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[11px] font-bold transition"
+                            :class="afficherArchives ? 'border-amber-300 bg-amber-50 text-amber-700' : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800'"
+                            @click="basculerArchives"
+                        >
+                            <FolderArchive class="h-3.5 w-3.5" />
+                            {{ afficherArchives ? 'Voir actifs' : 'Archivés' }}
+                        </button>
+                        <button
+                            type="button"
                             class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-bold text-slate-500 transition hover:bg-slate-50 hover:text-slate-800"
                             @click="chargerListe"
                         >
@@ -145,6 +154,7 @@
                     :meta="meta"
                     :loading="chargementListe"
                     :projet-actif-uuid="projetActifUuid"
+                    :afficher-archives="afficherArchives"
                     @creer="ouvrirFormulaireProjet"
                     @ouvrir="ouvrirProjet"
                     @action="demanderAction"
@@ -192,6 +202,33 @@
                                 >
                                     <CircleStop class="h-3.5 w-3.5" />
                                     Interrompre
+                                </button>
+                                <button
+                                    v-if="!projetActif.archived_at && (projetActif.statut === 'en_cours' || projetActif.statut === 'brouillon')"
+                                    type="button"
+                                    class="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-white px-3.5 py-2 text-xs font-bold text-sky-700 transition hover:bg-sky-50"
+                                    @click="demanderAction('arreter', projetActif)"
+                                >
+                                    <Square class="h-3.5 w-3.5" />
+                                    Arrêter
+                                </button>
+                                <button
+                                    v-if="!projetActif.archived_at"
+                                    type="button"
+                                    class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+                                    @click="demanderAction('archiver', projetActif)"
+                                >
+                                    <Archive class="h-3.5 w-3.5" />
+                                    Archiver
+                                </button>
+                                <button
+                                    v-if="projetActif.archived_at"
+                                    type="button"
+                                    class="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-white px-3.5 py-2 text-xs font-bold text-emerald-700 transition hover:bg-emerald-50"
+                                    @click="demanderAction('desarchiver', projetActif)"
+                                >
+                                    <ArchiveRestore class="h-3.5 w-3.5" />
+                                    Désarchiver
                                 </button>
                                 <button
                                     v-if="estModifiable"
@@ -426,6 +463,16 @@
                                                 <Pause class="h-3.5 w-3.5" />
                                             </button>
                                             <button
+                                                v-if="tache.statut === 'en_cours' || tache.statut === 'en_attente_cloture'"
+                                                type="button"
+                                                class="action-btn hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700"
+                                                title="Clôturer la tâche"
+                                                :disabled="enCours"
+                                                @click.stop="ouvrirCloture(tache)"
+                                            >
+                                                <CheckCircle2 class="h-3.5 w-3.5" />
+                                            </button>
+                                            <button
                                                 v-if="tache.statut === 'en_attente_cloture'"
                                                 type="button"
                                                 class="action-btn hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700"
@@ -529,6 +576,73 @@
             @submit="enregistrerStructure"
         />
 
+        <div
+            v-if="clotureModal"
+            class="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm"
+            @click.self="clotureModal = null"
+        >
+            <div class="w-full max-w-lg overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-slate-900/10">
+                <header class="bg-gradient-to-r from-slate-950 via-emerald-950 to-teal-950 px-5 py-4 text-white">
+                    <div class="flex items-center gap-3">
+                        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-emerald-200 ring-1 ring-white/15">
+                            <ClipboardCheck class="h-5 w-5" />
+                        </div>
+                        <div>
+                            <p class="text-[10px] font-black tracking-[0.22em] text-emerald-300 uppercase">Rapport de clôture</p>
+                            <h3 class="text-base font-black tracking-tight">Clôturer la tâche</h3>
+                        </div>
+                    </div>
+                </header>
+                <div class="space-y-4 px-5 py-5">
+                    <p class="text-sm text-slate-600">
+                        Tâche : <span class="font-bold text-slate-900">{{ clotureModal.tache.libelle }}</span>
+                    </p>
+                    <div>
+                        <label class="mb-1.5 block text-[11px] font-black tracking-wider text-slate-500 uppercase" for="cloture-travaux">
+                            Travaux réalisés <span class="text-rose-500">*</span>
+                        </label>
+                        <textarea
+                            id="cloture-travaux"
+                            v-model="clotureModal.travaux_realises"
+                            rows="4"
+                            class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 transition placeholder:text-slate-400 focus:border-emerald-400 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:outline-none"
+                            placeholder="Décrivez les travaux réalisés (10 caractères minimum)"
+                        ></textarea>
+                    </div>
+                    <div>
+                        <label class="mb-1.5 block text-[11px] font-black tracking-wider text-slate-500 uppercase" for="cloture-observations">
+                            Observations
+                        </label>
+                        <textarea
+                            id="cloture-observations"
+                            v-model="clotureModal.observations"
+                            rows="2"
+                            class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 transition placeholder:text-slate-400 focus:border-emerald-400 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:outline-none"
+                            placeholder="Observations éventuelles"
+                        ></textarea>
+                    </div>
+                </div>
+                <footer class="flex justify-end gap-2 border-t border-slate-100 bg-slate-50/80 px-5 py-4">
+                    <button
+                        type="button"
+                        class="rounded-xl px-4 py-2 text-sm font-bold text-slate-500 transition hover:bg-slate-100 hover:text-slate-700"
+                        @click="clotureModal = null"
+                    >
+                        Annuler
+                    </button>
+                    <button
+                        type="button"
+                        class="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-sm font-black text-white shadow-sm transition hover:bg-sky-700 disabled:opacity-50"
+                        :disabled="enCours"
+                        @click="soumettreCloture"
+                    >
+                        <CheckCircle2 class="h-4 w-4" />
+                        Clôturer
+                    </button>
+                </footer>
+            </div>
+        </div>
+
         <ConfirmModal
             v-if="confirmation"
             :title="confirmation.title"
@@ -566,11 +680,16 @@ import { useProjets } from '@/composables/useProjets';
 import type { BoardData, EtapeProjetData, GanttData, ProjetData, TacheProjetData } from '@/types/projets';
 import {
     AlarmClock,
+    Archive,
+    ArchiveRestore,
     CalendarDays,
     ChartGantt,
+    CheckCircle2,
     CircleStop,
+    ClipboardCheck,
     Clock3,
     Columns3,
+    FolderArchive,
     FolderKanban,
     Gauge,
     Layers3,
@@ -583,6 +702,7 @@ import {
     RotateCcw,
     RotateCw,
     Search,
+    Square,
     Trash2,
     Users,
 } from 'lucide-vue-next';
@@ -628,6 +748,7 @@ const projets = ref<ProjetData[]>([]);
 const meta = ref<Record<string, number>>({});
 const recherche = ref('');
 const filtreStatut = ref('');
+const afficherArchives = ref(false);
 const chargementGeneral = ref(true);
 const chargementListe = ref(false);
 const enCours = ref(false);
@@ -643,6 +764,7 @@ const formulaireProjet = ref(false);
 const projetEdition = ref<ProjetData | null>(null);
 const formulaireStructure = ref<{ type: 'etape' | 'tache'; etapeUuid?: string; initial?: EtapeProjetData | TacheProjetData | null } | null>(null);
 const confirmation = ref<Confirmation | null>(null);
+const clotureModal = ref<{ tache: TacheProjetData; travaux_realises: string; observations: string } | null>(null);
 const codeProjet = ref('');
 const agences = ref<Array<Record<string, unknown>>>([]);
 const utilisateurs = ref<Array<Record<string, unknown>>>([]);
@@ -729,7 +851,10 @@ function messageSucces(reponse: unknown, fallback: string): string {
 async function chargerListe(): Promise<void> {
     chargementListe.value = true;
     try {
-        const reponse = await api.listProjets(recherche.value ? { search: recherche.value } : {});
+        const params: Record<string, unknown> = {};
+        if (recherche.value) params.search = recherche.value;
+        if (afficherArchives.value) params.archives = true;
+        const reponse = await api.listProjets(params);
         projets.value = reponse.data ?? [];
         meta.value = reponse.meta ?? {};
     } catch (error) {
@@ -737,6 +862,15 @@ async function chargerListe(): Promise<void> {
     } finally {
         chargementListe.value = false;
     }
+}
+
+async function basculerArchives(): Promise<void> {
+    afficherArchives.value = !afficherArchives.value;
+    projetActifUuid.value = '';
+    projetActif.value = null;
+    gantt.value = null;
+    board.value = null;
+    await chargerListe();
 }
 
 async function chargerProjet(uuid: string): Promise<void> {
@@ -949,6 +1083,25 @@ function demanderAction(action: string, projet: ProjetData): void {
             danger: true,
             run: async (motif) => api.annulerProjet(projet.uuid, motif),
         },
+        arreter: {
+            title: 'Arrêter le projet',
+            message: `Confirmez l’arrêt de « ${projet.libelle} ». Toutes les tâches ouvertes seront clôturées automatiquement.`,
+            confirmLabel: 'Arrêter le projet',
+            danger: true,
+            run: async () => api.arreterProjet(projet.uuid),
+        },
+        archiver: {
+            title: 'Archiver le projet',
+            message: `« ${projet.libelle} » sera retiré de la vue principale. Vous pourrez le désarchiver depuis la section Archives.`,
+            confirmLabel: 'Archiver',
+            run: async () => api.archiverProjet(projet.uuid),
+        },
+        desarchiver: {
+            title: 'Désarchiver le projet',
+            message: `« ${projet.libelle} » sera remis dans la vue principale.`,
+            confirmLabel: 'Désarchiver',
+            run: async () => api.desarchiverProjet(projet.uuid),
+        },
         cloner: {
             title: 'Cloner le projet',
             message: `Une copie de « ${projet.libelle} » sera créée avec de nouveaux codes. Confirmez ?`,
@@ -1005,6 +1158,41 @@ async function deplacerTache(tache: TacheProjetData, statut: string): Promise<vo
     } catch (error) {
         notifierErreur(error);
     }
+}
+
+function ouvrirCloture(tache: TacheProjetData): void {
+    clotureModal.value = {
+        tache,
+        travaux_realises: '',
+        observations: '',
+    };
+}
+
+function soumettreCloture(): void {
+    const modal = clotureModal.value;
+    if (!modal) {
+        return;
+    }
+
+    const travaux = modal.travaux_realises.trim();
+    if (travaux.length < 10) {
+        notifierErreur('Décrivez les travaux réalisés en au moins 10 caractères.');
+        return;
+    }
+
+    const payload = {
+        travaux_realises: travaux,
+        observations: modal.observations.trim() || null,
+    };
+    const tache = modal.tache;
+    clotureModal.value = null;
+
+    confirmation.value = {
+        title: 'Confirmer la clôture',
+        message: `Clôturer « ${tache.libelle} » ? Cette action enregistrera le rapport et terminera la tâche.`,
+        confirmLabel: 'Clôturer',
+        run: async () => api.cloturerTache(tache.uuid, payload),
+    };
 }
 
 function demarrerTacheRapide(tache: TacheProjetData): void {

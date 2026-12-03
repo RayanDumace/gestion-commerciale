@@ -29,9 +29,12 @@ class ProjetController extends Controller
     {
         $this->authorize('viewAny', Projet::class);
 
+        $archives = $request->boolean('archives');
+
         $query = Projet::query()
             ->with(['agence', 'client', 'taches'])
             ->withCount(['etapes', 'taches'])
+            ->when($archives, fn ($q) => $q->whereNotNull('archived_at'), fn ($q) => $q->whereNull('archived_at'))
             ->when($request->filled('statut'), fn ($q) => $q->where('statut', $request->string('statut')->toString()))
             ->when($request->filled('search'), function ($q) use ($request): void {
                 $search = '%'.$request->string('search')->toString().'%';
@@ -200,6 +203,45 @@ class ProjetController extends Controller
             'message' => 'Projet cloné avec succès.',
             'projet' => $copie,
         ], 201);
+    }
+
+    public function arreter(Request $request, Projet $projet): JsonResponse
+    {
+        $this->authorize('update', $projet);
+
+        $projet = $this->workflow->arreter($projet, $request->input('motif'));
+        $this->changes->touch('projets');
+
+        return response()->json([
+            'message' => 'Projet arrêté avec succès.',
+            'projet' => $projet,
+        ]);
+    }
+
+    public function archiver(Projet $projet): JsonResponse
+    {
+        $this->authorize('update', $projet);
+
+        $projet = $this->workflow->archiver($projet);
+        $this->changes->touch('projets');
+
+        return response()->json([
+            'message' => 'Projet archivé avec succès.',
+            'projet' => $projet,
+        ]);
+    }
+
+    public function desarchiver(Projet $projet): JsonResponse
+    {
+        $this->authorize('update', $projet);
+
+        $projet = $this->workflow->desarchiver($projet);
+        $this->changes->touch('projets');
+
+        return response()->json([
+            'message' => 'Projet désarchivé avec succès.',
+            'projet' => $projet,
+        ]);
     }
 
     public function gantt(Projet $projet): JsonResponse

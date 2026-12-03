@@ -70,6 +70,7 @@ export interface ProjetData {
     statut: StatutProjet;
     interruption_auto?: boolean;
     motif_annulation?: string | null;
+    archived_at?: string | null;
     agence_id?: number | null;
     agence?: { id?: number; uuid?: string; libelle?: string; nom?: string } | null;
     client_id?: number | null;

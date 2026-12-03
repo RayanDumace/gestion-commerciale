@@ -75,6 +75,95 @@ class ProjetWorkflowService
         });
     }
 
+    public function arreter(Projet $projet, ?string $motif = null): Projet
+    {
+        if (! in_array($projet->statut, [Projet::STATUT_BROUILLON, Projet::STATUT_EN_COURS], true)) {
+            throw ValidationException::withMessages([
+                'projet' => 'Seuls les projets en brouillon ou en cours peuvent être arrêtés.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($projet, $motif): Projet {
+            $motif = trim((string) $motif) ?: 'Arrêt manuel du projet.';
+
+            $projet->loadMissing('etapes.taches');
+            $taches = $projet->etapes->flatMap->taches;
+
+            foreach ($taches as $tache) {
+                if ($tache->statut === TacheProjet::STATUT_TERMINEE) {
+                    continue;
+                }
+
+                if (in_array($tache->statut, [TacheProjet::STATUT_EN_COURS, TacheProjet::STATUT_EN_ATTENTE_CLOTURE], true)) {
+                    $this->cloturerTache($tache, [
+                        'travaux_realises' => $motif,
+                        'observations' => 'Clôture automatique lors de l’arrêt du projet.',
+                    ]);
+
+                    continue;
+                }
+
+                $tache->update([
+                    'statut' => TacheProjet::STATUT_TERMINEE,
+                    'date_debut_reelle' => $tache->date_debut_reelle ?? now()->toDateString(),
+                    'date_fin_reelle' => now()->toDateString(),
+                    'version' => $tache->version + 1,
+                ]);
+                $this->scheduling->synchroniserDureeReelle($tache);
+                $this->mettreAJourEtape($tache->etape);
+                $this->enregistrerEvenement($projet, 'tache.cloturee', 'Tâche clôturée lors de l’arrêt du projet', [
+                    'tache' => $tache->code,
+                ], $tache);
+            }
+
+            $projet->refresh();
+            foreach ($projet->etapes as $etape) {
+                $this->mettreAJourEtape($etape);
+            }
+
+            $projet->update([
+                'statut' => Projet::STATUT_TERMINE,
+                'date_debut_reelle' => $projet->date_debut_reelle ?? now()->toDateString(),
+                'date_fin_reelle' => now()->toDateString(),
+                'version' => $projet->version + 1,
+            ]);
+
+            $this->enregistrerEvenement($projet, 'projet.arrete', 'Projet arrêté', [
+                'motif' => $motif,
+            ]);
+
+            return $projet->refresh();
+        });
+    }
+
+    public function archiver(Projet $projet): Projet
+    {
+        if ($projet->archived_at !== null) {
+            throw ValidationException::withMessages([
+                'projet' => 'Ce projet est déjà archivé.',
+            ]);
+        }
+
+        $projet->update(['archived_at' => now(), 'version' => $projet->version + 1]);
+        $this->enregistrerEvenement($projet, 'projet.archive', 'Projet archivé');
+
+        return $projet->refresh();
+    }
+
+    public function desarchiver(Projet $projet): Projet
+    {
+        if ($projet->archived_at === null) {
+            throw ValidationException::withMessages([
+                'projet' => 'Ce projet n’est pas archivé.',
+            ]);
+        }
+
+        $projet->update(['archived_at' => null, 'version' => $projet->version + 1]);
+        $this->enregistrerEvenement($projet, 'projet.desarchive', 'Projet désarchivé');
+
+        return $projet->refresh();
+    }
+
     public function cloner(Projet $projet): Projet
     {
         return DB::transaction(function () use ($projet): Projet {

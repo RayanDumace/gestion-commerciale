@@ -11,6 +11,19 @@ class RestoreDatabaseBackupRequest extends FormRequest
         return $this->user() !== null;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if (! $this->has('skip_existing')) {
+            return;
+        }
+
+        $value = filter_var($this->input('skip_existing'), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+
+        if ($value !== null) {
+            $this->merge(['skip_existing' => $value]);
+        }
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -19,7 +32,7 @@ class RestoreDatabaseBackupRequest extends FormRequest
         $maxFileSize = config('import.max_file_size_kb', 10_240);
 
         return [
-            'file' => ['required', 'file', 'mimes:json,txt', 'max:'.$maxFileSize],
+            'file' => ['required', 'file', 'mimes:json,txt,zip', 'max:'.$maxFileSize],
             'only_tables' => ['sometimes', 'nullable', 'array'],
             'only_tables.*' => ['string', 'max:160', 'regex:/^[A-Za-z0-9_]+$/'],
             'skip_existing' => ['sometimes', 'nullable', 'boolean'],
@@ -34,7 +47,7 @@ class RestoreDatabaseBackupRequest extends FormRequest
         return [
             'file.required' => 'Veuillez sélectionner un fichier de sauvegarde.',
             'file.file' => 'Le fichier de sauvegarde est invalide.',
-            'file.mimes' => 'Le fichier de sauvegarde doit être au format JSON.',
+            'file.mimes' => 'Le fichier de sauvegarde doit être au format JSON ou ZIP.',
             'file.max' => 'Le fichier de sauvegarde est trop volumineux.',
             'only_tables.array' => 'La sélection des tables doit être une liste.',
             'only_tables.*.regex' => 'Chaque table sélectionnée doit être un nom valide.',

@@ -54,6 +54,21 @@ export function useProjets() {
         return reponse.data;
     };
 
+    const arreterProjet = async (uuid: string, motif?: string) => {
+        const reponse = await axiosInstance.post(`/api/projets/${uuid}/arreter`, { motif: motif ?? '' });
+        return reponse.data;
+    };
+
+    const archiverProjet = async (uuid: string) => {
+        const reponse = await axiosInstance.post(`/api/projets/${uuid}/archiver`);
+        return reponse.data;
+    };
+
+    const desarchiverProjet = async (uuid: string) => {
+        const reponse = await axiosInstance.post(`/api/projets/${uuid}/desarchiver`);
+        return reponse.data;
+    };
+
     const clonerProjet = async (uuid: string) => {
         const reponse = await axiosInstance.post(`/api/projets/${uuid}/cloner`);
         return reponse.data;
@@ -153,6 +168,9 @@ export function useProjets() {
         supprimerProjet,
         demarrerProjet,
         annulerProjet,
+        arreterProjet,
+        archiverProjet,
+        desarchiverProjet,
         clonerProjet,
         addEtape,
         updateEtape,

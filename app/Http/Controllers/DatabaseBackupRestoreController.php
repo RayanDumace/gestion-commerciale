@@ -39,7 +39,10 @@ class DatabaseBackupRestoreController extends Controller
 
     public function download(CreateDatabaseBackupRequest $request): StreamedResponse
     {
-        $backup = $this->backupRestoreService->createBackup($request->selectedTables());
+        $backup = $this->backupRestoreService->createBackup(
+            $request->selectedTables(),
+            $request->selectedFormat(),
+        );
 
         return response()->streamDownload(
             static function () use ($backup): void {
@@ -55,6 +58,8 @@ class DatabaseBackupRestoreController extends Controller
 
     public function restore(RestoreDatabaseBackupRequest $request): JsonResponse
     {
+        @ini_set('memory_limit', '512M');
+
         try {
             $result = $this->backupRestoreService->restore(
                 $request->file('file')->getContent(),

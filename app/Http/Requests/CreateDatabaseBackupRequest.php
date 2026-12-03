@@ -19,6 +19,7 @@ class CreateDatabaseBackupRequest extends FormRequest
         return [
             'tables' => ['sometimes', 'nullable', 'array'],
             'tables.*' => ['string', 'max:160', 'regex:/^[A-Za-z0-9_]+$/'],
+            'format' => ['sometimes', 'nullable', 'string', 'in:json,csv'],
         ];
     }
 
@@ -31,7 +32,13 @@ class CreateDatabaseBackupRequest extends FormRequest
             'tables.array' => 'La sélection des tables doit être une liste.',
             'tables.*.string' => 'Chaque table sélectionnée doit être un nom valide.',
             'tables.*.regex' => 'Chaque table sélectionnée doit être un nom valide.',
+            'format.in' => 'Le format de sauvegarde doit être JSON ou CSV.',
         ];
+    }
+
+    public function selectedFormat(): string
+    {
+        return $this->validated('format') === 'csv' ? 'csv' : 'json';
     }
 
     /**

@@ -1,366 +1,65 @@
 <template>
-    <div class="mx-auto max-w-6xl space-y-6 p-6">
-        <!-- En-tête -->
-        <div class="flex items-center justify-between">
-            <div>
-                <h1 class="text-3xl font-bold text-gray-900">Paramètre Réseau</h1>
-                <p class="mt-2 text-gray-600">Configurez la connexion à votre base de données (SQLite locale ou MySQL en ligne)</p>
-            </div>
-            <div class="flex items-center space-x-3">
-                <!-- Bouton de bascule rapide -->
-                <button
-                    v-if="config.type === 'sqlite'"
-                    @click="switchToOnline"
-                    :disabled="switching"
-                    class="inline-flex items-center rounded-md border border-transparent bg-green-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition-all duration-200 hover:bg-green-700 focus:ring-2 focus:ring-green-500 focus:ring-offset-2 focus:outline-none disabled:opacity-50"
-                    title="Passer en mode MySQL (En ligne)"
-                >
-                    <svg v-if="switching" class="mr-2 -ml-1 h-4 w-4 animate-spin text-white" fill="none" viewBox="0 0 24 24">
-                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                        <path
-                            class="opacity-75"
-                            fill="currentColor"
-                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                        ></path>
-                    </svg>
-                    <svg v-else class="mr-2 -ml-1 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
-                    </svg>
-                    {{ switching ? 'Passage en cours...' : 'Passer en ligne' }}
-                </button>
-                <button
-                    v-else
-                    @click="switchToOffline"
-                    :disabled="switching"
-                    class="inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm transition-all duration-200 hover:bg-gray-50 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:outline-none disabled:opacity-50"
-                    title="Passer en mode SQLite (Hors ligne)"
-                >
-                    <svg v-if="switching" class="mr-2 -ml-1 h-4 w-4 animate-spin text-gray-500" fill="none" viewBox="0 0 24 24">
-                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                        <path
-                            class="opacity-75"
-                            fill="currentColor"
-                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                        ></path>
-                    </svg>
-                    <svg v-else class="mr-2 -ml-1 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"
-                        ></path>
-                    </svg>
-                    {{ switching ? 'Passage en cours...' : 'Passer hors ligne' }}
-                </button>
-                <span
-                    v-if="config.type === 'sqlite'"
-                    class="inline-flex items-center rounded-full bg-blue-100 px-3 py-1 text-sm font-medium text-blue-800"
-                >
-                    <svg class="mr-1 h-4 w-4" fill="currentColor" viewBox="0 0 20 20">
-                        <path
-                            fill-rule="evenodd"
-                            d="M3 5a2 2 0 012-2h10a2 2 0 012 2v8a2 2 0 01-2 2h-2.22l.123.489.804.804A1 1 0 0113 18H7a1 1 0 01-.707-1.707l.804-.804L7.22 15H5a2 2 0 01-2-2V5zm5.771 7H5V5h10v7H8.771z"
-                            clip-rule="evenodd"
-                        ></path>
-                    </svg>
-                    SQLite (Local)
-                </span>
-                <span v-else class="inline-flex items-center rounded-full bg-green-100 px-3 py-1 text-sm font-medium text-green-800">
-                    <svg class="mr-1 h-4 w-4" fill="currentColor" viewBox="0 0 20 20">
-                        <path
-                            fill-rule="evenodd"
-                            d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5c.11.65.166 1.32.166 2.001 0 5.225-3.34 9.67-8 11.317C5.34 16.67 2 12.225 2 7c0-.682.057-1.35.166-2.001zm11.541 3.708a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-                            clip-rule="evenodd"
-                        ></path>
-                    </svg>
-                    MySQL (En ligne)
-                </span>
-            </div>
-        </div>
+    <div class="relative min-h-full overflow-hidden bg-slate-50">
+        <!-- Ambiance de fond -->
+        <div class="pointer-events-none absolute inset-x-0 top-0 h-96 bg-gradient-to-b from-emerald-100/80 via-teal-50/50 to-transparent"></div>
+        <div class="pointer-events-none absolute -top-24 right-0 h-80 w-80 rounded-full bg-teal-200/30 blur-3xl"></div>
+        <div class="pointer-events-none absolute top-1/3 -left-32 h-72 w-72 rounded-full bg-cyan-100/50 blur-3xl"></div>
 
-        <!-- Messages de statut -->
-        <div
-            v-if="message"
-            :class="['rounded-md p-4', messageType === 'success' ? 'border border-green-200 bg-green-50' : 'border border-red-200 bg-red-50']"
-        >
-            <div class="flex">
-                <div class="flex-shrink-0">
-                    <svg v-if="messageType === 'success'" class="h-5 w-5 text-green-400" fill="currentColor" viewBox="0 0 20 20">
-                        <path
-                            fill-rule="evenodd"
-                            d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-                            clip-rule="evenodd"
-                        ></path>
-                    </svg>
-                    <svg v-else class="h-5 w-5 text-red-400" fill="currentColor" viewBox="0 0 20 20">
-                        <path
-                            fill-rule="evenodd"
-                            d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z"
-                            clip-rule="evenodd"
-                        ></path>
-                    </svg>
-                </div>
-                <div class="ml-3">
-                    <p :class="['text-sm font-medium', messageType === 'success' ? 'text-green-800' : 'text-red-800']">
-                        {{ message }}
-                    </p>
-                </div>
-            </div>
-        </div>
+        <div class="relative mx-auto max-w-6xl space-y-6 p-4 sm:p-6 lg:p-8">
+            <!-- En-tête -->
+            <section
+                class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-700 p-6 text-white shadow-2xl shadow-emerald-900/20 sm:p-8"
+            >
+                <div class="pointer-events-none absolute -top-20 -right-10 h-64 w-64 rounded-full border border-white/10 bg-white/5"></div>
+                <div class="pointer-events-none absolute -right-16 -bottom-24 h-56 w-56 rounded-full bg-cyan-300/20 blur-2xl"></div>
+                <div class="pointer-events-none absolute top-8 right-1/3 h-20 w-20 rounded-full bg-white/10 blur-xl"></div>
 
-        <!-- Formulaire principal -->
-        <div class="rounded-lg bg-white shadow-lg">
-            <div class="border-b border-gray-200 px-6 py-4">
-                <h2 class="flex items-center text-xl font-semibold text-gray-900">
-                    <svg class="mr-2 h-5 w-5 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
-                        <path
-                            d="M3 4a1 1 0 011-1h12a1 1 0 011 1v2a1 1 0 01-1 1H4a1 1 0 01-1-1V4zM3 10a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H4a1 1 0 01-1-1v-6zM14 9a1 1 0 00-1 1v6a1 1 0 001 1h2a1 1 0 001-1v-6a1 1 0 00-1-1h-2z"
-                        ></path>
-                    </svg>
-                    Configuration de la base de données
-                </h2>
-                <p class="mt-1 text-sm text-gray-600">Sélectionnez le type de base de données et configurez les paramètres de connexion</p>
-            </div>
-
-            <div class="p-6">
-                <form @submit.prevent="saveConfig" class="space-y-6">
-                    <!-- Type de base de données -->
-                    <div>
-                        <label class="mb-2 block text-sm font-medium text-gray-700">Type de base de données *</label>
-                        <div class="grid grid-cols-2 gap-4">
-                            <label
-                                :class="[
-                                    'relative flex cursor-pointer rounded-lg border p-4 focus:outline-none',
-                                    form.type === 'sqlite'
-                                        ? 'border-blue-600 bg-blue-50 ring-2 ring-blue-600'
-                                        : 'border-gray-300 bg-white hover:bg-gray-50',
-                                ]"
-                            >
-                                <input v-model="form.type" type="radio" value="sqlite" class="sr-only" @change="onTypeChange" />
-                                <div class="flex flex-1">
-                                    <div class="flex flex-col">
-                                        <span class="block text-sm font-medium text-gray-900">SQLite (Local)</span>
-                                        <span class="mt-1 flex items-center text-sm text-gray-500">
-                                            Base de données locale, idéale pour le développement
-                                        </span>
-                                    </div>
-                                </div>
-                                <svg v-if="form.type === 'sqlite'" class="h-5 w-5 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
-                                    <path
-                                        fill-rule="evenodd"
-                                        d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-                                        clip-rule="evenodd"
-                                    ></path>
-                                </svg>
-                            </label>
-
-                            <label
-                                :class="[
-                                    'relative flex cursor-pointer rounded-lg border p-4 focus:outline-none',
-                                    form.type === 'mysql'
-                                        ? 'border-blue-600 bg-blue-50 ring-2 ring-blue-600'
-                                        : 'border-gray-300 bg-white hover:bg-gray-50',
-                                ]"
-                            >
-                                <input v-model="form.type" type="radio" value="mysql" class="sr-only" @change="onTypeChange" />
-                                <div class="flex flex-1">
-                                    <div class="flex flex-col">
-                                        <span class="block text-sm font-medium text-gray-900">MySQL (En ligne)</span>
-                                        <span class="mt-1 flex items-center text-sm text-gray-500">
-                                            Base de données distante, pour la production
-                                        </span>
-                                    </div>
-                                </div>
-                                <svg v-if="form.type === 'mysql'" class="h-5 w-5 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
-                                    <path
-                                        fill-rule="evenodd"
-                                        d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-                                        clip-rule="evenodd"
-                                    ></path>
-                                </svg>
-                            </label>
-                        </div>
+                <div class="relative flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
+                    <div class="max-w-2xl">
+                        <span
+                            class="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold tracking-[0.18em] text-white/90 uppercase ring-1 ring-white/20"
+                        >
+                            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="2"
+                                    d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0"
+                                />
+                            </svg>
+                            Réseau
+                        </span>
+                        <h1 class="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">Paramètre Réseau</h1>
+                        <p class="mt-3 max-w-xl text-sm leading-relaxed text-emerald-50/90 sm:text-base">
+                            Choisissez où vos données sont hébergées et gardez une connexion fluide, sécurisée et toujours sous votre contrôle.
+                        </p>
                     </div>
 
-                    <!-- Configuration MySQL (affichée uniquement si MySQL est sélectionné) -->
-                    <div v-if="form.type === 'mysql'" class="space-y-4 border-t pt-6">
-                        <h3 class="text-lg font-semibold text-gray-800">Paramètres de connexion MySQL</h3>
-
-                        <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
-                            <div>
-                                <label for="host" class="mb-1 block text-sm font-medium text-gray-700"> Hôte (Host) * </label>
-                                <input
-                                    id="host"
-                                    v-model="form.host"
-                                    type="text"
-                                    placeholder="127.0.0.1 ou localhost"
-                                    class="w-full rounded-md border border-gray-300 px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                                    required
-                                />
-                            </div>
-
-                            <div>
-                                <label for="port" class="mb-1 block text-sm font-medium text-gray-700">Port *</label>
-                                <input
-                                    id="port"
-                                    v-model.number="form.port"
-                                    type="number"
-                                    placeholder="3306"
-                                    class="w-full rounded-md border border-gray-300 px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                                    required
-                                />
-                            </div>
-
-                            <div>
-                                <label for="database" class="mb-1 block text-sm font-medium text-gray-700"> Nom de la base de données * </label>
-                                <input
-                                    id="database"
-                                    v-model="form.database"
-                                    type="text"
-                                    placeholder="nom_de_la_base"
-                                    class="w-full rounded-md border border-gray-300 px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                                    required
-                                />
-                            </div>
-
-                            <div>
-                                <label for="username" class="mb-1 block text-sm font-medium text-gray-700"> Nom d'utilisateur * </label>
-                                <input
-                                    id="username"
-                                    v-model="form.username"
-                                    type="text"
-                                    placeholder="root"
-                                    class="w-full rounded-md border border-gray-300 px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                                    required
-                                />
-                            </div>
-
-                            <div>
-                                <label for="password" class="mb-1 block text-sm font-medium text-gray-700"> Mot de passe </label>
-                                <div class="relative">
-                                    <input
-                                        v-if="!showPassword"
-                                        id="password"
-                                        :value="displayPassword"
-                                        type="password"
-                                        :placeholder="isPasswordMasked ? 'Mot de passe sauvegardé' : '••••••••'"
-                                        @input="handlePasswordInput"
-                                        @focus="handlePasswordFocus"
-                                        class="w-full rounded-md border border-gray-300 px-3 py-2 pr-10 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                                    />
-                                    <input
-                                        v-else
-                                        id="password-text"
-                                        :value="displayPassword"
-                                        type="text"
-                                        :placeholder="isPasswordMasked ? 'Mot de passe sauvegardé' : '••••••••'"
-                                        @input="handlePasswordInput"
-                                        @focus="handlePasswordFocus"
-                                        class="w-full rounded-md border border-gray-300 px-3 py-2 pr-10 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                                    />
-                                    <button
-                                        type="button"
-                                        @click="togglePasswordVisibility"
-                                        class="absolute inset-y-0 right-0 z-10 flex cursor-pointer items-center pr-3 text-gray-500 hover:text-gray-700 focus:outline-none"
-                                    >
-                                        <svg v-if="showPassword" class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                stroke-width="2"
-                                                d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"
-                                            />
-                                        </svg>
-                                        <svg v-else class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                stroke-width="2"
-                                                d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                                            />
-                                            <path
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                stroke-width="2"
-                                                d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
-                                            />
-                                        </svg>
-                                    </button>
-                                </div>
-                                <p class="mt-1 text-xs text-gray-500">
-                                    <span v-if="isPasswordMasked" class="font-medium text-blue-600">✓ Mot de passe sauvegardé</span>
-                                    <span v-else>Laissez vide si le mot de passe n'a pas changé</span>
-                                </p>
-                            </div>
-
-                            <div>
-                                <label for="charset" class="mb-1 block text-sm font-medium text-gray-700"> Charset </label>
-                                <input
-                                    id="charset"
-                                    v-model="form.charset"
-                                    type="text"
-                                    placeholder="utf8mb4"
-                                    class="w-full rounded-md border border-gray-300 px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                                />
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Boutons d'action -->
-                    <div class="flex items-center justify-between border-t pt-6">
-                        <div class="flex items-center space-x-4">
-                            <button
-                                v-if="form.type === 'mysql'"
-                                type="button"
-                                @click="testConnection"
-                                :disabled="testing || saving"
-                                class="inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:outline-none disabled:opacity-50"
-                            >
-                                <svg v-if="testing" class="mr-2 -ml-1 h-4 w-4 animate-spin text-gray-500" fill="none" viewBox="0 0 24 24">
-                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                                    <path
-                                        class="opacity-75"
-                                        fill="currentColor"
-                                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                                    ></path>
-                                </svg>
-                                <svg v-else class="mr-2 -ml-1 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        stroke-width="2"
-                                        d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                                    ></path>
-                                </svg>
-                                {{ testing ? 'Test en cours...' : 'Tester la connexion' }}
-                            </button>
-
-                            <button
-                                v-if="form.type === 'mysql' && config.type === 'sqlite'"
-                                type="button"
-                                @click="openMigrationModal"
-                                :disabled="saving"
-                                class="inline-flex items-center rounded-md border border-orange-300 bg-orange-50 px-4 py-2 text-sm font-medium text-orange-700 shadow-sm hover:bg-orange-100 focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 focus:outline-none disabled:opacity-50"
-                            >
-                                <svg class="mr-2 -ml-1 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        stroke-width="2"
-                                        d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                                    ></path>
-                                </svg>
-                                Migrer les données SQLite → MySQL
-                            </button>
+                    <div class="flex flex-col items-start gap-3 sm:flex-row sm:items-center lg:flex-col lg:items-end">
+                        <div
+                            class="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-medium ring-1 ring-white/20 backdrop-blur transition-colors"
+                        >
+                            <span class="relative flex h-2.5 w-2.5">
+                                <span
+                                    v-if="config.type !== 'sqlite'"
+                                    class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300 opacity-75"
+                                ></span>
+                                <span
+                                    class="relative inline-flex h-2.5 w-2.5 rounded-full"
+                                    :class="config.type === 'sqlite' ? 'bg-amber-300' : 'bg-emerald-300'"
+                                ></span>
+                            </span>
+                            {{ config.type === 'sqlite' ? 'Mode local' : 'Mode en ligne' }}
                         </div>
 
                         <button
-                            type="submit"
-                            :disabled="saving || testing"
-                            class="inline-flex items-center rounded-md border border-transparent bg-blue-600 px-6 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:outline-none disabled:opacity-50"
+                            v-if="config.type === 'sqlite'"
+                            type="button"
+                            @click="requestSwitchToOnline"
+                            :disabled="switching"
+                            class="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-white px-5 py-3 text-sm font-semibold text-emerald-700 shadow-lg shadow-emerald-950/10 transition-all duration-300 hover:-translate-y-0.5 hover:bg-emerald-50 focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-emerald-600 focus:outline-none active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
                         >
-                            <svg v-if="saving" class="mr-2 -ml-1 h-4 w-4 animate-spin text-white" fill="none" viewBox="0 0 24 24">
+                            <svg v-if="switching" class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
                                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                                 <path
                                     class="opacity-75"
@@ -368,25 +67,985 @@
                                     d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
                                 ></path>
                             </svg>
-                            {{ saving ? 'Sauvegarde...' : 'Sauvegarder' }}
+                            <svg v-else class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                            </svg>
+                            {{ switching ? 'Passage en cours...' : 'Passer en ligne' }}
+                        </button>
+
+                        <button
+                            v-else
+                            type="button"
+                            @click="requestSwitchToOffline"
+                            :disabled="switching"
+                            class="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-white/10 px-5 py-3 text-sm font-semibold text-white ring-1 ring-white/30 backdrop-blur transition-all duration-300 hover:-translate-y-0.5 hover:bg-white/20 focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-emerald-600 focus:outline-none active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+                        >
+                            <svg v-if="switching" class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                <path
+                                    class="opacity-75"
+                                    fill="currentColor"
+                                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                                ></path>
+                            </svg>
+                            <svg v-else class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="2"
+                                    d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"
+                                />
+                            </svg>
+                            {{ switching ? 'Passage en cours...' : 'Passer hors ligne' }}
                         </button>
                     </div>
-                </form>
+                </div>
+            </section>
+
+            <!-- Message de statut -->
+            <transition
+                enter-active-class="transition duration-300 ease-out"
+                enter-from-class="-translate-y-2 opacity-0"
+                enter-to-class="translate-y-0 opacity-100"
+                leave-active-class="transition duration-200 ease-in"
+                leave-from-class="translate-y-0 opacity-100"
+                leave-to-class="-translate-y-2 opacity-0"
+            >
+                <div
+                    v-if="message"
+                    class="flex items-start gap-3 rounded-2xl border p-4 shadow-sm backdrop-blur"
+                    :class="
+                        messageType === 'success'
+                            ? 'border-emerald-200 bg-emerald-50/90 text-emerald-900'
+                            : 'border-rose-200 bg-rose-50/90 text-rose-900'
+                    "
+                >
+                    <div
+                        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+                        :class="messageType === 'success' ? 'bg-emerald-100 text-emerald-600' : 'bg-rose-100 text-rose-600'"
+                    >
+                        <svg v-if="messageType === 'success'" class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20">
+                            <path
+                                fill-rule="evenodd"
+                                d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                                clip-rule="evenodd"
+                            ></path>
+                        </svg>
+                        <svg v-else class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20">
+                            <path
+                                fill-rule="evenodd"
+                                d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z"
+                                clip-rule="evenodd"
+                            ></path>
+                        </svg>
+                    </div>
+                    <p class="pt-1.5 text-sm font-medium">{{ friendlyMessage }}</p>
+                </div>
+            </transition>
+
+            <div class="grid gap-6 lg:grid-cols-3">
+                <!-- Formulaire -->
+                <section class="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-8 lg:col-span-2">
+                    <div class="flex items-start gap-4">
+                        <div
+                            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-lg shadow-emerald-500/20"
+                        >
+                            <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="2"
+                                    d="M4 7c0 1.657 3.582 3 8 3s8-1.343 8-3-3.582-3-8-3-8 1.343-8 3zm0 0v10c0 1.657 3.582 3 8 3s8-1.343 8-3V7m-16 5c0 1.657 3.582 3 8 3s8-1.343 8-3"
+                                />
+                            </svg>
+                        </div>
+                        <div>
+                            <h2 class="text-xl font-semibold tracking-tight text-slate-900">Votre espace de données</h2>
+                            <p class="mt-1 text-sm leading-relaxed text-slate-500">
+                                Choisissez le mode qui correspond à votre façon de travailler. Vous pouvez en changer à tout moment.
+                            </p>
+                        </div>
+                    </div>
+
+                    <form @submit.prevent="saveConfig" class="mt-8 space-y-8">
+                        <!-- Mode de fonctionnement -->
+                        <div>
+                            <p class="mb-3 text-sm font-semibold text-slate-700">Mode de fonctionnement</p>
+                            <div class="grid gap-4 sm:grid-cols-2">
+                                <label
+                                    class="group relative flex cursor-pointer flex-col rounded-2xl border p-5 transition-all duration-300 focus-within:ring-2 focus-within:ring-emerald-500 focus-within:ring-offset-2"
+                                    :class="
+                                        form.type === 'sqlite'
+                                            ? 'border-emerald-500 bg-emerald-50/70 shadow-lg shadow-emerald-500/10'
+                                            : 'border-slate-200 bg-white hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md'
+                                    "
+                                >
+                                    <input v-model="form.type" type="radio" value="sqlite" class="sr-only" @change="onTypeChange" />
+                                    <div class="flex items-start justify-between gap-3">
+                                        <div
+                                            class="flex h-11 w-11 items-center justify-center rounded-xl transition-colors"
+                                            :class="
+                                                form.type === 'sqlite'
+                                                    ? 'bg-emerald-500 text-white'
+                                                    : 'bg-slate-100 text-slate-500 group-hover:bg-slate-200'
+                                            "
+                                        >
+                                            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path
+                                                    stroke-linecap="round"
+                                                    stroke-linejoin="round"
+                                                    stroke-width="2"
+                                                    d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
+                                                />
+                                            </svg>
+                                        </div>
+                                        <span
+                                            class="flex h-5 w-5 items-center justify-center rounded-full border-2 transition-colors"
+                                            :class="
+                                                form.type === 'sqlite' ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-slate-300 bg-white'
+                                            "
+                                        >
+                                            <svg
+                                                v-if="form.type === 'sqlite'"
+                                                class="h-3.5 w-3.5"
+                                                fill="none"
+                                                stroke="currentColor"
+                                                viewBox="0 0 24 24"
+                                            >
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7" />
+                                            </svg>
+                                        </span>
+                                    </div>
+                                    <span class="mt-4 text-sm font-semibold text-slate-900">Mode local</span>
+                                    <span class="mt-1 text-xs leading-relaxed text-slate-500">
+                                        Vos données restent sur cet appareil, sans dépendre d'une connexion internet.
+                                    </span>
+                                </label>
+
+                                <label
+                                    class="group relative flex cursor-pointer flex-col rounded-2xl border p-5 transition-all duration-300 focus-within:ring-2 focus-within:ring-emerald-500 focus-within:ring-offset-2"
+                                    :class="
+                                        form.type === 'mysql'
+                                            ? 'border-emerald-500 bg-emerald-50/70 shadow-lg shadow-emerald-500/10'
+                                            : 'border-slate-200 bg-white hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md'
+                                    "
+                                >
+                                    <input v-model="form.type" type="radio" value="mysql" class="sr-only" @change="onTypeChange" />
+                                    <div class="flex items-start justify-between gap-3">
+                                        <div
+                                            class="flex h-11 w-11 items-center justify-center rounded-xl transition-colors"
+                                            :class="
+                                                form.type === 'mysql'
+                                                    ? 'bg-emerald-500 text-white'
+                                                    : 'bg-slate-100 text-slate-500 group-hover:bg-slate-200'
+                                            "
+                                        >
+                                            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path
+                                                    stroke-linecap="round"
+                                                    stroke-linejoin="round"
+                                                    stroke-width="2"
+                                                    d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"
+                                                />
+                                            </svg>
+                                        </div>
+                                        <span
+                                            class="flex h-5 w-5 items-center justify-center rounded-full border-2 transition-colors"
+                                            :class="
+                                                form.type === 'mysql' ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-slate-300 bg-white'
+                                            "
+                                        >
+                                            <svg
+                                                v-if="form.type === 'mysql'"
+                                                class="h-3.5 w-3.5"
+                                                fill="none"
+                                                stroke="currentColor"
+                                                viewBox="0 0 24 24"
+                                            >
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7" />
+                                            </svg>
+                                        </span>
+                                    </div>
+                                    <span class="mt-4 text-sm font-semibold text-slate-900">Mode en ligne</span>
+                                    <span class="mt-1 text-xs leading-relaxed text-slate-500">
+                                        Vos données sont synchronisées sur un serveur sécurisé, accessibles depuis tous vos appareils.
+                                    </span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Connexion au serveur -->
+                        <transition
+                            enter-active-class="transition duration-300 ease-out"
+                            enter-from-class="-translate-y-2 opacity-0"
+                            enter-to-class="translate-y-0 opacity-100"
+                            leave-active-class="transition duration-200 ease-in"
+                            leave-from-class="translate-y-0 opacity-100"
+                            leave-to-class="-translate-y-2 opacity-0"
+                        >
+                            <div v-if="form.type === 'mysql'" class="space-y-5 border-t border-slate-100 pt-8">
+                                <div class="flex items-center gap-2">
+                                    <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+                                        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                stroke-width="2"
+                                                d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+                                            />
+                                        </svg>
+                                    </span>
+                                    <h3 class="text-base font-semibold text-slate-900">Connexion au serveur</h3>
+                                </div>
+
+                                <div class="grid gap-5 sm:grid-cols-2">
+                                    <div class="sm:col-span-2">
+                                        <label for="host" class="mb-2 block text-sm font-medium text-slate-700">Adresse du serveur</label>
+                                        <div class="relative">
+                                            <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-slate-400">
+                                                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path
+                                                        stroke-linecap="round"
+                                                        stroke-linejoin="round"
+                                                        stroke-width="2"
+                                                        d="M21 12a9 9 0 11-18 0 9 9 0 0118 0zM3.6 9h16.8M3.6 15h16.8"
+                                                    />
+                                                </svg>
+                                            </span>
+                                            <input
+                                                id="host"
+                                                v-model="form.host"
+                                                type="text"
+                                                placeholder="ex. serveur.mondomaine.com"
+                                                class="w-full rounded-2xl border border-slate-200 bg-slate-50/70 py-3 pr-4 pl-11 text-sm text-slate-900 transition-all placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:outline-none"
+                                                required
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label for="database" class="mb-2 block text-sm font-medium text-slate-700">Nom de l'espace</label>
+                                        <div class="relative">
+                                            <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-slate-400">
+                                                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path
+                                                        stroke-linecap="round"
+                                                        stroke-linejoin="round"
+                                                        stroke-width="2"
+                                                        d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"
+                                                    />
+                                                </svg>
+                                            </span>
+                                            <input
+                                                id="database"
+                                                v-model="form.database"
+                                                type="text"
+                                                placeholder="Nom de votre espace"
+                                                class="w-full rounded-2xl border border-slate-200 bg-slate-50/70 py-3 pr-4 pl-11 text-sm text-slate-900 transition-all placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:outline-none"
+                                                required
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label for="username" class="mb-2 block text-sm font-medium text-slate-700">Identifiant</label>
+                                        <div class="relative">
+                                            <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-slate-400">
+                                                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path
+                                                        stroke-linecap="round"
+                                                        stroke-linejoin="round"
+                                                        stroke-width="2"
+                                                        d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+                                                    />
+                                                </svg>
+                                            </span>
+                                            <input
+                                                id="username"
+                                                v-model="form.username"
+                                                type="text"
+                                                placeholder="Votre identifiant"
+                                                class="w-full rounded-2xl border border-slate-200 bg-slate-50/70 py-3 pr-4 pl-11 text-sm text-slate-900 transition-all placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:outline-none"
+                                                required
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div class="sm:col-span-2">
+                                        <label for="password" class="mb-2 block text-sm font-medium text-slate-700">Mot de passe</label>
+                                        <div class="relative">
+                                            <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-slate-400">
+                                                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path
+                                                        stroke-linecap="round"
+                                                        stroke-linejoin="round"
+                                                        stroke-width="2"
+                                                        d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+                                                    />
+                                                </svg>
+                                            </span>
+                                            <input
+                                                v-if="!showPassword"
+                                                id="password"
+                                                :value="displayPassword"
+                                                type="password"
+                                                autocomplete="current-password"
+                                                :placeholder="isPasswordMasked ? 'Mot de passe sauvegardé' : '••••••••'"
+                                                @input="handlePasswordInput"
+                                                @focus="handlePasswordFocus"
+                                                class="w-full rounded-2xl border border-slate-200 bg-slate-50/70 py-3 pr-12 pl-11 text-sm text-slate-900 transition-all placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:outline-none"
+                                            />
+                                            <input
+                                                v-else
+                                                id="password-text"
+                                                :value="displayPassword"
+                                                type="text"
+                                                autocomplete="current-password"
+                                                :placeholder="isPasswordMasked ? 'Mot de passe sauvegardé' : '••••••••'"
+                                                @input="handlePasswordInput"
+                                                @focus="handlePasswordFocus"
+                                                class="w-full rounded-2xl border border-slate-200 bg-slate-50/70 py-3 pr-12 pl-11 text-sm text-slate-900 transition-all placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:outline-none"
+                                            />
+                                            <button
+                                                type="button"
+                                                @click="togglePasswordVisibility"
+                                                class="absolute inset-y-0 right-0 z-10 flex cursor-pointer items-center pr-4 text-slate-400 transition-colors hover:text-emerald-600 focus:outline-none"
+                                            >
+                                                <svg v-if="showPassword" class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path
+                                                        stroke-linecap="round"
+                                                        stroke-linejoin="round"
+                                                        stroke-width="2"
+                                                        d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"
+                                                    />
+                                                </svg>
+                                                <svg v-else class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path
+                                                        stroke-linecap="round"
+                                                        stroke-linejoin="round"
+                                                        stroke-width="2"
+                                                        d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                                                    />
+                                                    <path
+                                                        stroke-linecap="round"
+                                                        stroke-linejoin="round"
+                                                        stroke-width="2"
+                                                        d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                                                    />
+                                                </svg>
+                                            </button>
+                                        </div>
+                                        <p class="mt-2 text-xs text-slate-500">
+                                            <span v-if="isPasswordMasked" class="inline-flex items-center gap-1 font-medium text-emerald-600">
+                                                <svg class="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 20 20">
+                                                    <path
+                                                        fill-rule="evenodd"
+                                                        d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                                                        clip-rule="evenodd"
+                                                    />
+                                                </svg>
+                                                Mot de passe sauvegardé
+                                            </span>
+                                            <span v-else>Laissez vide si le mot de passe n'a pas changé.</span>
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        </transition>
+
+                        <!-- Actions -->
+                        <div class="flex flex-col gap-4 border-t border-slate-100 pt-6 sm:flex-row sm:items-center sm:justify-between">
+                            <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+                                <button
+                                    v-if="form.type === 'mysql'"
+                                    type="button"
+                                    @click="testConnection"
+                                    :disabled="testing || saving"
+                                    class="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-slate-300 hover:bg-slate-50 hover:shadow-md focus:ring-2 focus:ring-emerald-500/30 focus:outline-none active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                    <svg v-if="testing" class="h-4 w-4 animate-spin text-slate-500" fill="none" viewBox="0 0 24 24">
+                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                        <path
+                                            class="opacity-75"
+                                            fill="currentColor"
+                                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                                        ></path>
+                                    </svg>
+                                    <svg v-else class="h-4 w-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path
+                                            stroke-linecap="round"
+                                            stroke-linejoin="round"
+                                            stroke-width="2"
+                                            d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+                                        />
+                                    </svg>
+                                    {{ testing ? 'Vérification...' : 'Vérifier la connexion' }}
+                                </button>
+
+                                <button
+                                    v-if="form.type === 'mysql' && config.type === 'sqlite'"
+                                    type="button"
+                                    @click="openMigrationModal"
+                                    :disabled="saving"
+                                    class="inline-flex items-center justify-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3 text-sm font-semibold text-amber-700 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-amber-300 hover:bg-amber-100 hover:shadow-md focus:ring-2 focus:ring-amber-500/30 focus:outline-none active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path
+                                            stroke-linecap="round"
+                                            stroke-linejoin="round"
+                                            stroke-width="2"
+                                            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                                        />
+                                    </svg>
+                                    Transférer mes données
+                                </button>
+                            </div>
+
+                            <button
+                                type="submit"
+                                :disabled="saving || testing"
+                                class="inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-emerald-600/20 transition-all duration-300 hover:-translate-y-0.5 hover:from-emerald-500 hover:to-teal-500 hover:shadow-xl focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 focus:outline-none active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                                <svg v-if="saving" class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                    <path
+                                        class="opacity-75"
+                                        fill="currentColor"
+                                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                                    ></path>
+                                </svg>
+                                <svg v-else class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                                </svg>
+                                {{ saving ? 'Sauvegarde...' : 'Sauvegarder' }}
+                            </button>
+                        </div>
+                    </form>
+                </section>
+
+                <!-- Panneau latéral -->
+                <aside class="space-y-5">
+                    <div class="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm">
+                        <div class="flex items-center gap-3">
+                            <span class="flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-100 text-slate-600">
+                                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        stroke-width="2"
+                                        d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
+                                    />
+                                </svg>
+                            </span>
+                            <h3 class="text-base font-semibold text-slate-900">Votre configuration</h3>
+                        </div>
+
+                        <dl class="mt-5 space-y-4 text-sm">
+                            <div class="flex items-center justify-between gap-3">
+                                <dt class="text-slate-500">Mode actuel</dt>
+                                <dd>
+                                    <span
+                                        class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold"
+                                        :class="config.type === 'sqlite' ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'"
+                                    >
+                                        <span
+                                            class="h-1.5 w-1.5 rounded-full"
+                                            :class="config.type === 'sqlite' ? 'bg-amber-500' : 'bg-emerald-500'"
+                                        ></span>
+                                        {{ config.type === 'sqlite' ? 'Local' : 'En ligne' }}
+                                    </span>
+                                </dd>
+                            </div>
+                            <div class="flex items-center justify-between gap-3">
+                                <dt class="text-slate-500">État</dt>
+                                <dd
+                                    class="inline-flex items-center gap-1.5 font-medium"
+                                    :class="config.type === 'sqlite' ? 'text-amber-600' : 'text-emerald-600'"
+                                >
+                                    <span
+                                        class="h-1.5 w-1.5 rounded-full"
+                                        :class="config.type === 'sqlite' ? 'bg-amber-500' : 'bg-emerald-500'"
+                                    ></span>
+                                    {{ config.type === 'sqlite' ? 'Hors ligne' : 'Connecté' }}
+                                </dd>
+                            </div>
+                            <div class="flex items-center justify-between gap-3">
+                                <dt class="text-slate-500">Dernière synchronisation</dt>
+                                <dd class="font-medium text-slate-700">{{ lastMigrationDate ? formatDate(lastMigrationDate) : '—' }}</dd>
+                            </div>
+                        </dl>
+                    </div>
+
+                    <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 to-slate-800 p-6 text-white shadow-lg">
+                        <div class="pointer-events-none absolute -right-8 -bottom-10 h-32 w-32 rounded-full bg-emerald-400/10 blur-2xl"></div>
+                        <div class="flex items-center gap-2 text-emerald-300">
+                            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="2"
+                                    d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                                />
+                            </svg>
+                            <p class="text-xs font-semibold tracking-[0.16em] uppercase">Bon à savoir</p>
+                        </div>
+                        <ul class="mt-4 space-y-3 text-sm leading-relaxed text-slate-200">
+                            <li class="flex gap-2.5">
+                                <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400"></span>
+                                Le mode local garde vos données sur cet appareil.
+                            </li>
+                            <li class="flex gap-2.5">
+                                <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400"></span>
+                                Le mode en ligne synchronise vos données en toute sécurité.
+                            </li>
+                            <li class="flex gap-2.5">
+                                <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400"></span>
+                                Vous pouvez changer de mode à tout moment.
+                            </li>
+                        </ul>
+                    </div>
+                </aside>
+            </div>
+
+            <!-- Synchronisation des données -->
+            <section class="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm">
+                <div class="flex flex-col gap-4 border-b border-slate-100 px-6 py-5 lg:flex-row lg:items-center lg:justify-between">
+                    <div class="flex items-center gap-3">
+                        <span class="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+                            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="2"
+                                    d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                                />
+                            </svg>
+                        </span>
+                        <div>
+                            <h2 class="text-lg font-semibold text-slate-900">Synchronisation des données</h2>
+                            <p class="text-xs text-slate-500">
+                                Envoie les données locales, récupère les données en ligne et aligne tout le monde sur les mêmes données.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span
+                            class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"
+                            :class="form.sync_mode === 'automatic' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-700'"
+                        >
+                            <span class="h-1.5 w-1.5 rounded-full" :class="form.sync_mode === 'automatic' ? 'bg-emerald-500' : 'bg-slate-400'"></span>
+                            {{ syncStatusLabel }}
+                        </span>
+                        <span
+                            class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold"
+                            :class="syncStatus?.can_run ? 'bg-cyan-50 text-cyan-700' : 'bg-amber-50 text-amber-700'"
+                        >
+                            {{ syncStatus?.can_run ? 'Prêt' : 'Configuration requise' }}
+                        </span>
+                    </div>
+                </div>
+
+                <div class="space-y-6 px-6 py-6">
+                    <div
+                        v-if="syncFeedback"
+                        class="rounded-2xl border px-4 py-3 text-sm"
+                        :class="{
+                            'border-emerald-200 bg-emerald-50 text-emerald-800': syncFeedback.type === 'success',
+                            'border-rose-200 bg-rose-50 text-rose-800': syncFeedback.type === 'error',
+                            'border-sky-200 bg-sky-50 text-sky-800': syncFeedback.type === 'info',
+                        }"
+                    >
+                        {{ syncFeedback.text }}
+                    </div>
+
+                    <div class="grid gap-6 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+                        <div class="space-y-5">
+                            <div>
+                                <p class="mb-3 text-xs font-semibold tracking-[0.18em] text-slate-400 uppercase">Mode de synchronisation</p>
+                                <div class="grid gap-3 sm:grid-cols-2">
+                                    <label
+                                        class="relative flex cursor-pointer items-start gap-3 rounded-2xl border-2 p-4 transition-all"
+                                        :class="
+                                            form.sync_mode === 'manual'
+                                                ? 'border-emerald-500 bg-emerald-50/50 shadow-sm'
+                                                : 'border-slate-200 bg-white hover:border-slate-300'
+                                        "
+                                    >
+                                        <input v-model="form.sync_mode" type="radio" value="manual" class="sr-only" @change="saveSyncSettings" />
+                                        <span
+                                            class="mt-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2"
+                                            :class="form.sync_mode === 'manual' ? 'border-emerald-500 bg-emerald-500' : 'border-slate-300 bg-white'"
+                                        >
+                                            <span v-if="form.sync_mode === 'manual'" class="h-1.5 w-1.5 rounded-full bg-white"></span>
+                                        </span>
+                                        <div>
+                                            <p class="text-sm font-semibold text-slate-900">Manuelle</p>
+                                            <p class="mt-1 text-xs leading-relaxed text-slate-500">
+                                                Vous lancez la synchronisation quand vous le souhaitez.
+                                            </p>
+                                        </div>
+                                    </label>
+
+                                    <label
+                                        class="relative flex cursor-pointer items-start gap-3 rounded-2xl border-2 p-4 transition-all"
+                                        :class="
+                                            form.sync_mode === 'automatic'
+                                                ? 'border-emerald-500 bg-emerald-50/50 shadow-sm'
+                                                : 'border-slate-200 bg-white hover:border-slate-300'
+                                        "
+                                    >
+                                        <input v-model="form.sync_mode" type="radio" value="automatic" class="sr-only" @change="saveSyncSettings" />
+                                        <span
+                                            class="mt-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2"
+                                            :class="
+                                                form.sync_mode === 'automatic' ? 'border-emerald-500 bg-emerald-500' : 'border-slate-300 bg-white'
+                                            "
+                                        >
+                                            <span v-if="form.sync_mode === 'automatic'" class="h-1.5 w-1.5 rounded-full bg-white"></span>
+                                        </span>
+                                        <div>
+                                            <p class="text-sm font-semibold text-slate-900">Automatique</p>
+                                            <p class="mt-1 text-xs leading-relaxed text-slate-500">
+                                                La synchronisation s’exécute périodiquement pendant que la page est ouverte.
+                                            </p>
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div v-if="form.sync_mode === 'automatic'" class="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
+                                <label for="sync_interval" class="mb-2 block text-sm font-medium text-slate-700">Fréquence automatique</label>
+                                <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+                                    <select
+                                        id="sync_interval"
+                                        v-model.number="form.sync_interval_minutes"
+                                        @change="saveSyncSettings"
+                                        class="block w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 sm:max-w-xs"
+                                    >
+                                        <option v-for="minutes in syncIntervalOptions" :key="minutes" :value="minutes">
+                                            Toutes les {{ minutes }} minutes
+                                        </option>
+                                    </select>
+                                    <p class="text-xs text-slate-500">L’auto-sync fonctionne tant que cette page/session est active.</p>
+                                </div>
+                            </div>
+
+                            <div class="flex flex-wrap gap-3">
+                                <button
+                                    type="button"
+                                    @click="runManualSync()"
+                                    :disabled="!canRunSync"
+                                    class="inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-emerald-600/20 transition-all hover:-translate-y-0.5 hover:from-emerald-500 hover:to-teal-500 disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                    <svg v-if="syncing" class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                        <path
+                                            class="opacity-75"
+                                            fill="currentColor"
+                                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                                        ></path>
+                                    </svg>
+                                    <svg v-else class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path
+                                            stroke-linecap="round"
+                                            stroke-linejoin="round"
+                                            stroke-width="2"
+                                            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                                        />
+                                    </svg>
+                                    {{ syncing ? 'Synchronisation...' : 'Synchroniser maintenant' }}
+                                </button>
+
+                                <button
+                                    type="button"
+                                    @click="loadSyncStatus"
+                                    :disabled="loadingSyncStatus"
+                                    class="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-medium text-slate-700 shadow-sm transition-all hover:bg-slate-50 disabled:opacity-60"
+                                >
+                                    <svg
+                                        :class="['h-4 w-4', loadingSyncStatus ? 'animate-spin' : '']"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        viewBox="0 0 24 24"
+                                    >
+                                        <path
+                                            stroke-linecap="round"
+                                            stroke-linejoin="round"
+                                            stroke-width="2"
+                                            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                                        />
+                                    </svg>
+                                    Actualiser l’état
+                                </button>
+                            </div>
+
+                            <p
+                                v-if="!syncStatus?.remote_configured"
+                                class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-800"
+                            >
+                                Le serveur distant n’est pas configuré. Définissez
+                                <code class="rounded bg-amber-100 px-1 py-0.5">SYNC_REMOTE_URL</code> et
+                                <code class="rounded bg-amber-100 px-1 py-0.5">SYNC_REMOTE_TOKEN</code> pour activer la synchronisation push/pull.
+                            </p>
+                            <p
+                                v-else-if="config.type !== 'sqlite'"
+                                class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-800"
+                            >
+                                La synchronisation push/pull locale ↔ en ligne est disponible lorsque l’application est en mode local (SQLite).
+                            </p>
+                        </div>
+
+                        <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-5">
+                            <p class="text-xs font-semibold tracking-[0.18em] text-slate-400 uppercase">État de la synchronisation</p>
+                            <dl class="mt-4 space-y-4 text-sm">
+                                <div class="flex items-center justify-between gap-3">
+                                    <dt class="text-slate-500">Changements en attente</dt>
+                                    <dd class="font-semibold text-slate-900">{{ syncStatus?.pending_changes ?? 0 }}</dd>
+                                </div>
+                                <div class="flex items-start justify-between gap-3">
+                                    <dt class="text-slate-500">Dernier envoi (push)</dt>
+                                    <dd class="text-right">
+                                        <p class="font-medium text-slate-900">{{ formatDateTime(syncStatus?.last_push?.finished_at) }}</p>
+                                        <p class="text-xs text-slate-500">
+                                            {{
+                                                syncStatus?.last_push
+                                                    ? `${syncStatus.last_push.status} · ${syncStatus.last_push.pushed_count ?? 0} envoyés`
+                                                    : 'Aucun'
+                                            }}
+                                        </p>
+                                    </dd>
+                                </div>
+                                <div class="flex items-start justify-between gap-3">
+                                    <dt class="text-slate-500">Dernière réception (pull)</dt>
+                                    <dd class="text-right">
+                                        <p class="font-medium text-slate-900">{{ formatDateTime(syncStatus?.last_pull?.finished_at) }}</p>
+                                        <p class="text-xs text-slate-500">
+                                            {{
+                                                syncStatus?.last_pull
+                                                    ? `${syncStatus.last_pull.status} · ${syncStatus.last_pull.pulled_count ?? 0} reçus`
+                                                    : 'Aucun'
+                                            }}
+                                        </p>
+                                    </dd>
+                                </div>
+                                <div
+                                    v-if="syncStatus?.last_push?.error || syncStatus?.last_pull?.error"
+                                    class="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
+                                >
+                                    {{ syncStatus?.last_push?.error || syncStatus?.last_pull?.error }}
+                                </div>
+                            </dl>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Historique des synchronisations -->
+            <section
+                v-if="form.type === 'mysql' && config.type === 'sqlite'"
+                class="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm"
+            >
+                <div class="flex flex-col gap-3 border-b border-slate-100 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="flex items-center gap-3">
+                        <span class="flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-100 text-slate-600">
+                            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="2"
+                                    d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
+                                />
+                            </svg>
+                        </span>
+                        <div>
+                            <h2 class="text-lg font-semibold text-slate-900">Historique des synchronisations</h2>
+                            <p class="text-xs text-slate-500">Retrouvez le détail de chaque transfert de données.</p>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        @click="loadMigrationHistory"
+                        :disabled="loadingHistory"
+                        class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition-all hover:bg-slate-50 focus:ring-2 focus:ring-emerald-500/30 focus:outline-none disabled:opacity-50"
+                    >
+                        <svg v-if="loadingHistory" class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path
+                                class="opacity-75"
+                                fill="currentColor"
+                                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                            ></path>
+                        </svg>
+                        <svg v-else class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                stroke-width="2"
+                                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                            />
+                        </svg>
+                        Actualiser
+                    </button>
+                </div>
+
+                <div v-if="loadingHistory" class="flex flex-col items-center justify-center py-12">
+                    <div class="h-9 w-9 animate-spin rounded-full border-2 border-slate-200 border-t-emerald-600"></div>
+                    <p class="mt-3 text-sm text-slate-500">Chargement de l'historique...</p>
+                </div>
+
+                <div v-else-if="migrationHistory.length === 0" class="flex flex-col items-center justify-center px-6 py-12 text-center">
+                    <span class="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+                        <svg class="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                stroke-width="2"
+                                d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                            />
+                        </svg>
+                    </span>
+                    <p class="mt-4 text-sm font-medium text-slate-700">Aucune synchronisation pour le moment</p>
+                    <p class="mt-1 text-xs text-slate-500">Vos prochains transferts apparaîtront ici.</p>
+                </div>
+
+                <div v-else class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-slate-100">
+                        <thead class="bg-slate-50/80">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-semibold tracking-wider text-slate-500 uppercase">Date</th>
+                                <th class="px-6 py-3 text-left text-xs font-semibold tracking-wider text-slate-500 uppercase">Données jusqu'au</th>
+                                <th class="px-6 py-3 text-left text-xs font-semibold tracking-wider text-slate-500 uppercase">Statut</th>
+                                <th class="px-6 py-3 text-left text-xs font-semibold tracking-wider text-slate-500 uppercase">Sections</th>
+                                <th class="px-6 py-3 text-left text-xs font-semibold tracking-wider text-slate-500 uppercase">Éléments</th>
+                                <th class="px-6 py-3 text-left text-xs font-semibold tracking-wider text-slate-500 uppercase">Durée</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            <tr
+                                v-for="migration in migrationHistory"
+                                :key="migration.id"
+                                @click="openMigrationDetails(migration)"
+                                class="cursor-pointer transition-colors hover:bg-emerald-50/40"
+                            >
+                                <td class="px-6 py-4 text-sm font-medium whitespace-nowrap text-slate-900">
+                                    {{ new Date(migration.date_execution).toLocaleDateString('fr-FR') }}
+                                </td>
+                                <td class="px-6 py-4 text-sm whitespace-nowrap text-slate-600">
+                                    {{ new Date(migration.date_migration).toLocaleDateString('fr-FR') }}
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <span
+                                        :class="{
+                                            'bg-emerald-50 text-emerald-700': migration.statut === 'reussie',
+                                            'bg-rose-50 text-rose-700': migration.statut === 'echec',
+                                            'bg-amber-50 text-amber-700': migration.statut === 'en_cours',
+                                        }"
+                                        class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold"
+                                    >
+                                        {{ migration.statut === 'reussie' ? 'Réussie' : migration.statut === 'echec' ? 'Échec' : 'En cours' }}
+                                    </span>
+                                </td>
+                                <td class="px-6 py-4 text-sm whitespace-nowrap text-slate-600">{{ migration.nombre_tables || 0 }}</td>
+                                <td class="px-6 py-4 text-sm whitespace-nowrap text-slate-600">{{ migration.nombre_enregistrements || 0 }}</td>
+                                <td class="px-6 py-4 text-sm whitespace-nowrap text-slate-600">
+                                    <span v-if="migration.debut_migration && migration.fin_migration">
+                                        {{ Math.round((new Date(migration.fin_migration) - new Date(migration.debut_migration)) / 1000) }}s
+                                    </span>
+                                    <span v-else>—</span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+
+        <!-- Modal de confirmation de changement de mode -->
+        <div
+            v-if="showSwitchModeModal"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="switch-mode-modal-title"
+            @click="closeSwitchModeModal"
+        >
+            <div class="w-full max-w-lg overflow-hidden rounded-3xl bg-white shadow-2xl" @click.stop>
+                <div class="px-6 py-5 sm:p-6">
+                    <div class="flex items-start gap-4">
+                        <div
+                            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl"
+                            :class="pendingSwitchMode === 'online' ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'"
+                        >
+                            <svg v-if="pendingSwitchMode === 'online'" class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="2"
+                                    d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"
+                                />
+                            </svg>
+                            <svg v-else class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="2"
+                                    d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
+                                />
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 id="switch-mode-modal-title" class="text-lg font-semibold text-slate-900">
+                                {{ pendingSwitchMode === 'online' ? 'Passer en mode en ligne' : 'Passer en mode hors ligne' }}
+                            </h3>
+                            <p class="mt-2 text-sm leading-relaxed text-slate-500">
+                                {{
+                                    pendingSwitchMode === 'online'
+                                        ? 'Vos données seront synchronisées avec votre serveur sécurisé. Vous pourrez revenir au mode local à tout moment.'
+                                        : 'Toutes vos données resteront accessibles depuis cet appareil. La synchronisation en ligne sera interrompue.'
+                                }}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex flex-col-reverse gap-3 bg-slate-50/80 px-6 py-4 sm:flex-row sm:justify-end">
+                    <button
+                        type="button"
+                        @click="closeSwitchModeModal"
+                        class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 focus:ring-2 focus:ring-emerald-500/30 focus:outline-none"
+                    >
+                        Annuler
+                    </button>
+                    <button
+                        type="button"
+                        @click="confirmSwitchMode"
+                        :disabled="switching"
+                        class="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-emerald-600/20 transition-all hover:from-emerald-500 hover:to-teal-500 focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 focus:outline-none disabled:opacity-60"
+                    >
+                        <svg v-if="switching" class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path
+                                class="opacity-75"
+                                fill="currentColor"
+                                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                            ></path>
+                        </svg>
+                        {{ pendingSwitchMode === 'online' ? 'Passer en ligne' : 'Passer hors ligne' }}
+                    </button>
+                </div>
             </div>
         </div>
 
-        <!-- Modal de détails de migration -->
+        <!-- Modal de détails de synchronisation -->
         <div
             v-if="showMigrationDetailsModal"
-            class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
             @click="showMigrationDetailsModal = false"
         >
-            <div class="relative z-10 max-h-[90vh] w-full max-w-4xl overflow-hidden rounded-xl bg-white shadow-2xl" @click.stop>
-                <!-- Header -->
-                <div class="flex items-center justify-between border-b border-gray-200 bg-gray-50 px-6 py-4">
+            <div class="relative z-10 flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl" @click.stop>
+                <div class="flex items-center justify-between border-b border-slate-100 bg-slate-50/80 px-6 py-5">
                     <div class="flex items-center gap-3">
-                        <div class="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100">
-                            <svg class="h-6 w-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <div class="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+                            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path
                                     stroke-linecap="round"
                                     stroke-linejoin="round"
@@ -396,8 +1055,8 @@
                             </svg>
                         </div>
                         <div>
-                            <h3 class="text-lg font-semibold text-gray-900">Détails de la migration</h3>
-                            <p class="text-sm text-gray-500" v-if="selectedMigration">
+                            <h3 class="text-lg font-semibold text-slate-900">Détails de la synchronisation</h3>
+                            <p v-if="selectedMigration" class="text-sm text-slate-500">
                                 {{
                                     new Date(selectedMigration.date_execution).toLocaleDateString('fr-FR', {
                                         day: '2-digit',
@@ -413,7 +1072,7 @@
                     <button
                         type="button"
                         @click="showMigrationDetailsModal = false"
-                        class="rounded-lg p-2 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700"
+                        class="rounded-xl p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
                     >
                         <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -421,14 +1080,12 @@
                     </button>
                 </div>
 
-                <!-- Content -->
-                <div class="max-h-[calc(90vh-140px)] overflow-y-auto px-6 py-4">
+                <div class="max-h-[calc(90vh-150px)] overflow-y-auto px-6 py-6">
                     <div v-if="selectedMigration" class="space-y-6">
-                        <!-- Informations générales -->
-                        <div class="grid grid-cols-2 gap-4">
-                            <div>
-                                <label class="text-sm font-medium text-gray-500">Date d'exécution</label>
-                                <p class="mt-1 text-sm text-gray-900">
+                        <div class="grid gap-4 sm:grid-cols-2">
+                            <div class="rounded-2xl bg-slate-50 p-4">
+                                <p class="text-xs font-semibold tracking-wider text-slate-500 uppercase">Date d'exécution</p>
+                                <p class="mt-1 text-sm font-medium text-slate-900">
                                     {{
                                         new Date(selectedMigration.date_execution).toLocaleDateString('fr-FR', {
                                             day: '2-digit',
@@ -440,28 +1097,22 @@
                                     }}
                                 </p>
                             </div>
-                            <div>
-                                <label class="text-sm font-medium text-gray-500">Date des données</label>
-                                <p class="mt-1 text-sm text-gray-900">
-                                    {{
-                                        new Date(selectedMigration.date_migration).toLocaleDateString('fr-FR', {
-                                            day: '2-digit',
-                                            month: '2-digit',
-                                            year: 'numeric',
-                                        })
-                                    }}
+                            <div class="rounded-2xl bg-slate-50 p-4">
+                                <p class="text-xs font-semibold tracking-wider text-slate-500 uppercase">Données jusqu'au</p>
+                                <p class="mt-1 text-sm font-medium text-slate-900">
+                                    {{ new Date(selectedMigration.date_migration).toLocaleDateString('fr-FR') }}
                                 </p>
                             </div>
-                            <div>
-                                <label class="text-sm font-medium text-gray-500">Statut</label>
+                            <div class="rounded-2xl bg-slate-50 p-4">
+                                <p class="text-xs font-semibold tracking-wider text-slate-500 uppercase">Statut</p>
                                 <p class="mt-1">
                                     <span
                                         :class="{
-                                            'bg-green-100 text-green-800': selectedMigration.statut === 'reussie',
-                                            'bg-red-100 text-red-800': selectedMigration.statut === 'echec',
-                                            'bg-yellow-100 text-yellow-800': selectedMigration.statut === 'en_cours',
+                                            'bg-emerald-100 text-emerald-700': selectedMigration.statut === 'reussie',
+                                            'bg-rose-100 text-rose-700': selectedMigration.statut === 'echec',
+                                            'bg-amber-100 text-amber-700': selectedMigration.statut === 'en_cours',
                                         }"
-                                        class="inline-flex rounded-full px-2 text-xs leading-5 font-semibold"
+                                        class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold"
                                     >
                                         {{
                                             selectedMigration.statut === 'reussie'
@@ -473,9 +1124,9 @@
                                     </span>
                                 </p>
                             </div>
-                            <div>
-                                <label class="text-sm font-medium text-gray-500">Durée</label>
-                                <p class="mt-1 text-sm text-gray-900">
+                            <div class="rounded-2xl bg-slate-50 p-4">
+                                <p class="text-xs font-semibold tracking-wider text-slate-500 uppercase">Durée</p>
+                                <p class="mt-1 text-sm font-medium text-slate-900">
                                     <span v-if="selectedMigration.debut_migration && selectedMigration.fin_migration">
                                         {{
                                             Math.round(
@@ -483,54 +1134,46 @@
                                             )
                                         }}s
                                     </span>
-                                    <span v-else>-</span>
+                                    <span v-else>—</span>
                                 </p>
                             </div>
                         </div>
 
-                        <!-- Tables migrées -->
                         <div>
-                            <h4 class="mb-3 text-base font-semibold text-gray-900">Tables migrées</h4>
-                            <div v-if="getMigrationTables(selectedMigration).length > 0" class="overflow-x-auto">
-                                <table class="min-w-full divide-y divide-gray-200">
-                                    <thead class="bg-gray-50">
+                            <h4 class="mb-3 text-base font-semibold text-slate-900">Sections synchronisées</h4>
+                            <div v-if="getMigrationTables(selectedMigration).length > 0" class="overflow-hidden rounded-2xl border border-slate-100">
+                                <table class="min-w-full divide-y divide-slate-100">
+                                    <thead class="bg-slate-50">
                                         <tr>
-                                            <th class="px-4 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Table</th>
-                                            <th class="px-4 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">
-                                                Enregistrements
+                                            <th class="px-4 py-3 text-left text-xs font-semibold tracking-wider text-slate-500 uppercase">Section</th>
+                                            <th class="px-4 py-3 text-left text-xs font-semibold tracking-wider text-slate-500 uppercase">
+                                                Éléments
                                             </th>
                                         </tr>
                                     </thead>
-                                    <tbody class="divide-y divide-gray-200 bg-white">
+                                    <tbody class="divide-y divide-slate-100 bg-white">
                                         <tr v-for="table in getMigrationTables(selectedMigration)" :key="table.table">
-                                            <td class="px-4 py-3 text-sm font-medium whitespace-nowrap text-gray-900">
-                                                {{ table.table }}
-                                            </td>
-                                            <td class="px-4 py-3 text-sm whitespace-nowrap text-gray-500">
-                                                {{ table.records || 0 }}
-                                            </td>
+                                            <td class="px-4 py-3 text-sm font-medium whitespace-nowrap text-slate-900">{{ table.table }}</td>
+                                            <td class="px-4 py-3 text-sm whitespace-nowrap text-slate-600">{{ table.records || 0 }}</td>
                                         </tr>
                                     </tbody>
-                                    <tfoot class="bg-gray-50">
+                                    <tfoot class="bg-slate-50">
                                         <tr>
-                                            <td class="px-4 py-3 text-sm font-semibold text-gray-900">Total</td>
-                                            <td class="px-4 py-3 text-sm font-semibold text-gray-900">
-                                                {{ getTotalRecords(selectedMigration) }}
-                                            </td>
+                                            <td class="px-4 py-3 text-sm font-semibold text-slate-900">Total</td>
+                                            <td class="px-4 py-3 text-sm font-semibold text-slate-900">{{ getTotalRecords(selectedMigration) }}</td>
                                         </tr>
                                     </tfoot>
                                 </table>
                             </div>
-                            <div v-else class="py-4 text-center text-sm text-gray-500">Aucune table migrée</div>
+                            <div v-else class="rounded-2xl bg-slate-50 py-6 text-center text-sm text-slate-500">Aucune section synchronisée</div>
                         </div>
 
-                        <!-- Erreurs éventuelles -->
                         <div v-if="selectedMigration.erreurs && Array.isArray(selectedMigration.erreurs) && selectedMigration.erreurs.length > 0">
-                            <h4 class="mb-3 text-base font-semibold text-red-900">Erreurs</h4>
-                            <div class="rounded-lg border border-red-200 bg-red-50 p-4">
-                                <ul class="list-inside list-disc space-y-2 text-sm text-red-800">
+                            <h4 class="mb-3 text-base font-semibold text-rose-900">Erreurs</h4>
+                            <div class="rounded-2xl border border-rose-200 bg-rose-50 p-4">
+                                <ul class="list-inside list-disc space-y-2 text-sm text-rose-800">
                                     <li v-for="(error, index) in selectedMigration.erreurs" :key="index">
-                                        <span v-if="error.table" class="font-medium">{{ error.table }}:</span>
+                                        <span v-if="error.table" class="font-medium">{{ error.table }} :</span>
                                         {{ error.error || error }}
                                     </li>
                                 </ul>
@@ -539,12 +1182,11 @@
                     </div>
                 </div>
 
-                <!-- Footer -->
-                <div class="flex items-center justify-end gap-3 border-t border-gray-200 bg-gray-50 px-6 py-4">
+                <div class="flex items-center justify-end border-t border-slate-100 bg-slate-50/80 px-6 py-4">
                     <button
                         type="button"
                         @click="showMigrationDetailsModal = false"
-                        class="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:outline-none"
+                        class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 focus:ring-2 focus:ring-emerald-500/30 focus:outline-none"
                     >
                         Fermer
                     </button>
@@ -552,27 +1194,26 @@
             </div>
         </div>
 
-        <!-- Modal de migration -->
-        <div v-if="showMigrationModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-            <div class="relative z-10 w-full max-w-lg rounded-xl bg-white shadow-2xl" @click.stop>
-                <!-- Header -->
-                <div class="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+        <!-- Modal de synchronisation -->
+        <div v-if="showMigrationModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+            <div class="relative z-10 w-full max-w-lg overflow-hidden rounded-3xl bg-white shadow-2xl" @click.stop>
+                <div class="flex items-center justify-between border-b border-slate-100 px-6 py-5">
                     <div class="flex items-center gap-3">
-                        <div class="flex h-10 w-10 items-center justify-center rounded-full bg-orange-100">
-                            <svg class="h-6 w-6 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <div class="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-50 text-amber-600">
+                            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path
                                     stroke-linecap="round"
                                     stroke-linejoin="round"
                                     stroke-width="2"
                                     d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                                ></path>
+                                />
                             </svg>
                         </div>
-                        <h3 class="text-lg font-semibold text-gray-900" id="modal-title">Migration des données</h3>
+                        <h3 id="modal-title" class="text-lg font-semibold text-slate-900">Synchronisation des données</h3>
                     </div>
                     <button
                         @click="showMigrationModal = false"
-                        class="rounded-lg p-2 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700"
+                        class="rounded-xl p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
                     >
                         <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -580,37 +1221,36 @@
                     </button>
                 </div>
 
-                <!-- Content -->
-                <div class="px-6 py-4">
-                    <p class="text-sm text-gray-600">
-                        Cette action va migrer les données d'opérations (proformas, factures, bons de commande, etc.) de votre base SQLite vers MySQL
-                        depuis la dernière migration.
+                <div class="px-6 py-5">
+                    <p class="text-sm leading-relaxed text-slate-600">
+                        Cette action va transférer vos données vers votre espace en ligne depuis la dernière synchronisation.
                     </p>
 
-                    <div v-if="lastMigrationDate" class="mt-4 rounded-lg border border-blue-200 bg-blue-50 p-4">
-                        <p class="text-sm font-medium text-blue-900"><strong>Dernière migration :</strong> {{ formatDate(lastMigrationDate) }}</p>
-                        <p class="mt-1 text-xs text-blue-700">Les données depuis cette date seront migrées.</p>
+                    <div v-if="lastMigrationDate" class="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+                        <p class="text-sm font-medium text-emerald-900">
+                            <strong>Dernière synchronisation :</strong> {{ formatDate(lastMigrationDate) }}
+                        </p>
+                        <p class="mt-1 text-xs text-emerald-700">Seules les données ajoutées depuis cette date seront transférées.</p>
                     </div>
 
-                    <div v-else class="mt-4 rounded-lg border border-yellow-200 bg-yellow-50 p-4">
-                        <p class="text-sm font-medium text-yellow-900">
-                            <strong>Première migration :</strong> Toutes les données d'opérations seront migrées.
+                    <div v-else class="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+                        <p class="text-sm font-medium text-amber-900">
+                            <strong>Première synchronisation :</strong> toutes vos données seront transférées.
                         </p>
                     </div>
 
-                    <div v-if="hasMigrationToday" class="mt-4 rounded-lg border border-orange-200 bg-orange-50 p-4">
+                    <div v-if="hasMigrationToday" class="mt-4 rounded-2xl border border-orange-200 bg-orange-50 p-4">
                         <p class="text-sm font-medium text-orange-900">
-                            <strong>⚠️ Attention :</strong> Une migration a déjà été effectuée aujourd'hui. Elle sera écrasée.
+                            <strong>⚠️ Attention :</strong> une synchronisation a déjà été effectuée aujourd'hui. Elle sera remplacée.
                         </p>
                     </div>
                 </div>
 
-                <!-- Footer -->
-                <div class="flex items-center justify-end gap-3 border-t border-gray-200 px-6 py-4">
+                <div class="flex flex-col-reverse gap-3 border-t border-slate-100 bg-slate-50/80 px-6 py-4 sm:flex-row sm:justify-end">
                     <button
                         type="button"
                         @click="showMigrationModal = false"
-                        class="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:outline-none"
+                        class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 focus:ring-2 focus:ring-emerald-500/30 focus:outline-none"
                     >
                         Annuler
                     </button>
@@ -618,9 +1258,9 @@
                         type="button"
                         @click="migrateData"
                         :disabled="migrating"
-                        class="inline-flex items-center rounded-md border border-transparent bg-orange-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-orange-700 focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 focus:outline-none disabled:opacity-50"
+                        class="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-amber-500/20 transition-all hover:from-amber-400 hover:to-orange-400 focus:ring-2 focus:ring-amber-500 focus:ring-offset-2 focus:outline-none disabled:opacity-50"
                     >
-                        <svg v-if="migrating" class="mr-2 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                        <svg v-if="migrating" class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                             <path
                                 class="opacity-75"
@@ -628,219 +1268,112 @@
                                 d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
                             ></path>
                         </svg>
-                        {{ migrating ? 'Migration en cours...' : 'Confirmer la migration' }}
+                        {{ migrating ? 'Synchronisation en cours...' : 'Lancer la synchronisation' }}
                     </button>
                 </div>
             </div>
         </div>
 
-        <!-- Historique des migrations -->
-        <div v-if="form.type === 'mysql' && config.type === 'sqlite'" class="mt-8 rounded-lg bg-white p-6 shadow">
-            <div class="mb-4 flex items-center justify-between">
-                <h3 class="text-lg font-medium text-gray-900">Historique des migrations</h3>
-                <button
-                    type="button"
-                    @click="loadMigrationHistory"
-                    :disabled="loadingHistory"
-                    class="inline-flex items-center rounded-md border border-gray-300 bg-white px-3 py-2 text-sm leading-4 font-medium text-gray-700 shadow-sm hover:bg-gray-50 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:outline-none disabled:opacity-50"
-                >
-                    <svg v-if="loadingHistory" class="mr-2 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                        <path
-                            class="opacity-75"
-                            fill="currentColor"
-                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                        ></path>
-                    </svg>
-                    Actualiser
-                </button>
-            </div>
-
-            <div v-if="loadingHistory" class="py-8 text-center">
-                <div class="inline-block h-8 w-8 animate-spin rounded-full border-b-2 border-blue-600"></div>
-                <p class="mt-2 text-sm text-gray-500">Chargement de l'historique...</p>
-            </div>
-
-            <div v-else-if="migrationHistory.length === 0" class="py-8 text-center">
-                <p class="text-sm text-gray-500">Aucune migration effectuée</p>
-            </div>
-
-            <div v-else class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-gray-200">
-                    <thead class="bg-gray-50">
-                        <tr>
-                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Date exécution</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Date données</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Statut</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Tables</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Enregistrements</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Durée</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-gray-200 bg-white">
-                        <tr
-                            v-for="migration in migrationHistory"
-                            :key="migration.id"
-                            @click="openMigrationDetails(migration)"
-                            class="cursor-pointer transition-colors hover:bg-gray-50"
-                        >
-                            <td class="px-6 py-4 text-sm whitespace-nowrap text-gray-900">
-                                {{ new Date(migration.date_execution).toLocaleDateString('fr-FR') }}
-                            </td>
-                            <td class="px-6 py-4 text-sm whitespace-nowrap text-gray-900">
-                                {{ new Date(migration.date_migration).toLocaleDateString('fr-FR') }}
-                            </td>
-                            <td class="px-6 py-4 whitespace-nowrap">
-                                <span
-                                    :class="{
-                                        'bg-green-100 text-green-800': migration.statut === 'reussie',
-                                        'bg-red-100 text-red-800': migration.statut === 'echec',
-                                        'bg-yellow-100 text-yellow-800': migration.statut === 'en_cours',
-                                    }"
-                                    class="inline-flex rounded-full px-2 text-xs leading-5 font-semibold"
-                                >
-                                    {{ migration.statut === 'reussie' ? 'Réussie' : migration.statut === 'echec' ? 'Échec' : 'En cours' }}
-                                </span>
-                            </td>
-                            <td class="px-6 py-4 text-sm whitespace-nowrap text-gray-500">
-                                {{ migration.nombre_tables || 0 }}
-                            </td>
-                            <td class="px-6 py-4 text-sm whitespace-nowrap text-gray-500">
-                                {{ migration.nombre_enregistrements || 0 }}
-                            </td>
-                            <td class="px-6 py-4 text-sm whitespace-nowrap text-gray-500">
-                                <span v-if="migration.debut_migration && migration.fin_migration">
-                                    {{ Math.round((new Date(migration.fin_migration) - new Date(migration.debut_migration)) / 1000) }}s
-                                </span>
-                                <span v-else>-</span>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
-        <!-- Modal de confirmation de sauvegarde (si test de connexion échoué) -->
+        <!-- Modal de confirmation de sauvegarde -->
         <div
             v-if="showConfirmSaveModal"
-            class="fixed inset-0 z-50 overflow-y-auto"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
             aria-labelledby="confirm-save-modal-title"
             role="dialog"
             aria-modal="true"
         >
-            <div class="flex min-h-screen items-end justify-center px-4 pt-4 pb-20 text-center sm:block sm:p-0">
-                <div class="bg-opacity-75 fixed inset-0 bg-gray-500 transition-opacity" @click="showConfirmSaveModal = false"></div>
-
-                <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
-
-                <div
-                    class="inline-block transform overflow-hidden rounded-lg bg-white text-left align-bottom shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:align-middle"
-                >
-                    <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
-                        <div class="sm:flex sm:items-start">
-                            <div
-                                class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-yellow-100 sm:mx-0 sm:h-10 sm:w-10"
-                            >
-                                <svg class="h-6 w-6 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        stroke-width="2"
-                                        d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-                                    ></path>
-                                </svg>
-                            </div>
-                            <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left">
-                                <h3 class="text-lg leading-6 font-medium text-gray-900" id="confirm-save-modal-title">Confirmer la sauvegarde</h3>
-                                <div class="mt-2">
-                                    <p class="text-sm text-gray-500">Le test de connexion a échoué :</p>
-                                    <p class="mt-2 text-sm font-semibold text-red-600">
-                                        {{ connectionTestError }}
-                                    </p>
-                                    <p class="mt-3 text-sm text-gray-500">
-                                        Voulez-vous quand même sauvegarder cette configuration ? La connexion ne fonctionnera pas jusqu'à ce que vous
-                                        corrigiez les paramètres.
-                                    </p>
-                                </div>
-                            </div>
+            <div class="w-full max-w-lg overflow-hidden rounded-3xl bg-white shadow-2xl" @click.stop>
+                <div class="px-6 py-5 sm:p-6">
+                    <div class="flex items-start gap-4">
+                        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-50 text-amber-600">
+                            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="2"
+                                    d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+                                />
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 id="confirm-save-modal-title" class="text-lg font-semibold text-slate-900">Confirmer la sauvegarde</h3>
+                            <p class="mt-2 text-sm text-slate-500">La vérification de la connexion a échoué :</p>
+                            <p class="mt-2 text-sm font-semibold text-rose-600">{{ friendlyConnectionTestError }}</p>
+                            <p class="mt-3 text-sm leading-relaxed text-slate-500">
+                                Voulez-vous quand même sauvegarder cette configuration ? La connexion ne fonctionnera pas tant que les paramètres
+                                n'auront pas été corrigés.
+                            </p>
                         </div>
                     </div>
-                    <div class="bg-gray-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
-                        <button
-                            type="button"
-                            @click="confirmSaveConfig"
-                            :disabled="saving"
-                            class="inline-flex w-full justify-center rounded-md border border-transparent bg-yellow-600 px-4 py-2 text-base font-medium text-white shadow-sm hover:bg-yellow-700 focus:ring-2 focus:ring-yellow-500 focus:ring-offset-2 focus:outline-none disabled:opacity-50 sm:ml-3 sm:w-auto sm:text-sm"
-                        >
-                            {{ saving ? 'Sauvegarde...' : 'Sauvegarder quand même' }}
-                        </button>
-                        <button
-                            type="button"
-                            @click="showConfirmSaveModal = false"
-                            class="mt-3 inline-flex w-full justify-center rounded-md border border-gray-300 bg-white px-4 py-2 text-base font-medium text-gray-700 shadow-sm hover:bg-gray-50 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:outline-none sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm"
-                        >
-                            Annuler
-                        </button>
-                    </div>
+                </div>
+                <div class="flex flex-col-reverse gap-3 bg-slate-50/80 px-6 py-4 sm:flex-row sm:justify-end">
+                    <button
+                        type="button"
+                        @click="showConfirmSaveModal = false"
+                        class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 focus:ring-2 focus:ring-emerald-500/30 focus:outline-none"
+                    >
+                        Annuler
+                    </button>
+                    <button
+                        type="button"
+                        @click="confirmSaveConfig"
+                        :disabled="saving"
+                        class="rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-amber-500/20 transition-colors hover:bg-amber-400 focus:ring-2 focus:ring-amber-500 focus:ring-offset-2 focus:outline-none disabled:opacity-50"
+                    >
+                        {{ saving ? 'Sauvegarde...' : 'Sauvegarder quand même' }}
+                    </button>
                 </div>
             </div>
         </div>
 
-        <!-- Modal d'erreur pour "Passer en ligne" -->
+        <!-- Modal d'erreur de passage en ligne -->
         <div
             v-if="showSwitchOnlineErrorModal"
-            class="fixed inset-0 z-50 overflow-y-auto"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
             aria-labelledby="switch-online-error-modal-title"
             role="dialog"
             aria-modal="true"
         >
-            <div class="flex min-h-screen items-end justify-center px-4 pt-4 pb-20 text-center sm:block sm:p-0">
-                <div class="bg-opacity-75 fixed inset-0 bg-gray-500 transition-opacity" @click="showSwitchOnlineErrorModal = false"></div>
-
-                <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
-
-                <div
-                    class="relative z-10 inline-block transform overflow-hidden rounded-lg bg-white text-left align-bottom shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:align-middle"
-                >
-                    <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
-                        <div class="sm:flex sm:items-start">
-                            <div
-                                class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-red-100 sm:mx-0 sm:h-10 sm:w-10"
-                            >
-                                <svg class="h-6 w-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        stroke-width="2"
-                                        d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-                                    />
-                                </svg>
-                            </div>
-                            <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left">
-                                <h3 class="text-lg leading-6 font-medium text-gray-900" id="switch-online-error-modal-title">
-                                    Impossible de passer en mode en ligne
-                                </h3>
-                                <div class="mt-2">
-                                    <p class="text-sm text-gray-500">Le test de connexion MySQL a échoué avec les paramètres sauvegardés :</p>
-                                    <p class="mt-2 text-sm font-semibold text-red-600">
-                                        {{ switchOnlineError }}
-                                    </p>
-                                    <p class="mt-3 text-sm text-gray-500">
-                                        Le système reste en mode hors ligne (SQLite). Veuillez corriger les paramètres MySQL et réessayer.
-                                    </p>
-                                </div>
-                            </div>
+            <div class="w-full max-w-lg overflow-hidden rounded-3xl bg-white shadow-2xl" @click.stop>
+                <div class="px-6 py-5 sm:p-6">
+                    <div class="flex items-start gap-4">
+                        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">
+                            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="2"
+                                    d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+                                />
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 id="switch-online-error-modal-title" class="text-lg font-semibold text-slate-900">
+                                Impossible de passer en mode en ligne
+                            </h3>
+                            <p class="mt-2 text-sm text-slate-500">La connexion au serveur a échoué avec les paramètres enregistrés :</p>
+                            <p class="mt-2 text-sm font-semibold text-rose-600">{{ friendlySwitchOnlineError }}</p>
+                            <p class="mt-3 text-sm leading-relaxed text-slate-500">
+                                Le système reste en mode local. Veuillez vérifier les paramètres de connexion puis réessayer.
+                            </p>
                         </div>
                     </div>
-                    <div class="bg-gray-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
-                        <button
-                            type="button"
-                            @click="showSwitchOnlineErrorModal = false"
-                            class="inline-flex w-full justify-center rounded-md border border-transparent bg-blue-600 px-4 py-2 text-base font-medium text-white shadow-sm hover:bg-blue-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:outline-none sm:ml-3 sm:w-auto sm:text-sm"
-                        >
-                            Compris
-                        </button>
-                    </div>
+                </div>
+                <div class="flex flex-col-reverse gap-3 bg-slate-50/80 px-6 py-4 sm:flex-row sm:justify-end">
+                    <button
+                        type="button"
+                        @click="closeSwitchOnlineErrorModal"
+                        class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 focus:ring-2 focus:ring-emerald-500/30 focus:outline-none"
+                    >
+                        Fermer
+                    </button>
+                    <button
+                        type="button"
+                        @click="correctConnectionParams"
+                        class="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-emerald-600/20 transition-colors hover:bg-emerald-500 focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 focus:outline-none"
+                    >
+                        Corriger les paramètres
+                    </button>
                 </div>
             </div>
         </div>
@@ -849,36 +1382,41 @@
 
 <script setup lang="ts">
 import axiosInstance from '@/lib/axios';
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue';
 
 interface DatabaseConfig {
     type: 'sqlite' | 'mysql';
-    host?: string;
-    port?: number;
-    database?: string;
-    username?: string;
+    host?: string | null;
+    port?: number | null;
+    database?: string | null;
+    username?: string | null;
     password?: string;
     charset?: string;
     collation?: string;
+    sync_mode?: 'manual' | 'automatic';
+    sync_interval_minutes?: number;
 }
 
-const props = withDefaults(
-    defineProps<{
-        config?: DatabaseConfig;
-    }>(),
-    {
-        config: () => ({
-            type: 'sqlite' as const,
-            host: '127.0.0.1',
-            port: 3306,
-            database: '',
-            username: '',
-            password: '',
-            charset: 'utf8mb4',
-            collation: 'utf8mb4_unicode_ci',
-        }),
-    },
-);
+interface SyncStatus {
+    mode: 'manual' | 'automatic';
+    interval_minutes: number;
+    remote_configured: boolean;
+    can_run: boolean;
+    pending_changes: number;
+    last_push: {
+        status: string;
+        finished_at: string | null;
+        pushed_count: number | null;
+        error: string | null;
+    } | null;
+    last_pull: {
+        status: string;
+        finished_at: string | null;
+        pulled_count: number | null;
+        conflict_count: number | null;
+        error: string | null;
+    } | null;
+}
 
 // Initialiser le formulaire avec des valeurs vides, elles seront chargées depuis l'API
 const form = reactive<DatabaseConfig>({
@@ -890,6 +1428,8 @@ const form = reactive<DatabaseConfig>({
     password: '',
     charset: 'utf8mb4',
     collation: 'utf8mb4_unicode_ci',
+    sync_mode: 'manual',
+    sync_interval_minutes: 30,
 });
 
 const config = reactive<DatabaseConfig>({
@@ -900,25 +1440,66 @@ const config = reactive<DatabaseConfig>({
     username: null,
     charset: 'utf8mb4',
     collation: 'utf8mb4_unicode_ci',
+    sync_mode: 'manual',
+    sync_interval_minutes: 30,
 });
+
+const syncIntervalOptions = [5, 15, 30, 60, 120];
 
 // Stocker les valeurs MySQL sauvegardées pour les restaurer si nécessaire
 const savedMysqlConfig = ref<Partial<DatabaseConfig>>({});
 
 const message = ref('');
 const messageType = ref<'success' | 'error'>('success');
+
+const friendlyText = (text: string): string => {
+    if (!text) {
+        return '';
+    }
+
+    const normalized = text.toLowerCase();
+    if (normalized.includes('unauthenticated')) {
+        return 'Votre session a expiré. Rechargez la page puis réessayez.';
+    }
+
+    return text
+        .replace(/base de données MySQL/gi, 'espace de données en ligne')
+        .replace(/base de données SQLite/gi, 'espace de données local')
+        .replace(/base de données/gi, 'espace de données')
+        .replace(/Mode MySQL \(En ligne\)/gi, 'Mode en ligne')
+        .replace(/Mode SQLite \(Hors ligne\)/gi, 'Mode local')
+        .replace(/MySQL \(En ligne\)/gi, 'mode en ligne')
+        .replace(/SQLite \(Hors ligne\)/gi, 'mode local')
+        .replace(/\bMySQL\b/gi, 'le serveur')
+        .replace(/\bSQLite\b/gi, 'le mode local')
+        .replace(/\bSQL\b/gi, 'données')
+        .replace(/\bmigrations?\b/gi, 'synchronisation');
+};
+
+const friendlyMessage = computed(() => friendlyText(message.value));
+
 const saving = ref(false);
 const testing = ref(false);
 const migrating = ref(false);
 const switching = ref(false);
+const syncing = ref(false);
+const loadingSyncStatus = ref(false);
 const showMigrationModal = ref(false);
 const showMigrationDetailsModal = ref(false);
 const selectedMigration = ref<any>(null);
+const syncStatus = ref<SyncStatus | null>(null);
+const syncFeedback = ref<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
+let syncTimer: ReturnType<typeof setInterval> | null = null;
 const showConfirmSaveModal = ref(false);
 const showSwitchOnlineErrorModal = ref(false);
+const showSwitchModeModal = ref(false);
+const pendingSwitchMode = ref<'online' | 'offline' | null>(null);
 const switchOnlineError = ref<string>('');
+const shouldSwitchOnlineAfterSave = ref(false);
 const pendingSaveData = ref<any>(null);
 const connectionTestError = ref<string>('');
+const friendlyConnectionTestError = computed(() => friendlyText(connectionTestError.value));
+const friendlySwitchOnlineError = computed(() => friendlyText(switchOnlineError.value));
 const showPassword = ref(false);
 const isPasswordMasked = ref(false);
 const actualPassword = ref(''); // Stocker le vrai mot de passe saisi par l'utilisateur
@@ -1231,6 +1812,15 @@ const saveConfig = async (forceSave = false) => {
 
             // Fermer la modal de confirmation si elle était ouverte
             showConfirmSaveModal.value = false;
+
+            if (shouldSwitchOnlineAfterSave.value && (dataToSave.type === 'mysql' || form.type === 'mysql')) {
+                shouldSwitchOnlineAfterSave.value = false;
+                message.value = 'Paramètres enregistrés. Passage en ligne…';
+                messageType.value = 'success';
+                saving.value = false;
+                await switchToOnline();
+                return;
+            }
         } else {
             message.value = response.data.message || 'Erreur lors de la sauvegarde';
             messageType.value = 'error';
@@ -1255,6 +1845,130 @@ const migrationHistory = ref<any[]>([]);
 const lastMigrationDate = ref<string | null>(null);
 const hasMigrationToday = ref(false);
 const loadingHistory = ref(false);
+
+const syncStatusLabel = computed(() => {
+    if (!syncStatus.value) return 'Inconnu';
+    if (syncStatus.value.mode === 'automatic') return 'Automatique';
+    return 'Manuel';
+});
+
+const canRunSync = computed(() => Boolean(syncStatus.value?.can_run) && !syncing.value);
+
+const loadSyncStatus = async () => {
+    loadingSyncStatus.value = true;
+    try {
+        const response = await axiosInstance.get('/api/database-settings/sync-status');
+        if (response.data.success) {
+            syncStatus.value = response.data.sync;
+            if (response.data.sync?.mode) {
+                form.sync_mode = response.data.sync.mode;
+                config.sync_mode = response.data.sync.mode;
+            }
+            if (response.data.sync?.interval_minutes) {
+                form.sync_interval_minutes = response.data.sync.interval_minutes;
+                config.sync_interval_minutes = response.data.sync.interval_minutes;
+            }
+            applySyncTimer();
+        }
+    } catch (error: any) {
+        console.error('Erreur lors du chargement du statut de synchronisation:', error);
+    } finally {
+        loadingSyncStatus.value = false;
+    }
+};
+
+const applySyncTimer = () => {
+    if (syncTimer) {
+        clearInterval(syncTimer);
+        syncTimer = null;
+    }
+
+    const shouldRun = form.sync_mode === 'automatic' && Boolean(syncStatus.value?.can_run) && !document.hidden;
+
+    if (!shouldRun) return;
+
+    const intervalMs = Math.max(5, Number(form.sync_interval_minutes || 30)) * 60 * 1000;
+    syncTimer = setInterval(() => {
+        if (!syncing.value && !document.hidden) {
+            void runManualSync(true);
+        }
+    }, intervalMs);
+};
+
+const saveSyncSettings = async () => {
+    const previousMode = config.sync_mode || 'manual';
+    const previousInterval = config.sync_interval_minutes || 30;
+    config.sync_mode = form.sync_mode || 'manual';
+    config.sync_interval_minutes = form.sync_interval_minutes || 30;
+
+    try {
+        await axiosInstance.post('/api/database-settings', {
+            ...form,
+            password: passwordModified.value ? (actualPassword.value ?? '') : undefined,
+        });
+        syncFeedback.value = {
+            type: 'success',
+            text:
+                form.sync_mode === 'automatic'
+                    ? `Synchronisation automatique activée (toutes les ${form.sync_interval_minutes} min).`
+                    : 'Synchronisation manuelle activée.',
+        };
+        await loadSyncStatus();
+    } catch (error: any) {
+        config.sync_mode = previousMode;
+        config.sync_interval_minutes = previousInterval;
+        form.sync_mode = previousMode;
+        form.sync_interval_minutes = previousInterval;
+        syncFeedback.value = {
+            type: 'error',
+            text: error.response?.data?.message || 'Impossible d’enregistrer les paramètres de synchronisation.',
+        };
+    }
+};
+
+const runManualSync = async (silent = false) => {
+    if (syncing.value) return;
+    syncing.value = true;
+    if (!silent) {
+        syncFeedback.value = { type: 'info', text: 'Alignement complet en cours (envoi du local + récupération du distant)...' };
+    }
+
+    try {
+        const response = await axiosInstance.post('/api/database-settings/sync-reconcile');
+        if (response.data.success) {
+            syncStatus.value = response.data.sync ?? syncStatus.value;
+            if (!silent) {
+                const snapshot = response.data.result?.snapshot ?? {};
+                const pushes = response.data.result?.pushes ?? [];
+                const pulls = response.data.result?.pulls ?? [];
+                const pushed = pushes.reduce((sum: number, p: any) => sum + (Number(p.pushed) || 0), 0);
+                const pulled = pulls.reduce((sum: number, p: any) => sum + (Number(p.pulled) || 0), 0) + (Number(snapshot.applied) || 0);
+                const conflicts = pulls.reduce((sum: number, p: any) => sum + (Number(p.conflicts) || 0), 0) + (Number(snapshot.conflicts) || 0);
+                const pending = pulls.length ? Number(pulls[pulls.length - 1]?.pending) || 0 : Number(snapshot.pending) || 0;
+                syncFeedback.value = {
+                    type: pending > 0 ? 'info' : 'success',
+                    text: `Alignement terminé. Envoyés: ${pushed}, reçus/appliqués: ${pulled}, conflits: ${conflicts}${pending > 0 ? `, en attente: ${pending}` : ''}.`,
+                };
+            }
+        } else {
+            syncStatus.value = response.data.sync ?? syncStatus.value;
+            if (!silent) {
+                syncFeedback.value = { type: 'error', text: response.data.message || 'Erreur lors de l’alignement.' };
+            }
+        }
+    } catch (error: any) {
+        if (!silent) {
+            syncFeedback.value = {
+                type: 'error',
+                text: error.response?.data?.message || 'Erreur lors de l’alignement.',
+            };
+        }
+    } finally {
+        syncing.value = false;
+        await loadSyncStatus();
+        applySyncTimer();
+    }
+};
 
 const loadMigrationHistory = async () => {
     loadingHistory.value = true;
@@ -1289,8 +2003,25 @@ const formatDate = (dateString: string | null): string => {
     if (!dateString) return '';
     try {
         return new Date(dateString).toLocaleDateString('fr-FR');
-    } catch (error) {
+    } catch {
         return dateString;
+    }
+};
+
+const formatDateTime = (dateString: string | null | undefined): string => {
+    if (!dateString) return '—';
+    try {
+        const date = new Date(dateString);
+        if (Number.isNaN(date.getTime())) return '—';
+        return date.toLocaleString('fr-FR', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+        });
+    } catch {
+        return String(dateString);
     }
 };
 
@@ -1389,7 +2120,7 @@ const migrateData = async () => {
         const response = await axiosInstance.post('/api/database-settings/migrate', { confirm: true });
 
         if (response.data.success) {
-            message.value = response.data.message || 'Migration réussie';
+            message.value = response.data.message || 'Synchronisation réussie';
             messageType.value = 'success';
 
             // Recharger l'historique après migration
@@ -1400,23 +2131,60 @@ const migrateData = async () => {
                 console.error("Erreur lors du rechargement de l'historique:", error);
             }
         } else {
-            message.value = response.data.message || 'Erreur lors de la migration';
+            message.value = response.data.message || 'Erreur lors de la synchronisation';
             messageType.value = 'error';
         }
     } catch (error: any) {
-        console.error('Erreur lors de la migration:', error);
-        message.value = error.response?.data?.message || 'Erreur lors de la migration des données';
+        console.error('Erreur lors de la synchronisation:', error);
+        message.value = error.response?.data?.message || 'Erreur lors de la synchronisation des données';
         messageType.value = 'error';
     } finally {
         migrating.value = false;
     }
 };
 
-const switchToOnline = async () => {
-    if (!confirm('Passer en mode en ligne (MySQL) ?')) {
-        return;
-    }
+const requestSwitchToOnline = () => {
+    pendingSwitchMode.value = 'online';
+    showSwitchModeModal.value = true;
+};
 
+const requestSwitchToOffline = () => {
+    pendingSwitchMode.value = 'offline';
+    showSwitchModeModal.value = true;
+};
+
+const closeSwitchModeModal = () => {
+    showSwitchModeModal.value = false;
+    pendingSwitchMode.value = null;
+};
+
+const confirmSwitchMode = async () => {
+    const mode = pendingSwitchMode.value;
+    closeSwitchModeModal();
+
+    if (mode === 'online') {
+        await switchToOnline();
+    } else if (mode === 'offline') {
+        await switchToOffline();
+    }
+};
+
+const closeSwitchOnlineErrorModal = () => {
+    showSwitchOnlineErrorModal.value = false;
+    shouldSwitchOnlineAfterSave.value = false;
+};
+
+const correctConnectionParams = async () => {
+    showSwitchOnlineErrorModal.value = false;
+    await nextTick();
+    const hostInput = document.getElementById('host') as HTMLInputElement | null;
+    if (hostInput) {
+        hostInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        hostInput.focus();
+    }
+};
+
+const switchToOnline = async () => {
     switching.value = true;
     message.value = '';
 
@@ -1446,7 +2214,8 @@ const switchToOnline = async () => {
 
         // 2. Si le test échoue, afficher un message d'erreur
         if (!testResponse.data.success) {
-            switchOnlineError.value = testResponse.data.message || 'Impossible de se connecter à la base de données MySQL';
+            switchOnlineError.value = testResponse.data.message || 'Impossible de se connecter au serveur';
+            shouldSwitchOnlineAfterSave.value = true;
             switching.value = false;
             showSwitchOnlineErrorModal.value = true;
             return;
@@ -1456,7 +2225,7 @@ const switchToOnline = async () => {
         const response = await axiosInstance.post('/api/database-settings/switch-to-online');
 
         if (response.data.success) {
-            message.value = response.data.message || 'Mode MySQL (En ligne) activé avec succès';
+            message.value = response.data.message || 'Mode en ligne activé avec succès';
             messageType.value = 'success';
 
             setTimeout(() => {
@@ -1465,8 +2234,9 @@ const switchToOnline = async () => {
         }
     } catch (error: any) {
         // Si une erreur survient, afficher un message d'erreur
-        const errorMsg = error.response?.data?.message || 'Erreur lors du test de connexion MySQL';
+        const errorMsg = error.response?.data?.message || 'Erreur lors de la vérification de la connexion';
         switchOnlineError.value = errorMsg;
+        shouldSwitchOnlineAfterSave.value = true;
         switching.value = false;
         showSwitchOnlineErrorModal.value = true;
     } finally {
@@ -1475,10 +2245,6 @@ const switchToOnline = async () => {
 };
 
 const switchToOffline = async () => {
-    if (!confirm('Passer en mode hors ligne (SQLite) ?\n\nToutes les données seront accessibles depuis la base SQLite locale.')) {
-        return;
-    }
-
     switching.value = true;
     message.value = '';
 
@@ -1492,7 +2258,6 @@ const switchToOffline = async () => {
             port: form.port || savedMysqlConfig.value.port || null,
             database: form.database || savedMysqlConfig.value.database || null,
             username: form.username || savedMysqlConfig.value.username || null,
-            password: null, // Ne pas envoyer le mot de passe, il sera conservé côté serveur
             charset: form.charset || 'utf8mb4',
             collation: form.collation || 'utf8mb4_unicode_ci',
         };
@@ -1502,7 +2267,7 @@ const switchToOffline = async () => {
         if (response.data.success) {
             form.type = 'sqlite';
             Object.assign(config, sqliteConfig);
-            message.value = 'Mode SQLite (Hors ligne) activé avec succès';
+            message.value = 'Mode local activé avec succès';
             messageType.value = 'success';
 
             // Recharger la page après 1 seconde pour appliquer les changements
@@ -1525,6 +2290,7 @@ onMounted(async () => {
     // Charger l'historique des migrations
     await loadLastMigrationDate();
     await loadMigrationHistory();
+    await loadSyncStatus();
 
     // Charger la configuration actuelle depuis l'API
     axiosInstance
@@ -1601,6 +2367,9 @@ onMounted(async () => {
                     passwordModified.value = false;
                 }
 
+                form.sync_mode = (loadedConfig.sync_mode as 'manual' | 'automatic') || 'manual';
+                form.sync_interval_minutes = Number(loadedConfig.sync_interval_minutes || 30);
+
                 // Mettre à jour config pour l'affichage
                 // Utiliser actualType pour le type (statut "En ligne"/"Hors ligne")
                 // mais garder les autres valeurs du formulaire
@@ -1612,7 +2381,10 @@ onMounted(async () => {
                     username: form.username,
                     charset: form.charset,
                     collation: form.collation,
+                    sync_mode: form.sync_mode,
+                    sync_interval_minutes: form.sync_interval_minutes,
                 });
+                applySyncTimer();
             } else {
                 console.warn('Aucune configuration trouvée, utilisation des valeurs par défaut');
             }
@@ -1625,20 +2397,40 @@ onMounted(async () => {
 
 // Gestionnaire d'événements global pour la touche Échap
 const handleEscapeKey = (event: KeyboardEvent) => {
-    if (event.key === 'Escape' && showSwitchOnlineErrorModal.value) {
+    if (event.key !== 'Escape') {
+        return;
+    }
+
+    if (showSwitchModeModal.value) {
+        closeSwitchModeModal();
+        return;
+    }
+
+    if (showSwitchOnlineErrorModal.value) {
         showSwitchOnlineErrorModal.value = false;
+    }
+};
+
+const handleVisibilityChange = () => {
+    applySyncTimer();
+    if (!document.hidden && form.sync_mode === 'automatic' && syncStatus.value?.can_run) {
+        void loadSyncStatus();
     }
 };
 
 // Ajouter le listener au montage
 onMounted(() => {
     window.addEventListener('keydown', handleEscapeKey);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 });
-
-// Watcher supprimé - la modal doit rester ouverte jusqu'à ce que l'utilisateur la ferme manuellement
 
 // Nettoyer le listener au démontage
 onUnmounted(() => {
     window.removeEventListener('keydown', handleEscapeKey);
+    document.removeEventListener('visibilitychange', handleVisibilityChange);
+    if (syncTimer) {
+        clearInterval(syncTimer);
+        syncTimer = null;
+    }
 });
 </script>

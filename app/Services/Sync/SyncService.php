@@ -176,7 +176,7 @@ class SyncService
             return 'ignored';
         }
 
-        if (in_array($table, config('sync.excluded_tables', []), true) || ! Schema::hasTable($table)) {
+        if ($this->isExcludedTable($table) || ! Schema::hasTable($table)) {
             return 'ignored';
         }
 
@@ -394,6 +394,7 @@ class SyncService
         $tables = $tables ?: $this->tableOrder();
         $applied = 0;
         $pending = 0;
+        $conflicts = 0;
 
         foreach ($tables as $table) {
             $afterId = 0;
@@ -418,6 +419,8 @@ class SyncService
                         $applied++;
                     } elseif ($result === 'pending') {
                         $pending++;
+                    } elseif ($result === 'conflict') {
+                        $conflicts++;
                     }
                 }
 
@@ -426,7 +429,78 @@ class SyncService
             } while (! $done);
         }
 
-        return ['applied' => $applied, 'pending' => $pending];
+        return ['applied' => $applied, 'pending' => $pending, 'conflicts' => $conflicts];
+    }
+
+    /**
+     * Synchronisation bidirectionnelle complète.
+     * - Récupère le snapshot distant (met à jour/crée localement ce qui manque ou est ancien côté local selon last-write-wins)
+     * - Met en file toutes les données locales et les pousse
+     * - Rejoue pull/push pour résoudre les dépendances FK en attente
+     */
+    public function reconcile(int $maxPasses = 3): array
+    {
+        $remoteUrl = rtrim((string) config('sync.remote_url'), '/');
+        $token = (string) config('sync.remote_token');
+
+        if ($remoteUrl === '' || $token === '') {
+            throw new \RuntimeException('SYNC_REMOTE_URL et SYNC_REMOTE_TOKEN doivent être configurés.');
+        }
+
+        $log = SyncLog::query()->create([
+            'direction' => 'push',
+            'status' => 'running',
+            'started_at' => now(),
+            'meta' => ['mode' => 'reconcile'],
+        ]);
+
+        try {
+            $summary = [
+                'snapshot' => null,
+                'queued' => 0,
+                'pushes' => [],
+                'pulls' => [],
+            ];
+
+            $summary['snapshot'] = $this->pullSnapshot();
+            $summary['queued'] = $this->queueFullPush();
+
+            for ($pass = 1; $pass <= $maxPasses; $pass++) {
+                $push = $this->push();
+                $summary['pushes'][] = $push + ['pass' => $pass];
+
+                $pull = $this->pull();
+                $summary['pulls'][] = $pull + ['pass' => $pass];
+
+                $pendingOutbox = SyncOutbox::query()->whereNull('synced_at')->count();
+                $pendingPull = (int) ($pull['pending'] ?? 0);
+                $pushed = (int) ($push['pushed'] ?? 0);
+                $pulled = (int) ($pull['pulled'] ?? 0);
+
+                if ($pendingOutbox === 0 && $pendingPull === 0 && $pushed === 0 && $pulled === 0) {
+                    break;
+                }
+            }
+
+            // Dernier snapshot léger non nécessaire; le curseur pull est avancé par pull() quand pending==0.
+            $log->update([
+                'status' => 'success',
+                'finished_at' => now(),
+                'pushed_count' => collect($summary['pushes'])->sum('pushed'),
+                'pulled_count' => collect($summary['pulls'])->sum('pulled'),
+                'conflict_count' => collect($summary['pulls'])->sum('conflicts') + (int) ($summary['snapshot']['conflicts'] ?? 0),
+                'meta' => $summary,
+            ]);
+
+            return $summary;
+        } catch (\Throwable $e) {
+            $log->update([
+                'status' => 'failed',
+                'finished_at' => now(),
+                'error' => $e->getMessage(),
+            ]);
+            throw $e;
+        }
     }
 
     private function filterPayload(string $table, array $payload): array
@@ -587,14 +661,27 @@ class SyncService
         return $this->tableOrderCache = $order;
     }
 
+    private function normalizeTableName(string $table): string
+    {
+        $parts = explode('.', $table);
+
+        return end($parts) ?: $table;
+    }
+
+    private function isExcludedTable(string $table): bool
+    {
+        $excluded = array_map(fn ($t) => $this->normalizeTableName((string) $t), config('sync.excluded_tables', []));
+
+        return in_array($this->normalizeTableName($table), $excluded, true);
+    }
+
     /**
      * @return list<string>
      */
     private function syncTables(): array
     {
-        $excluded = config('sync.excluded_tables', []);
         $all = Schema::getTableListing();
-        $tables = array_values(array_filter($all, fn (string $table): bool => ! in_array($table, $excluded, true)));
+        $tables = array_values(array_filter($all, fn (string $table): bool => ! $this->isExcludedTable($table)));
 
         sort($tables);
 

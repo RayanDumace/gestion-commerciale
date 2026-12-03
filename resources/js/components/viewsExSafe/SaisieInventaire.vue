@@ -1,489 +1,521 @@
 <template>
-    <div class="mx-auto min-h-screen max-w-7xl bg-gray-50 p-6">
-        <!-- En-tête -->
-        <div class="mb-6 flex flex-col items-start justify-between sm:flex-row sm:items-center">
-            <div>
-                <h1 class="mb-2 text-3xl font-bold text-blue-800">📊 Saisie d'Inventaire Physique</h1>
-                <p class="text-gray-600">Vérifiez et corrigez les stocks réels par rapport aux stocks théoriques</p>
-            </div>
-            <div class="mt-4 flex flex-wrap gap-2 sm:mt-0">
-                <button
-                    @click="demarrerInventaire"
-                    :disabled="inventaireEnCours"
-                    class="rounded-lg bg-blue-600 px-4 py-2 text-white shadow transition hover:bg-blue-700 disabled:bg-gray-400"
-                >
-                    🚀 Démarrer l'inventaire
-                </button>
-                <button
-                    @click="validerInventaire"
-                    :disabled="!inventaireEnCours || !hasEcart"
-                    class="rounded-lg bg-green-600 px-4 py-2 text-white shadow transition hover:bg-green-700 disabled:bg-gray-400"
-                >
-                    ✅ Valider l'inventaire
-                </button>
-                <button
-                    @click="exporterInventaire"
-                    :disabled="!inventaireEnCours"
-                    class="rounded-lg bg-purple-600 px-4 py-2 text-white shadow transition hover:bg-purple-700 disabled:bg-gray-400"
-                >
-                    📄 Exporter
-                </button>
-            </div>
-        </div>
-
-        <!-- Statistiques -->
-        <div class="mb-6 grid grid-cols-1 gap-6 md:grid-cols-5">
-            <div class="rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 p-6 text-white shadow-lg">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <div class="text-3xl font-bold">{{ articlesInventaire.length }}</div>
-                        <div class="text-sm font-medium text-blue-100">Articles à inventorier</div>
-                    </div>
-                    <div class="text-4xl">📋</div>
-                </div>
-            </div>
-            <div class="rounded-xl bg-gradient-to-br from-green-500 to-green-600 p-6 text-white shadow-lg">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <div class="text-3xl font-bold">{{ articlesComptes.length }}</div>
-                        <div class="text-sm font-medium text-green-100">Articles comptés</div>
-                    </div>
-                    <div class="text-4xl">✅</div>
-                </div>
-            </div>
-            <div class="rounded-xl bg-gradient-to-br from-orange-500 to-orange-600 p-6 text-white shadow-lg">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <div class="text-3xl font-bold">{{ articlesAvecEcart.length }}</div>
-                        <div class="text-sm font-medium text-orange-100">Avec écarts</div>
-                    </div>
-                    <div class="text-4xl">⚠️</div>
-                </div>
-            </div>
-            <div class="rounded-xl bg-gradient-to-br from-red-500 to-red-600 p-6 text-white shadow-lg">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <div class="text-3xl font-bold">{{ formatQuantite(totalEcart) }}</div>
-                        <div class="text-sm font-medium text-red-100">Total écarts</div>
-                    </div>
-                    <div class="text-4xl">📊</div>
-                </div>
-            </div>
-            <div class="rounded-xl bg-gradient-to-br from-purple-500 to-purple-600 p-6 text-white shadow-lg">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <div class="text-3xl font-bold">{{ formatMontant(valeurEcart) }}</div>
-                        <div class="text-sm font-medium text-purple-100">Valeur écarts</div>
-                    </div>
-                    <div class="text-4xl">💰</div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Filtres -->
-        <div class="mb-6 rounded-xl border border-gray-200 bg-white p-6 shadow-lg">
-            <div class="mb-6 flex items-center justify-between">
-                <div class="flex items-center">
-                    <div class="mr-3 rounded-lg bg-blue-100 p-2">
-                        <svg class="h-6 w-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                stroke-width="2"
-                                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                            ></path>
-                        </svg>
-                    </div>
-                    <h3 class="text-xl font-bold text-gray-800">Filtres de recherche</h3>
-                </div>
-                <button
-                    @click="reinitialiserFiltres"
-                    class="flex items-center rounded-lg bg-gray-100 px-4 py-2 text-gray-700 transition-colors duration-200 hover:bg-gray-200"
-                >
-                    <svg class="mr-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                        ></path>
-                    </svg>
-                    Réinitialiser
-                </button>
-            </div>
-            <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-                <div class="space-y-2">
-                    <label class="block flex items-center text-sm font-semibold text-gray-700">
-                        <svg class="mr-2 h-4 w-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                stroke-width="2"
-                                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                            ></path>
-                        </svg>
-                        Recherche
-                    </label>
-                    <input
-                        v-model="filtres.recherche"
-                        placeholder="Code, nom article..."
-                        class="w-full rounded-lg border-2 border-gray-200 p-3 transition-all duration-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
-                    />
-                </div>
-                <div class="space-y-2">
-                    <label class="block flex items-center text-sm font-semibold text-gray-700">
-                        <svg class="mr-2 h-4 w-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                stroke-width="2"
-                                d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"
-                            ></path>
-                        </svg>
-                        Entrepôt
-                    </label>
-                    <select
-                        v-model="filtres.entrepot"
-                        class="w-full rounded-lg border-2 border-gray-200 p-3 transition-all duration-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
-                        :disabled="loading"
-                    >
-                        <option value="">Tous les entrepôts</option>
-                        <option v-if="loading" value="" disabled>Chargement des entrepôts...</option>
-                        <option v-else v-for="e in entrepots" :key="e?.id || 'temp'" :value="e?.id">{{ e?.libelle || 'Chargement...' }}</option>
-                    </select>
-                </div>
-                <div class="space-y-2">
-                    <label class="block flex items-center text-sm font-semibold text-gray-700">
-                        <svg class="mr-2 h-4 w-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                stroke-width="2"
-                                d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"
-                            ></path>
-                        </svg>
-                        Catégorie
-                    </label>
-                    <select
-                        v-model="filtres.categorie"
-                        class="w-full rounded-lg border-2 border-gray-200 p-3 transition-all duration-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
-                        :disabled="loading"
-                    >
-                        <option value="">Toutes les catégories</option>
-                        <option v-if="loading" value="" disabled>Chargement des catégories...</option>
-                        <option v-else v-for="c in categories" :key="c?.id || 'temp'" :value="c?.id">{{ c?.libelle || 'Chargement...' }}</option>
-                    </select>
-                </div>
-                <div class="space-y-2">
-                    <label class="block flex items-center text-sm font-semibold text-gray-700">
-                        <svg class="mr-2 h-4 w-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                stroke-width="2"
-                                d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                            ></path>
-                        </svg>
-                        Statut
-                    </label>
-                    <select
-                        v-model="filtres.statut"
-                        class="w-full rounded-lg border-2 border-gray-200 p-3 transition-all duration-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
-                    >
-                        <option value="">Tous</option>
-                        <option value="non_compte">Non compté</option>
-                        <option value="compte">Compté</option>
-                        <option value="avec_ecart">Avec écart</option>
-                    </select>
-                </div>
-            </div>
-        </div>
-
-        <!-- Tableau d'inventaire -->
-        <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg">
-            <!-- En-tête du tableau -->
-            <div class="bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-4">
-                <h3 class="flex items-center text-lg font-semibold text-white">
-                    📋 Tableau d'Inventaire
-                    <span class="ml-2 rounded-full bg-blue-500 px-2 py-1 text-sm"> {{ articlesFiltres.length }} article(s) </span>
-                </h3>
-            </div>
-
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm">
-                    <thead class="border-b border-gray-200 bg-gray-50">
-                        <tr>
-                            <th class="p-4 text-left font-semibold tracking-wider text-gray-700 uppercase">Code</th>
-                            <th class="p-4 text-left font-semibold tracking-wider text-gray-700 uppercase">Article</th>
-                            <th class="p-4 text-left font-semibold tracking-wider text-gray-700 uppercase">Catégorie</th>
-                            <th class="p-4 text-left font-semibold tracking-wider text-gray-700 uppercase">Entrepôt</th>
-                            <th class="p-4 text-right font-semibold tracking-wider text-gray-700 uppercase">Stock Théorique</th>
-                            <th class="border-l-2 border-blue-200 bg-blue-50 p-4 text-center font-semibold tracking-wider text-gray-700 uppercase">
-                                Stock Réel
-                            </th>
-                            <th class="p-4 text-right font-semibold tracking-wider text-gray-700 uppercase">Écart</th>
-                            <th class="p-4 text-right font-semibold tracking-wider text-gray-700 uppercase">Prix Unitaire</th>
-                            <th class="p-4 text-right font-semibold tracking-wider text-gray-700 uppercase">Valeur Écart</th>
-                            <th class="p-4 text-center font-semibold tracking-wider text-gray-700 uppercase">Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-gray-200">
-                        <tr
-                            v-for="article in articlesFiltres"
-                            :key="article.id"
-                            class="transition-all duration-200 hover:bg-gray-50"
-                            :class="getRowClass(article)"
+    <div class="min-h-screen bg-slate-50">
+        <div class="mx-auto w-full max-w-[1600px] space-y-5 px-4 py-5 lg:px-6">
+            <!-- En-tête -->
+            <header class="relative overflow-hidden rounded-3xl border border-indigo-100 bg-white shadow-sm">
+                <div class="pointer-events-none absolute inset-y-0 right-0 w-2/3 bg-gradient-to-l from-indigo-50 via-indigo-50/40 to-transparent"></div>
+                <div class="relative flex flex-col gap-4 p-5 lg:flex-row lg:items-center lg:justify-between lg:p-6">
+                    <div class="flex items-start gap-4">
+                        <div
+                            class="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-500 text-white shadow-lg shadow-indigo-500/25 sm:flex"
                         >
-                            <td class="p-4">
-                                <div class="rounded-lg border border-gray-200 bg-gray-100 px-3 py-2 font-mono text-sm font-semibold text-gray-700">
-                                    {{ article.code }}
+                            <ClipboardList class="h-6 w-6" />
+                        </div>
+                        <div class="min-w-0">
+                            <p class="text-[11px] font-semibold tracking-[0.18em] text-indigo-600 uppercase">Gestion de stock · Inventaire</p>
+                            <h1 class="mt-1 truncate text-xl font-bold text-slate-900 lg:text-2xl">Saisie d'inventaire physique</h1>
+                            <p class="mt-1 max-w-2xl text-sm leading-5 text-slate-500">
+                                Choisissez une agence, comptez les articles, enregistrez en brouillon puis validez depuis la liste.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button
+                            type="button"
+                            class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-600 shadow-sm transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
+                            @click="chargerTableauDeBord"
+                        >
+                            <RefreshCw class="h-4 w-4" :class="loadingTableau ? 'animate-spin' : ''" />
+                            Actualiser
+                        </button>
+                        <button
+                            type="button"
+                            class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-600/20 transition hover:bg-indigo-700"
+                            @click="ouvrirNouvelInventaire"
+                        >
+                            <Plus class="h-4 w-4" />
+                            Nouvel inventaire
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Statistiques -->
+            <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">Brouillons</p>
+                            <p class="mt-1 text-2xl font-bold text-amber-600">{{ statistiques.brouillons }}</p>
+                            <p class="text-xs text-slate-500">à reprendre ou valider</p>
+                        </div>
+                        <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+                            <FileClock class="h-5 w-5" />
+                        </span>
+                    </div>
+                </article>
+                <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">Validés</p>
+                            <p class="mt-1 text-2xl font-bold text-emerald-600">{{ statistiques.valides }}</p>
+                            <p class="text-xs text-slate-500">inventaires clôturés</p>
+                        </div>
+                        <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                            <CheckCircle2 class="h-5 w-5" />
+                        </span>
+                    </div>
+                </article>
+                <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">Écarts à justifier</p>
+                            <p class="mt-1 text-2xl font-bold text-rose-600">{{ statistiques.ecartsNonJustifies }}</p>
+                            <p class="text-xs text-slate-500">lignes en écart non justifiées</p>
+                        </div>
+                        <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
+                            <AlertTriangle class="h-5 w-5" />
+                        </span>
+                    </div>
+                </article>
+                <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">Valeur des écarts</p>
+                            <p class="mt-1 text-2xl font-bold text-violet-600">{{ fmtMontant(statistiques.valeurEcarts) }}</p>
+                            <p class="text-xs text-slate-500">sur les inventaires validés</p>
+                        </div>
+                        <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
+                            <Coins class="h-5 w-5" />
+                        </span>
+                    </div>
+                </article>
+            </section>
+
+            <!-- Brouillons -->
+            <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div class="flex flex-col gap-2 border-b border-slate-100 p-5 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        <h2 class="text-sm font-bold text-slate-800">Brouillons en cours</h2>
+                        <p class="text-xs text-slate-500">Reprenez un comptage interrompu. Aucun stock n'est modifié avant validation.</p>
+                    </div>
+                    <span class="inline-flex w-fit items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-700">
+                        <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
+                        {{ brouillons.length }} brouillon(s)
+                    </span>
+                </div>
+
+                <div v-if="loadingTableau" class="p-10 text-center text-sm text-slate-500">
+                    <Loader2 class="mx-auto mb-3 h-5 w-5 animate-spin text-indigo-500" />
+                    Chargement des brouillons…
+                </div>
+                <div v-else-if="brouillons.length === 0" class="p-10 text-center">
+                    <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-500">
+                        <PackageSearch class="h-6 w-6" />
+                    </div>
+                    <p class="text-sm font-semibold text-slate-700">Aucun inventaire en brouillon</p>
+                    <p class="mt-1 text-xs text-slate-500">Lancez un nouvel inventaire pour commencer un comptage.</p>
+                    <button
+                        type="button"
+                        class="mt-4 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
+                        @click="ouvrirNouvelInventaire"
+                    >
+                        <Plus class="h-4 w-4" /> Créer un inventaire
+                    </button>
+                </div>
+                <div v-else class="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
+                    <article
+                        v-for="brouillon in brouillons"
+                        :key="brouillon.id"
+                        class="group rounded-2xl border border-slate-200 bg-slate-50/60 p-4 transition hover:border-indigo-200 hover:bg-white hover:shadow-sm"
+                    >
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="min-w-0">
+                                <p class="truncate font-mono text-sm font-bold text-indigo-700">{{ brouillon.numero }}</p>
+                                <p class="mt-0.5 truncate text-xs text-slate-500">{{ brouillon.entrepot?.libelle ?? 'Agence non précisée' }}</p>
+                            </div>
+                            <span class="rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-bold text-amber-700 uppercase">Brouillon</span>
+                        </div>
+                        <dl class="mt-3 grid grid-cols-3 gap-2 text-center">
+                            <div class="rounded-xl bg-white p-2 ring-1 ring-slate-100">
+                                <dt class="text-[10px] font-semibold text-slate-400 uppercase">Articles</dt>
+                                <dd class="text-sm font-bold text-slate-700">{{ brouillon.total_articles ?? 0 }}</dd>
+                            </div>
+                            <div class="rounded-xl bg-white p-2 ring-1 ring-slate-100">
+                                <dt class="text-[10px] font-semibold text-slate-400 uppercase">Comptés</dt>
+                                <dd class="text-sm font-bold text-indigo-600">{{ brouillon.articles_comptes ?? 0 }}</dd>
+                            </div>
+                            <div class="rounded-xl bg-white p-2 ring-1 ring-slate-100">
+                                <dt class="text-[10px] font-semibold text-slate-400 uppercase">Écarts</dt>
+                                <dd class="text-sm font-bold text-rose-600">{{ brouillon.articles_avec_ecarts ?? 0 }}</dd>
+                            </div>
+                        </dl>
+                        <div class="mt-3 flex items-center gap-2">
+                            <button
+                                type="button"
+                                class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700"
+                                @click="reprendreBrouillon(brouillon)"
+                            >
+                                <ArrowRight class="h-3.5 w-3.5" /> Reprendre
+                            </button>
+                            <button
+                                type="button"
+                                class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-400 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                                title="Supprimer le brouillon"
+                                aria-label="Supprimer le brouillon"
+                                @click="supprimerBrouillon(brouillon)"
+                            >
+                                <Trash2 class="h-4 w-4" />
+                            </button>
+                        </div>
+                    </article>
+                </div>
+            </section>
+        </div>
+
+        <!-- Modal 1 : choix de l'agence -->
+        <div
+            v-if="showAgenceModal"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
+            @click.self="fermerAgenceModal"
+        >
+            <div class="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl">
+                <div class="flex items-start justify-between gap-4 bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-4 text-white">
+                    <div class="flex items-start gap-3">
+                        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15">
+                            <Building2 class="h-5 w-5" />
+                        </span>
+                        <div>
+                            <h3 class="text-base font-bold">Nouvel inventaire</h3>
+                            <p class="text-xs text-indigo-100">Choisissez l'agence à inventorier.</p>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        class="rounded-lg p-1 text-indigo-100 transition hover:bg-white/10 hover:text-white"
+                        aria-label="Fermer"
+                        @click="fermerAgenceModal"
+                    >
+                        <X class="h-5 w-5" />
+                    </button>
+                </div>
+
+                <form class="space-y-4 p-5" @submit.prevent="demarrerComptage">
+                    <div>
+                        <label class="mb-1 block text-xs font-semibold text-slate-600">Agence / entrepôt <span class="text-rose-500">*</span></label>
+                        <select
+                            v-model="agenceForm.entrepot_id"
+                            required
+                            class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm shadow-sm focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+                        >
+                            <option value="" disabled>Sélectionner une agence…</option>
+                            <option v-for="agence in agences" :key="agence.id" :value="agence.id">
+                                {{ agence.libelle }}
+                            </option>
+                        </select>
+                    </div>
+
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <div>
+                            <label class="mb-1 block text-xs font-semibold text-slate-600">Date de l'inventaire</label>
+                            <input
+                                v-model="agenceForm.date_inventaire"
+                                type="date"
+                                class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm shadow-sm focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+                            />
+                        </div>
+                        <div class="flex items-end">
+                            <label class="flex w-full cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50">
+                                <input v-model="agenceForm.inclure_tous_articles" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                                Afficher tous les articles
+                            </label>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="mb-1 block text-xs font-semibold text-slate-600">Commentaire <span class="font-normal text-slate-400">(facultatif)</span></label>
+                        <textarea
+                            v-model="agenceForm.commentaire"
+                            rows="2"
+                            placeholder="Ex : inventaire mensuel, comptage du dépôt…"
+                            class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm shadow-sm focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+                        ></textarea>
+                    </div>
+
+                    <p class="rounded-xl bg-indigo-50/70 px-3 py-2 text-[11px] leading-5 text-indigo-700">
+                        « Afficher tous les articles » inclut les articles sans ligne de stock dans l'agence. Décochez pour ne voir que les articles déjà suivis.
+                    </p>
+
+                    <div class="flex justify-end gap-2 pt-1">
+                        <button
+                            type="button"
+                            class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+                            @click="fermerAgenceModal"
+                        >
+                            Annuler
+                        </button>
+                        <button
+                            type="submit"
+                            class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                            :disabled="!agenceForm.entrepot_id || loadingArticles"
+                        >
+                            <Loader2 v-if="loadingArticles" class="h-4 w-4 animate-spin" />
+                            <ArrowRight v-else class="h-4 w-4" />
+                            Ouvrir le comptage
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Modal 2 : comptage -->
+        <div v-if="showComptage" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-2 backdrop-blur-sm sm:p-4">
+            <div class="flex max-h-[96vh] w-full max-w-[1500px] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+                <div class="flex flex-col gap-3 border-b border-slate-100 bg-white px-4 py-3 sm:px-5">
+                    <div class="flex items-start justify-between gap-4">
+                        <div class="flex items-start gap-3">
+                            <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                                <Boxes class="h-5 w-5" />
+                            </span>
+                            <div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h3 class="text-base font-bold text-slate-900">Comptage physique</h3>
+                                    <span v-if="entrepotSelectionne" class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700">
+                                        {{ entrepotSelectionne.libelle }}
+                                    </span>
+                                    <span v-if="currentDraftId" class="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700">Brouillon</span>
                                 </div>
-                            </td>
-                            <td class="p-4">
-                                <div class="font-semibold text-gray-900">{{ article.nom }}</div>
-                                <div class="mt-1 inline-block rounded bg-gray-100 px-2 py-1 text-xs text-gray-500">
-                                    {{ article.unite }}
-                                </div>
-                            </td>
-                            <td class="p-4">
-                                <span class="rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-800">
-                                    {{ article.categorie?.libelle || '-' }}
-                                </span>
-                            </td>
-                            <td class="p-4">
-                                <span class="rounded-full bg-green-100 px-3 py-1 text-xs font-medium text-green-800">
-                                    {{ article.entrepot?.libelle || '-' }}
-                                </span>
-                            </td>
-                            <td class="p-4 text-right">
-                                <div class="text-lg font-bold text-gray-900">
-                                    {{ formatQuantite(article.stock_theorique || 0) }}
-                                </div>
-                            </td>
-                            <td class="border-l-2 border-blue-200 bg-blue-50 p-4 text-center">
-                                <div class="relative">
+                                <p class="mt-0.5 text-xs text-slate-500">
+                                    Saisissez le stock réel constaté. L'écart se calcule automatiquement.
+                                </p>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            class="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                            aria-label="Fermer le comptage"
+                            @click="fermerComptage"
+                        >
+                            <X class="h-5 w-5" />
+                        </button>
+                    </div>
+
+                    <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+                        <div class="relative flex-1">
+                            <Search class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                            <input
+                                v-model="filtres.recherche"
+                                type="search"
+                                placeholder="Rechercher par nom, code ou catégorie…"
+                                class="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pr-3 pl-9 text-sm focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/10"
+                            />
+                        </div>
+                        <select
+                            v-model="filtres.categorie"
+                            class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 sm:w-52"
+                        >
+                            <option value="">Toutes les catégories</option>
+                            <option v-for="categorie in categories" :key="categorie.id" :value="categorie.id">{{ categorie.libelle }}</option>
+                        </select>
+                        <label class="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-600 transition hover:bg-white">
+                            <input v-model="inclureTous" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" @change="rechargerArticles" />
+                            Tous les articles
+                        </label>
+                        <button
+                            type="button"
+                            class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700"
+                            @click="toutConforme"
+                        >
+                            <CheckCircle2 class="h-4 w-4" /> Tout conforme
+                        </button>
+                    </div>
+                </div>
+
+                <div class="min-h-0 flex-1 overflow-auto">
+                    <table class="w-full min-w-[980px] text-sm">
+                        <thead class="sticky top-0 z-10 bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                            <tr>
+                                <th class="px-4 py-3 text-left">Code</th>
+                                <th class="px-4 py-3 text-left">Article</th>
+                                <th class="px-4 py-3 text-left">Catégorie</th>
+                                <th class="px-4 py-3 text-right">Stock théorique</th>
+                                <th class="px-4 py-3 text-center">Stock réel</th>
+                                <th class="px-4 py-3 text-right">Écart</th>
+                                <th class="px-4 py-3 text-right">Valeur écart</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            <tr
+                                v-for="article in articlesFiltres"
+                                :key="article.id"
+                                class="transition"
+                                :class="ligneClass(article)"
+                            >
+                                <td class="px-4 py-2.5">
+                                    <span class="rounded-lg bg-slate-100 px-2 py-1 font-mono text-[11px] font-semibold text-slate-600">{{ article.code }}</span>
+                                </td>
+                                <td class="px-4 py-2.5">
+                                    <p class="font-semibold text-slate-800">{{ article.nom }}</p>
+                                    <p class="text-[11px] text-slate-400">{{ article.unite || 'unité' }}</p>
+                                </td>
+                                <td class="px-4 py-2.5">
+                                    <span class="rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-medium text-indigo-700">
+                                        {{ article.categorie?.libelle || '—' }}
+                                    </span>
+                                </td>
+                                <td class="px-4 py-2.5 text-right font-semibold text-slate-700">{{ fmtQty(article.stock_theorique) }}</td>
+                                <td class="px-4 py-2.5 text-center">
                                     <input
                                         v-model.number="article.stock_reel"
                                         type="number"
                                         min="0"
                                         step="0.01"
-                                        placeholder="0"
-                                        class="w-24 rounded-lg border-2 p-3 text-center text-lg font-semibold transition-all duration-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                                        :class="getInputClass(article)"
+                                        placeholder="—"
+                                        class="w-24 rounded-xl border px-3 py-2 text-center text-sm font-bold shadow-sm transition focus:ring-4 focus:outline-none"
+                                        :class="inputClass(article)"
                                         @input="calculerEcart(article)"
-                                        @blur="validerSaisie(article)"
                                     />
-                                    <div class="mt-1 text-xs text-gray-500">Saisie</div>
-                                </div>
-                            </td>
-                            <td class="p-4 text-right">
-                                <div class="text-lg font-bold" :class="getEcartClass(article)">
-                                    {{ formatQuantite(article.ecart || 0) }}
-                                </div>
-                                <div class="mt-1 text-xs text-gray-500">
-                                    {{ article.ecart > 0 ? 'Surplus' : article.ecart < 0 ? 'Manque' : 'Conforme' }}
-                                </div>
-                            </td>
-                            <td class="p-4 text-right">
-                                <div class="font-semibold text-gray-900">
-                                    {{ formatMontant(article.prix_achat || article.prix_vente_ht || 0) }}
-                                </div>
-                            </td>
-                            <td class="p-4 text-right">
-                                <div class="text-lg font-bold" :class="getEcartClass(article)">
-                                    {{ formatMontant(article.valeur_ecart || 0) }}
-                                </div>
-                            </td>
-                            <td class="p-4 text-center">
-                                <div class="flex justify-center space-x-2">
-                                    <button
-                                        @click="reinitialiserArticle(article)"
-                                        class="rounded-lg bg-gray-100 p-2 text-gray-600 transition-colors duration-200 hover:bg-gray-200"
-                                        title="Réinitialiser"
-                                    >
-                                        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                stroke-width="2"
-                                                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                                            ></path>
-                                        </svg>
-                                    </button>
-                                    <button
-                                        @click="voirHistorique(article)"
-                                        class="rounded-lg bg-blue-100 p-2 text-blue-600 transition-colors duration-200 hover:bg-blue-200"
-                                        title="Historique"
-                                    >
-                                        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                stroke-width="2"
-                                                d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
-                                            ></path>
-                                        </svg>
-                                    </button>
-                                </div>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+                                </td>
+                                <td class="px-4 py-2.5 text-right">
+                                    <span class="inline-flex items-center gap-1 font-bold" :class="ecartClass(article)">
+                                        <TrendingUp v-if="article.ecart > 0" class="h-3.5 w-3.5" />
+                                        <TrendingDown v-else-if="article.ecart < 0" class="h-3.5 w-3.5" />
+                                        <Minus v-else class="h-3.5 w-3.5 text-slate-300" />
+                                        {{ article.ecart > 0 ? '+' : '' }}{{ fmtQty(article.ecart) }}
+                                    </span>
+                                </td>
+                                <td class="px-4 py-2.5 text-right font-medium" :class="ecartClass(article)">
+                                    {{ fmtMontant(article.valeur_ecart) }}
+                                </td>
+                            </tr>
+                            <tr v-if="articlesFiltres.length === 0">
+                                <td colspan="7" class="px-4 py-16 text-center">
+                                    <PackageSearch class="mx-auto mb-3 h-8 w-8 text-slate-300" />
+                                    <p class="text-sm font-semibold text-slate-600">Aucun article à afficher</p>
+                                    <p class="mt-1 text-xs text-slate-400">Modifiez la recherche ou activez « Tous les articles ».</p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
 
-            <!-- Message si aucun résultat -->
-            <div v-if="articlesFiltres.length === 0" class="p-12 text-center">
-                <div class="mx-auto max-w-md rounded-xl bg-gray-50 p-8">
-                    <div class="mb-6 text-6xl">🔍</div>
-                    <div class="mb-4 text-xl font-bold text-gray-700">Aucun article trouvé</div>
-                    <div class="mb-6 text-gray-500">Essayez de modifier vos critères de recherche ou démarrez un inventaire</div>
-                    <button
-                        @click="demarrerInventaire"
-                        :disabled="inventaireEnCours"
-                        class="rounded-lg bg-blue-600 px-6 py-3 font-semibold text-white transition-colors duration-200 hover:bg-blue-700 disabled:bg-gray-400"
-                    >
-                        🚀 Démarrer l'inventaire
-                    </button>
+                <div class="border-t border-slate-100 bg-white px-4 py-3 sm:px-5">
+                    <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                        <div class="flex flex-wrap items-center gap-2 text-xs">
+                            <span class="rounded-lg bg-slate-100 px-2.5 py-1.5 font-semibold text-slate-600">
+                                {{ articles.length }} article(s)
+                            </span>
+                            <span class="rounded-lg bg-indigo-50 px-2.5 py-1.5 font-semibold text-indigo-700">
+                                {{ comptes.length }} compté(s)
+                            </span>
+                            <span class="rounded-lg bg-rose-50 px-2.5 py-1.5 font-semibold text-rose-700">
+                                {{ ecarts.length }} écart(s)
+                            </span>
+                            <span class="rounded-lg bg-violet-50 px-2.5 py-1.5 font-semibold text-violet-700">
+                                {{ fmtMontant(valeurEcart) }}
+                            </span>
+                        </div>
+                        <div class="flex flex-wrap justify-end gap-2">
+                            <button
+                                type="button"
+                                class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+                                @click="fermerComptage"
+                            >
+                                Fermer
+                            </button>
+                            <button
+                                type="button"
+                                class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                :disabled="comptes.length === 0"
+                                @click="ouvrirConfirmation"
+                            >
+                                <Save class="h-4 w-4" />
+                                Enregistrer le brouillon
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
 
-        <!-- Modal de validation -->
+        <!-- Modal 3 : confirmation -->
         <div
-            v-if="showModalValidation"
-            class="bg-opacity-50 fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black p-4 backdrop-blur-sm"
+            v-if="showConfirmation"
+            class="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
+            @click.self="showConfirmation = false"
         >
-            <div class="flex max-h-[95vh] min-h-0 w-full max-w-4xl flex-col rounded-2xl bg-white shadow-2xl">
-                <!-- Header -->
-                <div class="bg-gradient-to-r from-green-600 to-green-700 px-6 py-4">
-                    <div class="flex items-center justify-between">
-                        <div class="flex items-center">
-                            <div class="bg-opacity-20 mr-3 rounded-lg bg-white p-2">
-                                <svg class="h-6 w-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        stroke-width="2"
-                                        d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                                    ></path>
-                                </svg>
-                            </div>
+            <div class="w-full max-w-xl overflow-hidden rounded-2xl bg-white shadow-2xl">
+                <div class="flex items-start justify-between gap-4 bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-4 text-white">
+                    <div class="flex items-start gap-3">
+                        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15">
+                            <Save class="h-5 w-5" />
+                        </span>
+                        <div>
+                            <h3 class="text-base font-bold">Confirmer l'enregistrement</h3>
+                            <p class="text-xs text-indigo-100">L'inventaire sera enregistré en brouillon.</p>
+                        </div>
+                    </div>
+                    <button type="button" class="rounded-lg p-1 text-indigo-100 transition hover:bg-white/10" aria-label="Fermer" @click="showConfirmation = false">
+                        <X class="h-5 w-5" />
+                    </button>
+                </div>
+
+                <div class="space-y-4 p-5">
+                    <div class="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4">
+                        <div class="flex items-center justify-between gap-3">
                             <div>
-                                <h3 class="text-xl font-bold text-white">Validation de l'Inventaire</h3>
-                                <p class="text-sm text-green-100">Confirmez la génération des corrections</p>
+                                <p class="text-[11px] font-semibold tracking-wide text-indigo-500 uppercase">Agence</p>
+                                <p class="text-sm font-bold text-slate-800">{{ entrepotSelectionne?.libelle ?? '—' }}</p>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-[11px] font-semibold tracking-wide text-indigo-500 uppercase">Date</p>
+                                <p class="text-sm font-bold text-slate-800">{{ formatDate(agenceForm.date_inventaire) }}</p>
                             </div>
                         </div>
-                        <button @click="showModalValidation = false" class="text-white transition-colors hover:text-green-100">
-                            <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-                            </svg>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                        <div class="rounded-xl border border-slate-200 p-3 text-center">
+                            <p class="text-[10px] font-semibold text-slate-400 uppercase">Articles</p>
+                            <p class="text-lg font-bold text-slate-800">{{ articles.length }}</p>
+                        </div>
+                        <div class="rounded-xl border border-slate-200 p-3 text-center">
+                            <p class="text-[10px] font-semibold text-slate-400 uppercase">Comptés</p>
+                            <p class="text-lg font-bold text-indigo-600">{{ comptes.length }}</p>
+                        </div>
+                        <div class="rounded-xl border border-slate-200 p-3 text-center">
+                            <p class="text-[10px] font-semibold text-slate-400 uppercase">Écarts</p>
+                            <p class="text-lg font-bold text-rose-600">{{ ecarts.length }}</p>
+                        </div>
+                        <div class="rounded-xl border border-slate-200 p-3 text-center">
+                            <p class="text-[10px] font-semibold text-slate-400 uppercase">Valeur</p>
+                            <p class="text-sm font-bold text-violet-600">{{ fmtMontant(valeurEcart) }}</p>
+                        </div>
+                    </div>
+
+                    <p class="rounded-xl bg-amber-50 px-3 py-2 text-[11px] leading-5 text-amber-700">
+                        Aucun mouvement de stock n'est généré maintenant. Les entrées/sorties seront créées lors de la validation depuis la liste des inventaires.
+                    </p>
+
+                    <div class="flex justify-end gap-2">
+                        <button
+                            type="button"
+                            class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+                            @click="showConfirmation = false"
+                        >
+                            Revenir au comptage
+                        </button>
+                        <button
+                            type="button"
+                            class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                            :disabled="saving"
+                            @click="confirmerEnregistrement"
+                        >
+                            <Loader2 v-if="saving" class="h-4 w-4 animate-spin" />
+                            <Save v-else class="h-4 w-4" />
+                            Confirmer
                         </button>
                     </div>
-                </div>
-
-                <!-- Content -->
-                <div class="flex-1 space-y-6 overflow-y-auto p-6">
-                    <!-- Résumé des corrections -->
-                    <div class="rounded-xl border border-yellow-200 bg-gradient-to-r from-yellow-50 to-orange-50 p-6">
-                        <h4 class="mb-4 flex items-center text-lg font-bold text-yellow-800">
-                            <svg class="mr-2 h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    stroke-width="2"
-                                    d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                                ></path>
-                            </svg>
-                            Résumé des corrections à générer
-                        </h4>
-                        <div class="grid grid-cols-2 gap-4">
-                            <div class="rounded-lg border border-yellow-200 bg-white p-4">
-                                <div class="text-2xl font-bold text-green-600">{{ correctionsEntrees.length }}</div>
-                                <div class="text-sm text-gray-600">Entrées de stock</div>
-                            </div>
-                            <div class="rounded-lg border border-yellow-200 bg-white p-4">
-                                <div class="text-2xl font-bold text-red-600">{{ correctionsSorties.length }}</div>
-                                <div class="text-sm text-gray-600">Sorties de stock</div>
-                            </div>
-                            <div class="rounded-lg border border-yellow-200 bg-white p-4">
-                                <div class="text-2xl font-bold text-blue-600">{{ formatQuantite(totalEcart) }}</div>
-                                <div class="text-sm text-gray-600">Total des écarts</div>
-                            </div>
-                            <div class="rounded-lg border border-yellow-200 bg-white p-4">
-                                <div class="text-2xl font-bold text-purple-600">{{ formatMontant(valeurEcart) }}</div>
-                                <div class="text-sm text-gray-600">Valeur totale</div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Détail des corrections -->
-                    <div class="rounded-xl bg-gray-50 p-6">
-                        <h4 class="mb-4 flex items-center text-lg font-bold text-gray-800">
-                            <svg class="mr-2 h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    stroke-width="2"
-                                    d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
-                                ></path>
-                            </svg>
-                            Détail des corrections
-                        </h4>
-                        <div class="max-h-80 space-y-3 overflow-y-auto">
-                            <div
-                                v-for="correction in toutesCorrections"
-                                :key="correction.id"
-                                class="flex items-center justify-between rounded-lg border border-gray-200 bg-white p-4 shadow-sm"
-                            >
-                                <div class="flex-1">
-                                    <div class="font-semibold text-gray-900">{{ correction.article_code }}</div>
-                                    <div class="text-sm text-gray-600">{{ correction.article_nom }}</div>
-                                </div>
-                                <div class="flex items-center gap-3">
-                                    <span class="text-sm font-medium text-gray-600">{{ correction.type }}</span>
-                                    <div class="flex items-center">
-                                        <span class="text-lg font-bold" :class="correction.type === 'Entrée' ? 'text-green-600' : 'text-red-600'">
-                                            {{ formatQuantite(correction.quantite) }}
-                                        </span>
-                                        <span class="ml-1 text-xs text-gray-500">
-                                            {{ correction.type === 'Entrée' ? '📈' : '📉' }}
-                                        </span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Footer -->
-                <div class="flex flex-shrink-0 justify-end gap-3 border-t border-gray-200 bg-gray-50 p-6">
-                    <button
-                        @click="showModalValidation = false"
-                        class="rounded-lg border border-gray-300 px-6 py-3 font-semibold text-gray-700 transition-colors duration-200 hover:bg-gray-100"
-                    >
-                        Annuler
-                    </button>
-                    <button
-                        @click="confirmerValidation"
-                        :disabled="validationEnCours"
-                        class="flex items-center rounded-lg bg-gradient-to-r from-green-600 to-green-700 px-6 py-3 font-semibold text-white transition-all duration-200 hover:from-green-700 hover:to-green-800 disabled:from-gray-400 disabled:to-gray-500"
-                    >
-                        <svg
-                            v-if="validationEnCours"
-                            class="mr-3 -ml-1 h-5 w-5 animate-spin text-white"
-                            xmlns="http://www.w3.org/2000/svg"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                        >
-                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                            <path
-                                class="opacity-75"
-                                fill="currentColor"
-                                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                            ></path>
-                        </svg>
-                        {{ validationEnCours ? 'Validation en cours...' : 'Confirmer la validation' }}
-                    </button>
                 </div>
             </div>
         </div>
@@ -493,338 +525,417 @@
 <script setup>
 import { useDataRefresh } from '@/composables/useDataRefresh';
 import axiosInstance from '@/lib/axios';
-import { computed, onMounted, ref, watch } from 'vue';
+import {
+    AlertTriangle,
+    ArrowRight,
+    Boxes,
+    Building2,
+    CheckCircle2,
+    ClipboardList,
+    Coins,
+    FileClock,
+    Loader2,
+    Minus,
+    PackageSearch,
+    Plus,
+    RefreshCw,
+    Save,
+    Search,
+    Trash2,
+    TrendingDown,
+    TrendingUp,
+    X,
+} from 'lucide-vue-next';
+import { computed, onMounted, reactive, ref } from 'vue';
 
-// État réactif
-const articlesInventaire = ref([]);
-const entrepots = ref([]);
+const agences = ref([]);
 const categories = ref([]);
-const inventaireEnCours = ref(false);
-const showModalValidation = ref(false);
-const validationEnCours = ref(false);
-const loading = ref(true);
+const inventaires = ref([]);
+const brouillons = ref([]);
 
-const filtres = ref({
+const loadingTableau = ref(false);
+const loadingArticles = ref(false);
+const saving = ref(false);
+
+const showAgenceModal = ref(false);
+const showComptage = ref(false);
+const showConfirmation = ref(false);
+
+const entrepotSelectionne = ref(null);
+const currentDraftId = ref(null);
+const articles = ref([]);
+const inclureTous = ref(false);
+
+const agenceForm = reactive({
+    entrepot_id: '',
+    date_inventaire: new Date().toISOString().slice(0, 10),
+    commentaire: '',
+    inclure_tous_articles: false,
+});
+
+const filtres = reactive({
     recherche: '',
-    entrepot: '',
     categorie: '',
-    statut: '',
 });
 
-// Computed properties
-const articlesComptes = computed(() => {
-    return articlesInventaire.value.filter((a) => a.stock_reel !== null && a.stock_reel !== undefined);
-});
-
-const articlesAvecEcart = computed(() => {
-    return articlesInventaire.value.filter((a) => a.ecart !== 0);
-});
-
-const totalEcart = computed(() => {
-    return articlesInventaire.value.reduce((total, a) => total + Math.abs(a.ecart || 0), 0);
-});
-
-const valeurEcart = computed(() => {
-    return articlesInventaire.value.reduce((total, a) => {
-        const prix = a.prix_achat || a.prix_vente_ht || 0;
-        const valeur = (a.ecart || 0) * prix;
-        return total + Math.abs(valeur);
-    }, 0);
-});
-
-const articlesFiltres = computed(() => {
-    let filtered = articlesInventaire.value;
-
-    // Filtre par recherche
-    if (filtres.value.recherche) {
-        const terme = filtres.value.recherche.toLowerCase();
-        filtered = filtered.filter((a) => a.code.toLowerCase().includes(terme) || a.nom.toLowerCase().includes(terme));
-    }
-
-    // Filtre par entrepôt
-    if (filtres.value.entrepot) {
-        filtered = filtered.filter((a) => a.entrepot?.id == filtres.value.entrepot);
-    }
-
-    // Filtre par catégorie
-    if (filtres.value.categorie) {
-        filtered = filtered.filter((a) => a.categorie?.id == filtres.value.categorie);
-    }
-
-    // Filtre par statut
-    if (filtres.value.statut) {
-        switch (filtres.value.statut) {
-            case 'non_compte':
-                filtered = filtered.filter((a) => a.stock_reel === null || a.stock_reel === undefined);
-                break;
-            case 'compte':
-                filtered = filtered.filter((a) => a.stock_reel !== null && a.stock_reel !== undefined && a.ecart === 0);
-                break;
-            case 'avec_ecart':
-                filtered = filtered.filter((a) => a.ecart !== 0);
-                break;
-        }
-    }
-
-    return filtered;
-});
-
-const hasEcart = computed(() => {
-    return articlesAvecEcart.value.length > 0;
-});
-
-const correctionsEntrees = computed(() => {
-    return articlesInventaire.value
-        .filter((a) => a.ecart > 0)
-        .map((a) => ({
-            article_id: a.id,
-            article_uuid: null,
-            article_code: a.code,
-            article_nom: a.nom,
-            type: 'Entrée',
-            quantite: a.ecart,
-            entrepot_id: a.entrepot?.id || 0,
-            prix_achat: a.prix_achat || a.prix_vente_ht || 0,
-        }));
-});
-
-const correctionsSorties = computed(() => {
-    return articlesInventaire.value
-        .filter((a) => a.ecart < 0)
-        .map((a) => ({
-            article_id: a.id,
-            article_uuid: null,
-            article_code: a.code,
-            article_nom: a.nom,
-            type: 'Sortie',
-            quantite: Math.abs(a.ecart),
-            entrepot_id: a.entrepot?.id || 0,
-            prix_achat: a.prix_achat || a.prix_vente_ht || 0,
-        }));
-});
-
-const toutesCorrections = computed(() => {
-    return [...correctionsEntrees.value, ...correctionsSorties.value];
-});
-
-// Méthodes
-const demarrerInventaire = async () => {
-    try {
-        inventaireEnCours.value = true;
-
-        // Charger les articles avec leur stock théorique par entrepôt
-        const params = {
-            ...(filtres.value.entrepot ? { entrepot_id: filtres.value.entrepot } : {}),
-            inclure_tous_articles: true,
-        };
-
-        const response = await axiosInstance.get('/inventaire', { params });
-
-        articlesInventaire.value = (response.data || []).map((item) => ({
-            ...item,
-            stock_theorique: item.stock_theorique || 0,
-            stock_reel: null,
-            ecart: 0,
-            valeur_ecart: 0,
-        }));
-
-        if (articlesInventaire.value.length > 0) {
-        }
-
-        // Debug des prix
-        articlesInventaire.value.forEach((article) => {});
-    } catch (error) {
-        console.error("Erreur lors du démarrage de l'inventaire:", error);
-        alert("Erreur lors du démarrage de l'inventaire: " + error.message);
-    }
-};
-
-const calculerEcart = (article) => {
-    if (article.stock_reel !== null && article.stock_reel !== undefined) {
-        article.ecart = article.stock_reel - article.stock_theorique;
-        const prix = article.prix_achat || article.prix_vente_ht || 0;
-        article.valeur_ecart = article.ecart * prix;
-    } else {
-        article.ecart = 0;
-        article.valeur_ecart = 0;
-    }
-};
-
-const validerSaisie = (article) => {
-    if (article.stock_reel < 0) {
-        article.stock_reel = 0;
-        calculerEcart(article);
-    }
-};
-
-const reinitialiserArticle = (article) => {
-    article.stock_reel = null;
-    article.ecart = 0;
-    article.valeur_ecart = 0;
-};
-
-const reinitialiserFiltres = () => {
-    filtres.value = {
-        recherche: '',
-        entrepot: '',
-        categorie: '',
-        statut: '',
-    };
-};
-
-const voirHistorique = (article) => {
-    // TODO: Implémenter la vue historique des mouvements
-};
-
-const validerInventaire = () => {
-    if (!hasEcart.value) {
-        alert("Aucun écart détecté. L'inventaire est conforme.");
-        return;
-    }
-    showModalValidation.value = true;
-};
-
-const confirmerValidation = async () => {
-    try {
-        validationEnCours.value = true;
-
-        // Générer les corrections avec toutes les données nécessaires
-        const corrections = {
-            entrees: correctionsEntrees.value,
-            sorties: correctionsSorties.value,
-            articles: articlesInventaire.value.map((a) => ({
-                id: a.id,
-                entrepot_id: a.entrepot?.id || filtres.value.entrepot || null,
-                stock_theorique: a.stock_theorique || 0,
-                stock_reel: a.stock_reel,
-                ecart: a.ecart || 0,
-                prix_unitaire: a.prix_achat || a.prix_vente_ht || 0,
-                valeur_ecart: a.valeur_ecart || 0,
-            })),
-            entrepot_id: filtres.value.entrepot || null,
-            commentaire: '',
-        };
-
-        const response = await axiosInstance.post('/inventaire/valider', corrections);
-
-        if (response.data.success) {
-            alert(
-                '✅ Inventaire validé avec succès !\n' +
-                    `${correctionsEntrees.value.length} entrées et ${correctionsSorties.value.length} sorties générées.`,
-            );
-
-            // Réinitialiser l'inventaire
-            inventaireEnCours.value = false;
-            articlesInventaire.value = [];
-            showModalValidation.value = false;
-        } else {
-            alert("Erreur lors de la validation de l'inventaire");
-        }
-    } catch (error) {
-        console.error('Erreur lors de la validation:', error);
-        alert("Erreur lors de la validation de l'inventaire");
-    } finally {
-        validationEnCours.value = false;
-    }
-};
-
-const exporterInventaire = () => {
-    // TODO: Implémenter l'export
-};
-
-const getRowClass = (article) => {
-    if (article.ecart > 0) return 'bg-gradient-to-r from-green-50 to-green-100 border-l-4 border-green-500';
-    if (article.ecart < 0) return 'bg-gradient-to-r from-red-50 to-red-100 border-l-4 border-red-500';
-    if (article.stock_reel !== null && article.stock_reel !== undefined)
-        return 'bg-gradient-to-r from-blue-50 to-blue-100 border-l-4 border-blue-500';
-    return '';
-};
-
-const getInputClass = (article) => {
-    if (article.ecart > 0) return 'border-green-500 bg-green-50 text-green-900 shadow-lg shadow-green-100';
-    if (article.ecart < 0) return 'border-red-500 bg-red-50 text-red-900 shadow-lg shadow-red-100';
-    if (article.stock_reel !== null && article.stock_reel !== undefined) return 'border-blue-500 bg-blue-50 text-blue-900 shadow-lg shadow-blue-100';
-    return 'border-gray-300 bg-white text-gray-900';
-};
-
-const getEcartClass = (article) => {
-    if (article.ecart > 0) return 'text-green-600';
-    if (article.ecart < 0) return 'text-red-600';
-    return 'text-gray-600';
-};
-
-const formatMontant = (montant) => {
-    return (
-        new Intl.NumberFormat('fr-FR', {
-            minimumFractionDigits: 0,
-            maximumFractionDigits: 0,
-        }).format(montant || 0) + ' FCFA'
-    );
-};
-
-const formatQuantite = (quantite) => {
-    // Convertir en nombre et formater sans décimales inutiles
-    const nombre = parseFloat(quantite || 0);
-    return new Intl.NumberFormat('fr-FR', {
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 2, // Maximum 2 décimales si nécessaire
-    }).format(nombre);
-};
-
-// Watchers pour les filtres
-watch(
-    () => [filtres.value.entrepot, filtres.value.categorie],
-    async ([newEntrepot, newCategorie]) => {
-        if (inventaireEnCours.value) {
-            // Recharger les données si l'inventaire est en cours
-            await demarrerInventaire();
-        }
-    },
-    { deep: true },
+const comptes = computed(() =>
+    articles.value.filter((article) => article.stock_reel !== null && article.stock_reel !== undefined && article.stock_reel !== ''),
 );
 
-async function rafraichirReferentielsInventaire() {
-    const [entrepotsResponse, categoriesResponse] = await Promise.all([
+const ecarts = computed(() => articles.value.filter((article) => Math.abs(Number(article.ecart || 0)) > 0.0001));
+
+const valeurEcart = computed(() => ecarts.value.reduce((total, article) => total + Math.abs(Number(article.valeur_ecart || 0)), 0));
+
+const articlesFiltres = computed(() => {
+    const terme = filtres.recherche.trim().toLowerCase();
+
+    return articles.value
+        .filter((article) => {
+            if (filtres.categorie && String(article.categorie?.id ?? '') !== String(filtres.categorie)) {
+                return false;
+            }
+
+            if (!terme) {
+                return true;
+            }
+
+            return [article.nom, article.code, article.categorie?.libelle]
+                .filter(Boolean)
+                .some((valeur) => String(valeur).toLowerCase().includes(terme));
+        })
+        .slice()
+        .sort((a, b) => String(a.nom ?? '').localeCompare(String(b.nom ?? ''), 'fr', { sensitivity: 'base' }));
+});
+
+const statistiques = computed(() => {
+    const valides = inventaires.value.filter((inventaire) => inventaire.statut === 'valide');
+
+    return {
+        brouillons: brouillons.value.length,
+        valides: valides.length,
+        ecartsNonJustifies: valides.reduce(
+            (total, inventaire) => total + Math.max(0, Number(inventaire.lignes_ecart ?? 0) - Number(inventaire.lignes_ecart_justifiees ?? 0)),
+            0,
+        ),
+        valeurEcarts: valides.reduce((total, inventaire) => total + Number(inventaire.valeur_ecarts || 0), 0),
+    };
+});
+
+function fmtQty(valeur) {
+    return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(Number(valeur || 0));
+}
+
+function fmtMontant(valeur) {
+    return `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(Number(valeur || 0))} FCFA`;
+}
+
+function formatDate(valeur) {
+    if (!valeur) {
+        return '—';
+    }
+
+    const date = new Date(`${String(valeur).slice(0, 10)}T00:00:00`);
+
+    return Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString('fr-FR');
+}
+
+function ligneClass(article) {
+    if (Number(article.ecart) > 0) {
+        return 'bg-emerald-50/40';
+    }
+
+    if (Number(article.ecart) < 0) {
+        return 'bg-rose-50/40';
+    }
+
+    if (article.stock_reel !== null && article.stock_reel !== undefined && article.stock_reel !== '') {
+        return 'bg-indigo-50/30';
+    }
+
+    return '';
+}
+
+function inputClass(article) {
+    if (Number(article.ecart) > 0) {
+        return 'border-emerald-300 bg-emerald-50 text-emerald-800 focus:border-emerald-500 focus:ring-emerald-500/10';
+    }
+
+    if (Number(article.ecart) < 0) {
+        return 'border-rose-300 bg-rose-50 text-rose-800 focus:border-rose-500 focus:ring-rose-500/10';
+    }
+
+    if (article.stock_reel !== null && article.stock_reel !== undefined && article.stock_reel !== '') {
+        return 'border-indigo-300 bg-indigo-50 text-indigo-800 focus:border-indigo-500 focus:ring-indigo-500/10';
+    }
+
+    return 'border-slate-200 bg-white text-slate-700 focus:border-indigo-500 focus:ring-indigo-500/10';
+}
+
+function ecartClass(article) {
+    if (Number(article.ecart) > 0) {
+        return 'text-emerald-600';
+    }
+
+    if (Number(article.ecart) < 0) {
+        return 'text-rose-600';
+    }
+
+    return 'text-slate-400';
+}
+
+function calculerEcart(article) {
+    if (article.stock_reel === null || article.stock_reel === undefined || article.stock_reel === '') {
+        article.stock_reel = null;
+        article.ecart = 0;
+        article.valeur_ecart = 0;
+
+        return;
+    }
+
+    const stockReel = Math.max(0, Number(article.stock_reel));
+    article.stock_reel = stockReel;
+    article.ecart = stockReel - Number(article.stock_theorique || 0);
+    article.valeur_ecart = article.ecart * Number(article.prix_achat || article.prix_vente_ht || 0);
+}
+
+function toutConforme() {
+    articlesFiltres.value.forEach((article) => {
+        article.stock_reel = Number(article.stock_theorique || 0);
+        article.ecart = 0;
+        article.valeur_ecart = 0;
+    });
+}
+
+async function chargerReferentiels() {
+    const [agencesResponse, categoriesResponse] = await Promise.all([
         axiosInstance.get('/agences', { params: { all: true } }),
         axiosInstance.get('/categories/all'),
     ]);
-    entrepots.value = entrepotsResponse.data || [];
-    categories.value = categoriesResponse.data || [];
+
+    agences.value = Array.isArray(agencesResponse.data) ? agencesResponse.data : agencesResponse.data?.data || [];
+    categories.value = Array.isArray(categoriesResponse.data) ? categoriesResponse.data : categoriesResponse.data?.data || [];
+}
+
+async function chargerTableauDeBord() {
+    loadingTableau.value = true;
+
+    try {
+        const response = await axiosInstance.get('/inventaire/liste');
+        inventaires.value = response.data?.data || [];
+        brouillons.value = inventaires.value.filter((inventaire) => inventaire.statut === 'brouillon');
+    } catch (error) {
+        console.error('Erreur lors du chargement des inventaires:', error);
+        window.$toast?.error('Impossible de charger les inventaires.');
+    } finally {
+        loadingTableau.value = false;
+    }
+}
+
+function ouvrirNouvelInventaire() {
+    currentDraftId.value = null;
+    entrepotSelectionne.value = null;
+    agenceForm.entrepot_id = '';
+    agenceForm.date_inventaire = new Date().toISOString().slice(0, 10);
+    agenceForm.commentaire = '';
+    agenceForm.inclure_tous_articles = false;
+    inclureTous.value = false;
+    showAgenceModal.value = true;
+}
+
+function fermerAgenceModal() {
+    if (loadingArticles.value) {
+        return;
+    }
+
+    showAgenceModal.value = false;
+}
+
+async function demarrerComptage() {
+    if (!agenceForm.entrepot_id) {
+        return;
+    }
+
+    entrepotSelectionne.value = agences.value.find((agence) => String(agence.id) === String(agenceForm.entrepot_id)) ?? null;
+    inclureTous.value = Boolean(agenceForm.inclure_tous_articles);
+    currentDraftId.value = null;
+    articles.value = [];
+
+    await chargerArticles();
+    showAgenceModal.value = false;
+    showComptage.value = true;
+}
+
+async function chargerArticles() {
+    if (!agenceForm.entrepot_id) {
+        return;
+    }
+
+    loadingArticles.value = true;
+
+    try {
+        const response = await axiosInstance.get('/inventaire', {
+            params: {
+                entrepot_id: agenceForm.entrepot_id,
+                inclure_tous_articles: inclureTous.value ? 1 : 0,
+            },
+        });
+
+        const existants = new Map(articles.value.map((article) => [String(article.id), article]));
+
+        articles.value = (response.data || []).map((article) => {
+            const existant = existants.get(String(article.id));
+
+            return {
+                ...article,
+                stock_reel: existant?.stock_reel ?? null,
+                ecart: existant?.ecart ?? 0,
+                valeur_ecart: existant?.valeur_ecart ?? 0,
+            };
+        });
+    } catch (error) {
+        console.error('Erreur lors du chargement des articles:', error);
+        window.$toast?.error("Impossible de charger les articles de l'agence.");
+    } finally {
+        loadingArticles.value = false;
+    }
+}
+
+async function rechargerArticles() {
+    await chargerArticles();
+}
+
+async function reprendreBrouillon(brouillon) {
+    loadingArticles.value = true;
+
+    try {
+        const response = await axiosInstance.get(`/inventaire/${brouillon.id}`);
+        const data = response.data?.data;
+
+        if (!data) {
+            throw new Error('Inventaire introuvable');
+        }
+
+        currentDraftId.value = data.id;
+        entrepotSelectionne.value = data.entrepot ?? null;
+        agenceForm.entrepot_id = data.entrepot_id ?? data.entrepot?.id ?? '';
+        agenceForm.date_inventaire = String(data.date_inventaire || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
+        agenceForm.commentaire = data.commentaire ?? '';
+        inclureTous.value = false;
+
+        articles.value = (data.lignes || []).map((ligne) => ({
+            id: ligne.article_id ?? ligne.article?.id,
+            code: ligne.article?.code,
+            nom: ligne.article?.nom,
+            categorie: ligne.article?.categorie,
+            entrepot: ligne.entrepot,
+            stock_theorique: ligne.stock_theorique,
+            stock_reel: ligne.stock_reel,
+            ecart: ligne.ecart,
+            valeur_ecart: ligne.valeur_ecart,
+            prix_achat: ligne.prix_unitaire,
+            prix_vente_ht: ligne.prix_unitaire,
+            unite: ligne.unite,
+        }));
+
+        showComptage.value = true;
+    } catch (error) {
+        console.error('Erreur lors de la reprise du brouillon:', error);
+        window.$toast?.error('Impossible de reprendre ce brouillon.');
+    } finally {
+        loadingArticles.value = false;
+    }
+}
+
+function fermerComptage() {
+    showComptage.value = false;
+    showConfirmation.value = false;
+}
+
+function ouvrirConfirmation() {
+    if (comptes.value.length === 0) {
+        window.$toast?.warning('Saisissez au moins un stock réel avant d’enregistrer.');
+
+        return;
+    }
+
+    showConfirmation.value = true;
+}
+
+function construirePayload() {
+    return {
+        entrepot_id: Number(agenceForm.entrepot_id),
+        date_inventaire: agenceForm.date_inventaire,
+        commentaire: agenceForm.commentaire,
+        inclure_tous_articles: inclureTous.value,
+        articles: articles.value.map((article) => ({
+            article_id: article.id,
+            entrepot_id: article.entrepot?.id ?? Number(agenceForm.entrepot_id),
+            stock_reel: article.stock_reel,
+            prix_unitaire: article.prix_achat ?? article.prix_vente_ht ?? 0,
+            unite: article.unite,
+        })),
+    };
+}
+
+async function confirmerEnregistrement() {
+    saving.value = true;
+
+    try {
+        const payload = construirePayload();
+        const response = currentDraftId.value
+            ? await axiosInstance.put(`/inventaire/${currentDraftId.value}`, payload)
+            : await axiosInstance.post('/inventaire', payload);
+
+        const numero = response.data?.data?.numero;
+        window.$toast?.success(
+            currentDraftId.value
+                ? 'Brouillon mis à jour avec succès.'
+                : `Inventaire ${numero ?? ''} enregistré en brouillon.`,
+        );
+
+        showConfirmation.value = false;
+        showComptage.value = false;
+        currentDraftId.value = null;
+        articles.value = [];
+        await chargerTableauDeBord();
+    } catch (error) {
+        console.error('Erreur lors de l’enregistrement de l’inventaire:', error);
+        const message = error?.response?.data?.message || "Impossible d'enregistrer l'inventaire.";
+        window.$toast?.error(message);
+    } finally {
+        saving.value = false;
+    }
+}
+
+async function supprimerBrouillon(brouillon) {
+    if (!window.confirm(`Supprimer le brouillon ${brouillon.numero} ?`)) {
+        return;
+    }
+
+    try {
+        await axiosInstance.delete(`/inventaire/${brouillon.id}`);
+        window.$toast?.success('Brouillon supprimé.');
+        await chargerTableauDeBord();
+    } catch (error) {
+        console.error('Erreur lors de la suppression du brouillon:', error);
+        window.$toast?.error('Impossible de supprimer ce brouillon.');
+    }
 }
 
 useDataRefresh(['inventaires', 'stock', 'articles', 'categories-articles', 'agences'], async () => {
-    await rafraichirReferentielsInventaire();
+    await Promise.all([chargerReferentiels(), chargerTableauDeBord()]);
 });
 
-// Chargement initial
 onMounted(async () => {
+    loadingTableau.value = true;
+
     try {
-        loading.value = true;
-
-        // Charger les entrepôts (agences)
-        const entrepotsResponse = await axiosInstance.get('/agences', {
-            params: { all: true }, // Demander toutes les agences
-        });
-        entrepots.value = entrepotsResponse.data || [];
-
-        // Charger les catégories d'articles
-        const categoriesResponse = await axiosInstance.get('/categories/all');
-        categories.value = categoriesResponse.data || [];
+        await Promise.all([chargerReferentiels(), chargerTableauDeBord()]);
     } catch (error) {
-        console.error('Erreur lors du chargement des données:', error);
-        // Initialiser avec des tableaux vides en cas d'erreur
-        entrepots.value = [];
-        categories.value = [];
+        console.error('Erreur lors du chargement initial:', error);
+        window.$toast?.error('Impossible de charger les données du module inventaire.');
     } finally {
-        loading.value = false;
+        loadingTableau.value = false;
     }
 });
 </script>
-
-<style scoped>
-th,
-td {
-    font-size: 0.875rem;
-    text-align: left;
-}
-</style>

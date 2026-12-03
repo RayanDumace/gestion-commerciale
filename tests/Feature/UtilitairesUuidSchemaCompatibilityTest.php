@@ -325,3 +325,136 @@ it('imports roles with a UUID parent into a UUID only schema', function () {
         'parent_uuid' => $parentUuid,
     ]);
 });
+
+it('downloads a CSV backup as a zip archive', function () {
+    $admin = utilitairesSuperAdmin();
+    $roleUuid = (string) Str::uuid();
+
+    DB::table('roles')->insert([
+        'uuid' => $roleUuid,
+        'name' => 'csv_backup_role',
+        'display_name' => 'Rôle CSV',
+        'level' => 1,
+        'is_system' => false,
+        'is_active' => true,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $download = $this->actingAs($admin)
+        ->get('/api/utilitaires/sauvegarde/telecharger?tables[]=roles&format=csv')
+        ->assertOk();
+
+    expect($download->headers->get('content-type'))->toContain('zip');
+    expect($download->headers->get('content-disposition'))->toContain('.zip');
+
+    $content = $download->streamedContent();
+    $archivePath = tempnam(sys_get_temp_dir(), 'backup_test_');
+    file_put_contents($archivePath, $content);
+
+    $zip = new ZipArchive;
+    expect($zip->open($archivePath))->toBeTrue();
+
+    $names = [];
+    for ($index = 0; $index < $zip->numFiles; $index++) {
+        $names[] = $zip->getNameIndex($index);
+    }
+
+    $zip->close();
+    @unlink($archivePath);
+
+    expect(collect($names)->contains(fn (string $name): bool => str_ends_with($name, '.csv')))->toBeTrue();
+    expect($names)->toContain('metadata.json');
+});
+
+it('restores a backup from a ZIP archive', function () {
+    $admin = utilitairesSuperAdmin();
+    $roleUuid = (string) Str::uuid();
+
+    DB::table('roles')->insert([
+        'uuid' => $roleUuid,
+        'name' => 'zip_restore_role',
+        'display_name' => 'Rôle ZIP',
+        'level' => 1,
+        'is_system' => false,
+        'is_active' => true,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $backup = app(\App\Services\DatabaseBackupRestoreService::class)->createBackup(['roles']);
+
+    $archivePath = tempnam(sys_get_temp_dir(), 'restore_zip_');
+    $zip = new ZipArchive;
+    $zip->open($archivePath, ZipArchive::OVERWRITE);
+    $zip->addFromString('backup.json', $backup['content']);
+    $zip->close();
+
+    $zipContent = file_get_contents($archivePath);
+    @unlink($archivePath);
+
+    DB::table('roles')->where('uuid', $roleUuid)->delete();
+
+    $response = $this->actingAs($admin)->postJson('/api/utilitaires/restauration', [
+        'file' => UploadedFile::fake()->createWithContent('backup.zip', $zipContent),
+        'only_tables' => ['roles'],
+        'skip_existing' => true,
+    ]);
+
+    $response->assertOk()->assertJsonPath('success', true);
+
+    $this->assertDatabaseHas('roles', [
+        'uuid' => $roleUuid,
+        'name' => 'zip_restore_role',
+    ]);
+});
+
+it('skips rows with colliding ids during restore when skip_existing is enabled', function () {
+    $admin = utilitairesSuperAdmin();
+
+    DB::table('roles')->insert([
+        'uuid' => (string) Str::uuid(),
+        'name' => 'existing_role',
+        'display_name' => 'Existant',
+        'level' => 1,
+        'is_system' => false,
+        'is_active' => true,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $existingId = (int) DB::table('roles')->where('name', 'existing_role')->value('id');
+
+    $payload = json_encode([
+        'metadata' => [
+            'format' => 'k2n-database-backup',
+            'version' => 1,
+            'created_at' => now()->toIso8601String(),
+        ],
+        'tables' => [
+            'roles' => [
+                [
+                    'id' => $existingId,
+                    'uuid' => (string) Str::uuid(),
+                    'name' => 'imported_role',
+                    'display_name' => 'Importé',
+                    'level' => 1,
+                    'is_system' => false,
+                    'is_active' => true,
+                    'created_at' => now()->toDateTimeString(),
+                    'updated_at' => now()->toDateTimeString(),
+                ],
+            ],
+        ],
+    ], JSON_THROW_ON_ERROR);
+
+    $response = $this->actingAs($admin)->postJson('/api/utilitaires/restauration', [
+        'file' => UploadedFile::fake()->createWithContent('backup.json', $payload),
+        'only_tables' => ['roles'],
+        'skip_existing' => true,
+    ]);
+
+    $response->assertOk()->assertJsonPath('success', true);
+    expect($response->json('skipped'))->toBeGreaterThanOrEqual(1);
+    $this->assertDatabaseMissing('roles', ['name' => 'imported_role']);
+});

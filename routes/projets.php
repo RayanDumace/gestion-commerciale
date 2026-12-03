@@ -27,6 +27,9 @@ Route::prefix('api/projets')->middleware('auth')->group(function () {
         Route::delete('/{projet}', [ProjetController::class, 'destroy']);
         Route::post('/{projet}/demarrer', [ProjetController::class, 'demarrer']);
         Route::post('/{projet}/annuler', [ProjetController::class, 'annuler']);
+        Route::post('/{projet}/arreter', [ProjetController::class, 'arreter']);
+        Route::post('/{projet}/archiver', [ProjetController::class, 'archiver']);
+        Route::post('/{projet}/desarchiver', [ProjetController::class, 'desarchiver']);
         Route::put('/etapes/{etape}', [EtapeController::class, 'update']);
         Route::delete('/etapes/{etape}', [EtapeController::class, 'destroy']);
         Route::put('/taches/{tache}', [TacheController::class, 'update']);

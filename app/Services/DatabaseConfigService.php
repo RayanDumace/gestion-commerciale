@@ -2,10 +2,10 @@
 
 namespace App\Services;
 
+use Exception;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Exception;
 
 class DatabaseConfigService
 {
@@ -22,37 +22,40 @@ class DatabaseConfigService
      */
     public function getConfig(): array
     {
-        if (!file_exists($this->configPath)) {
+        if (! file_exists($this->configPath)) {
             return $this->getDefaultConfig();
         }
 
         try {
             // Vérifier les permissions de lecture
-            if (!is_readable($this->configPath)) {
-                Log::warning('Le fichier de configuration n\'est pas accessible en lecture: ' . $this->configPath);
+            if (! is_readable($this->configPath)) {
+                Log::warning('Le fichier de configuration n\'est pas accessible en lecture: '.$this->configPath);
+
                 return $this->getDefaultConfig();
             }
-            
+
             $content = file_get_contents($this->configPath);
-            
+
             if ($content === false) {
-                Log::warning('Impossible de lire le fichier de configuration: ' . $this->configPath);
+                Log::warning('Impossible de lire le fichier de configuration: '.$this->configPath);
+
                 return $this->getDefaultConfig();
             }
-            
+
             $config = json_decode($content, true);
 
-            if (!$config || !is_array($config)) {
-                Log::warning('Le fichier de configuration contient des données invalides: ' . $this->configPath);
+            if (! $config || ! is_array($config)) {
+                Log::warning('Le fichier de configuration contient des données invalides: '.$this->configPath);
+
                 return $this->getDefaultConfig();
             }
 
             // Décrypter le mot de passe si présent
-            if (isset($config['password']) && !empty($config['password'])) {
+            if (isset($config['password']) && ! empty($config['password'])) {
                 try {
                     $config['password'] = Crypt::decryptString($config['password']);
                 } catch (Exception $e) {
-                    Log::warning('Erreur lors du décryptage du mot de passe: ' . $e->getMessage());
+                    Log::warning('Erreur lors du décryptage du mot de passe: '.$e->getMessage());
                     $config['password'] = '';
                 }
             } else {
@@ -61,44 +64,64 @@ class DatabaseConfigService
             }
 
             // S'assurer que connection_active est toujours défini (par défaut false)
-            if (!isset($config['connection_active'])) {
+            if (! isset($config['connection_active'])) {
                 $config['connection_active'] = false;
             }
 
+            $syncMode = $config['sync_mode'] ?? 'manual';
+            $config['sync_mode'] = in_array($syncMode, ['manual', 'automatic'], true) ? $syncMode : 'manual';
+            $config['sync_interval_minutes'] = max(5, min(1440, (int) ($config['sync_interval_minutes'] ?? 30)));
+
             return $config;
         } catch (Exception $e) {
-            Log::error('Erreur lors de la lecture de la configuration: ' . $e->getMessage(), [
-                'trace' => $e->getTraceAsString()
+            Log::error('Erreur lors de la lecture de la configuration: '.$e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
             ]);
+
             return $this->getDefaultConfig();
         }
     }
 
     /**
      * Sauvegarder la configuration de la base de données
-     * @param array $config Configuration à sauvegarder
-     * @param bool $activate Si true, activer la connexion (utilisé par switchToOnline)
+     *
+     * @param  array  $config  Configuration à sauvegarder
+     * @param  bool  $activate  Si true, activer la connexion (utilisé par switchToOnline)
      */
     public function saveConfig(array $config, bool $activate = false): bool
     {
         try {
             // S'assurer que le répertoire existe
             $configDir = dirname($this->configPath);
-            if (!is_dir($configDir)) {
-                if (!mkdir($configDir, 0755, true)) {
-                    throw new Exception('Impossible de créer le répertoire de configuration: ' . $configDir);
+            if (! is_dir($configDir)) {
+                if (! mkdir($configDir, 0755, true)) {
+                    throw new Exception('Impossible de créer le répertoire de configuration: '.$configDir);
                 }
             }
-            
+
             // Vérifier les permissions d'écriture
-            if (file_exists($this->configPath) && !is_writable($this->configPath)) {
-                throw new Exception('Le fichier de configuration n\'est pas accessible en écriture: ' . $this->configPath);
+            if (file_exists($this->configPath) && ! is_writable($this->configPath)) {
+                throw new Exception('Le fichier de configuration n\'est pas accessible en écriture: '.$this->configPath);
             }
-            
-            if (!is_writable($configDir)) {
-                throw new Exception('Le répertoire de configuration n\'est pas accessible en écriture: ' . $configDir);
+
+            if (! is_writable($configDir)) {
+                throw new Exception('Le répertoire de configuration n\'est pas accessible en écriture: '.$configDir);
             }
-            
+
+            // Préserver les paramètres de sync si non fournis explicitement
+            if (file_exists($this->configPath)) {
+                $existingContentForSync = file_get_contents($this->configPath);
+                $existingDataForSync = json_decode($existingContentForSync, true);
+                if (is_array($existingDataForSync)) {
+                    if (! array_key_exists('sync_mode', $config) && isset($existingDataForSync['sync_mode'])) {
+                        $config['sync_mode'] = $existingDataForSync['sync_mode'];
+                    }
+                    if (! array_key_exists('sync_interval_minutes', $config) && isset($existingDataForSync['sync_interval_minutes'])) {
+                        $config['sync_interval_minutes'] = $existingDataForSync['sync_interval_minutes'];
+                    }
+                }
+            }
+
             // Valider les données
             $validated = $this->validateConfig($config);
 
@@ -106,50 +129,46 @@ class DatabaseConfigService
             if ($validated['type'] === 'sqlite' && file_exists($this->configPath)) {
                 $existingContent = file_get_contents($this->configPath);
                 $existingData = json_decode($existingContent, true);
-                
+
                 // Si des valeurs MySQL existent, les conserver même en mode SQLite
-                if (isset($existingData['host']) && !empty($existingData['host'])) {
+                if (isset($existingData['host']) && ! empty($existingData['host'])) {
                     $validated['host'] = $existingData['host'];
                 }
-                if (isset($existingData['port']) && !empty($existingData['port'])) {
+                if (isset($existingData['port']) && ! empty($existingData['port'])) {
                     $validated['port'] = $existingData['port'];
                 }
-                if (isset($existingData['database']) && !empty($existingData['database'])) {
+                if (isset($existingData['database']) && ! empty($existingData['database'])) {
                     $validated['database'] = $existingData['database'];
                 }
-                if (isset($existingData['username']) && !empty($existingData['username'])) {
+                if (isset($existingData['username']) && ! empty($existingData['username'])) {
                     $validated['username'] = $existingData['username'];
                 }
             }
-            
+
             // Gérer le mot de passe
-            // Si le mot de passe est explicitement fourni dans la requête (même vide), l'utiliser
-            // Si le mot de passe n'est pas défini dans la requête, garder l'ancien
+            // - clé absente ou valeur null : conserver l'ancien mot de passe
+            // - chaîne vide : effacer explicitement le mot de passe
+            // - valeur non vide : chiffrer et enregistrer le nouveau mot de passe
+            $existingPassword = null;
+            if (file_exists($this->configPath)) {
+                $existingContent = file_get_contents($this->configPath);
+                $existingData = json_decode($existingContent, true);
+                if (is_array($existingData) && ! empty($existingData['password'])) {
+                    $existingPassword = $existingData['password'];
+                }
+            }
+
             if (array_key_exists('password', $config)) {
-                // Le mot de passe est explicitement dans la requête (peut être une chaîne vide)
-                $passwordValue = $config['password'] ?? '';
-                if ($passwordValue === '' || $passwordValue === null) {
-                    // Mot de passe vide explicite - sauvegarder comme null
+                $passwordValue = $config['password'];
+                if ($passwordValue === null) {
+                    $validated['password'] = $existingPassword;
+                } elseif ($passwordValue === '') {
                     $validated['password'] = null;
                 } else {
-                    // Nouveau mot de passe fourni, le crypter
-                    $validated['password'] = Crypt::encryptString($passwordValue);
+                    $validated['password'] = Crypt::encryptString((string) $passwordValue);
                 }
             } else {
-                // Le mot de passe n'est pas dans la requête, garder l'ancien si la config existe
-                if (file_exists($this->configPath)) {
-                    $existingContent = file_get_contents($this->configPath);
-                    $existingData = json_decode($existingContent, true);
-                    if (isset($existingData['password']) && !empty($existingData['password'])) {
-                        // Le mot de passe est déjà chiffré dans le fichier, on le garde
-                        $validated['password'] = $existingData['password'];
-                    } else {
-                        // Pas de mot de passe existant, mettre null
-                        $validated['password'] = null;
-                    }
-                } else {
-                    $validated['password'] = null;
-                }
+                $validated['password'] = $existingPassword;
             }
 
             // Ajouter la date de mise à jour
@@ -163,13 +182,13 @@ class DatabaseConfigService
                 $existingData = json_decode($existingContent, true);
                 $existingConnectionActive = $existingData['connection_active'] ?? false;
             }
-            
+
             if ($activate) {
                 // Si on demande explicitement l'activation, mettre à true
                 $validated['connection_active'] = true;
                 Log::info('Activation de la connexion demandée, connection_active mis à true', [
                     'ancien_etat' => $existingConnectionActive,
-                    'nouvel_etat' => true
+                    'nouvel_etat' => true,
                 ]);
             } else {
                 // Sinon, NE PAS activer la connexion automatiquement
@@ -177,18 +196,18 @@ class DatabaseConfigService
                 if (file_exists($this->configPath)) {
                     $existingContent = file_get_contents($this->configPath);
                     $existingData = json_decode($existingContent, true);
-                    
+
                     $existingType = $existingData['type'] ?? 'sqlite';
                     $existingConnectionActive = $existingData['connection_active'] ?? false;
                     $newType = $validated['type'] ?? 'sqlite';
-                    
+
                     Log::info('Gestion connection_active - État actuel:', [
                         'existing_type' => $existingType,
                         'existing_connection_active' => $existingConnectionActive,
                         'new_type' => $newType,
-                        'activate_param' => $activate
+                        'activate_param' => $activate,
                     ]);
-                    
+
                     // Si on passe en SQLite, désactiver la connexion
                     if ($newType === 'sqlite') {
                         $validated['connection_active'] = false;
@@ -217,7 +236,7 @@ class DatabaseConfigService
                         $validated['connection_active'] = false;
                         Log::warning('Cas par défaut - connection_active mis à false', [
                             'existing_type' => $existingType,
-                            'new_type' => $newType
+                            'new_type' => $newType,
                         ]);
                     }
                 } else {
@@ -229,11 +248,11 @@ class DatabaseConfigService
 
             // Sauvegarder dans le fichier JSON
             $json = json_encode($validated, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
-            
+
             // Vérifier que connection_active est bien dans le JSON
             $decodedCheck = json_decode($json, true);
             Log::info('Vérification avant sauvegarde - connection_active dans JSON:', ['connection_active' => $decodedCheck['connection_active'] ?? 'NON TROUVÉ']);
-            
+
             $result = file_put_contents($this->configPath, $json, LOCK_EX);
 
             if ($result === false) {
@@ -245,7 +264,7 @@ class DatabaseConfigService
             $verifyData = json_decode($verifyContent, true);
             Log::info('Vérification après sauvegarde - connection_active dans fichier:', ['connection_active' => $verifyData['connection_active'] ?? 'NON TROUVÉ']);
 
-            Log::info('Configuration sauvegardée dans: ' . $this->configPath);
+            Log::info('Configuration sauvegardée dans: '.$this->configPath);
             Log::info('Contenu sauvegardé:', $validated);
             Log::info('Flag connection_active dans validated:', ['connection_active' => $validated['connection_active'] ?? 'non défini']);
 
@@ -259,22 +278,23 @@ class DatabaseConfigService
 
             return true;
         } catch (Exception $e) {
-            Log::error('Erreur lors de la sauvegarde de la configuration: ' . $e->getMessage());
+            Log::error('Erreur lors de la sauvegarde de la configuration: '.$e->getMessage());
             throw $e;
         }
     }
 
     /**
      * Tester la connexion à la base de données
-     * @param array $config Configuration à tester
-     * @param bool $strict Si true, ne pas utiliser de valeurs par défaut (pour switchToOnline)
+     *
+     * @param  array  $config  Configuration à tester
+     * @param  bool  $strict  Si true, ne pas utiliser de valeurs par défaut (pour switchToOnline)
      */
     public function testConnection(array $config, bool $strict = false): array
     {
         try {
             // Si le mot de passe n'est pas défini dans la requête (null), utiliser le mot de passe sauvegardé
             // Mais si c'est une chaîne vide explicite (''), utiliser une chaîne vide pour le test
-            if (!isset($config['password'])) {
+            if (! isset($config['password'])) {
                 // Le champ password n'a pas été envoyé - utiliser le mot de passe sauvegardé
                 $savedConfig = $this->getConfig();
                 if (isset($savedConfig['password']) && $savedConfig['password'] !== null && $savedConfig['password'] !== '') {
@@ -300,7 +320,7 @@ class DatabaseConfigService
             $validated = $strict ? $this->validateConfigStrict($config) : $this->validateConfig($config);
 
             // Créer une connexion temporaire pour tester
-            $connectionName = 'test_' . uniqid();
+            $connectionName = 'test_'.uniqid();
             $connectionConfig = $this->buildConnectionConfig($validated);
 
             config(["database.connections.{$connectionName}" => $connectionConfig]);
@@ -318,7 +338,7 @@ class DatabaseConfigService
         } catch (Exception $e) {
             return [
                 'success' => false,
-                'message' => 'Erreur de connexion: ' . $e->getMessage(),
+                'message' => 'Erreur de connexion: '.$e->getMessage(),
             ];
         }
     }
@@ -329,7 +349,9 @@ class DatabaseConfigService
     private function validateConfig(array $config): array
     {
         $type = $config['type'] ?? 'sqlite';
-        
+
+        $syncMode = $config['sync_mode'] ?? 'manual';
+
         $validated = [
             'type' => $type,
             'host' => $config['host'] ?? ($type === 'mysql' ? '127.0.0.1' : null),
@@ -339,6 +361,8 @@ class DatabaseConfigService
             'password' => $config['password'] ?? null,
             'charset' => $config['charset'] ?? 'utf8mb4',
             'collation' => $config['collation'] ?? 'utf8mb4_unicode_ci',
+            'sync_mode' => in_array($syncMode, ['manual', 'automatic'], true) ? $syncMode : 'manual',
+            'sync_interval_minutes' => max(5, min(1440, (int) ($config['sync_interval_minutes'] ?? 30))),
         ];
 
         // Pour SQLite, on garde les valeurs MySQL dans le fichier pour les réutiliser plus tard
@@ -365,8 +389,10 @@ class DatabaseConfigService
     private function validateConfigStrict(array $config): array
     {
         $type = $config['type'] ?? 'sqlite';
-        
+
         // Ne pas utiliser de valeurs par défaut - utiliser uniquement les valeurs explicitement fournies
+        $syncMode = $config['sync_mode'] ?? 'manual';
+
         $validated = [
             'type' => $type,
             'host' => $config['host'] ?? null,
@@ -376,6 +402,8 @@ class DatabaseConfigService
             'password' => $config['password'] ?? null,
             'charset' => $config['charset'] ?? 'utf8mb4', // Charset peut avoir une valeur par défaut
             'collation' => $config['collation'] ?? 'utf8mb4_unicode_ci', // Collation peut avoir une valeur par défaut
+            'sync_mode' => in_array($syncMode, ['manual', 'automatic'], true) ? $syncMode : 'manual',
+            'sync_interval_minutes' => max(5, min(1440, (int) ($config['sync_interval_minutes'] ?? 30))),
         ];
 
         // Validation stricte pour MySQL - les valeurs critiques ne doivent pas être vides
@@ -460,18 +488,19 @@ class DatabaseConfigService
                 file_put_contents($this->configPath, $json, LOCK_EX);
             }
         }
-        
+
         // Maintenant lire la config mise à jour
         $config = $this->getConfig();
-        
+
         // Vérifier que le type est bien MySQL
         if (($config['type'] ?? 'sqlite') !== 'mysql') {
-            Log::warning('Tentative d\'activation de MySQL mais le type dans la config est: ' . ($config['type'] ?? 'sqlite'));
+            Log::warning('Tentative d\'activation de MySQL mais le type dans la config est: '.($config['type'] ?? 'sqlite'));
+
             return;
         }
-        
+
         $this->updateLaravelConfig($config);
-        
+
         Log::info('Connexion MySQL activée avec succès');
     }
 
@@ -490,7 +519,7 @@ class DatabaseConfigService
                 file_put_contents($this->configPath, $json, LOCK_EX);
             }
         }
-        
+
         // S'assurer que SQLite est utilisé
         $sqliteConfig = [
             'type' => 'sqlite',
@@ -514,6 +543,8 @@ class DatabaseConfigService
             'charset' => 'utf8mb4',
             'collation' => 'utf8mb4_unicode_ci',
             'connection_active' => false,
+            'sync_mode' => 'manual',
+            'sync_interval_minutes' => 30,
             'updated_at' => now()->toIso8601String(),
         ];
     }
@@ -524,6 +555,7 @@ class DatabaseConfigService
     public function getCurrentType(): string
     {
         $config = $this->getConfig();
+
         return $config['type'] ?? 'sqlite';
     }
 
@@ -547,4 +579,3 @@ class DatabaseConfigService
         return 'sqlite';
     }
 }
-

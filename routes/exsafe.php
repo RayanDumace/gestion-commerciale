@@ -66,20 +66,6 @@ use App\Services\RapportAnalysesService;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
-// Route pour rafraîchir le token CSRF
-Route::get('/csrf-token', function () {
-    // Régénérer le token CSRF
-    $token = csrf_token();
-
-    // Mettre à jour la session
-    session()->regenerateToken();
-
-    return response()->json([
-        'token' => $token,
-        'message' => 'Token CSRF rafraîchi avec succès',
-    ]);
-})->name('csrf.token');
-
 // Routes API pour la gestion des mots de passe et des accès utilisateurs (placées tôt pour éviter les conflits)
 Route::prefix('api/user-passwords')->middleware('auth')->group(function () {
     Route::get('/', [UserPasswordController::class, 'index']); // Liste tous les comptes
@@ -381,6 +367,9 @@ Route::prefix('api/database-settings')->group(function () {
     Route::post('/migrate', [DatabaseSettingsController::class, 'migrate'])->middleware('auth');
     Route::get('/migration-history', [DatabaseSettingsController::class, 'getMigrationHistory'])->middleware('auth');
     Route::get('/last-migration-date', [DatabaseSettingsController::class, 'getLastMigrationDate'])->middleware('auth');
+    Route::get('/sync-status', [DatabaseSettingsController::class, 'getSyncStatus'])->middleware('auth');
+    Route::post('/sync-run', [DatabaseSettingsController::class, 'runSync'])->middleware('auth');
+    Route::post('/sync-reconcile', [DatabaseSettingsController::class, 'reconcileSync'])->middleware('auth');
 });
 
 Route::get('/utilisateurs', action: [UtilisateurController::class, 'index']);
@@ -737,8 +726,14 @@ Route::prefix('inventaire')->group(function () {
     Route::get('/', [InventaireController::class, 'index']);
     Route::get('/liste', [InventaireController::class, 'liste']);
     Route::get('/statistiques', [InventaireController::class, 'statistiques']);
+    Route::post('/', [InventaireController::class, 'store']);
     Route::post('/valider', [InventaireController::class, 'valider']);
     Route::post('/exporter', [InventaireController::class, 'exporter']);
+    Route::post('/{id}/valider', [InventaireController::class, 'validerBrouillon']);
+    Route::post('/{id}/justifier', [InventaireController::class, 'justifierEcarts']);
+    Route::post('/{id}/annuler', [InventaireController::class, 'annuler']);
+    Route::put('/{id}', [InventaireController::class, 'update']);
+    Route::delete('/{id}', [InventaireController::class, 'destroy']);
     Route::get('/{id}/export/pdf', [InventaireController::class, 'exporterPDF']);
     Route::get('/{id}', [InventaireController::class, 'show']);
 });
@@ -892,7 +887,8 @@ Route::prefix('sorties-stock-mp')->group(function () {
     Route::get('/export/{format}', [SortieStockMPController::class, 'export']);
 });
 
-// Route pour obtenir le token CSRF
+// Route pour obtenir le token CSRF courant (sans le régénérer : le token renvoyé
+// doit rester valide pour la session en cours).
 Route::get('/csrf-token', function () {
     return response()->json(['token' => csrf_token()]);
 });

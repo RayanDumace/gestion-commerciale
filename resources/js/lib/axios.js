@@ -61,67 +61,87 @@ const axiosInstance = axios.create({
     },
 });
 
-// Fonction pour récupérer le token CSRF
+// Fonction pour récupérer le token CSRF depuis la meta tag (fallback)
 function getCSRFToken() {
     const metaTag = document.querySelector('meta[name="csrf-token"]');
     return metaTag ? metaTag.getAttribute('content') : null;
 }
 
-// Fonction pour rafraîchir le token CSRF
-async function refreshCSRFToken(originalRequest = null) {
-    try {
-        // Détecter si la requête originale était vers l'API ou les routes web
-        let endpoint = '/csrf-token';
-        if (originalRequest && originalRequest.url && originalRequest.url.includes('/api/')) {
-            endpoint = '/api/csrf-token';
-        }
-
-        // Créer une requête sans le header CSRF pour éviter les erreurs circulaires
-        const response = await axios.get(endpoint, {
-            baseURL: getBaseURL(),
-            withCredentials: true, // Important : envoyer les cookies de session
-            headers: {
-                'X-Requested-With': 'XMLHttpRequest',
-                // Ne pas inclure X-CSRF-TOKEN car on demande justement un nouveau token
-            },
-        });
-        const newToken = response.data.token;
-
-        // Mettre à jour la meta tag
-        const metaTag = document.querySelector('meta[name="csrf-token"]');
-        if (metaTag) {
-            metaTag.setAttribute('content', newToken);
-        }
-
-        return newToken;
-    } catch (error) {
-        // Si l'endpoint API échoue, essayer l'endpoint web comme fallback
-        if (originalRequest && originalRequest.url && originalRequest.url.includes('/api/')) {
-            try {
-                const fallbackResponse = await axios.get('/csrf-token', {
-                    baseURL: getBaseURL(),
-                    withCredentials: true, // Important : envoyer les cookies de session
-                    headers: {
-                        'X-Requested-With': 'XMLHttpRequest',
-                    },
-                });
-                const newToken = fallbackResponse.data.token;
-
-                const metaTag = document.querySelector('meta[name="csrf-token"]');
-                if (metaTag) {
-                    metaTag.setAttribute('content', newToken);
-                }
-
-                return newToken;
-            } catch (fallbackError) {
-                console.error('Erreur lors du rafraîchissement du token CSRF (fallback):', fallbackError);
-                return null;
-            }
-        }
-
-        console.error('Erreur lors du rafraîchissement du token CSRF:', error);
+// Le cookie XSRF-TOKEN est réécrit par Laravel à chaque réponse (y compris la
+// redirection après connexion). C'est la source la plus fiable : la meta tag,
+// elle, n'est rendue qu'au chargement complet de la page et devient obsolète
+// dès que la session régénère son token (connexion, rafraîchissement, etc.).
+function getXSRFTokenFromCookie() {
+    if (typeof document === 'undefined') {
         return null;
     }
+
+    const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]*)/);
+
+    return match ? decodeURIComponent(match[1]) : null;
+}
+
+function updateCSRFMeta(token) {
+    if (!token) {
+        return;
+    }
+
+    const metaTag = document.querySelector('meta[name="csrf-token"]');
+    if (metaTag) {
+        metaTag.setAttribute('content', token);
+    }
+}
+
+async function fetchCSRFToken(endpoint) {
+    const response = await axios.get(endpoint, {
+        baseURL: getBaseURL(),
+        withCredentials: true, // Important : envoyer les cookies de session
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest',
+            Accept: 'application/json',
+            // Ne pas inclure X-CSRF-TOKEN car on demande justement un nouveau token
+        },
+    });
+
+    const token = response.data?.token ?? response.data?.new_token ?? null;
+    updateCSRFMeta(token);
+
+    return token;
+}
+
+// Fonction pour rafraîchir le token CSRF. Les deux endpoints renvoient
+// désormais le token courant de la session sans l'invalider.
+async function refreshCSRFToken(originalRequest = null) {
+    const isApiRequest = Boolean(originalRequest?.url?.includes('/api/') || originalRequest?.url?.startsWith('api/'));
+    const endpoints = isApiRequest ? ['/api/csrf-token', '/csrf-token'] : ['/csrf-token', '/api/csrf-token'];
+
+    for (const endpoint of endpoints) {
+        try {
+            const token = await fetchCSRFToken(endpoint);
+            if (token) {
+                return token;
+            }
+        } catch (error) {
+            console.error(`Erreur lors du rafraîchissement du token CSRF (${endpoint}):`, error);
+        }
+    }
+
+    return null;
+}
+
+function reloadAfterSessionExpiry() {
+    if (typeof window === 'undefined') {
+        return;
+    }
+
+    const message = 'Session expirée. La page va être rechargée pour rafraîchir votre session.';
+
+    if (window.$toast?.warning) {
+        window.$toast.warning(message, 4000);
+    }
+
+    // Laisser le temps au toast d'être lu avant le rechargement.
+    window.setTimeout(() => window.location.reload(), 1200);
 }
 
 // Intercepteur pour ajouter automatiquement le token CSRF
@@ -137,10 +157,15 @@ axiosInstance.interceptors.request.use(
             return config;
         }
 
-        const token = getCSRFToken();
+        const xsrfToken = getXSRFTokenFromCookie();
+        const metaToken = getCSRFToken();
 
-        if (token) {
-            config.headers['X-CSRF-TOKEN'] = token;
+        // Priorité au cookie : il reste à jour après une régénération de session
+        // (connexion, rafraîchissement), contrairement à la meta tag.
+        if (xsrfToken) {
+            config.headers['X-XSRF-TOKEN'] = xsrfToken;
+        } else if (metaToken) {
+            config.headers['X-CSRF-TOKEN'] = metaToken;
         }
 
         // Si les données sont FormData, ne pas définir Content-Type
@@ -193,13 +218,17 @@ axiosInstance.interceptors.response.use(
         if (error.response && error.response.status === 419) {
             const originalRequest = error.config;
 
-            // Éviter les boucles infinies : si on a déjà tenté de rafraîchir, recharger la page
+            if (!originalRequest) {
+                reloadAfterSessionExpiry();
+
+                return Promise.reject(error);
+            }
+
+            // Éviter les boucles infinies : si le rafraîchissement a déjà échoué,
+            // recharger la page pour repartir d'une session et d'un token sains.
             if (originalRequest.__isRetryRequest || originalRequest._retry) {
-                // Afficher un message à l'utilisateur avant de recharger
-                if (typeof window !== 'undefined' && window.alert) {
-                    alert('Session expirée. La page va être rechargée pour rafraîchir votre session.');
-                }
-                window.location.reload();
+                reloadAfterSessionExpiry();
+
                 return Promise.reject(error);
             }
 
@@ -213,25 +242,21 @@ axiosInstance.interceptors.response.use(
 
                 if (newToken) {
                     // Retenter la requête originale avec le nouveau token
+                    // (la meta tag et le cookie XSRF-TOKEN ont aussi été mis à jour)
+                    delete originalRequest.headers['X-XSRF-TOKEN'];
                     originalRequest.headers['X-CSRF-TOKEN'] = newToken;
                     // S'assurer que withCredentials est activé
                     originalRequest.withCredentials = true;
 
                     return axiosInstance(originalRequest);
-                } else {
-                    // Si le rafraîchissement échoue, recharger la page
-                    if (typeof window !== 'undefined' && window.alert) {
-                        alert('Session expirée. La page va être rechargée pour rafraîchir votre session.');
-                    }
-                    window.location.reload();
-                    return Promise.reject(error);
                 }
+
+                reloadAfterSessionExpiry();
+
+                return Promise.reject(error);
             } catch {
-                // Recharger la page en cas d'échec
-                if (typeof window !== 'undefined' && window.alert) {
-                    alert('Session expirée. La page va être rechargée pour rafraîchir votre session.');
-                }
-                window.location.reload();
+                reloadAfterSessionExpiry();
+
                 return Promise.reject(error);
             }
         }

@@ -70,6 +70,8 @@ Route::prefix('api/public/database-config')->group(function () {
     Route::get('/', [App\Http\Controllers\PublicDatabaseConfigController::class, 'show']);
     Route::get('/password', [App\Http\Controllers\PublicDatabaseConfigController::class, 'getPassword']);
     Route::post('/test', [App\Http\Controllers\PublicDatabaseConfigController::class, 'testConnection']);
+    Route::post('/switch-to-online', [App\Http\Controllers\PublicDatabaseConfigController::class, 'switchToOnline']);
+    Route::post('/switch-to-offline', [App\Http\Controllers\PublicDatabaseConfigController::class, 'switchToOffline']);
     Route::post('/', [App\Http\Controllers\PublicDatabaseConfigController::class, 'store']);
 });
 

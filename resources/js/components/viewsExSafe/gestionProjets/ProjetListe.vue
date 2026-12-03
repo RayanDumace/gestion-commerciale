@@ -2,8 +2,8 @@
     <div class="space-y-4">
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
-                <p class="text-[10px] font-black tracking-[0.22em] text-emerald-600 uppercase">Portefeuille</p>
-                <h2 class="mt-1 text-lg font-black tracking-tight text-slate-900">Vos projets</h2>
+                <p class="text-[10px] font-black tracking-[0.22em] text-emerald-600 uppercase">{{ $props.afficherArchives ? 'Archives' : 'Portefeuille' }}</p>
+                <h2 class="mt-1 text-lg font-black tracking-tight text-slate-900">{{ $props.afficherArchives ? 'Projets archivés' : 'Vos projets' }}</h2>
                 <p class="text-xs font-semibold text-slate-500">
                     {{ projets.length }} projet(s) affiché(s) sur {{ meta.total ?? projets.length }}
                 </p>
@@ -26,6 +26,7 @@
 
         <div v-else-if="projets.length > 0" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <button
+                v-if="!$props.afficherArchives"
                 type="button"
                 class="group flex min-h-[220px] flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-slate-300 bg-white/60 p-6 text-slate-500 transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-400 hover:bg-emerald-50/50 hover:text-emerald-700 hover:shadow-lg"
                 @click="$emit('creer')"
@@ -154,6 +155,33 @@
                             <CircleStop class="h-4 w-4" />
                         </button>
                         <button
+                            v-if="!projet.archived_at && (projet.statut === 'en_cours' || projet.statut === 'brouillon')"
+                            type="button"
+                            title="Arrêter le projet (clôturer toutes les tâches)"
+                            class="action-icon hover:bg-sky-50 hover:text-sky-700"
+                            @click.stop="$emit('action', 'arreter', projet)"
+                        >
+                            <Square class="h-4 w-4" />
+                        </button>
+                        <button
+                            v-if="!projet.archived_at"
+                            type="button"
+                            title="Archiver le projet"
+                            class="action-icon hover:bg-slate-100 hover:text-slate-700"
+                            @click.stop="$emit('action', 'archiver', projet)"
+                        >
+                            <Archive class="h-4 w-4" />
+                        </button>
+                        <button
+                            v-if="projet.archived_at"
+                            type="button"
+                            title="Désarchiver le projet"
+                            class="action-icon hover:bg-emerald-50 hover:text-emerald-700"
+                            @click.stop="$emit('action', 'desarchiver', projet)"
+                        >
+                            <ArchiveRestore class="h-4 w-4" />
+                        </button>
+                        <button
                             v-if="projet.statut === 'brouillon'"
                             type="button"
                             title="Supprimer le projet"
@@ -174,9 +202,10 @@
             <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
                 <FolderKanban class="h-7 w-7" />
             </div>
-            <h3 class="mt-4 text-base font-black text-slate-900">Aucun projet trouvé</h3>
-            <p class="mt-1 text-sm text-slate-500">Ajustez votre recherche ou créez votre premier projet.</p>
+            <h3 class="mt-4 text-base font-black text-slate-900">{{ $props.afficherArchives ? 'Aucun projet archivé' : 'Aucun projet trouvé' }}</h3>
+            <p class="mt-1 text-sm text-slate-500">{{ $props.afficherArchives ? 'Les projets archivés apparaîtront ici.' : 'Ajustez votre recherche ou créez votre premier projet.' }}</p>
             <button
+                v-if="!$props.afficherArchives"
                 type="button"
                 class="mt-4 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-emerald-700"
                 @click="$emit('creer')"
@@ -191,6 +220,8 @@
 <script setup lang="ts">
 import type { ProjetData, StatutProjet } from '@/types/projets';
 import {
+    Archive,
+    ArchiveRestore,
     ArrowUpRight,
     Ban,
     CalendarDays,
@@ -203,15 +234,17 @@ import {
     MousePointerClick,
     Play,
     Plus,
+    Square,
     Trash2,
 } from 'lucide-vue-next';
 
-defineProps<{
+withDefaults(defineProps<{
     projets: ProjetData[];
     meta: Record<string, number>;
     loading: boolean;
     projetActifUuid?: string;
-}>();
+    afficherArchives?: boolean;
+}>(), { afficherArchives: false });
 
 defineEmits<{
     creer: [];

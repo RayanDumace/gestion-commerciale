@@ -45,8 +45,12 @@ trait HasSyncUuid
         }
 
         $table = $this->getTable();
-        $excluded = config('sync.excluded_tables', []);
-        if (in_array($table, $excluded, true)) {
+        $normalizedTable = str_contains($table, '.') ? (string) substr(strrchr($table, '.'), 1) : $table;
+        $excluded = array_map(
+            fn ($t) => str_contains((string) $t, '.') ? (string) substr(strrchr((string) $t, '.'), 1) : (string) $t,
+            config('sync.excluded_tables', [])
+        );
+        if (in_array($normalizedTable, $excluded, true)) {
             return;
         }
 

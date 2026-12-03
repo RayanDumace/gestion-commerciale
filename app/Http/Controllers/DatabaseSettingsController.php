@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\DatabaseConfigService;
 use App\Services\DatabaseMigrationService;
+use App\Services\Sync\SyncService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +16,8 @@ class DatabaseSettingsController extends Controller
 {
     public function __construct(
         private DatabaseConfigService $configService,
-        private DatabaseMigrationService $migrationService
+        private DatabaseMigrationService $migrationService,
+        private SyncService $syncService
     ) {
         $this->middleware('auth');
     }
@@ -143,6 +145,8 @@ class DatabaseSettingsController extends Controller
             'password' => 'nullable|string|max:255',
             'charset' => 'nullable|string|max:50',
             'collation' => 'nullable|string|max:50',
+            'sync_mode' => 'nullable|in:manual,automatic',
+            'sync_interval_minutes' => 'nullable|integer|min:5|max:1440',
         ]);
 
         if ($validator->fails()) {
@@ -606,6 +610,141 @@ class DatabaseSettingsController extends Controller
                 'last_migration_date' => null,
                 'has_migration_today' => false,
             ]);
+        }
+    }
+
+    /**
+     * Obtenir l'état de la synchronisation des données
+     */
+    public function getSyncStatus(): JsonResponse
+    {
+        $config = $this->configService->getConfig();
+        $pending = DB::table('sync_outbox')->whereNull('synced_at')->count();
+        $lastPush = DB::table('sync_logs')->where('direction', 'push')->orderByDesc('id')->first();
+        $lastPull = DB::table('sync_logs')->where('direction', 'pull')->orderByDesc('id')->first();
+        $remoteConfigured = filled(config('sync.remote_url')) && filled(config('sync.remote_token'));
+
+        return response()->json([
+            'success' => true,
+            'sync' => [
+                'mode' => $config['sync_mode'] ?? 'manual',
+                'interval_minutes' => (int) ($config['sync_interval_minutes'] ?? 30),
+                'remote_configured' => $remoteConfigured,
+                'can_run' => $remoteConfigured && $this->configService->getActualConnectionType() === 'sqlite',
+                'pending_changes' => $pending,
+                'last_push' => $lastPush ? [
+                    'status' => $lastPush->status,
+                    'finished_at' => $lastPush->finished_at,
+                    'pushed_count' => $lastPush->pushed_count,
+                    'error' => $lastPush->error,
+                ] : null,
+                'last_pull' => $lastPull ? [
+                    'status' => $lastPull->status,
+                    'finished_at' => $lastPull->finished_at,
+                    'pulled_count' => $lastPull->pulled_count,
+                    'conflict_count' => $lastPull->conflict_count,
+                    'error' => $lastPull->error,
+                ] : null,
+            ],
+        ]);
+    }
+
+    /**
+     * Lancer une synchronisation manuelle (push/pull)
+     */
+    public function runSync(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'direction' => 'nullable|in:both,push,pull',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Paramètres invalides',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        if ($this->configService->getActualConnectionType() !== 'sqlite') {
+            return response()->json([
+                'success' => false,
+                'message' => 'La synchronisation automatique/manuelle est disponible en mode local. Passez en mode local pour synchroniser avec l\'espace en ligne.',
+            ], 422);
+        }
+
+        if (! filled(config('sync.remote_url')) || ! filled(config('sync.remote_token'))) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Le serveur de synchronisation n\'est pas configuré (SYNC_REMOTE_URL / SYNC_REMOTE_TOKEN).',
+            ], 422);
+        }
+
+        $direction = $request->input('direction', 'both');
+        $result = ['push' => null, 'pull' => null];
+
+        try {
+            if (in_array($direction, ['both', 'push'], true)) {
+                $result['push'] = $this->syncService->push();
+            }
+            if (in_array($direction, ['both', 'pull'], true)) {
+                $result['pull'] = $this->syncService->pull();
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Synchronisation terminée avec succès.',
+                'result' => $result,
+                'sync' => $this->getSyncStatus()->getData(true)['sync'] ?? null,
+            ]);
+        } catch (\Throwable $e) {
+            \Log::error('Erreur synchronisation manuelle: '.$e->getMessage(), ['trace' => $e->getTraceAsString()]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur lors de la synchronisation: '.$e->getMessage(),
+                'result' => $result,
+                'sync' => $this->getSyncStatus()->getData(true)['sync'] ?? null,
+            ], 500);
+        }
+    }
+
+    /**
+     * Réconciliation bidirectionnelle complète: snapshot distant + push complet local + résolutions FK.
+     */
+    public function reconcileSync(): JsonResponse
+    {
+        if ($this->configService->getActualConnectionType() !== 'sqlite') {
+            return response()->json([
+                'success' => false,
+                'message' => 'La réconciliation est disponible en mode local. Passez en mode local pour aligner les données avec l\'espace en ligne.',
+            ], 422);
+        }
+
+        if (! filled(config('sync.remote_url')) || ! filled(config('sync.remote_token'))) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Le serveur de synchronisation n\'est pas configuré (SYNC_REMOTE_URL / SYNC_REMOTE_TOKEN).',
+            ], 422);
+        }
+
+        try {
+            $result = $this->syncService->reconcile();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Réconciliation bidirectionnelle terminée.',
+                'result' => $result,
+                'sync' => $this->getSyncStatus()->getData(true)['sync'] ?? null,
+            ]);
+        } catch (\Throwable $e) {
+            \Log::error('Erreur réconciliation sync: '.$e->getMessage(), ['trace' => $e->getTraceAsString()]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur lors de la réconciliation: '.$e->getMessage(),
+                'sync' => $this->getSyncStatus()->getData(true)['sync'] ?? null,
+            ], 500);
         }
     }
 }

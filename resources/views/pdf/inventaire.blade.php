@@ -57,7 +57,8 @@
                     <th style="padding: 5px; border: 1px solid #000; font-size: 8px; font-weight: bold; width: 10%;">Écart</th>
                     <th style="padding: 5px; border: 1px solid #000; font-size: 8px; font-weight: bold; width: 10%;">Prix Unitaire</th>
                     <th style="padding: 5px; border: 1px solid #000; font-size: 8px; font-weight: bold; width: 10%;">Valeur Écart</th>
-                    <th style="padding: 5px; border: 1px solid #000; font-size: 8px; font-weight: bold; width: 5%;">Statut</th>
+                    <th style="padding: 5px; border: 1px solid #000; font-size: 8px; font-weight: bold; width: 18%;">Justification</th>
+                    <th style="padding: 5px; border: 1px solid #000; font-size: 8px; font-weight: bold; width: 7%;">Statut</th>
                 </tr>
             </thead>
             <tbody>
@@ -71,10 +72,11 @@
                     <td style="padding: 5px; border: 1px solid #000; font-size: 7px; text-align: right; {{ $ligne->ecart > 0 ? 'color: green;' : ($ligne->ecart < 0 ? 'color: red;' : '') }}">{{ number_format($ligne->ecart, 0, ',', ' ') }}</td>
                     <td style="padding: 5px; border: 1px solid #000; font-size: 7px; text-align: right;">{{ number_format($ligne->prix_unitaire, 0, ',', ' ') }} FCFA</td>
                     <td style="padding: 5px; border: 1px solid #000; font-size: 7px; text-align: right;">{{ number_format($ligne->valeur_ecart, 0, ',', ' ') }} FCFA</td>
-                    <td style="padding: 5px; border: 1px solid #000; font-size: 7px; text-align: center;">{{ $ligne->conforme ? '✅' : '⚠️' }}</td>
+                    <td style="padding: 5px; border: 1px solid #000; font-size: 7px;">{{ $ligne->ecart == 0 ? '—' : ($ligne->justifie ? $ligne->justification : 'Non justifié') }}</td>
+                    <td style="padding: 5px; border: 1px solid #000; font-size: 7px; text-align: center;">{{ $ligne->conforme ? '✅' : ($ligne->justifie ? '✔️' : '⚠️') }}</td>
                 </tr>
                 @empty
-                <tr><td colspan="9" style="text-align: center; padding: 20px; border: 1px solid #000;">Aucune ligne d'inventaire</td></tr>
+                <tr><td colspan="10" style="text-align: center; padding: 20px; border: 1px solid #000;">Aucune ligne d'inventaire</td></tr>
                 @endforelse
             </tbody>
         </table>

@@ -45,6 +45,7 @@ class Projet extends Model
         'annule_par',
         'annule_par_uuid',
         'date_annulation',
+        'archived_at',
         'cree_par',
         'cree_par_uuid',
         'interruption_auto',
@@ -57,6 +58,7 @@ class Projet extends Model
         'date_debut_reelle' => 'date',
         'date_fin_reelle' => 'date',
         'date_annulation' => 'datetime',
+        'archived_at' => 'datetime',
         'interruption_auto' => 'boolean',
         'version' => 'integer',
     ];
@@ -104,6 +106,11 @@ class Projet extends Model
     public function peutEtreAnnule(): bool
     {
         return in_array($this->statut, [self::STATUT_BROUILLON, self::STATUT_EN_COURS], true);
+    }
+
+    public function estArchive(): bool
+    {
+        return $this->archived_at !== null;
     }
 
     public function peutEtreModifie(): bool

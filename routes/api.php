@@ -210,17 +210,13 @@ Route::middleware(['auth'])->prefix('api/factures-vente-direct')->group(function
     Route::get('/{id}/pdf', [App\Http\Controllers\FactureVenteDirectController::class, 'pdf']);
 });
 
-// Route pour rafraîchir le token CSRF (doit être avant les routes protégées par auth)
+// Route pour obtenir le token CSRF courant (doit être avant les routes protégées par auth).
+// Important : ne jamais régénérer le token ici. Le token renvoyé doit rester
+// celui de la session, sinon la requête rejouée par le client échoue à nouveau en 419.
 Route::get('/api/csrf-token', function () {
-    // Régénérer le token CSRF
-    $token = csrf_token();
-
-    // Mettre à jour la session
-    session()->regenerateToken();
-
     return response()->json([
-        'token' => $token,
-        'message' => 'Token CSRF rafraîchi avec succès',
+        'token' => csrf_token(),
+        'message' => 'Token CSRF récupéré avec succès',
     ]);
 })->name('api.csrf.token');
 
