@@ -1,7 +1,8 @@
 ---
 deployment:
   tasks:
-    - export DEPLOYPATH=/home/puma6746/boza.em360.exceltax.org/boza
+    - export DEPLOYPATH=${PWD%/*}
+    - test -f "$DEPLOYPATH/artisan" || { echo "DEPLOYPATH invalide $DEPLOYPATH - clonez le depot dans <site>/git"; exit 1; }
     - /bin/rsync -a --exclude='.git' --exclude='.cpanel.yml' --exclude='.env' --exclude='storage' --exclude='vendor' --exclude='node_modules' --exclude='tests' --exclude='nativephp' --exclude='.github' --exclude='scripts' ./ $DEPLOYPATH/
     - /bin/chmod 755 $DEPLOYPATH
     - /usr/bin/find $DEPLOYPATH/app $DEPLOYPATH/bootstrap $DEPLOYPATH/config $DEPLOYPATH/database $DEPLOYPATH/public $DEPLOYPATH/resources $DEPLOYPATH/routes -type d -exec /bin/chmod 755 {} \;
