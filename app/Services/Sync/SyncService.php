@@ -17,6 +17,9 @@ class SyncService
     /** @var array<string, list<array{from: string, table: string, to: string}>> */
     private array $foreignKeyCache = [];
 
+    /** @var array<string, array<string, string>> */
+    private array $columnTypeCache = [];
+
     /** @var list<string>|null */
     private ?array $tableOrderCache = null;
 
@@ -246,6 +249,8 @@ class SyncService
             if ($data === null) {
                 return 'pending'; // FK dependency not synced yet
             }
+
+            $data = $this->normalizeDateTimeValues($table, $data);
 
             $data['uuid'] = $uuid;
             $data['updated_at'] = $occurredAt;
@@ -634,6 +639,61 @@ class SyncService
             ->only($columns)
             ->except(['id'])
             ->all();
+    }
+
+    /**
+     * Normalise les dates ISO 8601 (ex. 2026-11-27T21:42:15.000000Z) vers le format attendu par la base distante.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function normalizeDateTimeValues(string $table, array $data): array
+    {
+        if ($data === []) {
+            return $data;
+        }
+
+        $columnTypes = $this->columnTypes($table);
+        $dateTypes = ['date', 'datetime', 'timestamp', 'datetime_immutable', 'timestamp_immutable'];
+
+        foreach ($data as $column => $value) {
+            if (! is_string($value) || $value === '') {
+                continue;
+            }
+
+            $type = strtolower((string) ($columnTypes[$column] ?? ''));
+            if (! in_array($type, $dateTypes, true)) {
+                continue;
+            }
+
+            try {
+                $parsed = Carbon::parse($value);
+            } catch (\Throwable) {
+                continue;
+            }
+
+            $data[$column] = $type === 'date'
+                ? $parsed->format('Y-m-d')
+                : $parsed->format('Y-m-d H:i:s');
+        }
+
+        return $data;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function columnTypes(string $table): array
+    {
+        if (! array_key_exists($table, $this->columnTypeCache)) {
+            $this->columnTypeCache[$table] = [];
+
+            foreach (Schema::getColumnListing($table) as $column) {
+                $this->columnTypeCache[$table][$column] = Schema::getColumnType($table, $column);
+            }
+        }
+
+        return $this->columnTypeCache[$table];
     }
 
     private function enrichPayload(string $table, ?array $payload): ?array

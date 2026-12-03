@@ -653,7 +653,14 @@
                             'border-sky-200 bg-sky-50 text-sky-800': syncFeedback.type === 'info',
                         }"
                     >
-                        {{ syncFeedback.text }}
+                        <p class="break-words whitespace-pre-wrap">{{ syncFeedback.text }}</p>
+                        <details v-if="syncFeedback.details" class="mt-2">
+                            <summary class="cursor-pointer text-[11px] font-semibold hover:underline">Voir le détail technique</summary>
+                            <pre
+                                class="mt-2 max-h-40 overflow-auto rounded-xl bg-white/70 p-3 text-[10px] leading-relaxed break-all whitespace-pre-wrap"
+                                >{{ syncFeedback.details }}</pre
+                            >
+                        </details>
                     </div>
 
                     <div class="grid gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]">
@@ -923,7 +930,7 @@
                                     <p class="font-semibold">
                                         {{ remoteSyncTestResult.type === 'success' ? 'Connexion établie' : 'Connexion non établie' }}
                                     </p>
-                                    <p class="mt-1 leading-relaxed">
+                                    <p class="mt-1 max-h-40 overflow-auto leading-relaxed break-words whitespace-pre-wrap">
                                         {{ remoteSyncTestResult.text }}
                                         <span v-if="remoteSyncTestResult.durationMs != null"> ({{ remoteSyncTestResult.durationMs }} ms)</span>
                                     </p>
@@ -973,7 +980,7 @@
                                             <p class="text-xs text-slate-500">
                                                 {{
                                                     syncStatus?.last_push
-                                                        ? `${syncStatus.last_push.status} · ${syncStatus.last_push.pushed_count ?? 0} envoyés`
+                                                        ? `${syncRunStatusLabel(syncStatus.last_push.status)} · ${syncStatus.last_push.pushed_count ?? 0} envoyés`
                                                         : 'Aucun'
                                                 }}
                                             </p>
@@ -986,18 +993,25 @@
                                             <p class="text-xs text-slate-500">
                                                 {{
                                                     syncStatus?.last_pull
-                                                        ? `${syncStatus.last_pull.status} · ${syncStatus.last_pull.pulled_count ?? 0} reçus`
+                                                        ? `${syncRunStatusLabel(syncStatus.last_pull.status)} · ${syncStatus.last_pull.pulled_count ?? 0} reçus`
                                                         : 'Aucun'
                                                 }}
                                             </p>
                                         </dd>
                                     </div>
                                 </dl>
-                                <div
-                                    v-if="syncStatus?.last_push?.error || syncStatus?.last_pull?.error"
-                                    class="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
-                                >
-                                    {{ syncStatus?.last_push?.error || syncStatus?.last_pull?.error }}
+                                <div v-if="syncLastError" class="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                                    <p class="font-semibold">Dernière erreur de synchronisation</p>
+                                    <p class="mt-1 break-words">{{ syncLastError.summary }}</p>
+                                    <details v-if="syncLastError.details" class="mt-2">
+                                        <summary class="cursor-pointer text-[11px] font-semibold text-rose-600 hover:underline">
+                                            Voir le détail technique
+                                        </summary>
+                                        <pre
+                                            class="mt-2 max-h-40 overflow-auto rounded-lg bg-white/70 p-2 text-[10px] leading-relaxed break-all whitespace-pre-wrap"
+                                            >{{ syncLastError.details }}</pre
+                                        >
+                                    </details>
                                 </div>
 
                                 <button
@@ -1593,7 +1607,10 @@
                 </div>
 
                 <div class="max-h-[calc(90vh-150px)] overflow-y-auto px-6 py-6">
-                    <div v-if="syncReportError" class="mb-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+                    <div
+                        v-if="syncReportError"
+                        class="mb-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm break-words whitespace-pre-wrap text-rose-800"
+                    >
                         {{ syncReportError }}
                     </div>
 
@@ -1687,7 +1704,10 @@
                                 Détail par section indisponible pour cette exécution.
                             </p>
 
-                            <p v-if="run.error" class="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                            <p
+                                v-if="run.error"
+                                class="mt-3 max-h-40 overflow-auto rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs break-all whitespace-pre-wrap text-rose-700"
+                            >
                                 {{ run.error }}
                             </p>
                         </article>
@@ -1849,7 +1869,7 @@ const showMigrationModal = ref(false);
 const showMigrationDetailsModal = ref(false);
 const selectedMigration = ref<any>(null);
 const syncStatus = ref<SyncStatus | null>(null);
-const syncFeedback = ref<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
+const syncFeedback = ref<{ type: 'success' | 'error' | 'info'; text: string; details?: string | null } | null>(null);
 const remoteSyncTestResult = ref<{ type: 'success' | 'error'; text: string; durationMs?: number | null } | null>(null);
 const showSyncReportModal = ref(false);
 const loadingSyncReport = ref(false);
@@ -2212,6 +2232,53 @@ const lastMigrationDate = ref<string | null>(null);
 const hasMigrationToday = ref(false);
 const loadingHistory = ref(false);
 
+const extractSyncError = (raw?: string | null): { summary: string; details: string | null } => {
+    const text = (raw || '').trim();
+    if (!text) {
+        return { summary: '', details: null };
+    }
+
+    const jsonStart = text.indexOf('{');
+    if (jsonStart !== -1) {
+        const prefix = text.slice(0, jsonStart).trim();
+        try {
+            const payload = JSON.parse(text.slice(jsonStart));
+            const message = typeof payload?.message === 'string' ? payload.message.trim() : '';
+            if (message) {
+                const summary = [prefix, message].filter(Boolean).join(' — ');
+                return {
+                    summary: summary.length > 300 ? `${summary.slice(0, 297)}…` : summary,
+                    details: text,
+                };
+            }
+        } catch {
+            // Le contenu n'est pas un JSON complet : on retombe sur la première ligne.
+        }
+    }
+
+    const firstLine = text.split(/\r?\n/)[0].trim();
+    const summary = firstLine.length > 300 ? `${firstLine.slice(0, 297)}…` : firstLine;
+
+    return {
+        summary,
+        details: text.length > summary.length ? text : null,
+    };
+};
+
+const syncLastError = computed(() => {
+    const raw = syncStatus.value?.last_push?.error || syncStatus.value?.last_pull?.error || '';
+
+    return raw ? extractSyncError(raw) : null;
+});
+
+const syncRunStatusLabel = (status?: string | null): string => {
+    if (status === 'success') return 'Réussi';
+    if (status === 'failed') return 'Échec';
+    if (status === 'running') return 'En cours';
+
+    return 'Inconnu';
+};
+
 const syncStatusLabel = computed(() => {
     if (!syncStatus.value) return 'Inconnu';
     if (syncStatus.value.mode === 'automatic') return 'Automatique';
@@ -2373,15 +2440,14 @@ const runPartialSync = async (silent = false) => {
                 await loadSyncReport();
             }
         } else if (!silent) {
-            syncFeedback.value = { type: 'error', text: response.data.message || 'Erreur lors de la synchronisation partielle.' };
+            const parsedError = extractSyncError(response.data.message || 'Erreur lors de la synchronisation partielle.');
+            syncFeedback.value = { type: 'error', text: parsedError.summary, details: parsedError.details };
         }
     } catch (error: any) {
         syncStatus.value = error.response?.data?.sync ?? syncStatus.value;
         if (!silent) {
-            syncFeedback.value = {
-                type: 'error',
-                text: error.response?.data?.message || 'Erreur lors de la synchronisation partielle.',
-            };
+            const parsedError = extractSyncError(error.response?.data?.message || 'Erreur lors de la synchronisation partielle.');
+            syncFeedback.value = { type: 'error', text: parsedError.summary, details: parsedError.details };
         }
     } finally {
         syncing.value = false;
@@ -2413,14 +2479,13 @@ const runFullSync = async () => {
             };
             await loadSyncReport();
         } else {
-            syncFeedback.value = { type: 'error', text: response.data.message || 'Erreur lors de la synchronisation complète.' };
+            const parsedError = extractSyncError(response.data.message || 'Erreur lors de la synchronisation complète.');
+            syncFeedback.value = { type: 'error', text: parsedError.summary, details: parsedError.details };
         }
     } catch (error: any) {
         syncStatus.value = error.response?.data?.sync ?? syncStatus.value;
-        syncFeedback.value = {
-            type: 'error',
-            text: error.response?.data?.message || 'Erreur lors de la synchronisation complète.',
-        };
+        const parsedError = extractSyncError(error.response?.data?.message || 'Erreur lors de la synchronisation complète.');
+        syncFeedback.value = { type: 'error', text: parsedError.summary, details: parsedError.details };
     } finally {
         syncing.value = false;
         await loadSyncStatus();
