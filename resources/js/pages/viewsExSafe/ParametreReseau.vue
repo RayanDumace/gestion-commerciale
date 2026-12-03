@@ -758,6 +758,31 @@
 
                                 <button
                                     type="button"
+                                    @click="testRemoteSyncConnection"
+                                    :disabled="testingRemoteSync || !syncStatus?.remote_configured"
+                                    class="inline-flex items-center justify-center gap-2 rounded-2xl border border-sky-200 bg-sky-50 px-5 py-3 text-sm font-semibold text-sky-800 shadow-sm transition-all hover:bg-sky-100 disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                    <svg v-if="testingRemoteSync" class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                        <path
+                                            class="opacity-75"
+                                            fill="currentColor"
+                                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                                        ></path>
+                                    </svg>
+                                    <svg v-else class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path
+                                            stroke-linecap="round"
+                                            stroke-linejoin="round"
+                                            stroke-width="2"
+                                            d="M9 12l2 2 4-4m5 2a9 9 0 11-18 0 9 9 0 0118 0z"
+                                        />
+                                    </svg>
+                                    {{ testingRemoteSync ? 'Test en cours...' : 'Tester la connexion distante' }}
+                                </button>
+
+                                <button
+                                    type="button"
                                     @click="loadSyncStatus"
                                     :disabled="loadingSyncStatus"
                                     class="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-medium text-slate-700 shadow-sm transition-all hover:bg-slate-50 disabled:opacity-60"
@@ -779,13 +804,33 @@
                                 </button>
                             </div>
 
+                            <div
+                                v-if="remoteSyncTestResult"
+                                class="rounded-2xl border px-4 py-3 text-sm"
+                                :class="
+                                    remoteSyncTestResult.type === 'success'
+                                        ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                                        : 'border-rose-200 bg-rose-50 text-rose-800'
+                                "
+                            >
+                                <p class="font-medium">
+                                    {{ remoteSyncTestResult.type === 'success' ? 'Connexion distante établie' : 'Connexion distante non établie' }}
+                                </p>
+                                <p class="mt-1 text-xs leading-relaxed">
+                                    {{ remoteSyncTestResult.text }}
+                                    <span v-if="remoteSyncTestResult.durationMs != null"> ({{ remoteSyncTestResult.durationMs }} ms)</span>
+                                </p>
+                            </div>
+
                             <p
                                 v-if="!syncStatus?.remote_configured"
                                 class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-800"
                             >
                                 Le serveur distant n’est pas configuré. Définissez
                                 <code class="rounded bg-amber-100 px-1 py-0.5">SYNC_REMOTE_URL</code> et
-                                <code class="rounded bg-amber-100 px-1 py-0.5">SYNC_REMOTE_TOKEN</code> pour activer la synchronisation push/pull.
+                                <code class="rounded bg-amber-100 px-1 py-0.5">SYNC_REMOTE_TOKEN</code> dans le fichier
+                                <code class="rounded bg-amber-100 px-1 py-0.5">.env</code> du poste local et du serveur en ligne, puis lancez
+                                <code class="rounded bg-amber-100 px-1 py-0.5">php artisan config:clear</code>.
                             </p>
                             <p
                                 v-else-if="config.type !== 'sqlite'"
@@ -798,6 +843,48 @@
                         <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-5">
                             <p class="text-xs font-semibold tracking-[0.18em] text-slate-400 uppercase">État de la synchronisation</p>
                             <dl class="mt-4 space-y-4 text-sm">
+                                <div class="flex items-start justify-between gap-3">
+                                    <dt class="text-slate-500">Serveur distant</dt>
+                                    <dd class="max-w-[60%] text-right">
+                                        <p class="font-medium break-all text-slate-900">{{ syncStatus?.remote_url || 'Non configuré' }}</p>
+                                        <p class="text-xs" :class="syncStatus?.remote_configured ? 'text-emerald-600' : 'text-amber-600'">
+                                            {{ syncStatus?.remote_configured ? 'URL et token renseignés' : 'Configuration incomplète' }}
+                                        </p>
+                                    </dd>
+                                </div>
+                                <div class="flex items-center justify-between gap-3">
+                                    <dt class="text-slate-500">Connexion distante</dt>
+                                    <dd>
+                                        <span
+                                            class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold"
+                                            :class="
+                                                remoteSyncTestResult?.type === 'success'
+                                                    ? 'bg-emerald-100 text-emerald-700'
+                                                    : remoteSyncTestResult?.type === 'error'
+                                                      ? 'bg-rose-100 text-rose-700'
+                                                      : 'bg-slate-200 text-slate-600'
+                                            "
+                                        >
+                                            <span
+                                                class="h-1.5 w-1.5 rounded-full"
+                                                :class="
+                                                    remoteSyncTestResult?.type === 'success'
+                                                        ? 'bg-emerald-500'
+                                                        : remoteSyncTestResult?.type === 'error'
+                                                          ? 'bg-rose-500'
+                                                          : 'bg-slate-400'
+                                                "
+                                            ></span>
+                                            {{
+                                                remoteSyncTestResult?.type === 'success'
+                                                    ? 'Établie'
+                                                    : remoteSyncTestResult?.type === 'error'
+                                                      ? 'Non établie'
+                                                      : 'Non testée'
+                                            }}
+                                        </span>
+                                    </dd>
+                                </div>
                                 <div class="flex items-center justify-between gap-3">
                                     <dt class="text-slate-500">Changements en attente</dt>
                                     <dd class="font-semibold text-slate-900">{{ syncStatus?.pending_changes ?? 0 }}</dd>
@@ -1401,6 +1488,7 @@ interface SyncStatus {
     mode: 'manual' | 'automatic';
     interval_minutes: number;
     remote_configured: boolean;
+    remote_url?: string | null;
     can_run: boolean;
     pending_changes: number;
     last_push: {
@@ -1484,11 +1572,13 @@ const migrating = ref(false);
 const switching = ref(false);
 const syncing = ref(false);
 const loadingSyncStatus = ref(false);
+const testingRemoteSync = ref(false);
 const showMigrationModal = ref(false);
 const showMigrationDetailsModal = ref(false);
 const selectedMigration = ref<any>(null);
 const syncStatus = ref<SyncStatus | null>(null);
 const syncFeedback = ref<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
+const remoteSyncTestResult = ref<{ type: 'success' | 'error'; text: string; durationMs?: number | null } | null>(null);
 let syncTimer: ReturnType<typeof setInterval> | null = null;
 const showConfirmSaveModal = ref(false);
 const showSwitchOnlineErrorModal = ref(false);
@@ -1923,6 +2013,31 @@ const saveSyncSettings = async () => {
             type: 'error',
             text: error.response?.data?.message || 'Impossible d’enregistrer les paramètres de synchronisation.',
         };
+    }
+};
+
+const testRemoteSyncConnection = async () => {
+    if (testingRemoteSync.value) return;
+    testingRemoteSync.value = true;
+    remoteSyncTestResult.value = null;
+
+    try {
+        const response = await axiosInstance.post('/api/database-settings/sync-test');
+        syncStatus.value = response.data.sync ?? syncStatus.value;
+        remoteSyncTestResult.value = {
+            type: response.data.success ? 'success' : 'error',
+            text: response.data.message || (response.data.success ? 'Connexion établie.' : 'Test de connexion échoué.'),
+            durationMs: response.data.test?.duration_ms ?? null,
+        };
+    } catch (error: any) {
+        syncStatus.value = error.response?.data?.sync ?? syncStatus.value;
+        remoteSyncTestResult.value = {
+            type: 'error',
+            text: error.response?.data?.message || 'Impossible de tester la connexion au serveur distant.',
+            durationMs: error.response?.data?.test?.duration_ms ?? null,
+        };
+    } finally {
+        testingRemoteSync.value = false;
     }
 };
 

@@ -630,6 +630,7 @@ class DatabaseSettingsController extends Controller
                 'mode' => $config['sync_mode'] ?? 'manual',
                 'interval_minutes' => (int) ($config['sync_interval_minutes'] ?? 30),
                 'remote_configured' => $remoteConfigured,
+                'remote_url' => (string) config('sync.remote_url'),
                 'can_run' => $remoteConfigured && $this->configService->getActualConnectionType() === 'sqlite',
                 'pending_changes' => $pending,
                 'last_push' => $lastPush ? [
@@ -707,6 +708,21 @@ class DatabaseSettingsController extends Controller
                 'sync' => $this->getSyncStatus()->getData(true)['sync'] ?? null,
             ], 500);
         }
+    }
+
+    /**
+     * Tester la connexion au serveur distant de synchronisation (sans synchroniser les données).
+     */
+    public function testSyncConnection(): JsonResponse
+    {
+        $result = $this->syncService->testRemoteConnection();
+
+        return response()->json([
+            'success' => $result['success'],
+            'message' => $result['message'],
+            'test' => $result,
+            'sync' => $this->getSyncStatus()->getData(true)['sync'] ?? null,
+        ], $result['success'] ? 200 : 422);
     }
 
     /**

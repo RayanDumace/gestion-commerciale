@@ -279,6 +279,70 @@ class SyncService
         ];
     }
 
+    public function testRemoteConnection(): array
+    {
+        $remoteUrl = rtrim((string) config('sync.remote_url'), '/');
+        $token = (string) config('sync.remote_token');
+
+        if ($remoteUrl === '' || $token === '') {
+            return [
+                'success' => false,
+                'message' => 'Le serveur distant n\'est pas configuré (SYNC_REMOTE_URL / SYNC_REMOTE_TOKEN).',
+            ];
+        }
+
+        $startedAt = microtime(true);
+
+        try {
+            $response = Http::withToken($token)
+                ->acceptJson()
+                ->timeout(15)
+                ->get($remoteUrl.'/api/sync/pull', [
+                    'limit' => 1,
+                ]);
+
+            $durationMs = (int) round((microtime(true) - $startedAt) * 1000);
+
+            if ($response->successful()) {
+                return [
+                    'success' => true,
+                    'message' => 'Connexion établie avec le serveur distant. Le token est accepté.',
+                    'remote_url' => $remoteUrl,
+                    'duration_ms' => $durationMs,
+                    'status_code' => $response->status(),
+                ];
+            }
+
+            if ($response->status() === 401) {
+                return [
+                    'success' => false,
+                    'message' => 'Connexion au serveur réussie, mais le token de synchronisation a été refusé (401). Vérifiez que SYNC_REMOTE_TOKEN est identique sur le poste local et sur le serveur en ligne.',
+                    'remote_url' => $remoteUrl,
+                    'duration_ms' => $durationMs,
+                    'status_code' => $response->status(),
+                ];
+            }
+
+            return [
+                'success' => false,
+                'message' => 'Le serveur distant a répondu avec une erreur HTTP '.$response->status().'.',
+                'remote_url' => $remoteUrl,
+                'duration_ms' => $durationMs,
+                'status_code' => $response->status(),
+            ];
+        } catch (\Throwable $e) {
+            $durationMs = (int) round((microtime(true) - $startedAt) * 1000);
+
+            return [
+                'success' => false,
+                'message' => 'Impossible de joindre le serveur distant: '.$e->getMessage(),
+                'remote_url' => $remoteUrl,
+                'duration_ms' => $durationMs,
+                'status_code' => null,
+            ];
+        }
+    }
+
     public function queueFullPush(?array $onlyTables = null): int
     {
         $tables = $this->tableOrder();
