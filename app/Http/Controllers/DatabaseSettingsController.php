@@ -686,6 +686,7 @@ class DatabaseSettingsController extends Controller
                     'conflict_count' => (int) $log->conflict_count,
                     'pending_count' => (int) ($meta['pending'] ?? 0),
                     'tables' => is_array($meta['tables'] ?? null) ? $meta['tables'] : [],
+                    'details' => is_array($meta['details'] ?? null) ? $meta['details'] : [],
                     'error' => $log->error,
                 ];
             })

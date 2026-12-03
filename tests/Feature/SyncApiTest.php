@@ -49,3 +49,41 @@ it('normalizes ISO 8601 datetime values before applying remote changes', functio
     expect($row)->not->toBeNull()
         ->and($row->created_at)->toBe('2026-11-27 21:42:15');
 });
+
+it('keeps existing not-null values when remote payload sends null', function () {
+    Schema::dropIfExists('sync_test_factures');
+    Schema::create('sync_test_factures', function (Blueprint $table): void {
+        $table->id();
+        $table->uuid('uuid')->unique();
+        $table->string('vendeur');
+        $table->string('statut')->nullable();
+        $table->timestamp('updated_at')->nullable();
+    });
+
+    $uuid = '2a37b9d5-e8ca-4a5b-a185-87c41bf70fa1';
+    DB::table('sync_test_factures')->insert([
+        'uuid' => $uuid,
+        'vendeur' => 'Vendeur initial',
+        'statut' => 'brouillon',
+        'updated_at' => '2026-12-01 08:00:00',
+    ]);
+
+    $result = app(SyncService::class)->applyRemoteChange([
+        'table' => 'sync_test_factures',
+        'uuid' => $uuid,
+        'operation' => 'updated',
+        'payload' => [
+            'vendeur' => null,
+            'statut' => 'validee',
+        ],
+        'occurred_at' => '2026-12-01 08:02:38.000000Z',
+    ]);
+
+    expect($result)->toBe('applied');
+
+    $row = DB::table('sync_test_factures')->where('uuid', $uuid)->first();
+
+    expect($row)->not->toBeNull()
+        ->and($row->vendeur)->toBe('Vendeur initial')
+        ->and($row->statut)->toBe('validee');
+});

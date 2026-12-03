@@ -1700,9 +1700,62 @@
                                     </tbody>
                                 </table>
                             </div>
-                            <p v-else class="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">
-                                Détail par section indisponible pour cette exécution.
-                            </p>
+
+                            <div class="mt-3">
+                                <p class="mb-2 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">Détail des éléments</p>
+
+                                <div v-if="sortedRunDetails(run.details).length > 0" class="overflow-hidden rounded-xl border border-slate-100">
+                                    <div class="max-h-72 overflow-auto">
+                                        <table class="min-w-full divide-y divide-slate-100 text-xs">
+                                            <thead class="sticky top-0 bg-slate-50">
+                                                <tr>
+                                                    <th class="px-3 py-2 text-left font-semibold tracking-wider text-slate-500 uppercase">Sens</th>
+                                                    <th class="px-3 py-2 text-left font-semibold tracking-wider text-slate-500 uppercase">Section</th>
+                                                    <th class="px-3 py-2 text-left font-semibold tracking-wider text-slate-500 uppercase">Élément</th>
+                                                    <th class="px-3 py-2 text-left font-semibold tracking-wider text-slate-500 uppercase">
+                                                        Opération
+                                                    </th>
+                                                    <th class="px-3 py-2 text-left font-semibold tracking-wider text-slate-500 uppercase">
+                                                        Résultat
+                                                    </th>
+                                                </tr>
+                                            </thead>
+                                            <tbody class="divide-y divide-slate-100 bg-white">
+                                                <tr v-for="(detail, index) in sortedRunDetails(run.details)" :key="syncDetailKey(detail, index)">
+                                                    <td class="px-3 py-2 whitespace-nowrap text-slate-600">
+                                                        {{ syncDirectionLabel(detail.direction) }}
+                                                    </td>
+                                                    <td class="px-3 py-2 font-medium whitespace-nowrap text-slate-900">
+                                                        {{ formatTableLabel(detail.table) }}
+                                                    </td>
+                                                    <td class="min-w-[14rem] px-3 py-2 text-slate-700">
+                                                        <p class="font-medium text-slate-900">{{ detail.label || 'Sans libellé' }}</p>
+                                                        <p class="mt-0.5 font-mono text-[10px] break-all text-slate-400">{{ detail.uuid }}</p>
+                                                        <p v-if="detail.error" class="mt-1 text-[11px] break-words text-rose-600">
+                                                            {{ detail.error }}
+                                                        </p>
+                                                    </td>
+                                                    <td class="px-3 py-2 whitespace-nowrap text-slate-600">
+                                                        {{ syncOperationLabel(detail.operation) }}
+                                                    </td>
+                                                    <td class="px-3 py-2 whitespace-nowrap">
+                                                        <span
+                                                            class="inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                                                            :class="syncResultClass(detail.result)"
+                                                        >
+                                                            {{ syncResultLabel(detail.result) }}
+                                                        </span>
+                                                    </td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                                <p v-else class="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">
+                                    Aucun détail d’élément disponible pour cette exécution. Les anciennes synchronisations n’enregistrent pas encore
+                                    ce niveau de détail.
+                                </p>
+                            </div>
 
                             <p
                                 v-if="run.error"
@@ -1782,6 +1835,16 @@ interface SyncRunTableBreakdown {
     pending?: number;
 }
 
+interface SyncRunDetail {
+    direction: 'push' | 'pull' | string;
+    table: string;
+    uuid: string;
+    operation: string;
+    result: string;
+    label?: string | null;
+    error?: string | null;
+}
+
 interface SyncRunReport {
     id: number;
     type: 'complete' | 'partial';
@@ -1795,6 +1858,7 @@ interface SyncRunReport {
     conflict_count: number;
     pending_count: number;
     tables: Record<string, SyncRunTableBreakdown>;
+    details: SyncRunDetail[];
     error: string | null;
 }
 
@@ -2320,6 +2384,45 @@ const formatTableLabel = (table: string): string => table.replace(/_/g, ' ').rep
 
 const reportTableEntries = (tables: Record<string, SyncRunTableBreakdown> | null | undefined): Array<[string, SyncRunTableBreakdown]> =>
     Object.entries(tables ?? {}).sort(([left], [right]) => left.localeCompare(right));
+
+const syncDirectionLabel = (direction?: string | null): string => {
+    if (direction === 'push') return 'Envoyé';
+    if (direction === 'pull') return 'Reçu';
+    return '—';
+};
+
+const syncOperationLabel = (operation?: string | null): string => {
+    if (operation === 'created') return 'Création';
+    if (operation === 'updated') return 'Modification';
+    if (operation === 'deleted') return 'Suppression';
+    if (operation === 'snapshot') return 'Snapshot';
+    return operation || '—';
+};
+
+const syncResultLabel = (result?: string | null): string => {
+    if (result === 'applied') return 'Synchronisé';
+    if (result === 'conflict') return 'Conflit';
+    if (result === 'pending') return 'En attente';
+    if (result === 'error') return 'Erreur';
+    if (result === 'ignored') return 'Ignoré';
+    return result || '—';
+};
+
+const syncResultClass = (result?: string | null): string => {
+    if (result === 'applied') return 'bg-emerald-100 text-emerald-700';
+    if (result === 'conflict') return 'bg-amber-100 text-amber-700';
+    if (result === 'pending') return 'bg-sky-100 text-sky-700';
+    if (result === 'error') return 'bg-rose-100 text-rose-700';
+    return 'bg-slate-100 text-slate-600';
+};
+
+const syncDetailKey = (detail: SyncRunDetail, index: number): string =>
+    `${detail.direction}-${detail.table}-${detail.uuid}-${detail.operation}-${detail.result}-${index}`;
+
+const sortedRunDetails = (details: SyncRunDetail[] | null | undefined): SyncRunDetail[] => {
+    const rank: Record<string, number> = { error: 0, conflict: 1, pending: 2, applied: 3, ignored: 4 };
+    return [...(details ?? [])].sort((left, right) => (rank[left.result] ?? 9) - (rank[right.result] ?? 9));
+};
 
 const loadSyncReport = async (open = true) => {
     loadingSyncReport.value = true;

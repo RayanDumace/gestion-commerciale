@@ -75,6 +75,16 @@ it('returns a sync report with per-table details and run types', function () {
             'tables' => [
                 'clients' => ['applied' => 4, 'conflicts' => 1, 'pending' => 2],
             ],
+            'details' => [
+                [
+                    'direction' => 'pull',
+                    'table' => 'clients',
+                    'uuid' => 'uuid-client-1',
+                    'operation' => 'updated',
+                    'result' => 'applied',
+                    'label' => 'Client A',
+                ],
+            ],
         ],
     ]);
 
@@ -116,7 +126,9 @@ it('returns a sync report with per-table details and run types', function () {
         ->assertJsonPath('report.runs.1.type', 'partial')
         ->assertJsonPath('report.runs.1.direction', 'pull')
         ->assertJsonPath('report.runs.1.pending_count', 2)
-        ->assertJsonPath('report.runs.1.tables.clients.conflicts', 1);
+        ->assertJsonPath('report.runs.1.tables.clients.conflicts', 1)
+        ->assertJsonPath('report.runs.1.details.0.label', 'Client A')
+        ->assertJsonPath('report.runs.1.details.0.result', 'applied');
 });
 
 it('uses the supported PDO MySQL SSL CA attribute', function () {

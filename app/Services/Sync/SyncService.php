@@ -20,8 +20,13 @@ class SyncService
     /** @var array<string, array<string, string>> */
     private array $columnTypeCache = [];
 
+    /** @var array<string, array<string, array<string, mixed>>> */
+    private array $columnMetaCache = [];
+
     /** @var list<string>|null */
     private ?array $tableOrderCache = null;
+
+    private const MAX_REPORT_DETAILS = 200;
 
     public function push(?int $parentLogId = null): array
     {
@@ -69,6 +74,7 @@ class SyncService
             $accepted = collect($response->json('accepted', []));
             $now = now();
             $tables = [];
+            $details = [];
             $appliedCount = 0;
             $pendingCount = 0;
             $conflictCount = 0;
@@ -85,7 +91,14 @@ class SyncService
                 });
 
                 $result = is_array($match) ? ($match['result'] ?? 'applied') : ($accepted->isEmpty() ? 'applied' : 'pending');
-                if ($result !== 'pending') {
+                $remoteError = is_array($match) ? ($match['error'] ?? null) : null;
+
+                if ($result === 'error') {
+                    $change->increment('attempts');
+                    $change->update(['last_error' => is_string($remoteError) ? Str::limit($remoteError, 500, '...') : 'remote apply error']);
+                    $tables[$table]['pending']++;
+                    $pendingCount++;
+                } elseif ($result !== 'pending') {
                     $change->update(['synced_at' => $now, 'last_error' => $result === 'conflict' ? 'conflict: local newer' : null]);
                     $tables[$table]['applied']++;
                     $appliedCount++;
@@ -99,6 +112,16 @@ class SyncService
                     $tables[$table]['pending']++;
                     $pendingCount++;
                 }
+
+                $this->appendReportDetail($details, [
+                    'direction' => 'push',
+                    'table' => $table,
+                    'uuid' => (string) $change->record_uuid,
+                    'operation' => (string) $change->operation,
+                    'result' => $result,
+                    'label' => $this->recordLabel($table, is_array($change->payload) ? $change->payload : []),
+                    'error' => is_string($remoteError) ? Str::limit($remoteError, 200, '...') : null,
+                ]);
             }
 
             $log->update([
@@ -106,10 +129,21 @@ class SyncService
                 'finished_at' => now(),
                 'pushed_count' => $appliedCount,
                 'conflict_count' => $conflictCount,
-                'meta' => ['pending' => $pendingCount, 'tables' => $tables, 'parent_id' => $parentLogId],
+                'meta' => [
+                    'pending' => $pendingCount,
+                    'tables' => $tables,
+                    'details' => $details,
+                    'parent_id' => $parentLogId,
+                ],
             ]);
 
-            return ['pushed' => $appliedCount, 'pending' => $pendingCount, 'conflicts' => $conflictCount, 'tables' => $tables];
+            return [
+                'pushed' => $appliedCount,
+                'pending' => $pendingCount,
+                'conflicts' => $conflictCount,
+                'tables' => $tables,
+                'details' => $details,
+            ];
         } catch (\Throwable $e) {
             $log->update([
                 'status' => 'failed',
@@ -151,6 +185,7 @@ class SyncService
             $conflicts = 0;
             $pending = 0;
             $tables = [];
+            $details = [];
 
             foreach ($changes as $change) {
                 $table = (string) ($change['table'] ?? 'inconnue');
@@ -167,6 +202,15 @@ class SyncService
                     $pending++;
                     $tables[$table]['pending']++;
                 }
+
+                $this->appendReportDetail($details, [
+                    'direction' => 'pull',
+                    'table' => $table,
+                    'uuid' => (string) ($change['uuid'] ?? ''),
+                    'operation' => (string) ($change['operation'] ?? ''),
+                    'result' => $result,
+                    'label' => $this->recordLabel($table, is_array($change['payload'] ?? null) ? $change['payload'] : []),
+                ]);
             }
 
             $nextCursor = $response->json('cursor');
@@ -179,10 +223,21 @@ class SyncService
                 'finished_at' => now(),
                 'pulled_count' => $applied,
                 'conflict_count' => $conflicts,
-                'meta' => ['pending' => $pending, 'tables' => $tables, 'parent_id' => $parentLogId],
+                'meta' => [
+                    'pending' => $pending,
+                    'tables' => $tables,
+                    'details' => $details,
+                    'parent_id' => $parentLogId,
+                ],
             ]);
 
-            return ['pulled' => $applied, 'conflicts' => $conflicts, 'pending' => $pending, 'tables' => $tables];
+            return [
+                'pulled' => $applied,
+                'conflicts' => $conflicts,
+                'pending' => $pending,
+                'tables' => $tables,
+                'details' => $details,
+            ];
         } catch (\Throwable $e) {
             $log->update([
                 'status' => 'failed',
@@ -251,6 +306,7 @@ class SyncService
             }
 
             $data = $this->normalizeDateTimeValues($table, $data);
+            $data = $this->guardNullColumns($table, $data, $existing === null);
 
             $data['uuid'] = $uuid;
             $data['updated_at'] = $occurredAt;
@@ -263,6 +319,7 @@ class SyncService
                 if (Schema::hasColumn($table, 'created_at') && ! isset($data['created_at'])) {
                     $data['created_at'] = $occurredAt;
                 }
+                $data = $this->guardNullColumns($table, $data, true);
                 DB::table($table)->insert($data);
             }
 
@@ -276,12 +333,21 @@ class SyncService
         $sorted = $this->sortChangesForApply($changes);
 
         foreach ($sorted as $change) {
-            $result = $this->applyRemoteChange($change);
+            $error = null;
+
+            try {
+                $result = $this->applyRemoteChange($change);
+            } catch (\Throwable $e) {
+                $result = 'error';
+                $error = $e->getMessage();
+            }
+
             $accepted[] = [
                 'table' => $change['table'] ?? null,
                 'uuid' => $change['uuid'] ?? null,
                 'operation' => $change['operation'] ?? null,
                 'result' => $result,
+                'error' => $error,
             ];
         }
 
@@ -491,6 +557,7 @@ class SyncService
         $pending = 0;
         $conflicts = 0;
         $tableSummary = [];
+        $details = [];
 
         foreach ($tables as $table) {
             $afterId = 0;
@@ -522,6 +589,15 @@ class SyncService
                         $conflicts++;
                         $tableSummary[$table]['conflicts']++;
                     }
+
+                    $this->appendReportDetail($details, [
+                        'direction' => 'pull',
+                        'table' => (string) ($change['table'] ?? $table),
+                        'uuid' => (string) ($change['uuid'] ?? ''),
+                        'operation' => (string) ($change['operation'] ?? 'snapshot'),
+                        'result' => $result,
+                        'label' => $this->recordLabel((string) ($change['table'] ?? $table), is_array($change['payload'] ?? null) ? $change['payload'] : []),
+                    ]);
                 }
 
                 $afterId = (int) $response->json('next_after_id', $afterId);
@@ -529,7 +605,13 @@ class SyncService
             } while (! $done);
         }
 
-        return ['applied' => $applied, 'pending' => $pending, 'conflicts' => $conflicts, 'tables' => $tableSummary];
+        return [
+            'applied' => $applied,
+            'pending' => $pending,
+            'conflicts' => $conflicts,
+            'tables' => $tableSummary,
+            'details' => $details,
+        ];
     }
 
     /**
@@ -584,28 +666,43 @@ class SyncService
 
             // Dernier snapshot léger non nécessaire; le curseur pull est avancé par pull() quand pending==0.
             $aggregateTables = [];
+            $details = [];
             $addTableCounts = function (string $table, array $counts) use (&$aggregateTables): void {
                 $aggregateTables[$table] ??= ['sent' => 0, 'applied' => 0, 'conflicts' => 0, 'pending' => 0];
                 foreach (['sent', 'applied', 'conflicts', 'pending'] as $key) {
                     $aggregateTables[$table][$key] += (int) ($counts[$key] ?? 0);
                 }
             };
+            $addDetails = function (array $items) use (&$details): void {
+                foreach ($items as $item) {
+                    if (count($details) >= self::MAX_REPORT_DETAILS) {
+                        break;
+                    }
+                    if (is_array($item)) {
+                        $details[] = $item;
+                    }
+                }
+            };
 
             foreach (($summary['snapshot']['tables'] ?? []) as $table => $counts) {
                 $addTableCounts((string) $table, $counts);
             }
+            $addDetails(is_array($summary['snapshot']['details'] ?? null) ? $summary['snapshot']['details'] : []);
             foreach ($summary['pushes'] as $push) {
                 foreach (($push['tables'] ?? []) as $table => $counts) {
                     $addTableCounts((string) $table, $counts);
                 }
+                $addDetails(is_array($push['details'] ?? null) ? $push['details'] : []);
             }
             foreach ($summary['pulls'] as $pull) {
                 foreach (($pull['tables'] ?? []) as $table => $counts) {
                     $addTableCounts((string) $table, $counts);
                 }
+                $addDetails(is_array($pull['details'] ?? null) ? $pull['details'] : []);
             }
 
             $summary['tables'] = $aggregateTables;
+            $summary['details'] = $details;
             $lastPull = collect($summary['pulls'])->last();
             $summary['pending'] = SyncOutbox::query()->whereNull('synced_at')->count()
                 + (int) (is_array($lastPull) ? ($lastPull['pending'] ?? 0) : 0);
@@ -629,6 +726,53 @@ class SyncService
             ]);
             throw $e;
         }
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $details
+     * @param  array<string, mixed>  $detail
+     */
+    private function appendReportDetail(array &$details, array $detail): void
+    {
+        if (count($details) >= self::MAX_REPORT_DETAILS) {
+            return;
+        }
+
+        $entry = [
+            'direction' => (string) ($detail['direction'] ?? ''),
+            'table' => (string) ($detail['table'] ?? ''),
+            'uuid' => (string) ($detail['uuid'] ?? ''),
+            'operation' => (string) ($detail['operation'] ?? ''),
+            'result' => (string) ($detail['result'] ?? ''),
+            'label' => $detail['label'] ?? null,
+        ];
+
+        if (isset($detail['error']) && is_string($detail['error']) && $detail['error'] !== '') {
+            $entry['error'] = Str::limit($detail['error'], 200, '...');
+        }
+
+        $details[] = $entry;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function recordLabel(string $table, array $payload): ?string
+    {
+        foreach (['numero', 'reference', 'code', 'nom', 'name', 'libelle', 'titre', 'designation', 'email', 'login', 'username', 'raison_sociale'] as $key) {
+            $value = $payload[$key] ?? null;
+            if (is_string($value) && trim($value) !== '') {
+                return Str::limit(trim($value), 80, '...');
+            }
+        }
+
+        foreach ($payload as $key => $value) {
+            if (is_string($value) && trim($value) !== '' && preg_match('/(numero|reference|code|nom|name|libelle|titre|email)/i', (string) $key)) {
+                return Str::limit(trim($value), 80, '...');
+            }
+        }
+
+        return null;
     }
 
     private function filterPayload(string $table, array $payload): array
@@ -694,6 +838,79 @@ class SyncService
         }
 
         return $this->columnTypeCache[$table];
+    }
+
+    /**
+     * @return array<string, array{name: string, nullable: bool, default: mixed}>
+     */
+    private function columnMeta(string $table): array
+    {
+        if (! array_key_exists($table, $this->columnMetaCache)) {
+            $meta = [];
+
+            foreach (Schema::getColumns($table) as $column) {
+                $name = (string) ($column['name'] ?? '');
+                if ($name === '') {
+                    continue;
+                }
+
+                $meta[$name] = [
+                    'name' => $name,
+                    'nullable' => (bool) ($column['nullable'] ?? false),
+                    'default' => $column['default'] ?? null,
+                ];
+            }
+
+            $this->columnMetaCache[$table] = $meta;
+        }
+
+        return $this->columnMetaCache[$table];
+    }
+
+    /**
+     * Évite les erreurs 1048 quand la source envoie null sur une colonne NOT NULL.
+     * En mise à jour, on omet la colonne pour conserver la valeur distante existante.
+     * En insertion, on applique un repli sûr si possible.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function guardNullColumns(string $table, array $data, bool $isInsert): array
+    {
+        foreach ($this->columnMeta($table) as $name => $meta) {
+            if (! array_key_exists($name, $data) || $data[$name] !== null) {
+                continue;
+            }
+
+            if ($meta['nullable']) {
+                continue;
+            }
+
+            if (! $isInsert) {
+                unset($data[$name]);
+
+                continue;
+            }
+
+            if ($meta['default'] !== null) {
+                unset($data[$name]);
+
+                continue;
+            }
+
+            $type = strtolower((string) ($this->columnTypes($table)[$name] ?? ''));
+            $data[$name] = match (true) {
+                str_contains($type, 'int') => 0,
+                in_array($type, ['decimal', 'float', 'double', 'real'], true) => 0,
+                $type === 'boolean' => false,
+                $type === 'json' => '{}',
+                in_array($type, ['date'], true) => now()->toDateString(),
+                in_array($type, ['datetime', 'timestamp', 'datetime_immutable', 'timestamp_immutable'], true) => now()->format('Y-m-d H:i:s'),
+                default => '',
+            };
+        }
+
+        return $data;
     }
 
     private function enrichPayload(string $table, ?array $payload): ?array
