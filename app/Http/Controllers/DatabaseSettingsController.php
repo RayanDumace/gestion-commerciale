@@ -741,6 +741,7 @@ class DatabaseSettingsController extends Controller
      */
     public function runSync(Request $request): JsonResponse
     {
+        @set_time_limit(120);
         $validator = Validator::make($request->all(), [
             'direction' => 'nullable|in:both,push,pull',
         ]);
@@ -840,8 +841,10 @@ class DatabaseSettingsController extends Controller
     /**
      * Prépare une réconciliation complète: snapshot distant + mise en file complète.
      */
-    public function prepareReconcileSync(): JsonResponse
+    public function prepareReconcileSync(Request $request): JsonResponse
     {
+        @set_time_limit(120);
+
         if ($this->configService->getActualConnectionType() !== 'sqlite') {
             return response()->json([
                 'success' => false,
@@ -858,6 +861,77 @@ class DatabaseSettingsController extends Controller
         }
 
         try {
+            $phase = (string) $request->input('phase', 'all');
+
+            if ($phase === 'finish') {
+                \App\Models\SyncState::query()->updateOrCreate(
+                    ['key' => 'last_full_reconcile_at'],
+                    ['value' => now()->toIso8601String()]
+                );
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Alignement complet marqué comme terminé.',
+                    'result' => ['phase' => 'finish', 'done' => true],
+                    'sync' => $this->getSyncStatus()->getData(true)['sync'] ?? null,
+                ]);
+            }
+
+            $index = max(0, (int) $request->input('index', 0));
+            $tables = $this->syncService->getTableOrder();
+            $total = count($tables);
+            $table = $tables[$index] ?? null;
+
+            if ($phase === 'snapshot' || $phase === 'queue') {
+                if ($table === null) {
+                    return response()->json([
+                        'success' => true,
+                        'message' => 'Préparation terminée.',
+                        'result' => [
+                            'phase' => $phase,
+                            'done' => true,
+                            'index' => $index,
+                            'next_index' => $index,
+                            'total' => $total,
+                            'table' => null,
+                            'pending' => DB::table('sync_outbox')->whereNull('synced_at')->count(),
+                        ],
+                        'sync' => $this->getSyncStatus()->getData(true)['sync'] ?? null,
+                    ]);
+                }
+
+                $forceFull = $request->boolean('force_full');
+                $since = null;
+                if (in_array($phase, ['queue', 'snapshot'], true) && ! $forceFull) {
+                    $since = \App\Models\SyncState::query()->where('key', 'last_full_reconcile_at')->value('value');
+                    $since = is_string($since) && $since !== '' ? $since : null;
+                }
+
+                $result = $phase === 'snapshot'
+                    ? $this->syncService->pullSnapshot([$table], $since)
+                    : ['queued' => $this->syncService->queueFullPush([$table], $since, $forceFull)];
+
+                $nextIndex = $index + 1;
+                $done = $nextIndex >= $total;
+
+                return response()->json([
+                    'success' => true,
+                    'message' => $phase === 'snapshot' ? 'Snapshot distant en cours...' : 'Préparation des données locales...',
+                    'result' => array_merge($result, [
+                        'phase' => $phase,
+                        'done' => $done,
+                        'index' => $index,
+                        'next_index' => $nextIndex,
+                        'total' => $total,
+                        'table' => $table,
+                        'pending' => DB::table('sync_outbox')->whereNull('synced_at')->count(),
+                        'differential' => $phase === 'queue' ? (! $forceFull && $since !== null) : null,
+                        'since' => $since,
+                    ]),
+                    'sync' => $this->getSyncStatus()->getData(true)['sync'] ?? null,
+                ]);
+            }
+
             $snapshot = $this->syncService->pullSnapshot();
             $queued = $this->syncService->queueFullPush();
             $pending = DB::table('sync_outbox')->whereNull('synced_at')->count();
@@ -866,9 +940,11 @@ class DatabaseSettingsController extends Controller
                 'success' => true,
                 'message' => 'Préparation terminée. Envoi des données en cours...',
                 'result' => [
+                    'phase' => $phase,
                     'snapshot' => $snapshot,
                     'queued' => $queued,
                     'pending' => $pending,
+                    'done' => true,
                 ],
                 'sync' => $this->getSyncStatus()->getData(true)['sync'] ?? null,
             ]);
@@ -877,7 +953,7 @@ class DatabaseSettingsController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors de la préparation: '.$e->getMessage(),
+                'message' => $this->syncService->friendlyRemoteExceptionMessage($e),
                 'sync' => $this->getSyncStatus()->getData(true)['sync'] ?? null,
             ], 500);
         }

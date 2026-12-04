@@ -39,7 +39,8 @@ class SyncController extends Controller
         $data = $this->syncService->snapshot(
             $request->string('table')->toString(),
             (int) $request->integer('after_id', 0),
-            (int) $request->integer('limit', 200)
+            (int) $request->integer('limit', 200),
+            $request->string('since')->toString() ?: null
         );
 
         return response()->json($data);
@@ -47,7 +48,7 @@ class SyncController extends Controller
 
     private function authorizeToken(Request $request): void
     {
-        $expected = (string) config('sync.remote_token');
+        $expected = $this->syncService->remoteToken();
         $provided = (string) $request->bearerToken();
 
         if ($expected === '' || ! hash_equals($expected, $provided)) {

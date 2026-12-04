@@ -2893,6 +2893,7 @@ const syncProgress = ref({
     processed: 0,
     percent: 0,
 });
+const reconcileResume = ref({ snapshotIndex: 0, queueIndex: 0 });
 
 const updateSyncProgress = (mode: 'partial' | 'complete', label: string, total: number, remaining: number) => {
     const safeTotal = Math.max(total, remaining, 0);
@@ -2924,7 +2925,13 @@ const runPartialSync = async (silent = false) => {
 
         while (true) {
             safety += 1;
-            const response = await axiosInstance.post('/api/database-settings/sync-run', { direction: 'both' });
+            const response = await postWithRetry(
+                '/api/database-settings/sync-run',
+                { direction: 'both' },
+                '3/3 Envoi/réception des données...',
+                Math.max(initialTotal, 1),
+                Math.max(lastPending, 0),
+            );
             syncStatus.value = response.data.sync ?? syncStatus.value;
 
             if (!response.data.success) {
@@ -2994,20 +3001,92 @@ const runFullSync = async () => {
     let initialTotal = 0;
     let safety = 0;
 
-    try {
-        updateSyncProgress('complete', 'Préparation de l’alignement complet...', 0, 0);
-        const prepareResponse = await axiosInstance.post('/api/database-settings/sync-reconcile-prepare');
-        syncStatus.value = prepareResponse.data.sync ?? syncStatus.value;
+    const postWithRetry = async (url: string, data: Record<string, unknown>, label: string, total: number, remaining: number) => {
+        let lastError: any = null;
+        for (let attempt = 0; attempt <= 3; attempt += 1) {
+            try {
+                return await axiosInstance.post(url, data);
+            } catch (error: any) {
+                lastError = error;
+                const message = error.response?.data?.message || error.message || '';
+                const isNetwork =
+                    !error.response ||
+                    /Serveur introuvable|connexion internet|temps à répondre|Could not resolve host|Network|timed out/i.test(String(message));
+                if (!isNetwork || attempt === 3) throw error;
+                updateSyncProgress('complete', `${label} (connexion instable, nouvelle tentative ${attempt + 1}/3)...`, total, remaining);
+                await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)));
+            }
+        }
+        throw lastError;
+    };
 
-        if (!prepareResponse.data.success) {
-            const parsedError = extractSyncError(prepareResponse.data.message || 'Erreur lors de la préparation de la synchronisation complète.');
-            syncFeedback.value = { type: 'error', text: parsedError.summary, details: parsedError.details };
-            return;
+    try {
+        // Phase 1: snapshot distant table par table
+        let snapshotIndex = reconcileResume.value.snapshotIndex;
+        let snapshotTotal = 1;
+        while (true) {
+            const snapshotResponse = await postWithRetry(
+                '/api/database-settings/sync-reconcile-prepare',
+                { phase: 'snapshot', index: snapshotIndex },
+                `1/3 Snapshot distant (${Math.min(snapshotIndex, snapshotTotal)}/${snapshotTotal})...`,
+                snapshotTotal,
+                Math.max(snapshotTotal - snapshotIndex, 0),
+            );
+            syncStatus.value = snapshotResponse.data.sync ?? syncStatus.value;
+            if (!snapshotResponse.data.success) {
+                const parsedError = extractSyncError(snapshotResponse.data.message || 'Erreur lors du snapshot distant.');
+                syncFeedback.value = { type: 'error', text: parsedError.summary, details: parsedError.details };
+                return;
+            }
+            snapshotTotal = Math.max(1, Number(snapshotResponse.data.result?.total ?? 1));
+            snapshotIndex = Number(snapshotResponse.data.result?.next_index ?? snapshotIndex + 1);
+            reconcileResume.value.snapshotIndex = snapshotIndex;
+            const done = snapshotIndex;
+            updateSyncProgress(
+                'complete',
+                `1/3 Snapshot distant (${Math.min(done, snapshotTotal)}/${snapshotTotal})...`,
+                snapshotTotal,
+                Math.max(snapshotTotal - done, 0),
+            );
+            if (snapshotResponse.data.result?.done) break;
         }
 
-        lastPending = Number(prepareResponse.data.result?.pending ?? 0);
+        // Phase 2: mise en file locale table par table
+        let queueIndex = reconcileResume.value.queueIndex;
+        let queueTotal = 1;
+        let differentialMode = false;
+        while (true) {
+            const prepareResponse = await postWithRetry(
+                '/api/database-settings/sync-reconcile-prepare',
+                { phase: 'queue', index: queueIndex },
+                `2/3 Préparation locale (${Math.min(queueIndex, queueTotal)}/${queueTotal})...`,
+                queueTotal,
+                Math.max(queueTotal - queueIndex, 0),
+            );
+            syncStatus.value = prepareResponse.data.sync ?? syncStatus.value;
+            if (!prepareResponse.data.success) {
+                const parsedError = extractSyncError(prepareResponse.data.message || 'Erreur lors de la préparation de la synchronisation complète.');
+                syncFeedback.value = { type: 'error', text: parsedError.summary, details: parsedError.details };
+                return;
+            }
+            queueTotal = Math.max(1, Number(prepareResponse.data.result?.total ?? 1));
+            queueIndex = Number(prepareResponse.data.result?.next_index ?? queueIndex + 1);
+            reconcileResume.value.queueIndex = queueIndex;
+            lastPending = Number(prepareResponse.data.result?.pending ?? lastPending);
+            differentialMode = Boolean(prepareResponse.data.result?.differential);
+            const done = queueIndex;
+            const modeLabel = differentialMode ? ' (modifications récentes)' : '';
+            updateSyncProgress(
+                'complete',
+                `2/3 Préparation locale${modeLabel} (${Math.min(done, queueTotal)}/${queueTotal})...`,
+                queueTotal,
+                Math.max(queueTotal - done, 0),
+            );
+            if (prepareResponse.data.result?.done) break;
+        }
+
         initialTotal = Math.max(lastPending, 0);
-        updateSyncProgress('complete', 'Envoi/réception des données...', initialTotal, lastPending);
+        updateSyncProgress('complete', '3/3 Envoi/réception des données...', Math.max(initialTotal, 1), Math.max(lastPending, 0));
 
         while (true) {
             safety += 1;
@@ -3040,9 +3119,17 @@ const runFullSync = async () => {
         }
 
         if (!syncFeedback.value || syncFeedback.value.type !== 'error') {
+            if (lastPending === 0) {
+                try {
+                    await axiosInstance.post('/api/database-settings/sync-reconcile-prepare', { phase: 'finish' });
+                } catch {
+                    // best effort: next run remains differential from last known checkpoint
+                }
+            }
+            reconcileResume.value = { snapshotIndex: 0, queueIndex: 0 };
             syncFeedback.value = {
                 type: lastPending > 0 ? 'info' : 'success',
-                text: `Synchronisation complète terminée. Envoyés: ${totalPushed}, reçus/appliqués: ${totalPulled}, conflits: ${totalConflicts}${lastPending > 0 ? `, en attente: ${lastPending}` : ''}.`,
+                text: `Synchronisation complète terminée. Envoyés: ${totalPushed}, reçus/appliqués: ${totalPulled}, conflits: ${totalConflicts}${lastPending > 0 ? `, en attente: ${lastPending}` : ''}.${lastPending === 0 ? ' Le prochain alignement complet ne reprendra que les modifications récentes.' : ''}`,
             };
             await loadSyncReport();
         }

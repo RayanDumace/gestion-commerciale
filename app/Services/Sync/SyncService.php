@@ -28,7 +28,7 @@ class SyncService
 
     private const MAX_REPORT_DETAILS = 200;
 
-    private function remoteUrl(): string
+    public function remoteUrl(): string
     {
         $config = app(\App\Services\DatabaseConfigService::class)->getConfig();
         $url = trim((string) ($config['sync_remote_url'] ?? ''));
@@ -40,7 +40,7 @@ class SyncService
         return rtrim($url, '/');
     }
 
-    private function remoteToken(): string
+    public function remoteToken(): string
     {
         $config = app(\App\Services\DatabaseConfigService::class)->getConfig();
         $token = (string) ($config['sync_remote_token'] ?? '');
@@ -533,7 +533,7 @@ class SyncService
         };
     }
 
-    private function friendlyRemoteExceptionMessage(\Throwable $e): string
+    public function friendlyRemoteExceptionMessage(\Throwable $e): string
     {
         $message = $e->getMessage();
         if (
@@ -552,7 +552,12 @@ class SyncService
         return $message;
     }
 
-    public function queueFullPush(?array $onlyTables = null): int
+    public function getTableOrder(): array
+    {
+        return $this->tableOrder();
+    }
+
+    public function queueFullPush(?array $onlyTables = null, ?string $since = null, bool $forceFull = false): int
     {
         $tables = $this->tableOrder();
         $allowed = $onlyTables ? array_intersect($tables, $onlyTables) : $tables;
@@ -566,12 +571,25 @@ class SyncService
         ));
         $queued = 0;
 
+        $sinceDate = null;
+        if (! $forceFull && $since) {
+            try {
+                $sinceDate = Carbon::parse($since)->subMinutes(5)->toDateTimeString();
+            } catch (\Throwable) {
+                $sinceDate = null;
+            }
+        }
+
         foreach ($allowed as $table) {
             if (! Schema::hasTable($table) || ! Schema::hasColumn($table, 'uuid')) {
                 continue;
             }
 
             $query = DB::table($table);
+            if (! $forceFull && $sinceDate && Schema::hasColumn($table, 'updated_at')) {
+                $query->where('updated_at', '>=', $sinceDate);
+            }
+
             if (Schema::hasColumn($table, 'id')) {
                 $query->orderBy('id')->chunkById(200, function ($rows) use ($table, &$queued): void {
                     foreach ($rows as $row) {
@@ -613,14 +631,27 @@ class SyncService
         $queued++;
     }
 
-    public function snapshot(string $table, int $afterId = 0, int $limit = 200): array
+    public function snapshot(string $table, int $afterId = 0, int $limit = 200, ?string $since = null): array
     {
         if (! in_array($table, $this->syncTables(), true) || ! Schema::hasTable($table)) {
             return ['rows' => [], 'next_after_id' => $afterId, 'done' => true];
         }
 
+        $sinceDate = null;
+        if ($since) {
+            try {
+                $sinceDate = Carbon::parse($since)->subMinutes(5)->toDateTimeString();
+            } catch (\Throwable) {
+                $sinceDate = null;
+            }
+        }
+
         if (! Schema::hasColumn($table, 'id')) {
-            $rows = DB::table($table)->get();
+            $query = DB::table($table);
+            if ($sinceDate && Schema::hasColumn($table, 'updated_at')) {
+                $query->where('updated_at', '>=', $sinceDate);
+            }
+            $rows = $query->get();
             $payloadRows = $rows->map(function ($row) use ($table): array {
                 $payload = $this->enrichPayload($table, (array) $row);
 
@@ -640,7 +671,11 @@ class SyncService
             ];
         }
 
-        $rows = DB::table($table)->orderBy('id')->where('id', '>', $afterId)->limit($limit)->get();
+        $query = DB::table($table)->orderBy('id')->where('id', '>', $afterId);
+        if ($sinceDate && Schema::hasColumn($table, 'updated_at')) {
+            $query->where('updated_at', '>=', $sinceDate);
+        }
+        $rows = $query->limit($limit)->get();
         $payloadRows = $rows->map(function ($row) use ($table): array {
             $payload = $this->enrichPayload($table, (array) $row);
 
