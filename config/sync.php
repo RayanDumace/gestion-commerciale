@@ -31,6 +31,12 @@ return [
         'activity_logs',
     ],
 
+    // Tables exclues du "push complet" (reconcile/queueFullPush).
+    // Les nouvelles modifications locales continuent d'être poussées via outbox.
+    'full_push_excluded_tables' => [
+        'activity_logs',
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Sync settings

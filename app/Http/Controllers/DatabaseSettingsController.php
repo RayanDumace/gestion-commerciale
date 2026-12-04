@@ -70,6 +70,10 @@ class DatabaseSettingsController extends Controller
             $config['has_password'] = false;
         }
 
+        $hasSyncRemoteToken = isset($config['sync_remote_token']) && $config['sync_remote_token'] !== '';
+        $config['sync_remote_token'] = '';
+        $config['has_sync_remote_token'] = $hasSyncRemoteToken;
+
         // Remplacer le type du JSON par le type réel de connexion
         // Cela garantit que le frontend affiche le bon statut même si
         // la connexion MySQL a échoué et que Laravel utilise SQLite
@@ -230,6 +234,28 @@ class DatabaseSettingsController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur lors de la récupération du mot de passe: '.$e->getMessage(),
+            ], 500);
+        }
+    }
+
+    public function getSyncToken(): JsonResponse
+    {
+        try {
+            $config = $this->configService->getConfig();
+            $token = (string) ($config['sync_remote_token'] ?? '');
+            if ($token === '') {
+                $token = (string) config('sync.remote_token', '');
+            }
+
+            return response()->json([
+                'success' => true,
+                'token' => $token,
+                'has_token' => $token !== '',
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur lors de la récupération de la clé: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -623,7 +649,15 @@ class DatabaseSettingsController extends Controller
         $pending = DB::table('sync_outbox')->whereNull('synced_at')->count();
         $lastPush = DB::table('sync_logs')->where('direction', 'push')->orderByDesc('id')->first();
         $lastPull = DB::table('sync_logs')->where('direction', 'pull')->orderByDesc('id')->first();
-        $remoteConfigured = filled(config('sync.remote_url')) && filled(config('sync.remote_token'));
+        $remoteUrl = trim((string) ($config['sync_remote_url'] ?? ''));
+        if ($remoteUrl === '') {
+            $remoteUrl = trim((string) config('sync.remote_url', ''));
+        }
+        $remoteToken = (string) ($config['sync_remote_token'] ?? '');
+        if ($remoteToken === '') {
+            $remoteToken = (string) config('sync.remote_token', '');
+        }
+        $remoteConfigured = $remoteUrl !== '' && $remoteToken !== '';
 
         return response()->json([
             'success' => true,
@@ -631,7 +665,9 @@ class DatabaseSettingsController extends Controller
                 'mode' => $config['sync_mode'] ?? 'manual',
                 'interval_minutes' => (int) ($config['sync_interval_minutes'] ?? 30),
                 'remote_configured' => $remoteConfigured,
-                'remote_url' => (string) config('sync.remote_url'),
+                'remote_url' => $remoteUrl,
+                'remote_app_id' => (string) ($config['sync_remote_app_id'] ?? ''),
+                'has_remote_token' => $remoteToken !== '',
                 'can_run' => $remoteConfigured && $this->configService->getActualConnectionType() === 'sqlite',
                 'pending_changes' => $pending,
                 'last_push' => $lastPush ? [
@@ -724,10 +760,11 @@ class DatabaseSettingsController extends Controller
             ], 422);
         }
 
-        if (! filled(config('sync.remote_url')) || ! filled(config('sync.remote_token'))) {
+        $syncConfig = $this->getSyncStatus()->getData(true)['sync'] ?? [];
+        if (! ($syncConfig['remote_configured'] ?? false)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Le serveur de synchronisation n\'est pas configuré (SYNC_REMOTE_URL / SYNC_REMOTE_TOKEN).',
+                'message' => 'Le serveur de synchronisation n’est pas configuré. Renseignez l’adresse du serveur et la clé d’authentification.',
             ], 422);
         }
 
@@ -775,6 +812,77 @@ class DatabaseSettingsController extends Controller
         ], $result['success'] ? 200 : 422);
     }
 
+    public function saveSyncConfig(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'sync_remote_url' => ['nullable', 'string', 'max:500'],
+            'sync_remote_app_id' => ['nullable', 'string', 'max:255'],
+            'sync_remote_token' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $config = $this->configService->getConfig();
+        $config['sync_remote_url'] = trim((string) ($validated['sync_remote_url'] ?? ''));
+        $config['sync_remote_app_id'] = trim((string) ($validated['sync_remote_app_id'] ?? ''));
+
+        if ($request->has('sync_remote_token')) {
+            $config['sync_remote_token'] = $validated['sync_remote_token'] ?? '';
+        }
+
+        $this->configService->saveConfig($config);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Configuration du serveur de synchronisation enregistrée.',
+            'sync' => $this->getSyncStatus()->getData(true)['sync'] ?? null,
+        ]);
+    }
+
+    /**
+     * Prépare une réconciliation complète: snapshot distant + mise en file complète.
+     */
+    public function prepareReconcileSync(): JsonResponse
+    {
+        if ($this->configService->getActualConnectionType() !== 'sqlite') {
+            return response()->json([
+                'success' => false,
+                'message' => 'La réconciliation est disponible en mode local. Passez en mode local pour aligner les données avec l\'espace en ligne.',
+            ], 422);
+        }
+
+        $syncConfig = $this->getSyncStatus()->getData(true)['sync'] ?? [];
+        if (! ($syncConfig['remote_configured'] ?? false)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Le serveur de synchronisation n’est pas configuré. Renseignez l’adresse du serveur et la clé d’authentification.',
+            ], 422);
+        }
+
+        try {
+            $snapshot = $this->syncService->pullSnapshot();
+            $queued = $this->syncService->queueFullPush();
+            $pending = DB::table('sync_outbox')->whereNull('synced_at')->count();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Préparation terminée. Envoi des données en cours...',
+                'result' => [
+                    'snapshot' => $snapshot,
+                    'queued' => $queued,
+                    'pending' => $pending,
+                ],
+                'sync' => $this->getSyncStatus()->getData(true)['sync'] ?? null,
+            ]);
+        } catch (\Throwable $e) {
+            \Log::error('Erreur préparation réconciliation sync: '.$e->getMessage(), ['trace' => $e->getTraceAsString()]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur lors de la préparation: '.$e->getMessage(),
+                'sync' => $this->getSyncStatus()->getData(true)['sync'] ?? null,
+            ], 500);
+        }
+    }
+
     /**
      * Réconciliation bidirectionnelle complète: snapshot distant + push complet local + résolutions FK.
      */
@@ -787,10 +895,11 @@ class DatabaseSettingsController extends Controller
             ], 422);
         }
 
-        if (! filled(config('sync.remote_url')) || ! filled(config('sync.remote_token'))) {
+        $syncConfig = $this->getSyncStatus()->getData(true)['sync'] ?? [];
+        if (! ($syncConfig['remote_configured'] ?? false)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Le serveur de synchronisation n\'est pas configuré (SYNC_REMOTE_URL / SYNC_REMOTE_TOKEN).',
+                'message' => 'Le serveur de synchronisation n’est pas configuré. Renseignez l’adresse du serveur et la clé d’authentification.',
             ], 422);
         }
 

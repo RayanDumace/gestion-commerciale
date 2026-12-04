@@ -72,6 +72,20 @@ class DatabaseConfigService
             $config['sync_mode'] = in_array($syncMode, ['manual', 'automatic'], true) ? $syncMode : 'manual';
             $config['sync_interval_minutes'] = max(5, min(1440, (int) ($config['sync_interval_minutes'] ?? 30)));
 
+            $config['sync_remote_url'] = isset($config['sync_remote_url']) ? (string) $config['sync_remote_url'] : '';
+            $config['sync_remote_app_id'] = isset($config['sync_remote_app_id']) ? (string) $config['sync_remote_app_id'] : '';
+
+            if (isset($config['sync_remote_token']) && ! empty($config['sync_remote_token'])) {
+                try {
+                    $config['sync_remote_token'] = Crypt::decryptString($config['sync_remote_token']);
+                } catch (Exception $e) {
+                    Log::warning('Erreur lors du décryptage du token de synchronisation: '.$e->getMessage());
+                    $config['sync_remote_token'] = '';
+                }
+            } else {
+                $config['sync_remote_token'] = '';
+            }
+
             return $config;
         } catch (Exception $e) {
             Log::error('Erreur lors de la lecture de la configuration: '.$e->getMessage(), [
@@ -113,11 +127,10 @@ class DatabaseConfigService
                 $existingContentForSync = file_get_contents($this->configPath);
                 $existingDataForSync = json_decode($existingContentForSync, true);
                 if (is_array($existingDataForSync)) {
-                    if (! array_key_exists('sync_mode', $config) && isset($existingDataForSync['sync_mode'])) {
-                        $config['sync_mode'] = $existingDataForSync['sync_mode'];
-                    }
-                    if (! array_key_exists('sync_interval_minutes', $config) && isset($existingDataForSync['sync_interval_minutes'])) {
-                        $config['sync_interval_minutes'] = $existingDataForSync['sync_interval_minutes'];
+                    foreach (['sync_mode', 'sync_interval_minutes', 'sync_remote_url', 'sync_remote_app_id', 'sync_remote_token'] as $syncKey) {
+                        if (! array_key_exists($syncKey, $config) && array_key_exists($syncKey, $existingDataForSync)) {
+                            $config[$syncKey] = $existingDataForSync[$syncKey];
+                        }
                     }
                 }
             }
@@ -150,11 +163,15 @@ class DatabaseConfigService
             // - chaîne vide : effacer explicitement le mot de passe
             // - valeur non vide : chiffrer et enregistrer le nouveau mot de passe
             $existingPassword = null;
+            $existingSyncRemoteToken = null;
             if (file_exists($this->configPath)) {
                 $existingContent = file_get_contents($this->configPath);
                 $existingData = json_decode($existingContent, true);
                 if (is_array($existingData) && ! empty($existingData['password'])) {
                     $existingPassword = $existingData['password'];
+                }
+                if (is_array($existingData) && ! empty($existingData['sync_remote_token'])) {
+                    $existingSyncRemoteToken = $existingData['sync_remote_token'];
                 }
             }
 
@@ -169,6 +186,19 @@ class DatabaseConfigService
                 }
             } else {
                 $validated['password'] = $existingPassword;
+            }
+
+            if (array_key_exists('sync_remote_token', $config)) {
+                $tokenValue = $config['sync_remote_token'];
+                if ($tokenValue === null) {
+                    $validated['sync_remote_token'] = $existingSyncRemoteToken;
+                } elseif ($tokenValue === '') {
+                    $validated['sync_remote_token'] = null;
+                } else {
+                    $validated['sync_remote_token'] = Crypt::encryptString((string) $tokenValue);
+                }
+            } else {
+                $validated['sync_remote_token'] = $existingSyncRemoteToken;
             }
 
             // Ajouter la date de mise à jour
@@ -363,6 +393,9 @@ class DatabaseConfigService
             'collation' => $config['collation'] ?? 'utf8mb4_unicode_ci',
             'sync_mode' => in_array($syncMode, ['manual', 'automatic'], true) ? $syncMode : 'manual',
             'sync_interval_minutes' => max(5, min(1440, (int) ($config['sync_interval_minutes'] ?? 30))),
+            'sync_remote_url' => trim((string) ($config['sync_remote_url'] ?? '')),
+            'sync_remote_token' => $config['sync_remote_token'] ?? null,
+            'sync_remote_app_id' => trim((string) ($config['sync_remote_app_id'] ?? '')),
         ];
 
         // Pour SQLite, on garde les valeurs MySQL dans le fichier pour les réutiliser plus tard
@@ -404,6 +437,9 @@ class DatabaseConfigService
             'collation' => $config['collation'] ?? 'utf8mb4_unicode_ci', // Collation peut avoir une valeur par défaut
             'sync_mode' => in_array($syncMode, ['manual', 'automatic'], true) ? $syncMode : 'manual',
             'sync_interval_minutes' => max(5, min(1440, (int) ($config['sync_interval_minutes'] ?? 30))),
+            'sync_remote_url' => trim((string) ($config['sync_remote_url'] ?? '')),
+            'sync_remote_token' => $config['sync_remote_token'] ?? null,
+            'sync_remote_app_id' => trim((string) ($config['sync_remote_app_id'] ?? '')),
         ];
 
         // Validation stricte pour MySQL - les valeurs critiques ne doivent pas être vides
@@ -545,6 +581,9 @@ class DatabaseConfigService
             'connection_active' => false,
             'sync_mode' => 'manual',
             'sync_interval_minutes' => 30,
+            'sync_remote_url' => '',
+            'sync_remote_token' => '',
+            'sync_remote_app_id' => '',
             'updated_at' => now()->toIso8601String(),
         ];
     }

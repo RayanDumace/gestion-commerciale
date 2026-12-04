@@ -32,8 +32,25 @@ class LogActivity
      */
     private function shouldLog(Request $request): bool
     {
-        if ($request->routeIs('presence.heartbeat', 'online-users.index')) {
+        if ($request->routeIs('presence.heartbeat', 'online-users.index', 'online-users.roles', 'online-users.roles.update')) {
             return false;
+        }
+
+        // Bruit technique : présence, synchronisation, préférences d'interface, recherche, consultation des logs
+        $ignoredPaths = [
+            'api/presence',
+            'api/online-users',
+            'api/security/activity-logs',
+            'api/database-settings',
+            'api/sync',
+            'api/notifications',
+            'api/preferences',
+            'api/search',
+        ];
+        foreach ($ignoredPaths as $ignoredPath) {
+            if (str_starts_with(trim($request->path(), '/'), $ignoredPath)) {
+                return false;
+            }
         }
 
         // Ne pas logger les requêtes AJAX pour les filtres/recherches
@@ -49,8 +66,12 @@ class LogActivity
         // Ne pas logger les créations (POST store) : les contrôleurs loguent avec le modèle pour afficher le numéro
         $path = trim($request->path(), '/');
         $skipPostPaths = ['livraisons', 'bordereaux-livraison', 'api/bons-commande', 'api/new-proformas', 'proforma'];
-        if ($request->isMethod('POST') && in_array($path, $skipPostPaths, true)) {
-            return false;
+        if ($request->isMethod('POST')) {
+            foreach ($skipPostPaths as $skipPath) {
+                if (str_starts_with($path, $skipPath)) {
+                    return false;
+                }
+            }
         }
 
         // Ne pas logger les modifications (PUT/PATCH) sur clients, livraisons, bordereaux, bons-commande, proformas :
@@ -110,7 +131,8 @@ class LogActivity
                 ipAddress: $request->ip(),
                 userAgent: $request->userAgent(),
                 route: $request->route()?->getName(),
-                method: $request->method()
+                method: $request->method(),
+                resource: $resource === 'unknown' ? null : $resource,
             );
         } catch (\Exception $e) {
             // Ne pas faire échouer la requête si le logging échoue
@@ -123,6 +145,14 @@ class LogActivity
      */
     private function getActionFromRequest(Request $request): string
     {
+        if ($request->routeIs('login')) {
+            return 'logged_in';
+        }
+
+        if ($request->routeIs('logout')) {
+            return 'logged_out';
+        }
+
         return match ($request->method()) {
             'POST' => 'created',
             'PUT', 'PATCH' => 'updated',
@@ -137,6 +167,10 @@ class LogActivity
      */
     private function getResourceFromRequest(Request $request): string
     {
+        if ($request->routeIs('login', 'logout')) {
+            return 'user';
+        }
+
         $path = $request->path();
 
         // Extraire la ressource depuis le chemin
@@ -157,6 +191,15 @@ class LogActivity
     {
         $user = Auth::user();
         $userName = $user->name;
+
+        if ($action === 'logged_in') {
+            return "{$userName} s'est connecté au système";
+        }
+
+        if ($action === 'logged_out') {
+            return "{$userName} s'est déconnecté du système";
+        }
+
         $resourceName = ucfirst(str_replace('-', ' ', $resource));
 
         $actionMap = [

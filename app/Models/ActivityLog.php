@@ -277,9 +277,10 @@ class ActivityLog extends Model
         ?string $ipAddress = null,
         ?string $userAgent = null,
         ?string $route = null,
-        ?string $method = null
+        ?string $method = null,
+        ?string $resource = null
     ): self {
-        $resource = $model ? strtolower(class_basename($model)) : null;
+        $resource = $resource ?? ($model ? strtolower(class_basename($model)) : null);
 
         return static::create(array_merge(self::userAttributesForLog($user), self::modelAttributesForLog($model), [
             'action' => $action,

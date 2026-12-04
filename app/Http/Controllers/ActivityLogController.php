@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
 use App\Models\User;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -12,13 +13,15 @@ class ActivityLogController extends Controller
     /**
      * Récupérer tous les logs d'activité avec filtres
      */
-    public function index(Request $request)
+    public function index(Request $request): JsonResponse
     {
         if ($request->filled('user_uuid') && ! $request->filled('user_id')) {
             $request->merge(['user_id' => \App\Services\UuidForeignKeyResolver::value($request, 'user', 'users')]);
         }
-        $query = ActivityLog::with(['user', 'model'])
-            ->orderBy('performed_at', 'desc');
+        $query = ActivityLog::query()
+            ->with('user')
+            ->orderBy('performed_at', 'desc')
+            ->orderBy('id', 'desc');
 
         // Filtres
         if ($request->filled('user_id')) {
@@ -57,10 +60,12 @@ class ActivityLogController extends Controller
             });
         }
 
-        $perPage = (int) $request->get('per_page', 50);
+        $perPage = (int) $request->get('per_page', 10);
         $perPage = max(1, min($perPage, 100));
 
         $logs = $query->paginate($perPage)->through(function ($log) {
+            $presentation = $this->presentLog($log);
+
             return [
                 'id' => $log->id,
                 'code' => $log->code, // ✨ Code unique ajouté
@@ -69,14 +74,14 @@ class ActivityLogController extends Controller
                     'name' => $log->user->name,
                     'email' => $log->user->email,
                 ] : null,
-                'action' => $log->action,
-                'action_label' => $this->getActionLabel($log->action),
-                'resource' => $log->resource,
-                'resource_label' => $this->getResourceLabel($log->resource),
+                'action' => $presentation['action'],
+                'action_label' => $presentation['action_label'],
+                'resource' => $presentation['resource'],
+                'resource_label' => $presentation['resource_label'],
                 'model_type' => $log->model_type,
                 'model_uuid' => $log->model_uuid,
-                'description' => $log->description,
-                'formatted_description' => $log->formatted_description,
+                'description' => $presentation['description'],
+                'formatted_description' => $presentation['description'],
                 'entity_identifier' => $this->getEntityIdentifier($log),
                 'properties' => $log->properties,
                 'formatted_properties' => $log->formatted_properties,
@@ -90,21 +95,27 @@ class ActivityLogController extends Controller
             ];
         });
 
-        return response()->json([
-            'success' => true,
-            'data' => $logs,
-            'filters' => [
+        $filters = \Illuminate\Support\Facades\Cache::remember(
+            'activity_logs.filters',
+            now()->addMinutes(10),
+            fn (): array => [
                 'available_actions' => $this->getAvailableActions(),
                 'available_resources' => $this->getAvailableResources(),
                 'available_users' => $this->getAvailableUsers(),
-            ],
+            ]
+        );
+
+        return response()->json([
+            'success' => true,
+            'data' => $logs,
+            'filters' => $filters,
         ]);
     }
 
     /**
      * Récupérer les statistiques des logs d'activité
      */
-    public function statistics(Request $request)
+    public function statistics(Request $request): JsonResponse
     {
         $dateFrom = $request->get('date_from', now()->subDays(30));
         $dateTo = $request->get('date_to', now());
@@ -146,7 +157,7 @@ class ActivityLogController extends Controller
                 ->orderBy('date')
                 ->get(),
             'hourly_activity' => ActivityLog::whereBetween('performed_at', [$dateFrom, $dateTo])
-                ->select(DB::raw('HOUR(performed_at) as hour'), DB::raw('count(*) as count'))
+                ->select(DB::raw($this->hourExpression().' as hour'), DB::raw('count(*) as count'))
                 ->groupBy('hour')
                 ->orderBy('hour')
                 ->get(),
@@ -163,9 +174,21 @@ class ActivityLogController extends Controller
     }
 
     /**
+     * Obtenir une expression SQL portable pour extraire l'heure d'une date.
+     */
+    private function hourExpression(): string
+    {
+        return match (DB::connection()->getDriverName()) {
+            'sqlite' => "CAST(strftime('%H', performed_at) AS INTEGER)",
+            'pgsql' => 'EXTRACT(HOUR FROM performed_at)',
+            default => 'HOUR(performed_at)',
+        };
+    }
+
+    /**
      * Récupérer les logs récents pour le dashboard
      */
-    public function recent(Request $request)
+    public function recent(Request $request): JsonResponse
     {
         $limit = $request->get('limit', 10);
 
@@ -441,6 +464,7 @@ class ActivityLogController extends Controller
             'permission_granted' => '🔓 Permission accordée',
             'data_backup' => '💾 Sauvegarde',
             'system_maintenance' => '🔧 Maintenance',
+            'synced' => '🔄 Synchronisation',
         ];
 
         return $labels[$action] ?? '📋 '.ucfirst($action);
@@ -476,9 +500,115 @@ class ActivityLogController extends Controller
             'paiement' => '💳 Paiement',
             'rapport' => '📈 Rapport',
             'configuration' => '⚙️ Configuration',
+            'database_settings' => '⚙️ Paramètres base de données',
+            'database-settings' => '⚙️ Paramètres base de données',
+            'synchronisation' => '🔄 Synchronisation',
+            'sync' => '🔄 Synchronisation',
         ];
 
-        return $labels[$resource] ?? ucfirst($resource);
+        return $labels[$resource] ?? ucfirst(str_replace(['-', '_'], ' ', $resource));
+    }
+
+    /**
+     * Construire une présentation lisible du log, en corrigeant les anciens logs techniques ambigus.
+     *
+     * @return array{action:string,action_label:string,resource:?string,resource_label:string,description:?string}
+     */
+    private function presentLog(ActivityLog $log): array
+    {
+        $resource = $log->resource;
+        $action = $log->action;
+        $description = $log->description;
+        $properties = is_array($log->properties) ? $log->properties : [];
+        $url = is_string($properties['url'] ?? null) ? $properties['url'] : '';
+        $route = is_string($log->route) ? $log->route : '';
+        $data = is_array($properties['data'] ?? null) ? $properties['data'] : [];
+        $userName = $log->user?->name ?? 'Utilisateur anonyme';
+
+        if (empty($resource) && $url !== '') {
+            $resource = $this->inferResourceFromUrl($url);
+        }
+
+        $resourceLabel = $this->getResourceLabel($resource);
+        $actionLabel = $this->getActionLabel($action);
+
+        $path = $url !== '' ? (parse_url($url, PHP_URL_PATH) ?: $url) : '';
+
+        if ($path !== '' && str_contains($path, '/database-settings/sync-run')) {
+            $direction = is_string($data['direction'] ?? null) ? $data['direction'] : null;
+            $directionLabel = match ($direction) {
+                'push' => ' (envoi vers le serveur)',
+                'pull' => ' (récupération depuis le serveur)',
+                'both' => ' (envoi et récupération)',
+                default => '',
+            };
+            $action = 'synced';
+            $actionLabel = $this->getActionLabel($action);
+            $resource = 'synchronisation';
+            $resourceLabel = $this->getResourceLabel($resource);
+            $description = "{$userName} a lancé une synchronisation{$directionLabel}";
+        } elseif ($path !== '' && str_contains($path, '/database-settings/sync-reconcile')) {
+            $action = 'synced';
+            $actionLabel = $this->getActionLabel($action);
+            $resource = 'synchronisation';
+            $resourceLabel = $this->getResourceLabel($resource);
+            $description = "{$userName} a lancé un alignement complet de synchronisation";
+        } elseif ($path !== '' && str_contains($path, '/database-settings/sync-test')) {
+            $action = 'accessed';
+            $actionLabel = $this->getActionLabel($action);
+            $resource = 'database_settings';
+            $resourceLabel = $this->getResourceLabel($resource);
+            $description = "{$userName} a testé la connexion de synchronisation";
+        } elseif ($path !== '' && str_contains($path, '/database-settings/test')) {
+            $action = 'accessed';
+            $actionLabel = $this->getActionLabel($action);
+            $resource = 'database_settings';
+            $resourceLabel = $this->getResourceLabel($resource);
+            $description = "{$userName} a testé la connexion à la base de données";
+        } elseif ($path !== '' && str_contains($path, '/database-settings/switch-to-online')) {
+            $action = 'updated';
+            $actionLabel = $this->getActionLabel($action);
+            $resource = 'database_settings';
+            $resourceLabel = $this->getResourceLabel($resource);
+            $description = "{$userName} a basculé la base de données en mode en ligne";
+        } elseif ($path !== '' && preg_match('#/database-settings(?:$|/)#', $path) === 1) {
+            $resource = 'database_settings';
+            $resourceLabel = $this->getResourceLabel($resource);
+            if ($action === 'created') {
+                $description = "{$userName} a enregistré les paramètres de base de données";
+            } elseif ($action === 'updated') {
+                $description = "{$userName} a modifié les paramètres de base de données";
+            }
+        } elseif ($route === 'login' || $action === 'logged_in') {
+            $resource = 'user';
+            $resourceLabel = $this->getResourceLabel($resource);
+            $action = 'logged_in';
+            $actionLabel = $this->getActionLabel($action);
+            $description = "{$userName} s'est connecté au système";
+        } elseif ($route === 'logout' || $action === 'logged_out') {
+            $resource = 'user';
+            $resourceLabel = $this->getResourceLabel($resource);
+            $action = 'logged_out';
+            $actionLabel = $this->getActionLabel($action);
+            $description = "{$userName} s'est déconnecté du système";
+        }
+
+        if ($resourceLabel === 'Ressource inconnue') {
+            $resourceLabel = 'Système';
+            if (empty($description)) {
+                $description = $path !== ''
+                    ? "{$userName} a effectué une action sur {$path}"
+                    : "{$userName} a effectué une action système";
+            }
+        }
+
+        return [
+            'action' => $action,
+            'action_label' => $actionLabel,
+            'resource' => $resource,
+            'resource_label' => $resourceLabel,
+            'description' => $description,
+        ];
     }
 
     /**

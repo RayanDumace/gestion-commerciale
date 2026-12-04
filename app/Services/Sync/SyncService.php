@@ -28,13 +28,37 @@ class SyncService
 
     private const MAX_REPORT_DETAILS = 200;
 
+    private function remoteUrl(): string
+    {
+        $config = app(\App\Services\DatabaseConfigService::class)->getConfig();
+        $url = trim((string) ($config['sync_remote_url'] ?? ''));
+
+        if ($url === '') {
+            $url = trim((string) config('sync.remote_url', ''));
+        }
+
+        return rtrim($url, '/');
+    }
+
+    private function remoteToken(): string
+    {
+        $config = app(\App\Services\DatabaseConfigService::class)->getConfig();
+        $token = (string) ($config['sync_remote_token'] ?? '');
+
+        if ($token === '') {
+            $token = (string) config('sync.remote_token', '');
+        }
+
+        return $token;
+    }
+
     public function push(?int $parentLogId = null): array
     {
-        $remoteUrl = rtrim((string) config('sync.remote_url'), '/');
-        $token = (string) config('sync.remote_token');
+        $remoteUrl = $this->remoteUrl();
+        $token = $this->remoteToken();
 
         if ($remoteUrl === '' || $token === '') {
-            throw new \RuntimeException('SYNC_REMOTE_URL et SYNC_REMOTE_TOKEN doivent être configurés.');
+            throw new \RuntimeException('L’adresse du serveur de synchronisation et la clé d’authentification doivent être configurées.');
         }
 
         $log = SyncLog::query()->create([
@@ -145,22 +169,23 @@ class SyncService
                 'details' => $details,
             ];
         } catch (\Throwable $e) {
+            $message = $this->friendlyRemoteExceptionMessage($e);
             $log->update([
                 'status' => 'failed',
                 'finished_at' => now(),
-                'error' => $e->getMessage(),
+                'error' => $message,
             ]);
-            throw $e;
+            throw new \RuntimeException($message, 0, $e);
         }
     }
 
     public function pull(?int $parentLogId = null): array
     {
-        $remoteUrl = rtrim((string) config('sync.remote_url'), '/');
-        $token = (string) config('sync.remote_token');
+        $remoteUrl = $this->remoteUrl();
+        $token = $this->remoteToken();
 
         if ($remoteUrl === '' || $token === '') {
-            throw new \RuntimeException('SYNC_REMOTE_URL et SYNC_REMOTE_TOKEN doivent être configurés.');
+            throw new \RuntimeException('L’adresse du serveur de synchronisation et la clé d’authentification doivent être configurées.');
         }
 
         $log = SyncLog::query()->create([
@@ -262,12 +287,13 @@ class SyncService
                 'details' => $details,
             ];
         } catch (\Throwable $e) {
+            $message = $this->friendlyRemoteExceptionMessage($e);
             $log->update([
                 'status' => 'failed',
                 'finished_at' => now(),
-                'error' => $e->getMessage(),
+                'error' => $message,
             ]);
-            throw $e;
+            throw new \RuntimeException($message, 0, $e);
         }
     }
 
@@ -423,13 +449,13 @@ class SyncService
 
     public function testRemoteConnection(): array
     {
-        $remoteUrl = rtrim((string) config('sync.remote_url'), '/');
-        $token = (string) config('sync.remote_token');
+        $remoteUrl = $this->remoteUrl();
+        $token = $this->remoteToken();
 
         if ($remoteUrl === '' || $token === '') {
             return [
                 'success' => false,
-                'message' => 'Le serveur distant n\'est pas configuré (SYNC_REMOTE_URL / SYNC_REMOTE_TOKEN).',
+                'message' => 'Le serveur distant n’est pas configuré. Renseignez l’adresse du serveur et la clé d’authentification.',
             ];
         }
 
@@ -458,7 +484,7 @@ class SyncService
             if ($response->status() === 401) {
                 return [
                     'success' => false,
-                    'message' => 'Connexion au serveur réussie, mais le token de synchronisation a été refusé (401). Vérifiez que SYNC_REMOTE_TOKEN est identique sur le poste local et sur le serveur en ligne.',
+                    'message' => 'Connexion au serveur réussie, mais la clé d’authentification a été refusée. Vérifiez la clé saisie.',
                     'remote_url' => $remoteUrl,
                     'duration_ms' => $durationMs,
                     'status_code' => $response->status(),
@@ -467,7 +493,7 @@ class SyncService
 
             return [
                 'success' => false,
-                'message' => 'Le serveur distant a répondu avec une erreur HTTP '.$response->status().'.',
+                'message' => 'Le serveur distant a répondu avec une erreur (code '.$response->status().'). Réessayez plus tard ou contactez l’administrateur.',
                 'remote_url' => $remoteUrl,
                 'duration_ms' => $durationMs,
                 'status_code' => $response->status(),
@@ -477,7 +503,7 @@ class SyncService
 
             return [
                 'success' => false,
-                'message' => 'Impossible de joindre le serveur distant: '.$e->getMessage(),
+                'message' => $this->friendlyRemoteError($e),
                 'remote_url' => $remoteUrl,
                 'duration_ms' => $durationMs,
                 'status_code' => null,
@@ -485,10 +511,59 @@ class SyncService
         }
     }
 
+    private function friendlyRemoteError(\Throwable $e): string
+    {
+        $message = $e->getMessage();
+
+        return match (true) {
+            str_contains($message, 'Could not resolve host'),
+            str_contains($message, 'Name or service not known'),
+            str_contains($message, 'No address associated with hostname') => 'Serveur introuvable. Vérifiez l’adresse du serveur web et votre connexion internet.',
+            str_contains($message, 'Connection timed out'),
+            str_contains($message, 'Operation timed out'),
+            str_contains($message, 'Resolving timed out'),
+            str_contains($message, 'timed out') => 'Le serveur met trop de temps à répondre. Vérifiez votre connexion internet puis réessayez.',
+            str_contains($message, 'Connection refused') => 'Connexion refusée par le serveur. Vérifiez l’adresse du serveur et que le service en ligne est disponible.',
+            str_contains($message, 'SSL'),
+            str_contains($message, 'certificate') => 'Problème de connexion sécurisée (HTTPS). Vérifiez l’adresse du serveur.',
+            str_contains($message, 'Network is unreachable'),
+            str_contains($message, 'No route to host'),
+            str_contains($message, 'Could not connect to host') => 'Connexion internet indisponible. Vérifiez votre réseau puis réessayez.',
+            default => 'Impossible de contacter le serveur distant. Vérifiez l’adresse du serveur, la clé et votre connexion internet.',
+        };
+    }
+
+    private function friendlyRemoteExceptionMessage(\Throwable $e): string
+    {
+        $message = $e->getMessage();
+        if (
+            str_contains($message, 'cURL error')
+            || str_contains($message, 'Could not resolve host')
+            || str_contains($message, 'Connection timed out')
+            || str_contains($message, 'Operation timed out')
+            || str_contains($message, 'Network is unreachable')
+            || str_contains($message, 'SSL certificate')
+            || str_contains($message, 'No route to host')
+            || str_contains($message, 'Connection refused')
+        ) {
+            return $this->friendlyRemoteError($e);
+        }
+
+        return $message;
+    }
+
     public function queueFullPush(?array $onlyTables = null): int
     {
         $tables = $this->tableOrder();
         $allowed = $onlyTables ? array_intersect($tables, $onlyTables) : $tables;
+        $fullPushExcluded = array_map(
+            fn ($table) => $this->normalizeTableName((string) $table),
+            config('sync.full_push_excluded_tables', config('sync.pull_excluded_tables', []))
+        );
+        $allowed = array_values(array_filter(
+            $allowed,
+            fn (string $table): bool => ! in_array($this->normalizeTableName($table), $fullPushExcluded, true)
+        ));
         $queued = 0;
 
         foreach ($allowed as $table) {
@@ -590,11 +665,11 @@ class SyncService
 
     public function pullSnapshot(?array $tables = null): array
     {
-        $remoteUrl = rtrim((string) config('sync.remote_url'), '/');
-        $token = (string) config('sync.remote_token');
+        $remoteUrl = $this->remoteUrl();
+        $token = $this->remoteToken();
 
         if ($remoteUrl === '' || $token === '') {
-            throw new \RuntimeException('SYNC_REMOTE_URL et SYNC_REMOTE_TOKEN doivent être configurés.');
+            throw new \RuntimeException('L’adresse du serveur de synchronisation et la clé d’authentification doivent être configurées.');
         }
 
         $tables = $tables ?: $this->tableOrder();
@@ -667,11 +742,11 @@ class SyncService
      */
     public function reconcile(int $maxPasses = 3): array
     {
-        $remoteUrl = rtrim((string) config('sync.remote_url'), '/');
-        $token = (string) config('sync.remote_token');
+        $remoteUrl = $this->remoteUrl();
+        $token = $this->remoteToken();
 
         if ($remoteUrl === '' || $token === '') {
-            throw new \RuntimeException('SYNC_REMOTE_URL et SYNC_REMOTE_TOKEN doivent être configurés.');
+            throw new \RuntimeException('L’adresse du serveur de synchronisation et la clé d’authentification doivent être configurées.');
         }
 
         $log = SyncLog::query()->create([
@@ -764,12 +839,13 @@ class SyncService
 
             return $summary;
         } catch (\Throwable $e) {
+            $message = $this->friendlyRemoteExceptionMessage($e);
             $log->update([
                 'status' => 'failed',
                 'finished_at' => now(),
-                'error' => $e->getMessage(),
+                'error' => $message,
             ]);
-            throw $e;
+            throw new \RuntimeException($message, 0, $e);
         }
     }
 
