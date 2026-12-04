@@ -180,18 +180,35 @@ class SyncService
                 throw new \RuntimeException('Pull échoué: '.$response->status().' '.$response->body());
             }
 
-            $changes = $this->sortChangesForApply(collect($response->json('changes', []))->all());
+            $fetchedChanges = collect($response->json('changes', []))->all();
+            $pendingState = SyncState::query()->where('key', 'pending_pull_changes')->value('value');
+            $pendingChanges = is_string($pendingState) ? json_decode($pendingState, true) : [];
+            $pendingChanges = is_array($pendingChanges) ? array_values(array_filter($pendingChanges, 'is_array')) : [];
+
+            $merged = [];
+            foreach (array_merge($pendingChanges, $fetchedChanges) as $change) {
+                $key = implode('|', [
+                    (string) ($change['table'] ?? ''),
+                    (string) ($change['uuid'] ?? ''),
+                    (string) ($change['operation'] ?? ''),
+                    (string) ($change['occurred_at'] ?? ''),
+                ]);
+                $merged[$key] = $change;
+            }
+
+            $changes = $this->sortChangesForApply(array_values($merged));
             $applied = 0;
             $conflicts = 0;
             $pending = 0;
             $tables = [];
             $details = [];
+            $stillPendingChanges = [];
 
             foreach ($changes as $change) {
                 $table = (string) ($change['table'] ?? 'inconnue');
                 $tables[$table] ??= ['applied' => 0, 'conflicts' => 0, 'pending' => 0];
 
-                $result = $this->applyRemoteChange($change);
+                $result = $this->applyRemoteChange($change, fromPull: true);
                 if ($result === 'applied') {
                     $applied++;
                     $tables[$table]['applied']++;
@@ -201,6 +218,7 @@ class SyncService
                 } elseif ($result === 'pending') {
                     $pending++;
                     $tables[$table]['pending']++;
+                    $stillPendingChanges[] = $change;
                 }
 
                 $this->appendReportDetail($details, [
@@ -214,9 +232,14 @@ class SyncService
             }
 
             $nextCursor = $response->json('cursor');
-            if ($nextCursor && $pending === 0) {
+            if ($nextCursor) {
                 SyncState::query()->updateOrCreate(['key' => 'last_pull_at'], ['value' => $nextCursor]);
             }
+
+            SyncState::query()->updateOrCreate(
+                ['key' => 'pending_pull_changes'],
+                ['value' => json_encode(array_values($stillPendingChanges), JSON_UNESCAPED_UNICODE)]
+            );
 
             $log->update([
                 'status' => 'success',
@@ -248,7 +271,7 @@ class SyncService
         }
     }
 
-    public function applyRemoteChange(array $change): string
+    public function applyRemoteChange(array $change, bool $fromPull = false): string
     {
         $table = (string) ($change['table'] ?? '');
         $uuid = (string) ($change['uuid'] ?? '');
@@ -261,6 +284,10 @@ class SyncService
         }
 
         if ($this->isExcludedTable($table) || ! Schema::hasTable($table)) {
+            return 'ignored';
+        }
+
+        if ($fromPull && $this->isPullExcludedTable($table)) {
             return 'ignored';
         }
 
@@ -305,6 +332,7 @@ class SyncService
                 return 'pending'; // FK dependency not synced yet
             }
 
+            $data = $this->normalizeJsonValues($data);
             $data = $this->normalizeDateTimeValues($table, $data);
             $data = $this->guardNullColumns($table, $data, $existing === null);
 
@@ -578,7 +606,7 @@ class SyncService
 
                 $rows = $response->json('rows', []);
                 foreach ($rows as $change) {
-                    $result = $this->applyRemoteChange($change);
+                    $result = $this->applyRemoteChange($change, fromPull: true);
                     if ($result === 'applied') {
                         $applied++;
                         $tableSummary[$table]['applied']++;
@@ -783,6 +811,23 @@ class SyncService
             ->only($columns)
             ->except(['id'])
             ->all();
+    }
+
+    /**
+     * Encode les valeurs tableau/objet en JSON pour les colonnes JSON/texte.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function normalizeJsonValues(array $data): array
+    {
+        foreach ($data as $column => $value) {
+            if (is_array($value) || is_object($value)) {
+                $data[$column] = json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            }
+        }
+
+        return $data;
     }
 
     /**
@@ -1073,6 +1118,13 @@ class SyncService
         $excluded = array_map(fn ($t) => $this->normalizeTableName((string) $t), config('sync.excluded_tables', []));
 
         return in_array($this->normalizeTableName($table), $excluded, true);
+    }
+
+    private function isPullExcludedTable(string $table): bool
+    {
+        $pullExcluded = array_map(fn ($t) => $this->normalizeTableName((string) $t), config('sync.pull_excluded_tables', []));
+
+        return in_array($this->normalizeTableName($table), $pullExcluded, true);
     }
 
     /**
