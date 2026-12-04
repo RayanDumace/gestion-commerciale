@@ -297,7 +297,24 @@ class SyncService
             if ($existing && isset($existing->updated_at)) {
                 $localUpdatedAt = Carbon::parse($existing->updated_at);
                 if ($localUpdatedAt->greaterThan($occurredAt)) {
-                    return 'conflict'; // last-write-wins: local is newer
+                    $hasPendingOutbox = SyncOutbox::query()
+                        ->where('table_name', $table)
+                        ->where('record_uuid', $uuid)
+                        ->whereNull('synced_at')
+                        ->exists();
+
+                    if (! $hasPendingOutbox) {
+                        $localPayload = $this->filterPayload($table, (array) $existing);
+                        SyncOutbox::query()->create([
+                            'table_name' => $table,
+                            'record_uuid' => $uuid,
+                            'operation' => 'updated',
+                            'payload' => $localPayload,
+                            'occurred_at' => $localUpdatedAt,
+                        ]);
+                    }
+
+                    return 'conflict'; // last-write-wins: local is newer, queued for push
                 }
             }
 
