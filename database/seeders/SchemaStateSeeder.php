@@ -18,6 +18,30 @@ class SchemaStateSeeder
             'description' => 'Accès total à l’application, gestion des rôles et permissions',
             'level' => 0,
         ],
+        [
+            'name' => 'logisticien_en_chef',
+            'display_name' => 'Logisticien en chef',
+            'description' => 'Chef logistique - livraisons/tournées/transporteurs (périmètre agence)',
+            'level' => 5,
+        ],
+        [
+            'name' => 'chef_stock',
+            'display_name' => 'Chef Stock',
+            'description' => 'Chef du module Gestion de Stock (périmètre agence)',
+            'level' => 5,
+        ],
+        [
+            'name' => 'chef_finance',
+            'display_name' => 'Chef Finance',
+            'description' => 'Chef du module Gestion Financière (périmètre agence)',
+            'level' => 5,
+        ],
+        [
+            'name' => 'chef_production',
+            'display_name' => 'Chef Production',
+            'description' => 'Chef du module Gestion de Production (périmètre agence)',
+            'level' => 5,
+        ],
     ];
 
     /** @var list<array{name: string, display_name: string, resource: string, action: string, type: string, description: string}> */
