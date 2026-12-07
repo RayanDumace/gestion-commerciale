@@ -174,11 +174,35 @@ async function restoreBackup(): Promise<void> {
     result.value = null;
 
     try {
-        const payload = new FormData();
-        payload.append('file', file.value);
-        payload.append('skip_existing', skipExisting.value ? '1' : '0');
+        const chunkSize = 2 * 1024 * 1024;
+        const totalChunks = Math.max(1, Math.ceil(file.value.size / chunkSize));
+        let uploadId = '';
 
-        const response = await axiosInstance.post('/api/utilitaires/restauration', payload);
+        for (let chunkIndex = 0; chunkIndex < totalChunks; chunkIndex++) {
+            const start = chunkIndex * chunkSize;
+            const end = Math.min(start + chunkSize, file.value.size);
+            const chunk = file.value.slice(start, end);
+
+            const chunkPayload = new FormData();
+            chunkPayload.append('file', chunk, file.value.name);
+            chunkPayload.append('chunk_index', String(chunkIndex));
+            chunkPayload.append('total_chunks', String(totalChunks));
+            if (uploadId) {
+                chunkPayload.append('upload_id', uploadId);
+            }
+
+            const chunkResponse = await axiosInstance.post('/api/utilitaires/restauration/chunk', chunkPayload);
+            if (!chunkResponse.data?.success) {
+                throw new Error(chunkResponse.data?.message ?? "Impossible d'envoyer le fichier de sauvegarde.");
+            }
+
+            uploadId = chunkResponse.data.upload_id as string;
+        }
+
+        const response = await axiosInstance.post('/api/utilitaires/restauration', {
+            upload_id: uploadId,
+            skip_existing: skipExisting.value ? '1' : '0',
+        });
 
         if (response.data?.success) {
             result.value = response.data as RestoreResult;
@@ -199,8 +223,8 @@ async function restoreBackup(): Promise<void> {
             window.$toast?.error(errorMessage.value);
         }
     } catch (error: unknown) {
-        const exception = error as { response?: { data?: { message?: string } } };
-        errorMessage.value = exception.response?.data?.message ?? 'Impossible de restaurer cette sauvegarde.';
+        const exception = error as { response?: { data?: { message?: string } }; message?: string };
+        errorMessage.value = exception.response?.data?.message ?? exception.message ?? 'Impossible de restaurer cette sauvegarde.';
         window.$toast?.error(errorMessage.value);
     } finally {
         restoring.value = false;

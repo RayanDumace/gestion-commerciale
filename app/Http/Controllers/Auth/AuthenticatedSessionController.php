@@ -70,11 +70,22 @@ class AuthenticatedSessionController extends Controller
             // Mais on a déjà déterminé isOnline en vérifiant la connexion réelle
         } catch (\Illuminate\Database\QueryException $e) {
             // Erreur de connexion à la base de données
+            \Log::error('Erreur DB sur la page de connexion', [
+                'message' => $e->getMessage(),
+                'connection' => config('database.default'),
+                'sqlite_path' => config('database.connections.sqlite.database'),
+                'sqlite_exists' => is_file((string) config('database.connections.sqlite.database')),
+            ]);
             $dbError = $this->extractDbErrorMessage($e);
             // Si la connexion échoue, on est forcément hors ligne
             $isOnline = false;
         } catch (\Exception $e) {
             // Autre type d'erreur
+            \Log::error('Erreur sur la page de connexion', [
+                'message' => $e->getMessage(),
+                'connection' => config('database.default'),
+                'sqlite_path' => config('database.connections.sqlite.database'),
+            ]);
             $dbError = 'Erreur de connexion à la base de données : '.$e->getMessage();
             // En cas d'erreur, on est hors ligne
             $isOnline = false;
@@ -135,7 +146,27 @@ class AuthenticatedSessionController extends Controller
             return 'Mot de passe requis pour la connexion à la base de données.';
         }
 
+        if (str_contains($message, 'unable to open database file')) {
+            $path = (string) config('database.connections.sqlite.database');
+
+            return "Impossible d'ouvrir le fichier SQLite ({$path}). Vérifiez les droits d'accès au dossier.";
+        }
+
+        if (str_contains($message, 'database is locked') || str_contains($message, 'disk I/O error') || str_contains($message, 'readonly')) {
+            return 'La base SQLite est verrouillée ou inaccessible. Fermez les autres instances de l\'application puis réessayez.';
+        }
+
+        if (str_contains($message, 'no such table')) {
+            $path = (string) config('database.connections.sqlite.database');
+
+            return "Base de données trouvée mais incomplète ({$path}). Les migrations n'ont pas été appliquées.";
+        }
+
         // Message générique
+        if (config('app.debug')) {
+            return 'Erreur de connexion à la base de données : '.$message;
+        }
+
         return 'Erreur de connexion à la base de données. Veuillez configurer les paramètres de connexion.';
     }
 

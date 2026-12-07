@@ -21,6 +21,9 @@ use App\Observers\VendeurObserver;
 use App\Policies\ProjetPolicy;
 use App\Policies\TachePolicy;
 use App\Support\DataChanges;
+use Database\Seeders\SchemaStateSeeder;
+use Illuminate\Database\Events\SchemaLoaded;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
@@ -61,5 +64,11 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::policy(Projet::class, ProjetPolicy::class);
         Gate::policy(TacheProjet::class, TachePolicy::class);
+
+        // Le dump SQLite ne contient pas les données insérées par les migrations :
+        // on réinjecte les référentiels d'accès après son chargement.
+        Event::listen(SchemaLoaded::class, function (): void {
+            app(SchemaStateSeeder::class)->run();
+        });
     }
 }

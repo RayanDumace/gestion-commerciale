@@ -9,6 +9,8 @@ use App\Http\Controllers\OperationBancaireController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
+Route::get('/.well-known/appspecific/{path?}', fn () => response()->noContent())->where('path', '.*');
+
 Route::get('/', function () {
     return Inertia::render('Welcome');
 })->name('home');

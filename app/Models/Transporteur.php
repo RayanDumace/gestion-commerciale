@@ -15,6 +15,8 @@ class Transporteur extends Model
     protected $table = 'transporteurs';
 
     protected $fillable = [
+        'agence_id',
+        'agence_uuid',
         'nom',
         'adresse',
         'telephone',
@@ -22,6 +24,7 @@ class Transporteur extends Model
         'contact_principal',
         'numero_agrement',
         'actif',
+        'frais_expedition_actif',
         'ville',
         'pays',
         'zone_geographique',
@@ -29,6 +32,8 @@ class Transporteur extends Model
         'capacite_charge',
         'zone_couverture',
         'tarif_base',
+        'tarif_km',
+        'tarif_kg',
         'notes',
         'date_agrement',
         'date_expiration_agrement',
@@ -36,9 +41,12 @@ class Transporteur extends Model
 
     protected $casts = [
         'actif' => 'boolean',
+        'frais_expedition_actif' => 'boolean',
         'date_agrement' => 'date',
         'date_expiration_agrement' => 'date',
         'tarif_base' => 'decimal:2',
+        'tarif_km' => 'decimal:2',
+        'tarif_kg' => 'decimal:2',
         'capacite_charge' => 'decimal:2',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
@@ -50,6 +58,11 @@ class Transporteur extends Model
         'tarif_base' => 0,
         'capacite_charge' => 0,
     ];
+
+    public function agence()
+    {
+        return $this->syncBelongsTo(Agence::class, 'agence_uuid', 'agence_id');
+    }
 
     /**
      * Relation avec les bordereaux de livraison
@@ -65,6 +78,14 @@ class Transporteur extends Model
     public function livraisons()
     {
         return $this->syncHasMany(Livraison::class, 'transporteur_uuid', 'transporteur_id');
+    }
+
+    /**
+     * Règles de frais d'expédition configurées pour ce transporteur.
+     */
+    public function fraisExpeditions()
+    {
+        return $this->hasMany(TransporteurFraisExpedition::class, 'transporteur_id')->orderBy('ordre')->orderBy('id');
     }
 
     /**
@@ -303,17 +324,50 @@ class Transporteur extends Model
     /**
      * Méthode pour calculer le tarif pour une livraison
      */
-    public function calculerTarif(float $distance = 0, float $poids = 0): float
+    public function calculerTarif(float $distance = 0, float $poids = 0, ?string $mode = null, float $quantite = 0, float $duree = 0): float
     {
-        $tarif = $this->tarif_base;
+        // Si des règles de frais d'expédition sont activées, on les utilise.
+        if ($this->frais_expedition_actif) {
+            $regles = $this->relationLoaded('fraisExpeditions')
+                ? $this->fraisExpeditions
+                : $this->fraisExpeditions()->get();
 
-        // Logique de calcul du tarif selon la distance et le poids
+            $reglesActives = $regles->where('actif', true)->values();
+
+            if ($reglesActives->isNotEmpty()) {
+                $regle = null;
+
+                if ($mode) {
+                    $regle = $reglesActives->firstWhere('mode_calcul', $mode);
+                }
+
+                if (! $regle) {
+                    $regle = $reglesActives->firstWhere('par_defaut', true) ?? $reglesActives->first();
+                }
+
+                $valeur = match ($regle->mode_calcul) {
+                    'quantite' => $quantite,
+                    'poids' => $poids,
+                    'distance' => $distance,
+                    'temps' => $duree,
+                    default => 0.0,
+                };
+
+                return $regle->calculerMontant((float) $valeur);
+            }
+        }
+
+        // Repli: calcul historique basé sur les tarifs de base.
+        $tarif = (float) $this->tarif_base;
+
         if ($distance > 0) {
-            $tarif += $distance * 0.5; // 0.5 FCFA par km
+            $tarifKm = (float) ($this->tarif_km ?? 0);
+            $tarif += $distance * $tarifKm;
         }
 
         if ($poids > 0) {
-            $tarif += $poids * 100; // 100 FCFA par kg
+            $tarifKg = (float) ($this->tarif_kg ?? 0);
+            $tarif += $poids * $tarifKg;
         }
 
         return round($tarif, 2);

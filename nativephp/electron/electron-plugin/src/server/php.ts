@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'fs';
 import fs_extra from 'fs-extra';
 
 const { copySync, mkdirpSync } = fs_extra;
@@ -7,7 +7,7 @@ import { execFile, spawn, spawnSync } from 'child_process';
 import { app } from 'electron';
 import Store from 'electron-store';
 import getPort, { portNumbers } from 'get-port';
-import { createServer } from 'net';
+import { createConnection, createServer } from 'net';
 import { join } from 'path';
 import { promisify } from 'util';
 import { ProcessResult } from './ProcessResult.js';
@@ -27,6 +27,79 @@ mkdirpSync(join(storagePath, 'framework', 'cache'));
 mkdirpSync(join(storagePath, 'framework', 'sessions'));
 mkdirpSync(join(storagePath, 'framework', 'views'));
 mkdirpSync(join(storagePath, 'framework', 'testing'));
+
+const startupLogFile = join(storagePath, 'logs', 'nativephp-startup.log');
+
+/**
+ * Trace each startup step so a stuck launch can still be diagnosed after the
+ * fact. Never throws: logging must not be able to block startup.
+ */
+export function logStartup(message: string, details?: Record<string, unknown>): void {
+    try {
+        appendFileSync(
+            startupLogFile,
+            `[${new Date().toISOString()}] ${message}${details ? ' ' + JSON.stringify(details) : ''}\n`,
+        );
+    } catch {
+        // ignore
+    }
+}
+
+/**
+ * Dernières étapes du démarrage, pour les afficher dans la boîte d'erreur.
+ */
+export function startupLogTail(lines = 12): string {
+    try {
+        const content = readFileSync(startupLogFile, 'utf8').trim();
+
+        if (content === '') {
+            return '';
+        }
+
+        return content.split('\n').slice(-lines).join('\n');
+    } catch {
+        return '';
+    }
+}
+
+/**
+ * Resolve once something accepts connections on the given port.
+ */
+function waitForPort(port: number, timeoutMs: number): Promise<boolean> {
+    return new Promise((resolve) => {
+        const deadline = Date.now() + timeoutMs;
+
+        const attempt = (): void => {
+            const socket = createConnection({ host: '127.0.0.1', port });
+
+            socket.once('connect', () => {
+                socket.destroy();
+                resolve(true);
+            });
+
+            socket.once('error', () => {
+                socket.destroy();
+
+                if (Date.now() >= deadline) {
+                    resolve(false);
+
+                    return;
+                }
+
+                setTimeout(attempt, 250);
+            });
+        };
+
+        attempt();
+    });
+}
+
+/**
+ * Detect a spawnSync timeout (Node sets errno code ETIMEDOUT).
+ */
+function isTimeout(error: Error | undefined): boolean {
+    return (error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT';
+}
 
 function runningSecureBuild() {
     return existsSync(join(getAppPath(), 'build', '__nativephp_app_bundle')) && process.env.NODE_ENV !== 'development';
@@ -157,7 +230,20 @@ async function retrievePhpIniSettings() {
         command.unshift(join(appPath, 'build', '__nativephp_app_bundle'));
     }
 
-    return await promisify(execFile)(state.php, command, phpOptions);
+    logStartup('Retrieving php.ini settings');
+
+    try {
+        return await promisify(execFile)(state.php, command, {
+            ...phpOptions,
+            timeout: 60_000,
+        });
+    } catch (error) {
+        logStartup('php.ini settings retrieval failed', {
+            message: error instanceof Error ? error.message : String(error),
+        });
+
+        throw error;
+    }
 }
 
 async function retrieveNativePHPConfig() {
@@ -178,7 +264,20 @@ async function retrieveNativePHPConfig() {
         command.unshift(join(appPath, 'build', '__nativephp_app_bundle'));
     }
 
-    return await promisify(execFile)(state.php, command, phpOptions);
+    logStartup('Retrieving app config');
+
+    try {
+        return await promisify(execFile)(state.php, command, {
+            ...phpOptions,
+            timeout: 60_000,
+        });
+    } catch (error) {
+        logStartup('App config retrieval failed', {
+            message: error instanceof Error ? error.message : String(error),
+        });
+
+        throw error;
+    }
 }
 
 function callPhp(args, options, phpIniSettings = {}) {
@@ -205,7 +304,7 @@ function callPhp(args, options, phpIniSettings = {}) {
     });
 }
 
-function callPhpSync(args, options, phpIniSettings = {}) {
+function callPhpSync(args, options, phpIniSettings = {}, timeout = 0) {
     if (args[0] === 'artisan' && runningSecureBuild()) {
         args.unshift(join(getAppPath(), 'build', '__nativephp_app_bundle'));
     }
@@ -226,6 +325,8 @@ function callPhpSync(args, options, phpIniSettings = {}) {
             ...process.env,
             ...options.env,
         },
+        // Do not let a stuck command block startup forever.
+        timeout,
     });
 }
 
@@ -366,8 +467,9 @@ function getDefaultEnvironmentVariables(secret?: string, apiPort?: number): Envi
         variables.NATIVEPHP_EVENTS_SIGNED = '1';
     }
 
-    // Only add cache paths if in production mode
-    if (runningSecureBuild()) {
+    // Always store Laravel caches in userData (writable) outside development.
+    // Non-secure builds run from Program Files on Windows, which is not writable.
+    if (process.env.NODE_ENV !== 'development') {
         variables.APP_SERVICES_CACHE = join(bootstrapCache, 'services.php'); // Should be present and writable
         variables.APP_PACKAGES_CACHE = join(bootstrapCache, 'packages.php'); // Should be present and writable
         variables.APP_CONFIG_CACHE = join(bootstrapCache, 'config.php');
@@ -390,9 +492,13 @@ function getDefaultPhpIniSettings() {
 async function serveApp(secret, apiPort, phpIniSettings): Promise<ProcessResult> {
     const appPath = getAppPath();
 
+    logStartup('serveApp started', { appPath, storagePath, databaseFile, php: state.php });
+
     console.log('Starting PHP server...', `${state.php} artisan serve`, appPath, phpIniSettings);
 
     ensureAppFoldersAreAvailable();
+
+    logStartup('App folders are ready');
 
     console.log('Making sure app folders are available');
 
@@ -429,11 +535,21 @@ async function serveApp(secret, apiPort, phpIniSettings): Promise<ProcessResult>
 
     // Cache the project
     if (shouldOptimize()) {
-        console.log('Caching view and routes...');
+        logStartup('Running artisan optimize');
 
-        const result = callPhpSync(['artisan', 'optimize'], phpOptions, phpIniSettings);
+        const startedAt = Date.now();
+        const result = callPhpSync(['artisan', 'optimize'], phpOptions, phpIniSettings, 120_000);
 
-        if (result.status !== 0) {
+        logStartup('artisan optimize finished', {
+            durationMs: Date.now() - startedAt,
+            status: result.status,
+            timedOut: isTimeout(result.error),
+            stderr: String(result.stderr ?? '').slice(-2000),
+        });
+
+        if (isTimeout(result.error)) {
+            console.error('Caching view and routes timed out, continuing without it.');
+        } else if (result.status !== 0) {
             console.error('Failed to cache view and routes:', result.stderr.toString());
         } else {
             store.set('optimized_version', app.getVersion());
@@ -442,15 +558,25 @@ async function serveApp(secret, apiPort, phpIniSettings): Promise<ProcessResult>
 
     // Migrate the database
     if (shouldMigrateDatabase(store)) {
-        console.log('Migrating database...');
+        logStartup('Running migrations');
 
         if (parseInt(process.env.SHELL_VERBOSITY) > 0) {
             console.log('Database path:', databaseFile);
         }
 
-        const result = callPhpSync(['artisan', 'migrate', '--force'], phpOptions, phpIniSettings);
+        const startedAt = Date.now();
+        const result = callPhpSync(['artisan', 'migrate', '--force'], phpOptions, phpIniSettings, 600_000);
 
-        if (result.status !== 0) {
+        logStartup('Migrations finished', {
+            durationMs: Date.now() - startedAt,
+            status: result.status,
+            timedOut: isTimeout(result.error),
+            stderr: String(result.stderr ?? '').slice(-2000),
+        });
+
+        if (isTimeout(result.error)) {
+            console.error('Database migration timed out, continuing anyway.');
+        } else if (result.status !== 0) {
             console.error('Failed to migrate database:', result.stderr.toString());
         } else {
             store.set('migrated_version', app.getVersion());
@@ -497,6 +623,21 @@ async function serveApp(secret, apiPort, phpIniSettings): Promise<ProcessResult>
     const portRegex = /Development Server \(.*:([0-9]+)\) started/gm;
 
     return new Promise((resolve, reject) => {
+        let resolved = false;
+
+        const resolveOnce = (port: number, source: string): void => {
+            if (resolved) {
+                return;
+            }
+
+            resolved = true;
+            logStartup('PHP server is up', { port, source });
+            resolve({
+                port,
+                process: phpServer,
+            });
+        };
+
         // Show urls called
         phpServer.stdout.on('data', (data) => {
             // [Tue Jan 14 19:51:00 2025] 127.0.0.1:52779 [POST] URI: /_native/api/events
@@ -513,10 +654,7 @@ async function serveApp(secret, apiPort, phpIniSettings): Promise<ProcessResult>
             if (match) {
                 const port = parseInt(match[1]);
                 console.log('PHP Server started on port: ', port);
-                resolve({
-                    port,
-                    process: phpServer,
-                });
+                resolveOnce(port, 'stderr');
             } else if (error.includes('[NATIVE_EXCEPTION]:')) {
                 const logFile = join(storagePath, 'logs');
 
@@ -529,13 +667,36 @@ async function serveApp(secret, apiPort, phpIniSettings): Promise<ProcessResult>
             }
         });
 
+        // Fallback: rely on the port actually accepting connections instead of
+        // only on PHP printing the "Development Server started" line. Without
+        // this the splash screen can wait forever.
+        waitForPort(phpPort, 90_000).then((isUp) => {
+            if (isUp) {
+                resolveOnce(phpPort, 'port-probe');
+
+                return;
+            }
+
+            logStartup('PHP server did not accept connections within 90s', { port: phpPort });
+
+            if (!resolved) {
+                resolved = true;
+                reject(new Error(`The PHP server did not start within 90 seconds (port ${phpPort}).`));
+            }
+        });
+
         // Log when any error occurs (not started, not killed, couldn't send message, etc)
         phpServer.on('error', (error) => {
-            reject(error);
+            logStartup('PHP server failed to start', { error: String(error) });
+
+            if (!resolved) {
+                reject(error);
+            }
         });
 
         // Log when the PHP server exits
         phpServer.on('close', (code) => {
+            logStartup('PHP server exited', { code });
             console.log(`PHP server exited with code ${code}`);
         });
     });

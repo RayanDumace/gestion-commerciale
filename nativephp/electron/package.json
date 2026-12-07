@@ -1,10 +1,10 @@
 {
-    "name": "exsafe-360-manager-dev",
-    "version": "1.0.0",
-    "description": "An awesome app built with NativePHP",
+    "name": "exceltax-manager-360",
+    "version": "1.1.5",
+    "description": "ERP de gestion pour PME",
     "main": "./out/main/index.js",
-    "author": null,
-    "homepage": "https://nativephp.com",
+    "author": "RAYAN Durace Massoda",
+    "homepage": "https://exceltax.org",
     "type": "module",
     "engines": {
         "node": ">=22.0.0"

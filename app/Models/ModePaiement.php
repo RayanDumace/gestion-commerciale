@@ -16,6 +16,7 @@ class ModePaiement extends Model
         'description',
         'delai_echeance',
         'actif',
+        'systeme',
         // Champs de gestion comptable
         'compte_comptable',
         'type_comptabilisation',
@@ -53,6 +54,7 @@ class ModePaiement extends Model
 
     protected $casts = [
         'actif' => 'boolean',
+        'systeme' => 'boolean',
         'securise' => 'boolean',
         'exige_reference' => 'boolean',
         'exige_justificatif' => 'boolean',

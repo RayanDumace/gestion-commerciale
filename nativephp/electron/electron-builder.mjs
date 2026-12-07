@@ -114,6 +114,7 @@ export default {
     afterSign: 'build/notarize.js',
     win: {
         executableName: fileName,
+        target: ['nsis'],
         ...(azureEndpoint && azureCertificateProfileName && azureCodeSigningAccountName
             ? {
                   azureSignOptions: {
@@ -130,7 +131,19 @@ export default {
         shortcutName: '${productName}',
         uninstallDisplayName: '${productName}',
         createDesktopShortcut: 'always',
+        createStartMenuShortcut: true,
         deleteAppDataOnUninstall: deleteAppDataOnUninstall,
+        oneClick: false,
+        allowToChangeInstallationDirectory: true,
+        installerSidebar: 'installerSidebar.bmp',
+        uninstallerSidebar: 'installerSidebar.bmp',
+        installerHeader: 'installerHeader.bmp',
+        installerIcon: 'icon.ico',
+        uninstallerIcon: 'icon.ico',
+        include: 'installer.nsh',
+    },
+    msi: {
+        artifactName: appName + '-${version}-setup.${ext}',
     },
     protocols: {
         name: deepLinkProtocol,

@@ -295,7 +295,7 @@
                                     <div class="grid gap-4 sm:grid-cols-2">
                                         <div class="space-y-1.5 sm:col-span-2">
                                             <label for="nom" class="text-xs font-bold tracking-wide text-gray-500 uppercase">
-                                                Nom complet <span class="text-red-500">*</span>
+                                                Raison sociale <span class="text-red-500">*</span>
                                             </label>
                                             <input
                                                 id="nom"
@@ -344,7 +344,7 @@
 
                                         <div class="space-y-1.5 sm:col-span-2">
                                             <label for="activite" class="text-xs font-bold tracking-wide text-gray-500 uppercase">
-                                                Activité principale <span class="text-red-500">*</span>
+                                                Activité <span class="text-red-500">*</span>
                                             </label>
                                             <input
                                                 id="activite"
@@ -359,6 +359,32 @@
                                         </div>
 
                                         <div class="space-y-1.5">
+                                            <label for="forme_juridique" class="text-xs font-bold tracking-wide text-gray-500 uppercase">Forme juridique</label>
+                                            <input
+                                                id="forme_juridique"
+                                                v-model="form.forme_juridique"
+                                                type="text"
+                                                placeholder="Ex : SARL, SA, SAS..."
+                                                :class="fieldClass('forme_juridique')"
+                                                @input="clearFieldError('forme_juridique')"
+                                            />
+                                            <p v-if="errors.forme_juridique" class="text-xs font-medium text-red-600">{{ errors.forme_juridique }}</p>
+                                        </div>
+
+                                        <div class="space-y-1.5">
+                                            <label for="capital_social" class="text-xs font-bold tracking-wide text-gray-500 uppercase">Capital social</label>
+                                            <input
+                                                id="capital_social"
+                                                v-model="form.capital_social"
+                                                type="text"
+                                                placeholder="Ex : 1 000 000 FCFA"
+                                                :class="fieldClass('capital_social')"
+                                                @input="clearFieldError('capital_social')"
+                                            />
+                                            <p v-if="errors.capital_social" class="text-xs font-medium text-red-600">{{ errors.capital_social }}</p>
+                                        </div>
+
+                                        <div class="space-y-1.5">
                                             <label for="siret" class="text-xs font-bold tracking-wide text-gray-500 uppercase">SIRET</label>
                                             <input
                                                 id="siret"
@@ -369,6 +395,45 @@
                                                 @input="clearFieldError('siret')"
                                             />
                                             <p v-if="errors.siret" class="text-xs font-medium text-red-600">{{ errors.siret }}</p>
+                                        </div>
+
+                                        <div class="space-y-1.5">
+                                            <label for="rcc" class="text-xs font-bold tracking-wide text-gray-500 uppercase">RCC / RCCM</label>
+                                            <input
+                                                id="rcc"
+                                                v-model="form.rcc"
+                                                type="text"
+                                                placeholder="Ex : RC/DLA/2024/B/1234"
+                                                :class="fieldClass('rcc')"
+                                                @input="clearFieldError('rcc')"
+                                            />
+                                            <p v-if="errors.rcc" class="text-xs font-medium text-red-600">{{ errors.rcc }}</p>
+                                        </div>
+
+                                        <div class="space-y-1.5">
+                                            <label for="nui" class="text-xs font-bold tracking-wide text-gray-500 uppercase">NUI / NIU</label>
+                                            <input
+                                                id="nui"
+                                                v-model="form.nui"
+                                                type="text"
+                                                placeholder="Ex : P123456789012A"
+                                                :class="fieldClass('nui')"
+                                                @input="clearFieldError('nui')"
+                                            />
+                                            <p v-if="errors.nui" class="text-xs font-medium text-red-600">{{ errors.nui }}</p>
+                                        </div>
+
+                                        <div class="space-y-1.5">
+                                            <label for="tva_autre" class="text-xs font-bold tracking-wide text-gray-500 uppercase">TVA / Autre taxe</label>
+                                            <input
+                                                id="tva_autre"
+                                                v-model="form.tva_autre"
+                                                type="text"
+                                                placeholder="Ex : N° TVA intracom / autre identifiant fiscal"
+                                                :class="fieldClass('tva_autre')"
+                                                @input="clearFieldError('tva_autre')"
+                                            />
+                                            <p v-if="errors.tva_autre" class="text-xs font-medium text-red-600">{{ errors.tva_autre }}</p>
                                         </div>
 
                                         <div class="space-y-1.5">
@@ -489,15 +554,39 @@
 
                                     <div class="space-y-1.5 sm:col-span-2">
                                         <label for="adresse" class="text-xs font-bold tracking-wide text-gray-500 uppercase">
-                                            Adresse complète
+                                            Adresse
                                         </label>
                                         <textarea
                                             id="adresse"
                                             v-model="form.adresse"
-                                            rows="3"
-                                            placeholder="Quartier, ville, pays…"
+                                            rows="2"
+                                            placeholder="Rue, quartier, immeuble…"
                                             :class="fieldClass('adresse')"
                                         ></textarea>
+                                    </div>
+
+                                    <div class="space-y-1.5">
+                                        <label for="code_postal" class="text-xs font-bold tracking-wide text-gray-500 uppercase">Code postal (CP)</label>
+                                        <input id="code_postal" v-model="form.code_postal" type="text" placeholder="Ex : 12345" :class="fieldClass('code_postal')" @input="clearFieldError('code_postal')" />
+                                        <p v-if="errors.code_postal" class="text-xs font-medium text-red-600">{{ errors.code_postal }}</p>
+                                    </div>
+
+                                    <div class="space-y-1.5">
+                                        <label for="ville" class="text-xs font-bold tracking-wide text-gray-500 uppercase">Ville</label>
+                                        <input id="ville" v-model="form.ville" type="text" placeholder="Ex : Douala" :class="fieldClass('ville')" @input="clearFieldError('ville')" />
+                                        <p v-if="errors.ville" class="text-xs font-medium text-red-600">{{ errors.ville }}</p>
+                                    </div>
+
+                                    <div class="space-y-1.5">
+                                        <label for="region" class="text-xs font-bold tracking-wide text-gray-500 uppercase">Région / Province</label>
+                                        <input id="region" v-model="form.region" type="text" placeholder="Ex : Littoral" :class="fieldClass('region')" @input="clearFieldError('region')" />
+                                        <p v-if="errors.region" class="text-xs font-medium text-red-600">{{ errors.region }}</p>
+                                    </div>
+
+                                    <div class="space-y-1.5">
+                                        <label for="pays" class="text-xs font-bold tracking-wide text-gray-500 uppercase">Pays</label>
+                                        <input id="pays" v-model="form.pays" type="text" placeholder="Ex : Cameroun" :class="fieldClass('pays')" @input="clearFieldError('pays')" />
+                                        <p v-if="errors.pays" class="text-xs font-medium text-red-600">{{ errors.pays }}</p>
                                     </div>
                                 </div>
                             </section>
@@ -1234,11 +1323,20 @@ const form = ref({
     nom: '',
     nom_court: '',
     activite: '',
+    forme_juridique: '',
+    capital_social: '',
     description: '',
     num_contribuable: '',
     siret: '',
+    rcc: '',
+    nui: '',
+    tva_autre: '',
     centre_rattachement: '',
     adresse: '',
+    code_postal: '',
+    ville: '',
+    region: '',
+    pays: '',
     tel_1: '',
     tel_2: '',
     fax: '',
@@ -1280,8 +1378,8 @@ const tabs = [
 ];
 
 const tabFields = {
-    identite: ['nom', 'nom_court', 'activite', 'num_contribuable', 'siret', 'centre_rattachement', 'description', 'logo'],
-    coordonnees: ['tel_1', 'tel_2', 'fax', 'bp', 'email', 'site_web', 'adresse'],
+    identite: ['nom', 'nom_court', 'activite', 'forme_juridique', 'capital_social', 'num_contribuable', 'siret', 'rcc', 'nui', 'tva_autre', 'centre_rattachement', 'description', 'logo'],
+    coordonnees: ['tel_1', 'tel_2', 'fax', 'bp', 'email', 'site_web', 'adresse', 'code_postal', 'ville', 'region', 'pays'],
     contacts: ['contact1_nom', 'contact1_email', 'contact2_nom', 'contact2_email', 'contact3_nom', 'contact3_email'],
     finance: ['devise', 'devise_custom', 'tva', 'modele_facture_type', 'modele_facture_complet', 'modele_header', 'modele_footer'],
     apercu: [],

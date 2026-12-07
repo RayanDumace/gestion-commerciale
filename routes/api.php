@@ -243,6 +243,7 @@ Route::middleware(['auth', 'permission:view.export'])->prefix('api/utilitaires')
 });
 
 Route::middleware(['auth', 'permission:view.import'])->prefix('api/utilitaires')->group(function () {
+    Route::post('/restauration/chunk', [DatabaseBackupRestoreController::class, 'uploadChunk']);
     Route::post('/restauration', [DatabaseBackupRestoreController::class, 'restore']);
 });
 

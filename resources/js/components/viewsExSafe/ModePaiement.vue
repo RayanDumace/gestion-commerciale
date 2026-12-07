@@ -56,6 +56,9 @@
                                 <div class="flex items-center gap-2">
                                     <span class="text-lg" :style="{ color: mode.couleur_complet }">{{ mode.icone_complet }}</span>
                                     <span>{{ mode.libelle }}</span>
+                                    <span v-if="mode.systeme" class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600"
+                                        >Système</span
+                                    >
                                     <span v-if="mode.securise" class="rounded bg-blue-100 px-1 text-xs text-blue-800">🔒</span>
                                 </div>
                             </td>
@@ -93,33 +96,63 @@
                                 </span>
                             </td>
                             <td class="p-3 text-center">
-                                <div class="flex justify-center gap-2">
-                                    <button @click="modifierMode(mode)" class="text-blue-600 transition hover:text-blue-800" title="Modifier">
-                                        ✏️
-                                    </button>
+                                <div class="inline-block text-left">
                                     <button
-                                        v-if="mode.actif"
-                                        @click="desactiverMode(mode)"
-                                        class="text-orange-600 transition hover:text-orange-800"
-                                        title="Désactiver"
+                                        type="button"
+                                        class="rounded-lg border border-slate-200 px-2 py-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                                        @click="toggleMenu($event, mode.id)"
+                                        title="Actions"
                                     >
-                                        ⏸️
+                                        ⋯
                                     </button>
-                                    <button
-                                        v-else
-                                        @click="reactiverMode(mode)"
-                                        class="text-green-600 transition hover:text-green-800"
-                                        title="Réactiver"
-                                    >
-                                        ▶️
-                                    </button>
-                                    <button
-                                        @click="supprimerMode(mode)"
-                                        class="text-red-600 transition hover:text-red-800"
-                                        title="Supprimer définitivement"
-                                    >
-                                        🗑️
-                                    </button>
+                                    <Teleport to="body">
+                                        <div v-if="menuOuvert?.id === mode.id" class="fixed inset-0 z-[1990]" @click="fermerMenu"></div>
+                                        <div
+                                            v-if="menuOuvert?.id === mode.id"
+                                            class="fixed z-[2000] w-44 rounded-xl border border-slate-200 bg-white py-1 shadow-xl"
+                                            :style="{ top: menuOuvert.top + 'px', left: menuOuvert.left + 'px' }"
+                                        >
+                                            <button
+                                                class="block w-full px-3 py-2 text-left text-xs hover:bg-slate-50"
+                                                @click="
+                                                    fermerMenu();
+                                                    modifierMode(mode);
+                                                "
+                                            >
+                                                Modifier
+                                            </button>
+                                            <button
+                                                v-if="mode.actif"
+                                                class="block w-full px-3 py-2 text-left text-xs hover:bg-slate-50"
+                                                @click="
+                                                    fermerMenu();
+                                                    desactiverMode(mode);
+                                                "
+                                            >
+                                                Désactiver
+                                            </button>
+                                            <button
+                                                v-else
+                                                class="block w-full px-3 py-2 text-left text-xs hover:bg-slate-50"
+                                                @click="
+                                                    fermerMenu();
+                                                    reactiverMode(mode);
+                                                "
+                                            >
+                                                Réactiver
+                                            </button>
+                                            <button
+                                                v-if="!mode.systeme"
+                                                class="block w-full px-3 py-2 text-left text-xs text-rose-600 hover:bg-rose-50"
+                                                @click="
+                                                    fermerMenu();
+                                                    supprimerMode(mode);
+                                                "
+                                            >
+                                                Supprimer
+                                            </button>
+                                        </div>
+                                    </Teleport>
                                 </div>
                             </td>
                         </tr>
@@ -579,6 +612,23 @@ const modeEnCours = ref(null);
 const modeASupprimer = ref(null);
 const sauvegardeEnCours = ref(false);
 const suppressionEnCours = ref(false);
+const menuOuvert = ref(null);
+
+const toggleMenu = (event, id) => {
+    if (menuOuvert.value?.id === id) {
+        menuOuvert.value = null;
+        return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
+    const menuWidth = 176;
+    const left = Math.max(8, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 8));
+    const top = Math.min(rect.bottom + 6, window.innerHeight - 180);
+    menuOuvert.value = { id, top, left };
+};
+
+const fermerMenu = () => {
+    menuOuvert.value = null;
+};
 
 // Formulaire
 const form = ref({

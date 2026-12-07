@@ -50,6 +50,9 @@ class HandleInertiaRequests extends Middleware
             }
         }
 
+        $appVersion = (string) config('nativephp.version', '1.0.0');
+        $versionParts = explode('.', $appVersion);
+
         $shared = [
             ...parent::share($request),
             'flash' => [
@@ -57,6 +60,8 @@ class HandleInertiaRequests extends Middleware
                 'error' => $request->session()->get('error'),
             ],
             'name' => config('app.name'),
+            'appVersion' => $appVersion,
+            'appVersionShort' => implode('.', array_slice($versionParts, 0, 2)),
             'quote' => ['message' => trim($message), 'author' => trim($author)],
             'auth' => [
                 'user' => $user,

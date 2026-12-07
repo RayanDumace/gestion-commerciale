@@ -33,6 +33,7 @@ use App\Http\Controllers\MouvementStockController;
 use App\Http\Controllers\OrdreProductionController;
 use App\Http\Controllers\OrdreProductionMarchandiseController;
 use App\Http\Controllers\OrdreProductionMPController;
+use App\Http\Controllers\ParametreComptableController;
 use App\Http\Controllers\ParametreComptableGesComController;
 use App\Http\Controllers\ParametreComptableMPController;
 use App\Http\Controllers\ParametreFacturationController;
@@ -355,6 +356,9 @@ Route::put('/entreprise', [ParametreSocieteController::class, 'update']);
 Route::post('/entreprise', [ParametreSocieteController::class, 'update']); // Pour FormData avec _method=PUT
 Route::post('/entreprise/{societe}/activer', [ParametreSocieteController::class, 'activate'])->middleware('auth');
 Route::get('/entreprise/preview-pdf', [ParametreSocieteController::class, 'previewPdf'])->middleware('auth');
+
+Route::get('/parametres-comptables', [ParametreComptableController::class, 'show'])->middleware('auth');
+Route::put('/parametres-comptables', [ParametreComptableController::class, 'update'])->middleware('auth');
 
 // Routes pour la configuration de la base de données
 Route::get('parametre-reseau', [DatabaseSettingsController::class, 'index'])->name('parametre-reseau')->middleware('auth');
@@ -1573,6 +1577,93 @@ Route::prefix('api/exploitations')->middleware('auth')->group(function () {
     Route::post('/{exploitation}/cloturer', [\App\Http\Controllers\ExploitationController::class, 'cloturer'])->middleware('permission:exploitation.action');
     Route::post('/{exploitation}/bs', [\App\Http\Controllers\ExploitationController::class, 'creerBs'])->middleware('permission:exploitation.action');
     Route::post('/bs/{sortieStock}/confirmer', [\App\Http\Controllers\ExploitationController::class, 'confirmerBs'])->middleware('permission:exploitation.action');
+});
+
+// Pages Inertia du module Achats.
+Route::get('achats/creer', function () {
+    return Inertia::render('viewsExSafe/AchatsCreate');
+})->middleware(['auth', 'permission:achats.create'])->name('achats.creer');
+
+Route::get('achats/action', function () {
+    return Inertia::render('viewsExSafe/AchatsAction');
+})->middleware(['auth', 'permission:achats.action'])->name('achats.action');
+
+Route::get('achats/valider', function () {
+    return Inertia::render('viewsExSafe/AchatsValidation');
+})->middleware(['auth', 'permission:achats.valider'])->name('achats.valider');
+
+Route::get('achats/afficher', function () {
+    return Inertia::render('viewsExSafe/AchatsView');
+})->middleware(['auth', 'permission:achats.view'])->name('achats.afficher');
+
+Route::get('achats/fournisseurs', function () {
+    return Inertia::render('viewsExSafe/AchatsFournisseurs');
+})->middleware(['auth', 'permission:achats.view|achats.create|achats.action'])->name('achats.fournisseurs');
+
+Route::get('achats/creances', function () {
+    return Inertia::render('viewsExSafe/AchatsCreances');
+})->middleware(['auth', 'permission:achats.view|achats.create|achats.action'])->name('achats.creances');
+
+// Routes API du module Achats.
+Route::prefix('api/achats')->middleware('auth')->group(function () {
+    Route::get('/form-data', [\App\Http\Controllers\OrdreAchatController::class, 'formData'])
+        ->middleware('permission:achats.view|achats.create|achats.action|achats.valider');
+    Route::get('/stats', [\App\Http\Controllers\OrdreAchatController::class, 'stats'])
+        ->middleware('permission:achats.view|achats.create|achats.action|achats.valider');
+    Route::get('/articles/recherche', [\App\Http\Controllers\OrdreAchatController::class, 'rechercheArticle'])
+        ->middleware('permission:achats.view|achats.create|achats.action|achats.valider');
+
+    Route::get('/fournisseurs', [\App\Http\Controllers\FournisseurController::class, 'index'])
+        ->middleware('permission:achats.view|achats.create|achats.action');
+    Route::get('/fournisseurs/options', [\App\Http\Controllers\FournisseurController::class, 'options'])
+        ->middleware('permission:achats.view|achats.create|achats.action');
+    Route::post('/fournisseurs', [\App\Http\Controllers\FournisseurController::class, 'store'])
+        ->middleware('permission:achats.create|achats.action');
+    Route::get('/fournisseurs/{fournisseur}', [\App\Http\Controllers\FournisseurController::class, 'show'])
+        ->middleware('permission:achats.view|achats.create|achats.action');
+    Route::put('/fournisseurs/{fournisseur}', [\App\Http\Controllers\FournisseurController::class, 'update'])
+        ->middleware('permission:achats.create|achats.action');
+    Route::delete('/fournisseurs/{fournisseur}', [\App\Http\Controllers\FournisseurController::class, 'destroy'])
+        ->middleware('permission:achats.create|achats.action');
+
+    Route::get('/ordres/stats', [\App\Http\Controllers\OrdreAchatController::class, 'stats'])
+        ->middleware('permission:achats.view|achats.create|achats.action|achats.valider');
+    Route::get('/ordres', [\App\Http\Controllers\OrdreAchatController::class, 'index'])
+        ->middleware('permission:achats.view|achats.create|achats.action|achats.valider');
+    Route::post('/ordres', [\App\Http\Controllers\OrdreAchatController::class, 'store'])
+        ->middleware('permission:achats.create|achats.action');
+    Route::post('/ordres/bulk', [\App\Http\Controllers\OrdreAchatController::class, 'bulk'])
+        ->middleware('permission:achats.action|achats.valider');
+    Route::get('/ordres/{ordre}', [\App\Http\Controllers\OrdreAchatController::class, 'show'])
+        ->middleware('permission:achats.view|achats.create|achats.action|achats.valider');
+    Route::put('/ordres/{ordre}', [\App\Http\Controllers\OrdreAchatController::class, 'update'])
+        ->middleware('permission:achats.create|achats.action');
+    Route::post('/ordres/{ordre}/soumettre', [\App\Http\Controllers\OrdreAchatController::class, 'soumettre'])
+        ->middleware('permission:achats.create|achats.action');
+
+    Route::post('/ordres/{ordre}/cloner', [\App\Http\Controllers\OrdreAchatController::class, 'cloner'])
+        ->middleware('permission:achats.create|achats.action');
+    Route::post('/ordres/{ordre}/valider', [\App\Http\Controllers\OrdreAchatController::class, 'valider'])
+        ->middleware('permission:achats.valider|achats.action');
+    Route::post('/ordres/{ordre}/rejeter', [\App\Http\Controllers\OrdreAchatController::class, 'rejeter'])
+        ->middleware('permission:achats.valider|achats.action');
+    Route::post('/ordres/{ordre}/annuler', [\App\Http\Controllers\OrdreAchatController::class, 'annuler'])
+        ->middleware('permission:achats.action');
+    Route::post('/ordres/{ordre}/paiements', [\App\Http\Controllers\OrdreAchatController::class, 'paiement'])
+        ->middleware('permission:achats.action');
+    Route::post('/ordres/{ordre}/receptions', [\App\Http\Controllers\OrdreAchatController::class, 'reception'])
+        ->middleware('permission:achats.action');
+    Route::post('/ordres/{ordre}/cloturer', [\App\Http\Controllers\OrdreAchatController::class, 'cloturer'])
+        ->middleware('permission:achats.action');
+    Route::post('/ordres/{ordre}/masquer', [\App\Http\Controllers\OrdreAchatController::class, 'masquer'])
+        ->middleware('permission:achats.action');
+
+    Route::get('/receptions', [\App\Http\Controllers\OrdreAchatController::class, 'receptions'])
+        ->middleware('permission:achats.view|achats.create|achats.action');
+    Route::get('/creances/stats', [\App\Http\Controllers\OrdreAchatController::class, 'creancesStats'])
+        ->middleware('permission:achats.view|achats.create|achats.action');
+    Route::get('/creances', [\App\Http\Controllers\OrdreAchatController::class, 'creances'])
+        ->middleware('permission:achats.view|achats.create|achats.action');
 });
 
 // Duplication des documents commerciaux en conservant leur contenu et en recréant un brouillon numéroté.

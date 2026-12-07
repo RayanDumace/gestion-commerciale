@@ -470,7 +470,7 @@ class DatabaseConfigService
         if ($config['type'] === 'sqlite') {
             return [
                 'driver' => 'sqlite',
-                'database' => database_path('database.sqlite'),
+                'database' => $this->resolveSqlitePath(),
                 'prefix' => '',
                 'foreign_key_constraints' => true,
             ];
@@ -489,7 +489,9 @@ class DatabaseConfigService
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
-            'options' => extension_loaded('pdo_mysql') ? [] : [],
+            'options' => extension_loaded('pdo_mysql') ? [
+                \PDO::ATTR_TIMEOUT => 3,
+            ] : [],
         ];
     }
 
@@ -565,8 +567,16 @@ class DatabaseConfigService
     }
 
     /**
-     * Obtenir la configuration par défaut (SQLite)
+     * Résout un chemin SQLite inscriptible (important pour l'app desktop empaquetée).
+     *
+     * En production NativePHP, la base vit dans le dossier de données utilisateur
+     * afin de survivre aux mises à jour de l'application.
      */
+    public function resolveSqlitePath(): string
+    {
+        return app(SqliteDatabaseManager::class)->path();
+    }
+
     private function getDefaultConfig(): array
     {
         return [

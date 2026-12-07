@@ -175,7 +175,7 @@
             <!-- Pied -->
             <div class="border-t border-white/10 px-3 py-3">
                 <div v-if="!sidebarCollapsed" class="flex items-center justify-between text-[10px] font-medium text-slate-400">
-                    <span>Version IV.4.0.0</span>
+                    <span>Version {{ appVersion }}</span>
                     <span class="inline-flex items-center gap-1 text-emerald-300">
                         <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400"></span>
                         En ligne
@@ -283,7 +283,7 @@
                                     <span
                                         class="rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-bold tracking-wider uppercase ring-1 ring-white/20"
                                     >
-                                        v IV.4.0.0
+                                        v {{ appVersion }}
                                     </span>
                                 </div>
 
@@ -405,7 +405,7 @@
                                 </div>
                                 <span class="rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-bold text-violet-700 uppercase">Release</span>
                             </div>
-                            <p class="mt-4 text-3xl font-black text-slate-900">IV.4</p>
+                            <p class="mt-4 text-3xl font-black text-slate-900">{{ appVersionShort }}</p>
                             <p class="text-xs font-semibold text-slate-500">Version en cours</p>
                         </article>
                     </section>
@@ -462,7 +462,7 @@
                                 class="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm"
                             >
                                 <Sparkles class="h-3.5 w-3.5" />
-                                Version IV.4.0.0 · 23 novembre 2026
+                                Version {{ appVersion }} · 23 novembre 2026
                             </span>
                         </div>
 
@@ -478,7 +478,7 @@
                                     >
                                         <Sparkles class="h-3 w-3" /> Journal
                                     </span>
-                                    <p class="mt-6 text-4xl font-black tracking-tight">IV.4.0.0</p>
+                                    <p class="mt-6 text-4xl font-black tracking-tight">{{ appVersion }}</p>
                                     <p class="mt-1 text-xs text-indigo-100">Version stable</p>
 
                                     <div class="mt-6 space-y-3 border-t border-white/15 pt-5 text-sm">
@@ -713,6 +713,9 @@ const dateDuJour = computed(() =>
     new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date()),
 );
 
+const appVersion = computed(() => String(page.props.appVersion || '1.0.0'));
+const appVersionShort = computed(() => String(page.props.appVersionShort || appVersion.value));
+
 // État du menu latéral (repliable, mémorisé)
 const SIDEBAR_STORAGE_KEY = 'exceltax.sidebar.collapsed';
 
@@ -764,7 +767,7 @@ const nouveautes = [
         footerClass: 'text-emerald-700',
         description: 'Un espace dédié aux livreurs pour piloter chaque tournée, du départ à la validation sur le terrain.',
         points: ['Livraisons affectées et étapes de tournée', 'Points de livraison géolocalisés', 'Signature client et rapports de terrain'],
-        acces: 'Gestion Commerciale → Suivi de livraison',
+        acces: 'Logistique → Livraisons → Suivi de livraison',
     },
     {
         icon: '🏗️',
@@ -798,7 +801,7 @@ const nouveautes = [
             'Arrêts, échecs et stock régularisé automatiquement',
             'Feuille de route imprimable pour les livreurs',
         ],
-        acces: 'Gestion Commerciale → Livraisons',
+        acces: 'Logistique → Livraisons',
     },
     {
         icon: '📊',
@@ -896,7 +899,7 @@ const nouveautes = [
         footerClass: 'text-violet-700',
         description: 'Des conditionnements paramétrables qui connaissent leur contenance et se convertissent seuls.',
         points: ['Multiplicateur par carton, pack ou palette', 'Conversion automatique pack ↔ pièces', 'Conditionnement mémorisé sur les documents'],
-        acces: 'Paramétrage → Conditionnement',
+        acces: 'Gestion de Stock → Paramètre stock → Conditionnement',
     },
     {
         icon: '↩️',
@@ -1274,6 +1277,7 @@ const viewMap: Record<string, string> = {
     Agence: 'Agence',
     'Paramètre société': 'ParametreSociete',
     'Paramètre réseau': 'ParametreReseau',
+    'Paramètre comptable': 'ParametreComptable',
     'Paramètre ROOT': 'Utilisateurs',
     'Gestion des accès': 'GestionAcces',
     'Gestion des rôles et permissions': 'GestionRolesPermissions',
@@ -1324,6 +1328,12 @@ const viewMap: Record<string, string> = {
     'Créer Exploitation': 'ExploitationCreate',
     'Action Exploitation': 'ExploitationAction',
     'Afficher Exploitation': 'ExploitationView',
+    'Créer Achats': 'AchatsCreate',
+    'Action Achats': 'AchatsAction',
+    'Valider Achats': 'AchatsValidation',
+    'Afficher Achats': 'AchatsView',
+    'Fournisseurs achats': 'AchatsFournisseurs',
+    'Créances fournisseurs': 'AchatsCreances',
     // 'Règlement': 'ConsultReglement',
     'Saisie des règles*': 'SaisieRegles',
     'B. commande': 'BonCommande',
@@ -1419,6 +1429,7 @@ const originalMenuItems: MenuItemType[] = [
             'Agence',
             'Paramètre société',
             'Paramètre réseau',
+            'Paramètre comptable',
             // 'Import de données',
             {
                 label: 'Paramètres utilisateurs',
@@ -1436,14 +1447,6 @@ const originalMenuItems: MenuItemType[] = [
             {
                 label: 'Configuration système',
                 children: ['Personnaliser interface', 'Pont comptable', 'Annuler pont'],
-            },
-            {
-                label: 'Configurations commerciales',
-                children: ['Taux TVA', 'Taux remise', 'Types règlement', 'Type avoir', 'Taux precompte'],
-            },
-            {
-                label: 'Configurations de stocks',
-                children: ['Conditionnement'],
             },
         ],
     },
@@ -1486,6 +1489,10 @@ const originalMenuItems: MenuItemType[] = [
                     'Suivi des articles',
                     // 'Alertes de stock'
                 ],
+            },
+            {
+                label: 'Paramètre stock',
+                children: ['Conditionnement'],
             },
 
             // "Types d'éléments et comptes",
@@ -1550,8 +1557,31 @@ const originalMenuItems: MenuItemType[] = [
                 ],
             },
             {
-                label: 'Livraisons',
-                children: ['Gestion des Livraisons', 'Conversion bordereau → facture', 'Transporteurs', 'Suivi de livraison'],
+                label: 'Achats',
+                children: [
+                    {
+                        label: 'Créer',
+                        children: ['Créer Achats'],
+                    },
+                    {
+                        label: 'Action',
+                        children: ['Action Achats'],
+                    },
+                    {
+                        label: 'Valider',
+                        children: ['Valider Achats'],
+                    },
+                    {
+                        label: 'Afficher',
+                        children: ['Afficher Achats'],
+                    },
+                    'Fournisseurs achats',
+                    'Créances fournisseurs',
+                ],
+            },
+            {
+                label: 'Configurations commerciales',
+                children: ['Taux TVA', 'Taux remise', 'Types règlement', 'Type avoir', 'Taux precompte'],
             },
             {
                 label: 'Paramètres facturation',
@@ -1622,6 +1652,10 @@ const originalMenuItems: MenuItemType[] = [
         children: ['Projets'],
     },
     {
+        label: 'Logistique',
+        children: ['Gestion des Livraisons', 'Conversion bordereau → facture', 'Transporteurs', 'Suivi de livraison'],
+    },
+    {
         label: 'Rapports & Analyses',
         children: [
             {
@@ -1663,6 +1697,7 @@ const menuIconMap: Record<string, any> = {
     Location: CalendarClock,
     'Gestion Financière': Wallet,
     'Gestion Production': Factory,
+    Logistique: Truck,
     'Rapports & Analyses': BarChart3,
     Utilitaires: Wrench,
     'Tableau de Bord': LayoutDashboard,

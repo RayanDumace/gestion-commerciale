@@ -23,7 +23,6 @@ const specialMappings = {
     'Paramètres utilisateurs': ['view.utilisateurs', 'create.utilisateurs'],
     'Configuration système': ['view.parametre_societe'],
     'Configurations commerciales': ['view.parametre_societe'],
-    'Configurations de stocks': ['view.parametre_societe'],
 
     // Commercial
     Commerciaux: ['view.commerciaux', 'create.commerciaux'],
@@ -42,6 +41,8 @@ const specialMappings = {
     'Stocks par entrepôt': ['view.stocks_par_entrepot'],
     'Suivi des articles': ['view.stock_follow'],
     Inventaire: ['create.saisie_inventaire'], // Utilise la permission de création pour l'inventaire
+    'Paramètre stock': ['view.conditionnement'],
+    Conditionnement: ['view.conditionnement', 'create.conditionnement', 'edit.conditionnement', 'delete.conditionnement'],
 
     // Ventes - Créer
     'Facture vente direct': ['facture_vente_direct.create'],
@@ -70,6 +71,14 @@ const specialMappings = {
     'Créer Exploitation': ['exploitation.create'],
     'Action Exploitation': ['exploitation.action'],
     'Afficher Exploitation': ['exploitation.view'],
+
+    // Achats
+    'Créer Achats': ['achats.create'],
+    'Action Achats': ['achats.action'],
+    'Valider Achats': ['achats.valider'],
+    'Afficher Achats': ['achats.view'],
+    'Fournisseurs achats': ['achats.view', 'achats.create', 'achats.action'],
+    'Créances fournisseurs': ['achats.view', 'achats.action', 'achats.create'],
 
     // Note: Les permissions de consultation ont été supprimées car obsolètes
     // Les consultations utilisent maintenant les permissions de la sous-catégorie "Ventes"

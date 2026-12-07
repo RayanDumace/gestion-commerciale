@@ -32,7 +32,8 @@ class RestoreDatabaseBackupRequest extends FormRequest
         $maxFileSize = config('import.max_file_size_kb', 10_240);
 
         return [
-            'file' => ['required', 'file', 'mimes:json,txt,zip', 'max:'.$maxFileSize],
+            'upload_id' => ['nullable', 'string', 'max:100', 'regex:/^[A-Za-z0-9_-]+$/', 'required_without:file'],
+            'file' => ['nullable', 'file', 'mimes:json,txt,zip', 'max:'.$maxFileSize, 'required_without:upload_id'],
             'only_tables' => ['sometimes', 'nullable', 'array'],
             'only_tables.*' => ['string', 'max:160', 'regex:/^[A-Za-z0-9_]+$/'],
             'skip_existing' => ['sometimes', 'nullable', 'boolean'],

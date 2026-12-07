@@ -131,6 +131,10 @@ class PublicDatabaseConfigController extends Controller
             // Le test de connexion est fait côté frontend avant d'appeler cette méthode
             $this->configService->saveConfig($data, $activate);
 
+            if (($data['type'] ?? 'sqlite') !== 'mysql') {
+                $this->ensureLocalSqliteReady();
+            }
+
             // Retourner la configuration avec le mot de passe masqué
             $savedConfig = $this->configService->getConfig();
             $hasPassword = isset($savedConfig['password']) && $savedConfig['password'] !== null && $savedConfig['password'] !== '';
@@ -234,6 +238,7 @@ class PublicDatabaseConfigController extends Controller
             $config['type'] = 'sqlite';
 
             $this->configService->saveConfig($config, false);
+            $this->ensureLocalSqliteReady();
 
             return response()->json([
                 'success' => true,
@@ -244,6 +249,44 @@ class PublicDatabaseConfigController extends Controller
                 'success' => false,
                 'message' => 'Erreur lors du passage hors ligne: '.$e->getMessage(),
             ], 500);
+        }
+    }
+
+    /**
+     * Initialise la base SQLite locale si elle n'a pas encore de schéma.
+     */
+    private function ensureLocalSqliteReady(): void
+    {
+        $sqlitePath = $this->configService->resolveSqlitePath();
+
+        if (! file_exists($sqlitePath)) {
+            @touch($sqlitePath);
+        }
+
+        config(['database.default' => 'sqlite']);
+        config(['database.connections.sqlite' => [
+            'driver' => 'sqlite',
+            'database' => $sqlitePath,
+            'prefix' => '',
+            'foreign_key_constraints' => true,
+        ]]);
+
+        \Illuminate\Support\Facades\DB::purge('sqlite');
+
+        if (! \Illuminate\Support\Facades\Schema::connection('sqlite')->hasTable('users')) {
+            \Illuminate\Support\Facades\Artisan::call('migrate', [
+                '--database' => 'sqlite',
+                '--force' => true,
+            ]);
+
+            try {
+                \Illuminate\Support\Facades\Artisan::call('db:seed', [
+                    '--database' => 'sqlite',
+                    '--force' => true,
+                ]);
+            } catch (\Throwable $seedException) {
+                \Log::warning('Seed automatique SQLite impossible: '.$seedException->getMessage());
+            }
         }
     }
 }

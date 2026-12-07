@@ -574,15 +574,138 @@
                                     <label class="mb-1.5 block text-sm font-medium text-gray-700">⚖️ Tarif par kg (FCFA)</label>
                                     <input type="number" v-model="formTransporteur.tarif_kg" class="input" min="0" step="0.01" />
                                 </div>
-                                <div class="md:col-span-3">
-                                    <label class="mb-1.5 block text-sm font-medium text-gray-700">📝 Notes internes</label>
-                                    <textarea
-                                        v-model="formTransporteur.notes"
-                                        class="input"
-                                        rows="3"
-                                        placeholder="Informations complémentaires…"
-                                    ></textarea>
+                            </div>
+
+                            <!-- Frais d'expédition -->
+                            <div class="mt-5 rounded-xl border border-violet-200 bg-violet-50/40 p-4">
+                                <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                                    <div class="flex items-start gap-3">
+                                        <input
+                                            id="frais_expedition_actif"
+                                            type="checkbox"
+                                            v-model="formTransporteur.frais_expedition_actif"
+                                            class="mt-1 h-4 w-4 rounded border-gray-300 text-violet-600 focus:ring-violet-500"
+                                        />
+                                        <div>
+                                            <label for="frais_expedition_actif" class="text-sm font-semibold text-gray-900">
+                                                Activer les frais d'expédition
+                                            </label>
+                                            <p class="text-xs text-gray-500">
+                                                Définissez un ou plusieurs modes de calcul (forfaitaire, quantité, poids, distance, temps). Les règles actives seront utilisées pour calculer les frais.
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <button
+                                        v-if="formTransporteur.frais_expedition_actif"
+                                        type="button"
+                                        @click="ajouterRegleFrais()"
+                                        class="inline-flex items-center gap-1 self-start rounded-lg bg-violet-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-violet-700"
+                                    >
+                                        <span>➕</span>
+                                        <span>Ajouter un mode</span>
+                                    </button>
                                 </div>
+
+                                <div v-if="formTransporteur.frais_expedition_actif" class="mt-4 space-y-3">
+                                    <div
+                                        v-if="formTransporteur.frais_expeditions.length === 0"
+                                        class="rounded-lg border border-dashed border-violet-200 bg-white px-4 py-6 text-center text-sm text-gray-500"
+                                    >
+                                        Aucune règle configurée. Ajoutez un mode de calcul (forfait, quantité, poids, distance, temps).
+                                    </div>
+
+                                    <div
+                                        v-for="(regle, index) in formTransporteur.frais_expeditions"
+                                        :key="regle.id ?? `new-${index}`"
+                                        class="rounded-xl border border-gray-200 bg-white p-3 shadow-sm"
+                                    >
+                                        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                                            <div class="flex items-center gap-2">
+                                                <span class="rounded-full bg-violet-100 px-2 py-0.5 text-[11px] font-semibold text-violet-700">
+                                                    Mode {{ index + 1 }}
+                                                </span>
+                                                <label class="inline-flex items-center gap-1.5 text-xs text-gray-600">
+                                                    <input type="checkbox" v-model="regle.actif" class="rounded border-gray-300 text-violet-600" />
+                                                    Actif
+                                                </label>
+                                                <label class="inline-flex items-center gap-1.5 text-xs text-gray-600">
+                                                    <input
+                                                        type="radio"
+                                                        name="regle_par_defaut"
+                                                        :checked="regle.par_defaut"
+                                                        @change="definirRegleParDefaut(index)"
+                                                        class="border-gray-300 text-violet-600"
+                                                    />
+                                                    Par défaut
+                                                </label>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                @click="supprimerRegleFrais(index)"
+                                                class="rounded-lg px-2 py-1 text-xs font-medium text-red-600 transition hover:bg-red-50"
+                                            >
+                                                Supprimer
+                                            </button>
+                                        </div>
+
+                                        <div class="grid grid-cols-1 gap-3 md:grid-cols-5">
+                                            <div>
+                                                <label class="mb-1 block text-xs font-medium text-gray-700">Libellé</label>
+                                                <input type="text" v-model="regle.libelle" class="input" placeholder="Ex : Livraison zone" />
+                                            </div>
+                                            <div>
+                                                <label class="mb-1 block text-xs font-medium text-gray-700">Mode de calcul</label>
+                                                <select v-model="regle.mode_calcul" @change="onModeFraisChange(regle)" class="input">
+                                                    <option value="forfaitaire">Forfaitaire</option>
+                                                    <option value="quantite">Quantité</option>
+                                                    <option value="poids">Poids</option>
+                                                    <option value="distance">Distance</option>
+                                                    <option value="temps">Temps</option>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label class="mb-1 block text-xs font-medium text-gray-700">Montant de base (FCFA)</label>
+                                                <input type="number" v-model.number="regle.montant_base" class="input" min="0" step="0.01" />
+                                            </div>
+                                            <div>
+                                                <label class="mb-1 block text-xs font-medium text-gray-700">
+                                                    {{ regle.mode_calcul === 'forfaitaire' ? 'Montant / unité (optionnel)' : 'Montant par unité (FCFA)' }}
+                                                </label>
+                                                <input
+                                                    type="number"
+                                                    v-model.number="regle.montant_par_unite"
+                                                    class="input"
+                                                    min="0"
+                                                    step="0.01"
+                                                    :disabled="regle.mode_calcul === 'forfaitaire'"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label class="mb-1 block text-xs font-medium text-gray-700">Unité</label>
+                                                <input
+                                                    type="text"
+                                                    v-model="regle.unite"
+                                                    class="input"
+                                                    :placeholder="uniteParDefautMode(regle.mode_calcul)"
+                                                    :disabled="regle.mode_calcul === 'forfaitaire'"
+                                                />
+                                            </div>
+                                        </div>
+                                        <p class="mt-2 text-[11px] text-gray-500">
+                                            {{ apercuRegleFrais(regle) }}
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="mt-4">
+                                <label class="mb-1.5 block text-sm font-medium text-gray-700">📝 Notes internes</label>
+                                <textarea
+                                    v-model="formTransporteur.notes"
+                                    class="input"
+                                    rows="3"
+                                    placeholder="Informations complémentaires…"
+                                ></textarea>
                             </div>
                         </section>
                     </div>
@@ -788,29 +911,71 @@
 
         <!-- Modal de calcul de tarif -->
         <div v-if="showTarifModal" class="bg-opacity-50 fixed inset-0 z-50 flex items-center justify-center bg-black p-4">
-            <div class="w-full max-w-md rounded-lg bg-white shadow-xl">
+            <div class="w-full max-w-lg rounded-lg bg-white shadow-xl">
                 <div class="p-6">
                     <div class="mb-4 flex items-center justify-between">
-                        <h3 class="text-lg font-semibold text-purple-700">💰 Calcul de tarif</h3>
+                        <h3 class="text-lg font-semibold text-purple-700">💰 Calcul des frais d'expédition</h3>
                         <button @click="fermerTarifModal" class="text-gray-500 hover:text-gray-700">✕</button>
                     </div>
 
                     <div v-if="transporteurTarif" class="space-y-4">
-                        <div>
-                            <label class="mb-1 block text-sm font-medium text-gray-700">🚛 Transporteur</label>
-                            <p class="text-sm text-gray-900">{{ transporteurTarif.nom }}</p>
+                        <div class="rounded-lg bg-gray-50 px-3 py-2">
+                            <div class="text-sm font-medium text-gray-900">{{ transporteurTarif.nom }}</div>
+                            <div class="text-xs text-gray-500">
+                                {{
+                                    transporteurTarif.frais_expedition_actif
+                                        ? 'Frais d\'expédition activés (règles configurées).'
+                                        : 'Mode tarif simple (tarif de base / km / kg).'
+                                }}
+                            </div>
                         </div>
-                        <div>
-                            <label class="mb-1 block text-sm font-medium text-gray-700">🛣️ Distance (km)</label>
-                            <input type="number" v-model="tarifForm.distance" class="input" min="0" step="0.1" />
+
+                        <div v-if="transporteurTarif.frais_expedition_actif">
+                            <label class="mb-1 block text-sm font-medium text-gray-700">Mode de calcul</label>
+                            <select v-model="tarifForm.mode_calcul" class="input">
+                                <option value="">Automatique (règle par défaut)</option>
+                                <option
+                                    v-for="regle in (transporteurTarif.frais_expeditions || []).filter((r) => r.actif)"
+                                    :key="(regle.id ?? regle.mode_calcul) + '-' + (regle.libelle ?? '')"
+                                    :value="regle.mode_calcul"
+                                >
+                                    {{ regle.libelle || regle.mode_calcul }} ({{ regle.mode_calcul }})
+                                </option>
+                            </select>
                         </div>
-                        <div>
-                            <label class="mb-1 block text-sm font-medium text-gray-700">⚖️ Poids (kg)</label>
-                            <input type="number" v-model="tarifForm.poids" class="input" min="0" step="0.1" />
+
+                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div>
+                                <label class="mb-1 block text-sm font-medium text-gray-700">🛣️ Distance (km)</label>
+                                <input type="number" v-model.number="tarifForm.distance" class="input" min="0" step="0.1" />
+                            </div>
+                            <div>
+                                <label class="mb-1 block text-sm font-medium text-gray-700">⚖️ Poids (kg)</label>
+                                <input type="number" v-model.number="tarifForm.poids" class="input" min="0" step="0.1" />
+                            </div>
+                            <div>
+                                <label class="mb-1 block text-sm font-medium text-gray-700">📦 Quantité</label>
+                                <input type="number" v-model.number="tarifForm.quantite" class="input" min="0" step="1" />
+                            </div>
+                            <div>
+                                <label class="mb-1 block text-sm font-medium text-gray-700">⏱️ Temps (min)</label>
+                                <input type="number" v-model.number="tarifForm.duree" class="input" min="0" step="1" />
+                            </div>
                         </div>
+
+                        <div v-if="resultatTarif" class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3">
+                            <div class="text-sm font-semibold text-emerald-800">
+                                Tarif calculé : {{ formatMontant(resultatTarif.tarif_calcule) }} FCFA
+                            </div>
+                            <div class="mt-1 text-xs text-emerald-700">
+                                Mode : {{ resultatTarif.mode_calcul || 'tarif simple' }}
+                                <span v-if="resultatTarif.regle_appliquee"> — {{ resultatTarif.regle_appliquee.libelle }}</span>
+                            </div>
+                        </div>
+
                         <div class="flex justify-end space-x-3">
                             <button @click="fermerTarifModal" class="rounded bg-gray-500 px-4 py-2 text-white transition hover:bg-gray-600">
-                                Annuler
+                                Fermer
                             </button>
                             <button @click="calculerTarifFinal" class="rounded bg-purple-600 px-4 py-2 text-white transition hover:bg-purple-700">
                                 Calculer
@@ -850,6 +1015,18 @@ interface Permission {
     module?: string;
 }
 
+interface FraisExpedition {
+    id?: number | null;
+    libelle: string;
+    mode_calcul: 'forfaitaire' | 'quantite' | 'poids' | 'distance' | 'temps';
+    montant_base: number;
+    montant_par_unite: number;
+    unite: string;
+    actif: boolean;
+    par_defaut: boolean;
+    ordre: number;
+}
+
 interface Transporteur {
     id: number;
     nom: string;
@@ -860,6 +1037,8 @@ interface Transporteur {
     contact_principal?: string;
     numero_agrement?: string;
     actif: boolean;
+    frais_expedition_actif?: boolean;
+    frais_expeditions?: FraisExpedition[];
     livraisons_count?: number;
     bordereaux_count?: number;
     ville?: string;
@@ -916,6 +1095,7 @@ interface FormTransporteur {
     contact_principal: string;
     numero_agrement: string;
     actif: boolean;
+    frais_expedition_actif: boolean;
     ville: string;
     pays: string;
     zone_geographique: string;
@@ -928,6 +1108,7 @@ interface FormTransporteur {
     date_agrement: string;
     date_expiration_agrement: string;
     notes: string;
+    frais_expeditions: FraisExpedition[];
 }
 
 // État réactif
@@ -938,6 +1119,7 @@ const showTarifModal = ref(false);
 const isEditing = ref(false);
 const transporteurSelectionne = ref<Transporteur | null>(null);
 const transporteurTarif = ref<Transporteur | null>(null);
+const resultatTarif = ref<any>(null);
 const rolesDisponibles = ref<Role[]>([]);
 const permissionsDisponibles = ref<Permission[]>([]);
 const enregistrement = ref(false);
@@ -970,6 +1152,35 @@ const stats = reactive<Stats>({
     bordereaux_associes: 0,
 });
 
+const creerRegleFrais = (mode: FraisExpedition['mode_calcul'] = 'forfaitaire', ordre = 0): FraisExpedition => {
+    const unites: Record<FraisExpedition['mode_calcul'], string> = {
+        forfaitaire: '',
+        quantite: 'article',
+        poids: 'kg',
+        distance: 'km',
+        temps: 'min',
+    };
+    const libelles: Record<FraisExpedition['mode_calcul'], string> = {
+        forfaitaire: 'Forfait',
+        quantite: 'Par quantité',
+        poids: 'Par poids',
+        distance: 'Par distance',
+        temps: 'Par temps',
+    };
+
+    return {
+        id: null,
+        libelle: libelles[mode],
+        mode_calcul: mode,
+        montant_base: 0,
+        montant_par_unite: 0,
+        unite: unites[mode],
+        actif: true,
+        par_defaut: ordre === 0,
+        ordre,
+    };
+};
+
 // Formulaire
 const formTransporteur = reactive<FormTransporteur>({
     id: null,
@@ -983,6 +1194,7 @@ const formTransporteur = reactive<FormTransporteur>({
     contact_principal: '',
     numero_agrement: '',
     actif: true,
+    frais_expedition_actif: false,
     ville: '',
     pays: 'Burkina Faso',
     zone_geographique: '',
@@ -995,12 +1207,16 @@ const formTransporteur = reactive<FormTransporteur>({
     date_agrement: '',
     date_expiration_agrement: '',
     notes: '',
+    frais_expeditions: [],
 });
 
 // Formulaire de tarif
 const tarifForm = reactive({
     distance: 0,
     poids: 0,
+    quantite: 0,
+    duree: 0,
+    mode_calcul: '' as '' | FraisExpedition['mode_calcul'],
 });
 
 // Zones disponibles
@@ -1177,6 +1393,7 @@ const reinitialiserFormulaire = () => {
         contact_principal: '',
         numero_agrement: '',
         actif: true,
+        frais_expedition_actif: false,
         ville: '',
         pays: 'Burkina Faso',
         zone_geographique: '',
@@ -1189,18 +1406,112 @@ const reinitialiserFormulaire = () => {
         date_agrement: '',
         date_expiration_agrement: '',
         notes: '',
+        frais_expeditions: [],
     });
 };
 
-const editerTransporteur = (transporteur: Transporteur) => {
+const normaliserFraisExpeditions = (regles?: FraisExpedition[] | null): FraisExpedition[] => {
+    if (!Array.isArray(regles)) {
+        return [];
+    }
+
+    return regles.map((regle, index) => ({
+        id: regle.id ?? null,
+        libelle: regle.libelle ?? '',
+        mode_calcul: regle.mode_calcul ?? 'forfaitaire',
+        montant_base: Number(regle.montant_base ?? 0),
+        montant_par_unite: Number(regle.montant_par_unite ?? 0),
+        unite: regle.unite ?? '',
+        actif: regle.actif ?? true,
+        par_defaut: regle.par_defaut ?? index === 0,
+        ordre: regle.ordre ?? index,
+    }));
+};
+
+const uniteParDefautMode = (mode: FraisExpedition['mode_calcul']): string => {
+    const map: Record<FraisExpedition['mode_calcul'], string> = {
+        forfaitaire: '',
+        quantite: 'article',
+        poids: 'kg',
+        distance: 'km',
+        temps: 'min',
+    };
+    return map[mode] || '';
+};
+
+const ajouterRegleFrais = () => {
+    formTransporteur.frais_expeditions.push(creerRegleFrais('forfaitaire', formTransporteur.frais_expeditions.length));
+};
+
+const supprimerRegleFrais = (index: number) => {
+    const etaitDefaut = formTransporteur.frais_expeditions[index]?.par_defaut;
+    formTransporteur.frais_expeditions.splice(index, 1);
+    if (etaitDefaut && formTransporteur.frais_expeditions.length > 0) {
+        formTransporteur.frais_expeditions[0].par_defaut = true;
+    }
+    formTransporteur.frais_expeditions.forEach((regle, i) => {
+        regle.ordre = i;
+    });
+};
+
+const definirRegleParDefaut = (index: number) => {
+    formTransporteur.frais_expeditions.forEach((regle, i) => {
+        regle.par_defaut = i === index;
+    });
+};
+
+const onModeFraisChange = (regle: FraisExpedition) => {
+    if (!regle.unite) {
+        regle.unite = uniteParDefautMode(regle.mode_calcul);
+    } else if (['article', 'kg', 'km', 'min', 'heure', ''].includes(regle.unite)) {
+        regle.unite = uniteParDefautMode(regle.mode_calcul);
+    }
+    if (regle.mode_calcul === 'forfaitaire') {
+        regle.montant_par_unite = 0;
+        regle.unite = '';
+    }
+    if (!regle.libelle) {
+        const libelles: Record<FraisExpedition['mode_calcul'], string> = {
+            forfaitaire: 'Forfait',
+            quantite: 'Par quantité',
+            poids: 'Par poids',
+            distance: 'Par distance',
+            temps: 'Par temps',
+        };
+        regle.libelle = libelles[regle.mode_calcul];
+    }
+};
+
+const apercuRegleFrais = (regle: FraisExpedition): string => {
+    const base = formatMontant(Number(regle.montant_base || 0));
+    if (regle.mode_calcul === 'forfaitaire') {
+        return `Montant fixe : ${base} FCFA par expédition.`;
+    }
+    const unite = regle.unite || uniteParDefautMode(regle.mode_calcul);
+    const parUnite = formatMontant(Number(regle.montant_par_unite || 0));
+    return `Calcul : ${base} FCFA + (${parUnite} FCFA × ${unite}).`;
+};
+
+const editerTransporteur = async (transporteur: Transporteur) => {
     isEditing.value = true;
     reinitialiserFormulaire();
     showForm.value = true;
+
+    let source: Transporteur = transporteur;
+    try {
+        const response = await axiosInstance.get(`/transporteurs/${transporteur.id}`);
+        source = response.data;
+    } catch {
+        // fallback sur la ligne déjà chargée
+    }
+
     Object.assign(formTransporteur, {
-        ...transporteur,
+        ...source,
         password: '',
-        roles: (transporteur.user?.roles || []).map((role) => role.id),
-        permissions: (transporteur.user?.permissions || []).map((permission) => permission.id),
+        frais_expedition_actif: !!source.frais_expedition_actif,
+        frais_expeditions: normaliserFraisExpeditions(source.frais_expeditions),
+        roles: (source.user?.roles || []).map((role) => role.id),
+        permissions: (source.user?.permissions || []).map((permission) => permission.id),
     });
 };
 
@@ -1299,34 +1610,59 @@ const fermerDetailsModal = () => {
     transporteurSelectionne.value = null;
 };
 
-const calculerTarif = (transporteur: Transporteur) => {
-    transporteurTarif.value = transporteur;
+const calculerTarif = async (transporteur: Transporteur) => {
+    let source = transporteur;
+    try {
+        const response = await axiosInstance.get(`/transporteurs/${transporteur.id}`);
+        source = response.data;
+    } catch {
+        // fallback
+    }
+
+    transporteurTarif.value = source;
+    tarifForm.distance = 0;
+    tarifForm.poids = 0;
+    tarifForm.quantite = 0;
+    tarifForm.duree = 0;
+
+    const regles = (source.frais_expeditions || []).filter((r: FraisExpedition) => r.actif);
+    const defaut = regles.find((r: FraisExpedition) => r.par_defaut) || regles[0];
+    tarifForm.mode_calcul = defaut?.mode_calcul || '';
+    resultatTarif.value = null;
+
     showTarifModal.value = true;
 };
 
 const fermerTarifModal = () => {
     showTarifModal.value = false;
     transporteurTarif.value = null;
+    resultatTarif.value = null;
     tarifForm.distance = 0;
     tarifForm.poids = 0;
+    tarifForm.quantite = 0;
+    tarifForm.duree = 0;
+    tarifForm.mode_calcul = '';
 };
 
 const calculerTarifFinal = async () => {
     if (!transporteurTarif.value) return;
 
     try {
-        const response = await axiosInstance.post(`/transporteurs/${transporteurTarif.value.id}/calculer-tarif`, tarifForm);
-        const resultat = response.data;
+        const payload: any = {
+            distance: tarifForm.distance,
+            poids: tarifForm.poids,
+            quantite: tarifForm.quantite,
+            duree: tarifForm.duree,
+        };
+        if (tarifForm.mode_calcul) {
+            payload.mode_calcul = tarifForm.mode_calcul;
+        }
 
-        notifier(
-            'info',
-            `Tarif calculé pour ${transporteurTarif.value.nom} : distance ${resultat.distance} km, poids ${resultat.poids} kg, total ${formatMontant(resultat.tarif_calcule)} FCFA.`,
-        );
-
-        fermerTarifModal();
+        const response = await axiosInstance.post(`/transporteurs/${transporteurTarif.value.id}/calculer-tarif`, payload);
+        resultatTarif.value = response.data;
     } catch (error: any) {
         console.error('Erreur lors du calcul du tarif:', error);
-        notifier('error', 'Erreur lors du calcul du tarif');
+        notifier('error', error.response?.data?.error || 'Erreur lors du calcul du tarif');
     }
 };
 

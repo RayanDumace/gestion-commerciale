@@ -601,14 +601,41 @@ class SuiviLivraisonController extends Controller
             return;
         }
 
-        if (! $user->isSupervisor()) {
-            $query->whereRaw('1 = 0');
+        if ($user->canViewAllAgencies()) {
+            return;
         }
+
+        if ($this->estChefLogistique($user)) {
+            $agenceId = $user->getAgenceId();
+            $validAgencyIds = \App\Models\Agence::getValidAgencyIds();
+
+            if ($agenceId && in_array($agenceId, $validAgencyIds)) {
+                $query->where(function (Builder $q) use ($agenceId): void {
+                    $q->whereHas('bordereau', function ($bordereauQuery) use ($agenceId): void {
+                        $bordereauQuery->where(
+                            \App\Services\UuidForeignKeyResolver::columnFor('bordereaux_livraison', 'agence_uuid'),
+                            \App\Services\UuidForeignKeyResolver::pivotValue('bordereaux_livraison', 'agence_uuid', 'agences', $agenceId)
+                        );
+                    })->orWhereHas('tournee', function ($tourneeQuery) use ($agenceId): void {
+                        $tourneeQuery->where('agence_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $agenceId));
+                    });
+                });
+
+                return;
+            }
+        }
+
+        $query->whereRaw('1 = 0');
     }
 
     private function estLivreur(User $user): bool
     {
         return $user->authenticatable_type === Transporteur::class && $user->authenticatableIdentifier() !== null;
+    }
+
+    private function estChefLogistique(User $user): bool
+    {
+        return $user->hasRole('logisticien_en_chef');
     }
 
     private function peutAcceder(?User $user, Livraison $livraison): bool
@@ -624,7 +651,24 @@ class SuiviLivraisonController extends Controller
             return (string) $transporteur === (string) $livraisonTransporteur;
         }
 
-        return $user->isSupervisor();
+        if ($user->canViewAllAgencies()) {
+            return true;
+        }
+
+        if ($this->estChefLogistique($user)) {
+            $agenceId = $user->getAgenceId();
+            if (! $agenceId) {
+                return false;
+            }
+
+            $livraison->loadMissing(['bordereau', 'tournee']);
+            $bordereauAgence = $livraison->bordereau?->agence_id;
+            $tourneeAgence = $livraison->tournee?->agence_id;
+
+            return (int) $bordereauAgence === (int) $agenceId || (int) $tourneeAgence === (int) $agenceId;
+        }
+
+        return false;
     }
 
     /**

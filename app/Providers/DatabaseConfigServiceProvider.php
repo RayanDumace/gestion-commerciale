@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Services\DatabaseConfigService;
+use App\Services\SqliteDatabaseManager;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
 
@@ -29,12 +30,23 @@ class DatabaseConfigServiceProvider extends ServiceProvider
 
         // S'assurer d'abord que SQLite est configuré correctement
         // Cela garantit qu'en cas d'erreur, SQLite sera utilisé
+        $this->configureDatabase();
+
+        // Reprendre une base existante et préparer les données d'installation.
+        $this->prepareDatabase();
+    }
+
+    /**
+     * Détermine la connexion à utiliser (MySQL si disponible et activé, sinon SQLite).
+     */
+    private function configureDatabase(): void
+    {
         $this->ensureSqliteConfig();
 
         // Le binaire PHP embarqué par NativePHP ne contient pas toujours pdo_mysql.
         // Éviter une tentative de connexion inutile (et un avertissement) dans ce cas.
         if (! $this->mysqlDriverAvailable()) {
-            \Log::info('Pilote PDO MySQL indisponible, utilisation de SQLite');
+            \Log::debug('Pilote PDO MySQL indisponible, utilisation de SQLite');
 
             return;
         }
@@ -117,12 +129,13 @@ class DatabaseConfigServiceProvider extends ServiceProvider
      */
     private function ensureSqliteConfig(): void
     {
-        // La configuration par défaut dans config/database.php devrait déjà être SQLite
-        // Mais on s'assure que le fichier SQLite existe
-        $sqlitePath = database_path('database.sqlite');
+        // Chemin stable et inscriptible : dossier de données utilisateur en
+        // production NativePHP (jamais Program Files, qui est en lecture seule).
+        $sqlitePath = app(SqliteDatabaseManager::class)->path();
+
         if (! file_exists($sqlitePath)) {
             // Créer le fichier SQLite vide si il n'existe pas
-            touch($sqlitePath);
+            @touch($sqlitePath);
             \Log::info('Fichier database.sqlite créé automatiquement');
         }
 
@@ -142,6 +155,43 @@ class DatabaseConfigServiceProvider extends ServiceProvider
 
         // Purger les connexions existantes pour forcer la reconnection
         DB::purge('sqlite');
+
+        \Log::debug('SQLite configuré', [
+            'path' => $sqlitePath,
+            'exists' => file_exists($sqlitePath),
+        ]);
+    }
+
+    /**
+     * Prépare la base SQLite persistante au démarrage de l'application desktop.
+     *
+     * Principe simple :
+     * - la base existe déjà : on ne touche à rien, NativePHP appliquera les
+     *   nouvelles migrations (`migrate --force`) ;
+     * - aucune base : on copie `database/install.sqlite`, livrée avec le build,
+     *   qui contient déjà toutes les migrations et les seeders.
+     *
+     * Aucune sauvegarde ni seed au démarrage : sous Windows, tout travail lourd
+     * au boot se transforme en écran de lancement infini.
+     */
+    private function prepareDatabase(): void
+    {
+        if (! config('nativephp-internal.running')) {
+            return;
+        }
+
+        if (config('database.default') !== 'sqlite') {
+            return;
+        }
+
+        $manager = app(SqliteDatabaseManager::class);
+        $databasePath = (string) config('database.connections.sqlite.database');
+
+        if ($databasePath === '') {
+            return;
+        }
+
+        $manager->adoptLegacy($databasePath);
     }
 
     /** Le pilote PDO MySQL est-il disponible dans ce binaire PHP ? */
@@ -158,7 +208,7 @@ class DatabaseConfigServiceProvider extends ServiceProvider
         if ($config['type'] === 'sqlite') {
             return [
                 'driver' => 'sqlite',
-                'database' => database_path('database.sqlite'),
+                'database' => app(SqliteDatabaseManager::class)->path(),
                 'prefix' => '',
                 'foreign_key_constraints' => true,
             ];
@@ -181,7 +231,11 @@ class DatabaseConfigServiceProvider extends ServiceProvider
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
-            'options' => extension_loaded('pdo_mysql') ? [] : [],
+            // Ne jamais bloquer le démarrage si le serveur MySQL est injoignable
+            // (réseau filtré, VPN, machine distante éteinte...).
+            'options' => extension_loaded('pdo_mysql') ? [
+                \PDO::ATTR_TIMEOUT => 3,
+            ] : [],
         ];
     }
 }

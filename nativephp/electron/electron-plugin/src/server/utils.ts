@@ -41,6 +41,8 @@ export async function notifyLaravel(endpoint: string, payload = {}) {
     try {
         await axios.post(`http://127.0.0.1:${state.phpPort}/_native/api/${endpoint}`, data, {
             headers,
+            // Never let a stuck Laravel request keep the splash screen forever.
+            timeout: 30_000,
         });
     } catch (e) {
         if (parseInt(process.env.SHELL_VERBOSITY) > 0) {

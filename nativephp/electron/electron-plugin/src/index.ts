@@ -1,7 +1,7 @@
 import { electronApp, optimizer } from '@electron-toolkit/utils';
 import { initialize } from '@electron/remote/main/index.js';
 import { ChildProcessWithoutNullStreams } from 'child_process';
-import CrossProcessExports, { app, powerMonitor, session } from 'electron';
+import CrossProcessExports, { app, dialog, powerMonitor, session } from 'electron';
 import killSync from 'kill-sync';
 import { resolve } from 'path';
 import ps from 'ps-node';
@@ -13,6 +13,7 @@ import {
     runScheduler,
     startAPI,
     startPhpApp,
+    startupLogTail,
 } from './server/index.js';
 import state from './server/state.js';
 import { notifyLaravel } from './server/utils.js';
@@ -35,7 +36,19 @@ class NativePHP {
         state.caCert = cert;
         state.appPath = appPath;
 
-        this.bootstrapApp(app);
+        this.bootstrapApp(app).catch((error: unknown) => {
+            const message = error instanceof Error ? error.message : String(error);
+            const logTail = startupLogTail();
+
+            dialog.showErrorBox(
+                'Démarrage impossible',
+                `L'application n'a pas pu démarrer.\n\n${message}`
+                    + (logTail ? `\n\nDernières étapes :\n${logTail}` : '')
+                    + '\n\nJournal complet : storage\\logs\\nativephp-startup.log',
+            );
+
+            app.quit();
+        });
         this.addEventListeners(app);
     }
 
@@ -160,6 +173,10 @@ class NativePHP {
             config = JSON.parse(result.stdout);
         } catch (error) {
             console.error(error);
+
+            throw new Error(
+                `Impossible de lire la configuration de l'application : ${error instanceof Error ? error.message : String(error)}`,
+            );
         }
 
         return config;
@@ -173,7 +190,11 @@ class NativePHP {
     }
 
     private setAppUserModelId(config) {
-        electronApp.setAppUserModelId(config?.app_id);
+        // Electron throws "conversion failure from undefined" when the app id
+        // is missing, which used to surface as an opaque startup error.
+        if (config?.app_id) {
+            electronApp.setAppUserModelId(config.app_id);
+        }
     }
 
     private setDeepLinkHandler(config) {
@@ -262,6 +283,10 @@ class NativePHP {
             config = JSON.parse(result.stdout);
         } catch (error) {
             console.error(error);
+
+            throw new Error(
+                `Impossible de lire la configuration PHP : ${error instanceof Error ? error.message : String(error)}`,
+            );
         }
 
         return config;

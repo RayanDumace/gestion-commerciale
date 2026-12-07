@@ -149,9 +149,9 @@
                                             Description
                                         </th>
                                         <th
-                                            class="hidden px-4 py-3.5 text-left text-[11px] font-semibold tracking-wider text-slate-500 uppercase sm:px-5 md:table-cell"
+                                            class="hidden px-4 py-3.5 text-left text-[11px] font-semibold tracking-wider text-slate-500 uppercase sm:table-cell sm:px-5"
                                         >
-                                            Créé le
+                                            Sous-conditionnement
                                         </th>
                                         <th class="px-4 py-3.5 text-right text-[11px] font-semibold tracking-wider text-slate-500 uppercase sm:px-5">
                                             <span class="sr-only">Actions</span>
@@ -174,22 +174,23 @@
                                                 <div class="min-w-0">
                                                     <p class="truncate text-sm font-semibold text-slate-800">{{ item.conditionnement }}</p>
                                                     <p class="text-xs text-slate-400">
-                                                        <span class="sm:hidden">{{ item.libelle || '—' }} · </span>ID #{{ item.id }}
+                                                        <span class="sm:hidden"
+                                                            >{{ item.libelle || '—'
+                                                            }}<template v-if="item.sous_conditionnement?.conditionnement">
+                                                                · Sous-cond. : {{ item.sous_conditionnement.conditionnement }}</template
+                                                            >
+                                                            · </span
+                                                        >ID #{{ item.id }}
                                                     </p>
                                                 </div>
                                             </div>
                                         </td>
                                         <td class="hidden px-4 py-4 sm:table-cell sm:px-5">
-                                            <div class="flex flex-col gap-1">
-                                                <span
-                                                    class="inline-flex w-fit items-center rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700"
-                                                >
-                                                    {{ item.libelle || '—' }}
-                                                </span>
-                                                <span v-if="item.sous_conditionnement?.conditionnement" class="text-[11px] text-slate-400">
-                                                    Sous-cond. : {{ item.sous_conditionnement.conditionnement }}
-                                                </span>
-                                            </div>
+                                            <span
+                                                class="inline-flex w-fit items-center rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700"
+                                            >
+                                                {{ item.libelle || '—' }}
+                                            </span>
                                         </td>
                                         <td class="px-4 py-4 sm:px-5">
                                             <span
@@ -204,8 +205,14 @@
                                                 {{ item.description || '—' }}
                                             </p>
                                         </td>
-                                        <td class="hidden px-4 py-4 text-sm whitespace-nowrap text-slate-500 sm:px-5 md:table-cell">
-                                            {{ formatDate(item.created_at) }}
+                                        <td class="hidden px-4 py-4 sm:table-cell sm:px-5">
+                                            <span
+                                                v-if="item.sous_conditionnement?.conditionnement"
+                                                class="inline-flex w-fit items-center rounded-lg bg-sky-50 px-2.5 py-1 text-xs font-medium text-sky-700 ring-1 ring-sky-200/70 ring-inset"
+                                            >
+                                                {{ item.sous_conditionnement.conditionnement }}
+                                            </span>
+                                            <span v-else class="text-sm text-slate-400">—</span>
                                         </td>
                                         <td class="px-4 py-4 sm:px-5">
                                             <div class="flex justify-end">
@@ -883,19 +890,6 @@ async function deleteConditionnement(): Promise<void> {
 function formatMultiplicateur(value: number | string): string {
     const num = Number(value);
     return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 4 }).format(Number.isFinite(num) ? num : 1);
-}
-
-function formatDate(dateString: string): string {
-    if (!dateString) return '—';
-    const date = new Date(dateString);
-    if (Number.isNaN(date.getTime())) return '—';
-    return date.toLocaleDateString('fr-FR', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-    });
 }
 
 onMounted(() => {

@@ -141,6 +141,12 @@ class ModePaiementController extends Controller
      */
     public function destroy(ModePaiement $modePaiement): JsonResponse
     {
+        if ($modePaiement->systeme) {
+            return response()->json([
+                'message' => 'Ce mode de paiement est un mode système et ne peut pas être supprimé.',
+            ], 422);
+        }
+
         // Vérifier si le mode de paiement est utilisé dans des paiements
         if ($modePaiement->paiements()->count() > 0) {
             return response()->json([

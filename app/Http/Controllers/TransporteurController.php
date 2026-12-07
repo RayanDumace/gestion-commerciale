@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\BordereauLivraison;
 use App\Models\Livraison;
 use App\Models\Transporteur;
+use App\Models\TransporteurFraisExpedition;
 use App\Models\User;
 use App\Services\UuidForeignKeyResolver;
 use Illuminate\Http\JsonResponse;
@@ -21,15 +22,17 @@ class TransporteurController extends Controller
     public function index(Request $request): JsonResponse
     {
         try {
+            $this->appliquerPorteeAgence($query = Transporteur::query());
+
             if ($request->boolean('compact')) {
                 return response()->json(
-                    Transporteur::query()
+                    (clone $query)
                         ->orderBy('nom')
                         ->get(['id', 'uuid', 'nom'])
                 );
             }
 
-            $query = Transporteur::query()->with(['user.roles', 'user.permissions']);
+            $query->with(['user.roles', 'user.permissions']);
 
             // Recherche par nom, téléphone, email
             if ($request->has('recherche') && ! empty($request->recherche)) {
@@ -79,8 +82,15 @@ class TransporteurController extends Controller
     public function show(Transporteur $transporteur): JsonResponse
     {
         try {
+            if ($response = $this->refuserSiHorsAgence($transporteur)) {
+                return $response;
+            }
             // Charger les relations et les compteurs
-            $transporteur->load(['user.roles', 'user.permissions']);
+            $relations = ['user.roles', 'user.permissions'];
+            if (\Illuminate\Support\Facades\Schema::hasTable('transporteur_frais_expeditions')) {
+                $relations[] = 'fraisExpeditions';
+            }
+            $transporteur->load($relations);
             $transporteur->loadCount(['livraisons', 'bordereauxLivraison']);
 
             // Ajouter des statistiques détaillées
@@ -112,6 +122,7 @@ class TransporteurController extends Controller
     {
         try {
             $validator = Validator::make($request->all(), [
+                'agence_id' => 'nullable|integer|exists:agences,id',
                 'nom' => 'required|string|max:255',
                 'adresse' => 'nullable|string|max:500',
                 'telephone' => 'nullable|string|max:20',
@@ -124,6 +135,7 @@ class TransporteurController extends Controller
                 'contact_principal' => 'nullable|string|max:255',
                 'numero_agrement' => 'nullable|string|max:100',
                 'actif' => 'boolean',
+                'frais_expedition_actif' => 'boolean',
                 'ville' => 'nullable|string|max:100',
                 'pays' => 'nullable|string|max:100',
                 'zone_geographique' => 'nullable|string|max:100',
@@ -136,6 +148,16 @@ class TransporteurController extends Controller
                 'date_agrement' => 'nullable|date',
                 'date_expiration_agrement' => 'nullable|date|after_or_equal:date_agrement',
                 'notes' => 'nullable|string',
+                'frais_expeditions' => 'nullable|array',
+                'frais_expeditions.*.id' => 'nullable|integer',
+                'frais_expeditions.*.libelle' => 'nullable|string|max:255',
+                'frais_expeditions.*.mode_calcul' => 'required_with:frais_expeditions|string|in:forfaitaire,quantite,poids,distance,temps',
+                'frais_expeditions.*.montant_base' => 'nullable|numeric|min:0',
+                'frais_expeditions.*.montant_par_unite' => 'nullable|numeric|min:0',
+                'frais_expeditions.*.unite' => 'nullable|string|max:50',
+                'frais_expeditions.*.actif' => 'boolean',
+                'frais_expeditions.*.par_defaut' => 'boolean',
+                'frais_expeditions.*.ordre' => 'nullable|integer|min:0',
             ]);
 
             if ($validator->fails()) {
@@ -143,6 +165,16 @@ class TransporteurController extends Controller
             }
 
             $data = $validator->validated();
+
+            $user = auth()->user();
+            if ($user && ! $user->canViewAllAgencies()) {
+                $data['agence_id'] = $user->getAgenceId();
+            }
+            if (! empty($data['agence_id'])) {
+                $data['agence_uuid'] = \App\Services\UuidForeignKeyResolver::uuidForId('agences', $data['agence_id']);
+            } elseif (array_key_exists('agence_id', $data) && empty($data['agence_id'])) {
+                $data['agence_uuid'] = null;
+            }
 
             // Traitement des zones de couverture
             if (isset($data['zone_couverture']) && is_array($data['zone_couverture'])) {
@@ -156,17 +188,25 @@ class TransporteurController extends Controller
                 'permissions' => $data['permissions'],
             ];
 
-            unset($data['password'], $data['roles'], $data['permissions']);
+            $fraisExpeditions = $data['frais_expeditions'] ?? null;
+            unset($data['password'], $data['roles'], $data['permissions'], $data['frais_expeditions']);
 
             DB::beginTransaction();
 
             $transporteur = Transporteur::create($data);
             $this->synchroniserCompte($transporteur, $compte);
+            if (is_array($fraisExpeditions)) {
+                $this->synchroniserFraisExpeditions($transporteur, $fraisExpeditions);
+            }
 
             DB::commit();
 
             // Charger les compteurs et le compte pour la réponse
-            $transporteur->load(['user.roles', 'user.permissions']);
+            $relations = ['user.roles', 'user.permissions'];
+            if (\Illuminate\Support\Facades\Schema::hasTable('transporteur_frais_expeditions')) {
+                $relations[] = 'fraisExpeditions';
+            }
+            $transporteur->load($relations);
             $transporteur->loadCount(['livraisons', 'bordereauxLivraison']);
 
             return response()->json([
@@ -186,11 +226,15 @@ class TransporteurController extends Controller
     public function update(Request $request, Transporteur $transporteur): JsonResponse
     {
         try {
+            if ($response = $this->refuserSiHorsAgence($transporteur)) {
+                return $response;
+            }
             $emailRule = $transporteur->user
                 ? 'sometimes|email|max:255|unique:users,email,'.$transporteur->user->id
                 : 'sometimes|email|max:255|unique:users,email';
 
             $validator = Validator::make($request->all(), [
+                'agence_id' => 'nullable|integer|exists:agences,id',
                 'nom' => 'required|string|max:255',
                 'adresse' => 'nullable|string|max:500',
                 'telephone' => 'nullable|string|max:20',
@@ -203,6 +247,7 @@ class TransporteurController extends Controller
                 'contact_principal' => 'nullable|string|max:255',
                 'numero_agrement' => 'nullable|string|max:100',
                 'actif' => 'boolean',
+                'frais_expedition_actif' => 'boolean',
                 'ville' => 'nullable|string|max:100',
                 'pays' => 'nullable|string|max:100',
                 'zone_geographique' => 'nullable|string|max:100',
@@ -215,6 +260,16 @@ class TransporteurController extends Controller
                 'date_agrement' => 'nullable|date',
                 'date_expiration_agrement' => 'nullable|date|after_or_equal:date_agrement',
                 'notes' => 'nullable|string',
+                'frais_expeditions' => 'nullable|array',
+                'frais_expeditions.*.id' => 'nullable|integer',
+                'frais_expeditions.*.libelle' => 'nullable|string|max:255',
+                'frais_expeditions.*.mode_calcul' => 'required_with:frais_expeditions|string|in:forfaitaire,quantite,poids,distance,temps',
+                'frais_expeditions.*.montant_base' => 'nullable|numeric|min:0',
+                'frais_expeditions.*.montant_par_unite' => 'nullable|numeric|min:0',
+                'frais_expeditions.*.unite' => 'nullable|string|max:50',
+                'frais_expeditions.*.actif' => 'boolean',
+                'frais_expeditions.*.par_defaut' => 'boolean',
+                'frais_expeditions.*.ordre' => 'nullable|integer|min:0',
             ]);
 
             if ($validator->fails()) {
@@ -223,23 +278,41 @@ class TransporteurController extends Controller
 
             $data = $validator->validated();
 
+            $user = auth()->user();
+            if ($user && ! $user->canViewAllAgencies()) {
+                $data['agence_id'] = $user->getAgenceId();
+            }
+            if (! empty($data['agence_id'])) {
+                $data['agence_uuid'] = \App\Services\UuidForeignKeyResolver::uuidForId('agences', $data['agence_id']);
+            } elseif (array_key_exists('agence_id', $data) && empty($data['agence_id'])) {
+                $data['agence_uuid'] = null;
+            }
+
             // Traitement des zones de couverture
             if (isset($data['zone_couverture']) && is_array($data['zone_couverture'])) {
                 $data['zone_couverture'] = implode(', ', array_filter($data['zone_couverture']));
             }
 
             $compte = array_intersect_key($data, array_flip(['email', 'password', 'roles', 'permissions']));
-            unset($data['password'], $data['roles'], $data['permissions']);
+            $fraisExpeditions = $data['frais_expeditions'] ?? null;
+            unset($data['password'], $data['roles'], $data['permissions'], $data['frais_expeditions']);
 
             DB::beginTransaction();
 
             $transporteur->update($data);
             $this->synchroniserCompte($transporteur, $compte);
+            if (is_array($fraisExpeditions)) {
+                $this->synchroniserFraisExpeditions($transporteur, $fraisExpeditions);
+            }
 
             DB::commit();
 
             // Charger les compteurs et le compte pour la réponse
-            $transporteur->load(['user.roles', 'user.permissions']);
+            $relations = ['user.roles', 'user.permissions'];
+            if (\Illuminate\Support\Facades\Schema::hasTable('transporteur_frais_expeditions')) {
+                $relations[] = 'fraisExpeditions';
+            }
+            $transporteur->load($relations);
             $transporteur->loadCount(['livraisons', 'bordereauxLivraison']);
 
             return response()->json([
@@ -259,6 +332,9 @@ class TransporteurController extends Controller
     public function destroy(Transporteur $transporteur): JsonResponse
     {
         try {
+            if ($response = $this->refuserSiHorsAgence($transporteur)) {
+                return $response;
+            }
             $infoSuppression = $transporteur->getInfoSuppression();
 
             if (! $infoSuppression['peut_supprimer']) {
@@ -380,9 +456,15 @@ class TransporteurController extends Controller
     public function calculerTarif(Request $request, Transporteur $transporteur): JsonResponse
     {
         try {
+            if ($response = $this->refuserSiHorsAgence($transporteur)) {
+                return $response;
+            }
             $validator = Validator::make($request->all(), [
-                'distance' => 'required|numeric|min:0',
-                'poids' => 'required|numeric|min:0',
+                'distance' => 'nullable|numeric|min:0',
+                'poids' => 'nullable|numeric|min:0',
+                'quantite' => 'nullable|numeric|min:0',
+                'duree' => 'nullable|numeric|min:0',
+                'mode_calcul' => 'nullable|string|in:forfaitaire,quantite,poids,distance,temps',
             ]);
 
             if ($validator->fails()) {
@@ -390,16 +472,45 @@ class TransporteurController extends Controller
             }
 
             $data = $validator->validated();
-            $tarif = $transporteur->calculerTarif($data['distance'], $data['poids']);
+            $distance = (float) ($data['distance'] ?? 0);
+            $poids = (float) ($data['poids'] ?? 0);
+            $quantite = (float) ($data['quantite'] ?? 0);
+            $duree = (float) ($data['duree'] ?? 0);
+            $mode = $data['mode_calcul'] ?? null;
+
+            $tarif = $transporteur->calculerTarif($distance, $poids, $mode, $quantite, $duree);
+
+            $regleAppliquee = null;
+            if ($transporteur->frais_expedition_actif) {
+                $regles = $transporteur->fraisExpeditions()->where('actif', true)->orderBy('ordre')->orderBy('id')->get();
+                if ($mode) {
+                    $regleAppliquee = $regles->firstWhere('mode_calcul', $mode);
+                }
+                if (! $regleAppliquee) {
+                    $regleAppliquee = $regles->firstWhere('par_defaut', true) ?? $regles->first();
+                }
+            }
 
             return response()->json([
                 'transporteur' => $transporteur->nom,
-                'distance' => $data['distance'],
-                'poids' => $data['poids'],
+                'distance' => $distance,
+                'poids' => $poids,
+                'quantite' => $quantite,
+                'duree' => $duree,
+                'mode_calcul' => $mode ?? ($regleAppliquee?->mode_calcul),
                 'tarif_calcule' => $tarif,
                 'tarif_base' => $transporteur->tarif_base,
                 'tarif_km' => $transporteur->tarif_km,
                 'tarif_kg' => $transporteur->tarif_kg,
+                'frais_expedition_actif' => (bool) $transporteur->frais_expedition_actif,
+                'regle_appliquee' => $regleAppliquee ? [
+                    'id' => $regleAppliquee->id,
+                    'libelle' => $regleAppliquee->libelle,
+                    'mode_calcul' => $regleAppliquee->mode_calcul,
+                    'montant_base' => $regleAppliquee->montant_base,
+                    'montant_par_unite' => $regleAppliquee->montant_par_unite,
+                    'unite' => $regleAppliquee->unite,
+                ] : null,
             ]);
         } catch (\Exception $e) {
             return response()->json(['error' => 'Erreur lors du calcul du tarif: '.$e->getMessage()], 500);
@@ -412,6 +523,9 @@ class TransporteurController extends Controller
     public function statistiquesMensuelles(Request $request, Transporteur $transporteur): JsonResponse
     {
         try {
+            if ($response = $this->refuserSiHorsAgence($transporteur)) {
+                return $response;
+            }
             $mois = $request->get('mois', now()->month);
             $annee = $request->get('annee', now()->year);
 
@@ -501,6 +615,110 @@ class TransporteurController extends Controller
             }
         } catch (\Exception $e) {
             return response()->json(['error' => 'Erreur lors de l\'export: '.$e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Restreint les transporteurs à l'agence de l'utilisateur (sauf accès global).
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<Transporteur>  $query
+     */
+    private function appliquerPorteeAgence($query): void
+    {
+        $user = auth()->user();
+        $validAgencyIds = \App\Models\Agence::getValidAgencyIds();
+
+        if ($user && ! $user->canViewAllAgencies()) {
+            $agenceId = $user->getAgenceId();
+            if ($agenceId && in_array($agenceId, $validAgencyIds)) {
+                $query->where('agence_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $agenceId));
+            } else {
+                $query->whereRaw('1 = 0');
+            }
+
+            return;
+        }
+
+        if (! empty($validAgencyIds)) {
+            $query->where(function ($q) use ($validAgencyIds): void {
+                $q->whereIn('agence_uuid', \App\Services\UuidForeignKeyResolver::uuidsForIds('agences', $validAgencyIds))
+                    ->orWhereNull('agence_uuid');
+            });
+
+            return;
+        }
+
+        $query->whereRaw('1 = 0');
+    }
+
+    private function refuserSiHorsAgence(Transporteur $transporteur): ?JsonResponse
+    {
+        $user = auth()->user();
+        if (! $user || $user->canViewAllAgencies()) {
+            return null;
+        }
+
+        $agenceId = $user->getAgenceId();
+        $transporteurAgenceId = $transporteur->agence_id ? (int) $transporteur->agence_id : null;
+
+        if ($agenceId && $transporteurAgenceId === (int) $agenceId) {
+            return null;
+        }
+
+        return response()->json(['error' => 'Accès non autorisé à ce transporteur.'], 403);
+    }
+
+    /**
+     * Synchronise les règles de frais d'expédition du transporteur.
+     *
+     * @param  array<int, array<string, mixed>>  $fraisExpeditions
+     */
+    private function synchroniserFraisExpeditions(Transporteur $transporteur, array $fraisExpeditions): void
+    {
+        $idsConserves = [];
+
+        foreach (array_values($fraisExpeditions) as $index => $frais) {
+            $mode = $frais['mode_calcul'] ?? null;
+            if (! $mode || ! in_array($mode, TransporteurFraisExpedition::MODES, true)) {
+                continue;
+            }
+
+            $payload = [
+                'transporteur_id' => $transporteur->id,
+                'transporteur_uuid' => $transporteur->uuid,
+                'libelle' => $frais['libelle'] ?? TransporteurFraisExpedition::libelleMode($mode),
+                'mode_calcul' => $mode,
+                'montant_base' => (float) ($frais['montant_base'] ?? 0),
+                'montant_par_unite' => (float) ($frais['montant_par_unite'] ?? 0),
+                'unite' => $frais['unite'] ?? TransporteurFraisExpedition::uniteParDefaut($mode),
+                'actif' => array_key_exists('actif', $frais) ? (bool) $frais['actif'] : true,
+                'par_defaut' => (bool) ($frais['par_defaut'] ?? false),
+                'ordre' => (int) ($frais['ordre'] ?? $index),
+            ];
+
+            $id = isset($frais['id']) && is_numeric($frais['id']) ? (int) $frais['id'] : null;
+            $existant = $id ? $transporteur->fraisExpeditions()->whereKey($id)->first() : null;
+
+            if ($existant) {
+                $existant->fill($payload);
+                $existant->save();
+                $idsConserves[] = $existant->id;
+            } else {
+                $nouveau = $transporteur->fraisExpeditions()->create($payload);
+                $idsConserves[] = $nouveau->id;
+            }
+        }
+
+        if (empty($idsConserves)) {
+            $transporteur->fraisExpeditions()->delete();
+        } else {
+            $transporteur->fraisExpeditions()->whereNotIn('id', $idsConserves)->delete();
+        }
+
+        // Un seul défaut.
+        $defaut = $transporteur->fraisExpeditions()->where('par_defaut', true)->orderBy('ordre')->orderBy('id')->first();
+        if ($defaut) {
+            $transporteur->fraisExpeditions()->where('id', '!=', $defaut->id)->update(['par_defaut' => false]);
         }
     }
 
