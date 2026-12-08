@@ -75,8 +75,9 @@ class DatabaseConfigService
             $config['sync_remote_url'] = isset($config['sync_remote_url']) ? (string) $config['sync_remote_url'] : '';
             $config['sync_remote_app_id'] = isset($config['sync_remote_app_id']) ? (string) $config['sync_remote_app_id'] : '';
 
-            $config['sync_scope_mode'] = in_array(($config['sync_scope_mode'] ?? 'all'), ['all', 'selected'], true)
-                ? (string) $config['sync_scope_mode']
+            $syncScopeMode = $config['sync_scope_mode'] ?? 'all';
+            $config['sync_scope_mode'] = in_array($syncScopeMode, ['all', 'selected'], true)
+                ? (string) $syncScopeMode
                 : 'all';
             $config['sync_agence_uuids'] = $this->normalizeUuidList($config['sync_agence_uuids'] ?? []);
             if ($config['sync_scope_mode'] === 'selected' && $config['sync_agence_uuids'] === []) {
