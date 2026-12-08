@@ -75,6 +75,14 @@ class DatabaseConfigService
             $config['sync_remote_url'] = isset($config['sync_remote_url']) ? (string) $config['sync_remote_url'] : '';
             $config['sync_remote_app_id'] = isset($config['sync_remote_app_id']) ? (string) $config['sync_remote_app_id'] : '';
 
+            $config['sync_scope_mode'] = in_array(($config['sync_scope_mode'] ?? 'all'), ['all', 'selected'], true)
+                ? (string) $config['sync_scope_mode']
+                : 'all';
+            $config['sync_agence_uuids'] = $this->normalizeUuidList($config['sync_agence_uuids'] ?? []);
+            if ($config['sync_scope_mode'] === 'selected' && $config['sync_agence_uuids'] === []) {
+                $config['sync_scope_mode'] = 'all';
+            }
+
             if (isset($config['sync_remote_token']) && ! empty($config['sync_remote_token'])) {
                 try {
                     $config['sync_remote_token'] = Crypt::decryptString($config['sync_remote_token']);
@@ -127,7 +135,7 @@ class DatabaseConfigService
                 $existingContentForSync = file_get_contents($this->configPath);
                 $existingDataForSync = json_decode($existingContentForSync, true);
                 if (is_array($existingDataForSync)) {
-                    foreach (['sync_mode', 'sync_interval_minutes', 'sync_remote_url', 'sync_remote_app_id', 'sync_remote_token'] as $syncKey) {
+                    foreach (['sync_mode', 'sync_interval_minutes', 'sync_remote_url', 'sync_remote_app_id', 'sync_remote_token', 'sync_scope_mode', 'sync_agence_uuids'] as $syncKey) {
                         if (! array_key_exists($syncKey, $config) && array_key_exists($syncKey, $existingDataForSync)) {
                             $config[$syncKey] = $existingDataForSync[$syncKey];
                         }
@@ -382,6 +390,13 @@ class DatabaseConfigService
 
         $syncMode = $config['sync_mode'] ?? 'manual';
 
+        $scopeMode = $config['sync_scope_mode'] ?? 'all';
+        $scopeMode = in_array($scopeMode, ['all', 'selected'], true) ? (string) $scopeMode : 'all';
+        $scopeAgenceUuids = $this->normalizeUuidList($config['sync_agence_uuids'] ?? []);
+        if ($scopeMode === 'selected' && $scopeAgenceUuids === []) {
+            $scopeMode = 'all';
+        }
+
         $validated = [
             'type' => $type,
             'host' => $config['host'] ?? ($type === 'mysql' ? '127.0.0.1' : null),
@@ -396,6 +411,8 @@ class DatabaseConfigService
             'sync_remote_url' => trim((string) ($config['sync_remote_url'] ?? '')),
             'sync_remote_token' => $config['sync_remote_token'] ?? null,
             'sync_remote_app_id' => trim((string) ($config['sync_remote_app_id'] ?? '')),
+            'sync_scope_mode' => $scopeMode,
+            'sync_agence_uuids' => $scopeAgenceUuids,
         ];
 
         // Pour SQLite, on garde les valeurs MySQL dans le fichier pour les réutiliser plus tard
@@ -425,6 +442,12 @@ class DatabaseConfigService
 
         // Ne pas utiliser de valeurs par défaut - utiliser uniquement les valeurs explicitement fournies
         $syncMode = $config['sync_mode'] ?? 'manual';
+        $scopeMode = $config['sync_scope_mode'] ?? 'all';
+        $scopeMode = in_array($scopeMode, ['all', 'selected'], true) ? (string) $scopeMode : 'all';
+        $scopeAgenceUuids = $this->normalizeUuidList($config['sync_agence_uuids'] ?? []);
+        if ($scopeMode === 'selected' && $scopeAgenceUuids === []) {
+            $scopeMode = 'all';
+        }
 
         $validated = [
             'type' => $type,
@@ -440,6 +463,8 @@ class DatabaseConfigService
             'sync_remote_url' => trim((string) ($config['sync_remote_url'] ?? '')),
             'sync_remote_token' => $config['sync_remote_token'] ?? null,
             'sync_remote_app_id' => trim((string) ($config['sync_remote_app_id'] ?? '')),
+            'sync_scope_mode' => $scopeMode,
+            'sync_agence_uuids' => $scopeAgenceUuids,
         ];
 
         // Validation stricte pour MySQL - les valeurs critiques ne doivent pas être vides
@@ -577,6 +602,35 @@ class DatabaseConfigService
         return app(SqliteDatabaseManager::class)->path();
     }
 
+    /**
+     * @return array<int, string>
+     */
+    private function normalizeUuidList(mixed $value): array
+    {
+        if (is_string($value)) {
+            $decoded = json_decode($value, true);
+            $value = is_array($decoded) ? $decoded : [$value];
+        }
+
+        if (! is_array($value)) {
+            return [];
+        }
+
+        $uuids = [];
+        foreach ($value as $item) {
+            if (! is_string($item)) {
+                continue;
+            }
+            $uuid = trim($item);
+            if ($uuid === '' || ! preg_match('/^[0-9a-fA-F-]{36}$/', $uuid)) {
+                continue;
+            }
+            $uuids[strtolower($uuid)] = strtolower($uuid);
+        }
+
+        return array_values($uuids);
+    }
+
     private function getDefaultConfig(): array
     {
         return [
@@ -594,6 +648,8 @@ class DatabaseConfigService
             'sync_remote_url' => '',
             'sync_remote_token' => '',
             'sync_remote_app_id' => '',
+            'sync_scope_mode' => 'all',
+            'sync_agence_uuids' => [],
             'updated_at' => now()->toIso8601String(),
         ];
     }

@@ -768,10 +768,119 @@
                             </div>
 
                             <div class="rounded-2xl border border-slate-200 bg-white p-5">
+                                <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                                    <div>
+                                        <p class="text-xs font-semibold tracking-[0.18em] text-slate-400 uppercase">Périmètre des agences</p>
+                                        <p class="mt-1 text-xs leading-relaxed text-slate-500">
+                                            Choisissez les agences à synchroniser sur cette machine. Les données des autres agences restent sur le
+                                            serveur en ligne.
+                                        </p>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        @click="saveSyncSettings"
+                                        class="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
+                                    >
+                                        Enregistrer le périmètre
+                                    </button>
+                                </div>
+
+                                <div class="mt-4 grid gap-3 sm:grid-cols-2">
+                                    <label
+                                        class="relative flex cursor-pointer items-start gap-3 rounded-2xl border-2 p-4 transition-all"
+                                        :class="
+                                            form.sync_scope_mode === 'all'
+                                                ? 'border-emerald-500 bg-emerald-50/50 shadow-sm'
+                                                : 'border-slate-200 bg-white hover:border-slate-300'
+                                        "
+                                    >
+                                        <input v-model="form.sync_scope_mode" type="radio" value="all" class="sr-only" />
+                                        <span
+                                            class="mt-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2"
+                                            :class="
+                                                form.sync_scope_mode === 'all' ? 'border-emerald-500 bg-emerald-500' : 'border-slate-300 bg-white'
+                                            "
+                                        >
+                                            <span v-if="form.sync_scope_mode === 'all'" class="h-1.5 w-1.5 rounded-full bg-white"></span>
+                                        </span>
+                                        <div>
+                                            <p class="text-sm font-semibold text-slate-900">Toutes les agences</p>
+                                            <p class="mt-1 text-xs leading-relaxed text-slate-500">
+                                                Synchroniser toutes les données (comportement par défaut).
+                                            </p>
+                                        </div>
+                                    </label>
+                                    <label
+                                        class="relative flex cursor-pointer items-start gap-3 rounded-2xl border-2 p-4 transition-all"
+                                        :class="
+                                            form.sync_scope_mode === 'selected'
+                                                ? 'border-emerald-500 bg-emerald-50/50 shadow-sm'
+                                                : 'border-slate-200 bg-white hover:border-slate-300'
+                                        "
+                                    >
+                                        <input v-model="form.sync_scope_mode" type="radio" value="selected" class="sr-only" />
+                                        <span
+                                            class="mt-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2"
+                                            :class="
+                                                form.sync_scope_mode === 'selected'
+                                                    ? 'border-emerald-500 bg-emerald-500'
+                                                    : 'border-slate-300 bg-white'
+                                            "
+                                        >
+                                            <span v-if="form.sync_scope_mode === 'selected'" class="h-1.5 w-1.5 rounded-full bg-white"></span>
+                                        </span>
+                                        <div>
+                                            <p class="text-sm font-semibold text-slate-900">Agences sélectionnées</p>
+                                            <p class="mt-1 text-xs leading-relaxed text-slate-500">
+                                                Synchroniser uniquement les agences choisies (et leurs données liées).
+                                            </p>
+                                        </div>
+                                    </label>
+                                </div>
+
+                                <div v-if="form.sync_scope_mode === 'selected'" class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                                    <p class="text-xs font-medium text-slate-600">Agences disponibles</p>
+                                    <div class="mt-3 grid gap-2 sm:grid-cols-2">
+                                        <label
+                                            v-for="agence in syncStatus?.available_agences ?? []"
+                                            :key="agence.uuid"
+                                            class="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
+                                        >
+                                            <input
+                                                type="checkbox"
+                                                :value="agence.uuid"
+                                                v-model="form.sync_agence_uuids"
+                                                class="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                                            />
+                                            <span class="min-w-0 truncate">
+                                                <span class="font-medium">{{ agence.libelle || agence.identifiant || agence.uuid }}</span>
+                                                <span v-if="agence.identifiant" class="text-xs text-slate-400"> ({{ agence.identifiant }})</span>
+                                            </span>
+                                        </label>
+                                    </div>
+                                    <p v-if="!syncStatus?.available_agences?.length" class="mt-2 text-xs text-slate-500">Aucune agence trouvée.</p>
+                                    <p class="mt-3 text-xs text-amber-700">
+                                        Si aucune agence n'est sélectionnée, le système basculera sur “Toutes les agences”.
+                                    </p>
+                                </div>
+
+                                <div
+                                    v-if="syncStatus?.scope_mode === 'selected'"
+                                    class="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800"
+                                >
+                                    Périmètre actif :
+                                    {{
+                                        (syncStatus.scope_agences || []).map((a) => a.libelle || a.identifiant || a.uuid).join(', ') ||
+                                        'Agences sélectionnées'
+                                    }}
+                                </div>
+                            </div>
+
+                            <div class="rounded-2xl border border-slate-200 bg-white p-5">
                                 <div>
                                     <p class="text-xs font-semibold tracking-[0.18em] text-slate-400 uppercase">Actions</p>
                                     <p class="mt-1 text-xs leading-relaxed text-slate-500">
-                                        Utilisez la partielle au quotidien. Lancez la complète pour réaligner tout le snapshot.
+                                        Utilisez la partielle au quotidien. Lancez la complète pour réaligner le périmètre sélectionné.
                                     </p>
                                 </div>
 
@@ -2027,6 +2136,16 @@ interface DatabaseConfig {
     collation?: string;
     sync_mode?: 'manual' | 'automatic';
     sync_interval_minutes?: number;
+    sync_scope_mode?: 'all' | 'selected';
+    sync_agence_uuids?: string[];
+}
+
+interface SyncAgenceOption {
+    uuid: string;
+    identifiant?: string | null;
+    libelle?: string | null;
+    type_agence?: string | null;
+    statut?: string | null;
 }
 
 interface SyncStatus {
@@ -2038,6 +2157,10 @@ interface SyncStatus {
     has_remote_token?: boolean;
     can_run: boolean;
     pending_changes: number;
+    scope_mode?: 'all' | 'selected';
+    scope_agence_uuids?: string[];
+    scope_agences?: SyncAgenceOption[];
+    available_agences?: SyncAgenceOption[];
     last_push: {
         status: string;
         finished_at: string | null;
@@ -2099,6 +2222,8 @@ const form = reactive<DatabaseConfig>({
     collation: 'utf8mb4_unicode_ci',
     sync_mode: 'manual',
     sync_interval_minutes: 30,
+    sync_scope_mode: 'all',
+    sync_agence_uuids: [],
 });
 
 const config = reactive<DatabaseConfig>({
@@ -2111,6 +2236,8 @@ const config = reactive<DatabaseConfig>({
     collation: 'utf8mb4_unicode_ci',
     sync_mode: 'manual',
     sync_interval_minutes: 30,
+    sync_scope_mode: 'all',
+    sync_agence_uuids: [],
 });
 
 const syncIntervalOptions = [5, 15, 30, 60, 120];
@@ -2637,6 +2764,10 @@ const loadSyncStatus = async () => {
                 form.sync_interval_minutes = response.data.sync.interval_minutes;
                 config.sync_interval_minutes = response.data.sync.interval_minutes;
             }
+            form.sync_scope_mode = response.data.sync?.scope_mode === 'selected' ? 'selected' : 'all';
+            config.sync_scope_mode = form.sync_scope_mode;
+            form.sync_agence_uuids = Array.isArray(response.data.sync?.scope_agence_uuids) ? response.data.sync.scope_agence_uuids : [];
+            config.sync_agence_uuids = [...form.sync_agence_uuids];
             syncRemoteForm.url = response.data.sync?.remote_url ?? '';
             syncRemoteForm.app_id = response.data.sync?.remote_app_id ?? '';
             applySyncTimer();
@@ -2758,12 +2889,16 @@ const saveSyncSettings = async () => {
             ...form,
             password: passwordModified.value ? (actualPassword.value ?? '') : undefined,
         });
+        const scopeText =
+            form.sync_scope_mode === 'selected'
+                ? `Périmètre: ${form.sync_agence_uuids?.length || 0} agence(s) sélectionnée(s).`
+                : 'Périmètre: toutes les agences.';
         syncFeedback.value = {
             type: 'success',
             text:
-                form.sync_mode === 'automatic'
-                    ? `Synchronisation automatique activée (toutes les ${form.sync_interval_minutes} min).`
-                    : 'Synchronisation manuelle activée.',
+                (form.sync_mode === 'automatic'
+                    ? `Synchronisation automatique activée (toutes les ${form.sync_interval_minutes} min). `
+                    : 'Paramètres de synchronisation enregistrés. ') + scopeText,
         };
         await loadSyncStatus();
     } catch (error: any) {
@@ -3544,6 +3679,8 @@ onMounted(async () => {
 
                 form.sync_mode = (loadedConfig.sync_mode as 'manual' | 'automatic') || 'manual';
                 form.sync_interval_minutes = Number(loadedConfig.sync_interval_minutes || 30);
+                form.sync_scope_mode = loadedConfig.sync_scope_mode === 'selected' ? 'selected' : 'all';
+                form.sync_agence_uuids = Array.isArray(loadedConfig.sync_agence_uuids) ? loadedConfig.sync_agence_uuids : [];
 
                 // Mettre à jour config pour l'affichage
                 // Utiliser actualType pour le type (statut "En ligne"/"Hors ligne")
@@ -3558,6 +3695,8 @@ onMounted(async () => {
                     collation: form.collation,
                     sync_mode: form.sync_mode,
                     sync_interval_minutes: form.sync_interval_minutes,
+                    sync_scope_mode: form.sync_scope_mode,
+                    sync_agence_uuids: form.sync_agence_uuids,
                 });
                 applySyncTimer();
             } else {

@@ -52,8 +52,9 @@ class SyncService
         return $token;
     }
 
-    public function push(?int $parentLogId = null): array
+    public function push(?int $parentLogId = null, array $scope = ['mode' => 'all', 'agence_uuids' => []]): array
     {
+        $scope = $this->normalizeScope($scope);
         $remoteUrl = $this->remoteUrl();
         $token = $this->remoteToken();
 
@@ -69,14 +70,20 @@ class SyncService
 
         try {
             $batchSize = (int) config('sync.batch_size', 100);
-            $changes = SyncOutbox::query()
+            $candidates = SyncOutbox::query()
                 ->whereNull('synced_at')
                 ->orderBy('occurred_at')
-                ->limit($batchSize)
+                ->limit(max($batchSize * 5, $batchSize))
                 ->get();
+            $changes = $candidates
+                ->filter(fn (SyncOutbox $row): bool => $this->rowInScope($row->table_name, is_array($row->payload) ? $row->payload : [], $scope))
+                ->take($batchSize)
+                ->values();
 
             $payload = [
                 'device_id' => $this->deviceId(),
+                'scope_mode' => $scope['mode'],
+                'agence_uuids' => $scope['agence_uuids'],
                 'changes' => $changes->map(fn (SyncOutbox $row): array => [
                     'table' => $row->table_name,
                     'uuid' => $row->record_uuid,
@@ -158,6 +165,8 @@ class SyncService
                     'tables' => $tables,
                     'details' => $details,
                     'parent_id' => $parentLogId,
+                    'scope_mode' => $scope['mode'],
+                    'scope_agence_uuids' => $scope['agence_uuids'],
                 ],
             ]);
 
@@ -179,8 +188,9 @@ class SyncService
         }
     }
 
-    public function pull(?int $parentLogId = null): array
+    public function pull(?int $parentLogId = null, array $scope = ['mode' => 'all', 'agence_uuids' => []]): array
     {
+        $scope = $this->normalizeScope($scope);
         $remoteUrl = $this->remoteUrl();
         $token = $this->remoteToken();
 
@@ -195,18 +205,31 @@ class SyncService
         ]);
 
         try {
-            $since = SyncState::query()->where('key', 'last_pull_at')->value('value');
+            $stateKey = $this->scopedStateKey('last_pull_at', $scope);
+            $pendingKey = $this->scopedStateKey('pending_pull_changes', $scope);
+            $since = SyncState::query()->where('key', $stateKey)->value('value');
+            if (! $since && $this->isAllScope($scope)) {
+                $since = SyncState::query()->where('key', 'last_pull_at')->value('value');
+            }
             $response = Http::withToken($token)
                 ->acceptJson()
                 ->timeout(30)
-                ->get($remoteUrl.'/api/sync/pull', ['since' => $since]);
+                ->get($remoteUrl.'/api/sync/pull', [
+                    'since' => $since,
+                    'limit' => $this->batchSize(),
+                    'scope_mode' => $scope['mode'],
+                    'agence_uuids' => json_encode($scope['agence_uuids']),
+                ]);
 
             if (! $response->successful()) {
                 throw new \RuntimeException('Pull échoué: '.$response->status().' '.$response->body());
             }
 
             $fetchedChanges = collect($response->json('changes', []))->all();
-            $pendingState = SyncState::query()->where('key', 'pending_pull_changes')->value('value');
+            $pendingState = SyncState::query()->where('key', $pendingKey)->value('value');
+            if (! $pendingState && $this->isAllScope($scope)) {
+                $pendingState = SyncState::query()->where('key', 'pending_pull_changes')->value('value');
+            }
             $pendingChanges = is_string($pendingState) ? json_decode($pendingState, true) : [];
             $pendingChanges = is_array($pendingChanges) ? array_values(array_filter($pendingChanges, 'is_array')) : [];
 
@@ -233,7 +256,7 @@ class SyncService
                 $table = (string) ($change['table'] ?? 'inconnue');
                 $tables[$table] ??= ['applied' => 0, 'conflicts' => 0, 'pending' => 0];
 
-                $result = $this->applyRemoteChange($change, fromPull: true);
+                $result = $this->applyRemoteChange($change, fromPull: true, scope: $scope);
                 if ($result === 'applied') {
                     $applied++;
                     $tables[$table]['applied']++;
@@ -258,11 +281,11 @@ class SyncService
 
             $nextCursor = $response->json('cursor');
             if ($nextCursor) {
-                SyncState::query()->updateOrCreate(['key' => 'last_pull_at'], ['value' => $nextCursor]);
+                SyncState::query()->updateOrCreate(['key' => $stateKey], ['value' => $nextCursor]);
             }
 
             SyncState::query()->updateOrCreate(
-                ['key' => 'pending_pull_changes'],
+                ['key' => $pendingKey],
                 ['value' => json_encode(array_values($stillPendingChanges), JSON_UNESCAPED_UNICODE)]
             );
 
@@ -276,6 +299,8 @@ class SyncService
                     'tables' => $tables,
                     'details' => $details,
                     'parent_id' => $parentLogId,
+                    'scope_mode' => $scope['mode'],
+                    'scope_agence_uuids' => $scope['agence_uuids'],
                 ],
             ]);
 
@@ -432,7 +457,9 @@ class SyncService
             $query->where('occurred_at', '>', Carbon::parse($since));
         }
 
-        $rows = $query->limit($limit)->get();
+        $rows = $query->limit($limit)->get()->filter(function ($row) use ($table, $scope) {
+            return $this->rowInScope($table, (array) $row, $scope);
+        })->values();
         $cursor = $rows->last()?->occurred_at?->toIso8601String() ?? $since;
 
         return [
@@ -557,8 +584,9 @@ class SyncService
         return $this->tableOrder();
     }
 
-    public function queueFullPush(?array $onlyTables = null, ?string $since = null, bool $forceFull = false): int
+    public function queueFullPush(?array $onlyTables = null, ?string $since = null, bool $forceFull = false, array $scope = ['mode' => 'all', 'agence_uuids' => []]): int
     {
+        $scope = $this->normalizeScope($scope);
         $tables = $this->tableOrder();
         $allowed = $onlyTables ? array_intersect($tables, $onlyTables) : $tables;
         $fullPushExcluded = array_map(
@@ -591,15 +619,23 @@ class SyncService
             }
 
             if (Schema::hasColumn($table, 'id')) {
-                $query->orderBy('id')->chunkById(200, function ($rows) use ($table, &$queued): void {
+                $query->orderBy('id')->chunkById(200, function ($rows) use ($table, &$queued, $scope): void {
                     foreach ($rows as $row) {
-                        $this->queueRowForPush($table, (array) $row, $queued);
+                        $rowArr = (array) $row;
+                        if (! $this->rowInScope($table, $rowArr, $scope)) {
+                            continue;
+                        }
+                        $this->queueRowForPush($table, $rowArr, $queued);
                     }
                 });
             } else {
-                $query->orderBy('uuid')->chunk(200, function ($rows) use ($table, &$queued): void {
+                $query->orderBy('uuid')->chunk(200, function ($rows) use ($table, &$queued, $scope): void {
                     foreach ($rows as $row) {
-                        $this->queueRowForPush($table, (array) $row, $queued);
+                        $rowArr = (array) $row;
+                        if (! $this->rowInScope($table, $rowArr, $scope)) {
+                            continue;
+                        }
+                        $this->queueRowForPush($table, $rowArr, $queued);
                     }
                 });
             }
@@ -631,8 +667,9 @@ class SyncService
         $queued++;
     }
 
-    public function snapshot(string $table, int $afterId = 0, int $limit = 200, ?string $since = null): array
+    public function snapshot(string $table, int $afterId = 0, int $limit = 200, ?string $since = null, array $scope = ['mode' => 'all', 'agence_uuids' => []]): array
     {
+        $scope = $this->normalizeScope($scope);
         if (! in_array($table, $this->syncTables(), true) || ! Schema::hasTable($table)) {
             return ['rows' => [], 'next_after_id' => $afterId, 'done' => true];
         }
@@ -651,7 +688,7 @@ class SyncService
             if ($sinceDate && Schema::hasColumn($table, 'updated_at')) {
                 $query->where('updated_at', '>=', $sinceDate);
             }
-            $rows = $query->get();
+            $rows = $query->get()->filter(fn ($row) => $this->rowInScope($table, (array) $row, $scope))->values();
             $payloadRows = $rows->map(function ($row) use ($table): array {
                 $payload = $this->enrichPayload($table, (array) $row);
 
@@ -675,7 +712,9 @@ class SyncService
         if ($sinceDate && Schema::hasColumn($table, 'updated_at')) {
             $query->where('updated_at', '>=', $sinceDate);
         }
-        $rows = $query->limit($limit)->get();
+        $rows = $query->limit($limit)->get()->filter(function ($row) use ($table, $scope) {
+            return $this->rowInScope($table, (array) $row, $scope);
+        })->values();
         $payloadRows = $rows->map(function ($row) use ($table): array {
             $payload = $this->enrichPayload($table, (array) $row);
 
@@ -698,8 +737,9 @@ class SyncService
         ];
     }
 
-    public function pullSnapshot(?array $tables = null): array
+    public function pullSnapshot(?array $tables = null, ?string $since = null, array $scope = ['mode' => 'all', 'agence_uuids' => []]): array
     {
+        $scope = $this->normalizeScope($scope);
         $remoteUrl = $this->remoteUrl();
         $token = $this->remoteToken();
 
@@ -725,6 +765,9 @@ class SyncService
                         'table' => $table,
                         'after_id' => $afterId,
                         'limit' => 200,
+                        'since' => $since,
+                        'scope_mode' => $scope['mode'],
+                        'agence_uuids' => json_encode($scope['agence_uuids']),
                     ]);
 
                 if (! $response->successful()) {
@@ -733,7 +776,7 @@ class SyncService
 
                 $rows = $response->json('rows', []);
                 foreach ($rows as $change) {
-                    $result = $this->applyRemoteChange($change, fromPull: true);
+                    $result = $this->applyRemoteChange($change, fromPull: true, scope: $scope);
                     if ($result === 'applied') {
                         $applied++;
                         $tableSummary[$table]['applied']++;
@@ -775,8 +818,9 @@ class SyncService
      * - Met en file toutes les données locales et les pousse
      * - Rejoue pull/push pour résoudre les dépendances FK en attente
      */
-    public function reconcile(int $maxPasses = 3): array
+    public function reconcile(int $maxPasses = 3, array $scope = ['mode' => 'all', 'agence_uuids' => []]): array
     {
+        $scope = $this->normalizeScope($scope);
         $remoteUrl = $this->remoteUrl();
         $token = $this->remoteToken();
 
@@ -788,7 +832,7 @@ class SyncService
             'direction' => 'push',
             'status' => 'running',
             'started_at' => now(),
-            'meta' => ['mode' => 'reconcile'],
+            'meta' => ['mode' => 'reconcile', 'scope_mode' => $scope['mode'], 'scope_agence_uuids' => $scope['agence_uuids']],
         ]);
 
         try {
@@ -799,14 +843,14 @@ class SyncService
                 'pulls' => [],
             ];
 
-            $summary['snapshot'] = $this->pullSnapshot();
-            $summary['queued'] = $this->queueFullPush();
+            $summary['snapshot'] = $this->pullSnapshot(null, null, $scope);
+            $summary['queued'] = $this->queueFullPush(null, null, false, $scope);
 
             for ($pass = 1; $pass <= $maxPasses; $pass++) {
-                $push = $this->push($log->id);
+                $push = $this->push($log->id, $scope);
                 $summary['pushes'][] = $push + ['pass' => $pass];
 
-                $pull = $this->pull($log->id);
+                $pull = $this->pull($log->id, $scope);
                 $summary['pulls'][] = $pull + ['pass' => $pass];
 
                 $pendingOutbox = SyncOutbox::query()->whereNull('synced_at')->count();
@@ -1084,6 +1128,331 @@ class SyncService
         }
 
         return $data;
+    }
+
+    /**
+     * @param  array{mode?:string,agence_uuids?:array<int,string>}  $scope
+     * @return array{mode:string,agence_uuids:array<int,string>}
+     */
+    public function normalizeScope(array $scope): array
+    {
+        $mode = in_array(($scope['mode'] ?? 'all'), ['all', 'selected'], true) ? (string) $scope['mode'] : 'all';
+        $uuids = array_values(array_unique(array_filter(array_map(function ($v) {
+            if (! is_string($v)) {
+                return null;
+            }
+            $v = strtolower(trim($v));
+
+            return preg_match('/^[0-9a-f-]{36}$/', $v) ? $v : null;
+        }, is_array($scope['agence_uuids'] ?? null) ? $scope['agence_uuids'] : []))));
+
+        if ($mode !== 'selected' || $uuids === []) {
+            return ['mode' => 'all', 'agence_uuids' => []];
+        }
+
+        return ['mode' => 'selected', 'agence_uuids' => $uuids];
+    }
+
+    /**
+     * @param  array{mode:string,agence_uuids:array<int,string>}  $scope
+     */
+    public function isAllScope(array $scope): bool
+    {
+        return ($scope['mode'] ?? 'all') !== 'selected' || empty($scope['agence_uuids']);
+    }
+
+    /**
+     * @param  array{mode:string,agence_uuids:array<int,string>}  $scope
+     */
+    public function scopedStateKey(string $key, array $scope): string
+    {
+        if ($this->isAllScope($scope)) {
+            return $key;
+        }
+
+        $ids = $scope['agence_uuids'];
+        sort($ids);
+
+        return $key.'::'.substr(sha1(implode(',', $ids)), 0, 16);
+    }
+
+    private function batchSize(): int
+    {
+        return (int) config('sync.batch_size', 100);
+    }
+
+    /**
+     * @param  array<string,mixed>  $payload
+     * @param  array{mode:string,agence_uuids:array<int,string>}  $scope
+     */
+    private function rowInScope(string $table, array $payload, array $scope): bool
+    {
+        $scope = $this->normalizeScope($scope);
+        if ($this->isAllScope($scope)) {
+            return true;
+        }
+
+        $table = $this->normalizeTableName($table);
+        $globalTables = array_merge(
+            array_map(fn ($t) => $this->normalizeTableName((string) $t), config('sync.excluded_tables', [])),
+            [
+                'agences', 'users', 'roles', 'permissions', 'role_user', 'permission_role', 'model_has_roles', 'model_has_permissions',
+                'parametre_societes', 'parametre_facturations', 'parametre_comptables', 'parametre_comptable_gescoms', 'parametre_comptable_gespros',
+                'parametre_comptable_m_p_s', 'parametre_comptable_stocks', 'parametre_deductions', 'parametre_documents',
+                'categories', 'familles', 'sous_familles', 'conditionnements', 'unites_mesures', 'mode_paiements', 'modes_paiement',
+                'remises', 'motif_remises', 'type_avoirs', 'taux_tvas', 'banques', 'villes', 'pays', 'regions', 'departements',
+                'articles', 'plans_comptables', 'journaux_comptables', 'exercices_comptables', 'comptes_bancaires',
+                'database_migrations_history', 'sync_outbox', 'sync_state', 'sync_logs', 'sync_tombstones',
+            ]
+        );
+        if (in_array($table, $globalTables, true)) {
+            return true;
+        }
+
+        // direct payload uuids (supports transfers with source+destination)
+        $directUuids = [];
+        foreach (['agence_uuid', 'entrepot_uuid', 'agence_destination_uuid'] as $key) {
+            $v = $this->stringValue($payload[$key] ?? null);
+            if ($v) {
+                $directUuids[] = strtolower($v);
+            }
+        }
+        foreach (['agence_id', 'entrepot_id', 'agence_destination'] as $key) {
+            $v = $this->lookupUuidById('agences', $payload[$key] ?? null);
+            if ($v) {
+                $directUuids[] = strtolower($v);
+            }
+        }
+        if ($directUuids !== []) {
+            foreach ($directUuids as $du) {
+                if (in_array($du, $scope['agence_uuids'], true)) {
+                    return true;
+                }
+            }
+
+            // has known agency refs but none selected
+            // continue to parent resolution only if no direct agency refs were decisive? no: it's out of scope.
+            return false;
+        }
+
+        $agenceUuid = $this->resolveAgenceUuidForRow($table, $payload);
+        if ($agenceUuid === null) {
+            // Known dependency table but unresolved agency: do not leak to other agencies.
+            if ($this->isKnownScopedTable($table)) {
+                return false;
+            }
+
+            // Unknown mapping: keep data to avoid breaking FK/dependencies.
+            return true;
+        }
+
+        return in_array(strtolower($agenceUuid), $scope['agence_uuids'], true);
+    }
+
+    /**
+     * @param  array<string,mixed>  $payload
+     */
+    private function resolveAgenceUuidForRow(string $table, array $payload): ?string
+    {
+        $direct = $this->extractAgenceUuidFromPayload($payload);
+        if ($direct !== null) {
+            return $direct;
+        }
+
+        // Known child/dependency tables (UUID-first).
+        $map = [
+            'ligne_facture_vente_directs' => ['facture_vente_directs', 'facture_vente_direct_uuid', 'facture_vente_direct_id'],
+            'ligne_factures' => ['factures', 'facture_uuid', 'facture_id'],
+            'lignes_bordereau_livraison' => ['bordereaux_livraison', 'bordereau_livraison_uuid', 'bordereau_livraison_id'],
+            'ligne_bordereau_livraisons' => ['bordereaux_livraison', 'bordereau_livraison_uuid', 'bordereau_livraison_id'],
+            'ligne_bons_commande' => ['bons_commande', 'bon_commande_uuid', 'bon_commande_id'],
+            'lignes_bons_commande' => ['bons_commande', 'bon_commande_uuid', 'bon_commande_id'],
+            'ligne_proformas' => ['proformas', 'proforma_uuid', 'proforma_id'],
+            'lignes_proformas' => ['proformas', 'proforma_uuid', 'proforma_id'],
+            'ligne_avoirs' => ['avoirs', 'avoir_uuid', 'avoir_id'],
+            'lignes_avoirs' => ['avoirs', 'avoir_uuid', 'avoir_id'],
+            'ligne_sorties_stock' => ['sorties_stock', 'sortie_stock_uuid', 'sortie_stock_id'],
+            'ligne_entrees_stock' => ['entrees_stock', 'entree_stock_uuid', 'entree_stock_id'],
+            'ligne_entrees_stocks' => ['entrees_stock', 'entree_stock_uuid', 'entree_stock_id'],
+            'lignes_entree_stock' => ['entrees_stock', 'entree_stock_uuid', 'entree_stock_id'],
+            'conversions_bordereau_factures' => ['bordereaux_livraison', 'bordereau_livraison_uuid', 'bordereau_livraison_id'],
+            'factures' => ['agences', 'agence_uuid', 'agence_id'],
+            'facture_vente_directs' => ['agences', 'agence_uuid', 'agence_id'],
+            'avoirs' => ['factures', 'facture_uuid', 'facture_id'],
+            'sorties_stock' => ['agences', 'entrepot_uuid', 'entrepot_id'],
+            'entrees_stock' => ['agences', 'entrepot_uuid', 'entrepot_id'],
+            'lignes_entree_stock' => ['agences', 'entrepot_uuid', 'entrepot_id'],
+            'stocks_par_entrepot' => ['agences', 'entrepot_uuid', 'entrepot_id'],
+            'inventaires' => ['agences', 'entrepot_uuid', 'entrepot_id'],
+            'ligne_inventaires' => ['agences', 'entrepot_uuid', 'entrepot_id'],
+            'productions' => ['agences', 'entrepot_uuid', 'entrepot_id'],
+            'stock_production' => ['agences', 'entrepot_uuid', 'entrepot_id'],
+            'mouvements_stock_production' => ['agences', 'entrepot_uuid', 'entrepot_id'],
+            'receptions_achat' => ['agences', 'entrepot_uuid', 'entrepot_id'],
+            'retours_achat' => ['agences', 'entrepot_uuid', 'entrepot_id'],
+            'mouvement_caisses' => ['caisses', 'caisse_uuid', 'caisse_id'],
+            'paiements' => ['factures', 'facture_uuid', 'facture_id'],
+            'suivi_creances' => ['facture_vente_directs', 'facture_uuid', 'facture_id'],
+            'acomptes_creance' => ['suivi_creances', 'suivi_creance_uuid', 'suivi_creance_id'],
+            'alertes_creance' => ['suivi_creances', 'suivi_creance_uuid', 'suivi_creance_id'],
+            'reglements_facture_vente_directs' => ['facture_vente_directs', 'facture_vente_direct_uuid', 'facture_vente_direct_id'],
+            'lignes_ordre_achat' => ['ordres_achat', 'ordre_achat_uuid', 'ordre_achat_id'],
+            'ligne_ordre_achats' => ['ordres_achat', 'ordre_achat_uuid', 'ordre_achat_id'],
+            'tournee_stocks' => ['tournees', 'tournee_uuid', 'tournee_id'],
+            'tournee_ventes' => ['tournees', 'tournee_uuid', 'tournee_id'],
+            'location_lignes' => ['locations', 'location_uuid', 'location_id'],
+            'location_retour_lignes' => ['location_retours', 'location_retour_uuid', 'location_retour_id'],
+            'exploitation_affectations' => ['exploitations', 'exploitation_uuid', 'exploitation_id'],
+        ];
+
+        if (! isset($map[$table])) {
+            return null;
+        }
+
+        // paiements can link to facture (factures) or suivi_creance or facture_vente_direct context
+        if ($table === 'paiements') {
+            foreach ([['suivi_creances', 'suivi_creance_uuid', 'suivi_creance_id'], ['factures', 'facture_uuid', 'facture_id']] as [$pt,$uk,$ik]) {
+                $pu = $this->stringValue($payload[$uk] ?? null) ?? $this->lookupUuidById($pt, $payload[$ik] ?? null);
+                if ($pu) {
+                    $parentRow = $this->findRowByUuid($pt, $pu);
+                    if (is_array($parentRow)) {
+                        $a = $this->resolveAgenceUuidForRow($pt, $parentRow);
+                        if ($a) {
+                            return $a;
+                        }
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        [$parentTable, $uuidKey, $idKey] = $map[$table];
+        $parentUuid = $this->stringValue($payload[$uuidKey] ?? null);
+        $fk = is_array($payload['__fk_uuids'] ?? null) ? $payload['__fk_uuids'] : [];
+        if ($parentUuid === null) {
+            $parentUuid = $this->stringValue($fk[$idKey] ?? null);
+        }
+        if ($parentUuid === null) {
+            $parentUuid = $this->lookupUuidById($parentTable, $payload[$idKey] ?? null);
+        }
+        if ($parentUuid === null) {
+            // special case: sorties_stock may be linked by numero SD-{code} to facture_vente_directs
+            if ($table === 'sorties_stock') {
+                $numero = $this->stringValue($payload['numero'] ?? null);
+                if ($numero && str_starts_with($numero, 'SD-')) {
+                    $code = substr($numero, 3);
+                    $facture = DB::table('facture_vente_directs')->where('code_facture', $code)->first(['agence_uuid', 'agence_id']);
+                    if ($facture) {
+                        return $this->stringValue($facture->agence_uuid ?? null) ?? $this->lookupUuidById('agences', $facture->agence_id ?? null);
+                    }
+                }
+            }
+            if ($table === 'mouvement_caisses') {
+                // fallback via facture_vente_directs code in document
+                $doc = $this->stringValue($payload['document'] ?? null);
+                if ($doc && Schema::hasTable('facture_vente_directs')) {
+                    $facture = DB::table('facture_vente_directs')->where('code_facture', $doc)->first(['agence_uuid', 'agence_id']);
+                    if ($facture) {
+                        return $this->stringValue($facture->agence_uuid ?? null) ?? $this->lookupUuidById('agences', $facture->agence_id ?? null);
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        if ($parentTable === 'agences') {
+            return $parentUuid;
+        }
+
+        $parentRow = $this->findRowByUuid($parentTable, $parentUuid);
+        if (! is_array($parentRow)) {
+            return null;
+        }
+
+        return $this->resolveAgenceUuidForRow($parentTable, $parentRow);
+    }
+
+    /**
+     * @param  array<string,mixed>  $payload
+     */
+    private function extractAgenceUuidFromPayload(array $payload): ?string
+    {
+        foreach (['agence_uuid', 'entrepot_uuid', 'agence_destination_uuid'] as $key) {
+            $value = $this->stringValue($payload[$key] ?? null);
+            if ($value !== null) {
+                return strtolower($value);
+            }
+        }
+
+        $fk = is_array($payload['__fk_uuids'] ?? null) ? $payload['__fk_uuids'] : [];
+        foreach (['agence_id', 'entrepot_id', 'agence_destination'] as $key) {
+            $value = $this->stringValue($fk[$key] ?? null);
+            if ($value !== null) {
+                return strtolower($value);
+            }
+        }
+
+        // local id fallback only
+        $agenceId = $payload['agence_id'] ?? $payload['entrepot_id'] ?? $payload['agence_destination'] ?? null;
+        $uuid = $this->lookupUuidById('agences', $agenceId);
+
+        return $uuid ? strtolower($uuid) : null;
+    }
+
+    private function isKnownScopedTable(string $table): bool
+    {
+        $table = $this->normalizeTableName($table);
+        $known = [
+            'facture_vente_directs', 'factures', 'ligne_facture_vente_directs', 'ligne_factures',
+            'sorties_stock', 'ligne_sorties_stock', 'entrees_stock', 'ligne_entrees_stock', 'lignes_entree_stock', 'ligne_entrees_stocks',
+            'stocks_par_entrepot', 'mouvement_stocks', 'mouvement_caisses', 'caisses', 'caissiers',
+            'suivi_creances', 'paiements', 'acomptes_creance', 'alertes_creance', 'reglements_facture_vente_directs',
+            'bordereaux_livraison', 'lignes_bordereau_livraison', 'ligne_bordereau_livraisons', 'conversions_bordereau_factures',
+            'bons_commande', 'ligne_bons_commande', 'lignes_bons_commande', 'proformas', 'ligne_proformas', 'lignes_proformas',
+            'avoirs', 'ligne_avoirs', 'lignes_avoirs', 'inventaires', 'ligne_inventaires',
+            'productions', 'stock_production', 'mouvements_stock_production', 'receptions_achat', 'retours_achat',
+            'ordres_achat', 'lignes_ordre_achat', 'tournees', 'tournee_stocks', 'tournee_ventes',
+            'locations', 'location_lignes', 'location_retours', 'location_retour_lignes',
+            'clotures_journalieres', 'vendeurs', 'magasiniers', 'transporteurs', 'exploitation_affectations', 'exploitations', 'projets',
+            'fournisseurs',
+        ];
+
+        return in_array($table, $known, true);
+    }
+
+    private function stringValue(mixed $value): ?string
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+        $v = trim($value);
+
+        return $v === '' ? null : $v;
+    }
+
+    private function lookupUuidById(string $table, mixed $id): ?string
+    {
+        if (! is_numeric($id) || ! Schema::hasTable($table) || ! Schema::hasColumn($table, 'id') || ! Schema::hasColumn($table, 'uuid')) {
+            return null;
+        }
+        $row = DB::table($table)->where('id', (int) $id)->first(['uuid']);
+
+        return $row && is_string($row->uuid ?? null) && trim((string) $row->uuid) !== '' ? (string) $row->uuid : null;
+    }
+
+    /**
+     * @return array<string,mixed>|null
+     */
+    private function findRowByUuid(string $table, string $uuid): ?array
+    {
+        if (! Schema::hasTable($table) || ! Schema::hasColumn($table, 'uuid')) {
+            return null;
+        }
+        $row = DB::table($table)->where('uuid', $uuid)->first();
+
+        return $row ? (array) $row : null;
     }
 
     private function enrichPayload(string $table, ?array $payload): ?array

@@ -11,6 +11,7 @@ class SyncOutbox extends Model
     protected $fillable = [
         'table_name',
         'record_uuid',
+        'agence_uuid',
         'operation',
         'payload',
         'occurred_at',

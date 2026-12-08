@@ -152,6 +152,9 @@ class DatabaseSettingsController extends Controller
             'collation' => 'nullable|string|max:50',
             'sync_mode' => 'nullable|in:manual,automatic',
             'sync_interval_minutes' => 'nullable|integer|min:5|max:1440',
+            'sync_scope_mode' => 'nullable|in:all,selected',
+            'sync_agence_uuids' => 'nullable|array',
+            'sync_agence_uuids.*' => 'string',
         ]);
 
         if ($validator->fails()) {
@@ -646,6 +649,7 @@ class DatabaseSettingsController extends Controller
     public function getSyncStatus(): JsonResponse
     {
         $config = $this->configService->getConfig();
+        $scope = $this->resolveSyncScope($config);
         $pending = DB::table('sync_outbox')->whereNull('synced_at')->count();
         $lastPush = DB::table('sync_logs')->where('direction', 'push')->orderByDesc('id')->first();
         $lastPull = DB::table('sync_logs')->where('direction', 'pull')->orderByDesc('id')->first();
@@ -658,6 +662,17 @@ class DatabaseSettingsController extends Controller
             $remoteToken = (string) config('sync.remote_token', '');
         }
         $remoteConfigured = $remoteUrl !== '' && $remoteToken !== '';
+        $agences = \App\Models\Agence::query()
+            ->select(['uuid', 'identifiant', 'libelle', 'type_agence', 'statut'])
+            ->orderBy('libelle')
+            ->get()
+            ->map(fn ($a) => [
+                'uuid' => (string) $a->uuid,
+                'identifiant' => $a->identifiant,
+                'libelle' => $a->libelle,
+                'type_agence' => $a->type_agence,
+                'statut' => $a->statut,
+            ])->values();
 
         return response()->json([
             'success' => true,
@@ -670,6 +685,10 @@ class DatabaseSettingsController extends Controller
                 'has_remote_token' => $remoteToken !== '',
                 'can_run' => $remoteConfigured && $this->configService->getActualConnectionType() === 'sqlite',
                 'pending_changes' => $pending,
+                'scope_mode' => $scope['mode'],
+                'scope_agence_uuids' => $scope['agence_uuids'],
+                'scope_agences' => $agences->whereIn('uuid', $scope['agence_uuids'])->values(),
+                'available_agences' => $agences,
                 'last_push' => $lastPush ? [
                     'status' => $lastPush->status,
                     'finished_at' => $lastPush->finished_at,
@@ -771,13 +790,14 @@ class DatabaseSettingsController extends Controller
 
         $direction = $request->input('direction', 'both');
         $result = ['push' => null, 'pull' => null];
+        $scope = $this->resolveSyncScope();
 
         try {
             if (in_array($direction, ['both', 'push'], true)) {
-                $result['push'] = $this->syncService->push();
+                $result['push'] = $this->syncService->push(null, $scope);
             }
             if (in_array($direction, ['both', 'pull'], true)) {
-                $result['pull'] = $this->syncService->pull();
+                $result['pull'] = $this->syncService->pull(null, $scope);
             }
 
             return response()->json([
@@ -819,21 +839,33 @@ class DatabaseSettingsController extends Controller
             'sync_remote_url' => ['nullable', 'string', 'max:500'],
             'sync_remote_app_id' => ['nullable', 'string', 'max:255'],
             'sync_remote_token' => ['nullable', 'string', 'max:1000'],
+            'sync_scope_mode' => ['nullable', 'in:all,selected'],
+            'sync_agence_uuids' => ['nullable', 'array'],
+            'sync_agence_uuids.*' => ['string'],
         ]);
 
         $config = $this->configService->getConfig();
-        $config['sync_remote_url'] = trim((string) ($validated['sync_remote_url'] ?? ''));
-        $config['sync_remote_app_id'] = trim((string) ($validated['sync_remote_app_id'] ?? ''));
-
+        if ($request->has('sync_remote_url')) {
+            $config['sync_remote_url'] = trim((string) ($validated['sync_remote_url'] ?? ''));
+        }
+        if ($request->has('sync_remote_app_id')) {
+            $config['sync_remote_app_id'] = trim((string) ($validated['sync_remote_app_id'] ?? ''));
+        }
         if ($request->has('sync_remote_token')) {
             $config['sync_remote_token'] = $validated['sync_remote_token'] ?? '';
+        }
+        if ($request->has('sync_scope_mode')) {
+            $config['sync_scope_mode'] = $validated['sync_scope_mode'] ?? 'all';
+        }
+        if ($request->has('sync_agence_uuids')) {
+            $config['sync_agence_uuids'] = $validated['sync_agence_uuids'] ?? [];
         }
 
         $this->configService->saveConfig($config);
 
         return response()->json([
             'success' => true,
-            'message' => 'Configuration du serveur de synchronisation enregistrée.',
+            'message' => 'Configuration de synchronisation enregistrée.',
             'sync' => $this->getSyncStatus()->getData(true)['sync'] ?? null,
         ]);
     }
@@ -864,8 +896,10 @@ class DatabaseSettingsController extends Controller
             $phase = (string) $request->input('phase', 'all');
 
             if ($phase === 'finish') {
+                $scope = $this->resolveSyncScope();
+                $stateKey = $this->syncService->scopedStateKey('last_full_reconcile_at', $scope);
                 \App\Models\SyncState::query()->updateOrCreate(
-                    ['key' => 'last_full_reconcile_at'],
+                    ['key' => $stateKey],
                     ['value' => now()->toIso8601String()]
                 );
 
@@ -902,14 +936,20 @@ class DatabaseSettingsController extends Controller
 
                 $forceFull = $request->boolean('force_full');
                 $since = null;
+                $scope = $this->resolveSyncScope();
                 if (in_array($phase, ['queue', 'snapshot'], true) && ! $forceFull) {
-                    $since = \App\Models\SyncState::query()->where('key', 'last_full_reconcile_at')->value('value');
+                    $stateKey = $this->syncService->scopedStateKey('last_full_reconcile_at', $scope);
+                    $since = \App\Models\SyncState::query()->where('key', $stateKey)->value('value');
+                    if (! $since && $this->syncService->isAllScope($scope)) {
+                        $since = \App\Models\SyncState::query()->where('key', 'last_full_reconcile_at')->value('value');
+                    }
                     $since = is_string($since) && $since !== '' ? $since : null;
                 }
 
+                $scope = $this->resolveSyncScope();
                 $result = $phase === 'snapshot'
-                    ? $this->syncService->pullSnapshot([$table], $since)
-                    : ['queued' => $this->syncService->queueFullPush([$table], $since, $forceFull)];
+                    ? $this->syncService->pullSnapshot([$table], $since, $scope)
+                    : ['queued' => $this->syncService->queueFullPush([$table], $since, $forceFull, $scope)];
 
                 $nextIndex = $index + 1;
                 $done = $nextIndex >= $total;
@@ -932,8 +972,9 @@ class DatabaseSettingsController extends Controller
                 ]);
             }
 
-            $snapshot = $this->syncService->pullSnapshot();
-            $queued = $this->syncService->queueFullPush();
+            $scope = $this->resolveSyncScope();
+            $snapshot = $this->syncService->pullSnapshot(null, null, $scope);
+            $queued = $this->syncService->queueFullPush(null, null, false, $scope);
             $pending = DB::table('sync_outbox')->whereNull('synced_at')->count();
 
             return response()->json([
@@ -980,7 +1021,8 @@ class DatabaseSettingsController extends Controller
         }
 
         try {
-            $result = $this->syncService->reconcile();
+            $scope = $this->resolveSyncScope();
+            $result = $this->syncService->reconcile(3, $scope);
 
             return response()->json([
                 'success' => true,
@@ -997,5 +1039,40 @@ class DatabaseSettingsController extends Controller
                 'sync' => $this->getSyncStatus()->getData(true)['sync'] ?? null,
             ], 500);
         }
+    }
+
+    /**
+     * @return array{mode:string,agence_uuids:array<int,string>}
+     */
+    private function resolveSyncScope(?array $config = null): array
+    {
+        $config = $config ?? $this->configService->getConfig();
+        $mode = in_array(($config['sync_scope_mode'] ?? 'all'), ['all', 'selected'], true)
+            ? (string) $config['sync_scope_mode']
+            : 'all';
+        $uuids = is_array($config['sync_agence_uuids'] ?? null) ? $config['sync_agence_uuids'] : [];
+        $uuids = array_values(array_unique(array_filter(array_map(function ($v) {
+            if (! is_string($v)) {
+                return null;
+            }
+            $v = strtolower(trim($v));
+
+            return preg_match('/^[0-9a-f-]{36}$/', $v) ? $v : null;
+        }, $uuids))));
+
+        if ($mode !== 'selected' || $uuids === []) {
+            return ['mode' => 'all', 'agence_uuids' => []];
+        }
+
+        if (Schema::hasTable('agences') && Schema::hasColumn('agences', 'uuid')) {
+            $existing = DB::table('agences')->whereIn('uuid', $uuids)->pluck('uuid')->map(fn ($v) => strtolower((string) $v))->all();
+            $uuids = array_values(array_intersect($uuids, $existing));
+        }
+
+        if ($uuids === []) {
+            return ['mode' => 'all', 'agence_uuids' => []];
+        }
+
+        return ['mode' => 'selected', 'agence_uuids' => $uuids];
     }
 }

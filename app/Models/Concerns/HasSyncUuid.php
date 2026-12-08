@@ -66,17 +66,60 @@ trait HasSyncUuid
             );
         }
 
-        SyncOutbox::query()->create([
+        $data = [
             'table_name' => $table,
             'record_uuid' => $uuid,
             'operation' => $operation,
             'payload' => $operation === 'deleted' ? null : $this->syncPayload(),
             'occurred_at' => now(),
-        ]);
+        ];
+
+        if ($this->syncOutboxHasAgenceUuidColumn()) {
+            $data['agence_uuid'] = $this->resolveSyncAgenceUuidForOutbox($data['payload'] ?? $this->attributesToArray());
+        }
+
+        SyncOutbox::query()->create($data);
     }
 
     public function syncPayload(): array
     {
         return $this->attributesToArray();
+    }
+
+    protected function syncOutboxHasAgenceUuidColumn(): bool
+    {
+        static $has = null;
+        if ($has === null) {
+            $has = \Illuminate\Support\Facades\Schema::hasTable('sync_outbox')
+                && \Illuminate\Support\Facades\Schema::hasColumn('sync_outbox', 'agence_uuid');
+        }
+
+        return $has;
+    }
+
+    /**
+     * @param  array<string,mixed>|null  $payload
+     */
+    protected function resolveSyncAgenceUuidForOutbox(?array $payload): ?string
+    {
+        $payload = is_array($payload) ? $payload : $this->attributesToArray();
+        foreach (['agence_uuid', 'entrepot_uuid'] as $key) {
+            $v = $payload[$key] ?? null;
+            if (is_string($v) && trim($v) !== '') {
+                return strtolower(trim($v));
+            }
+        }
+        // IDs fallback (local only)
+        foreach (['agence_id', 'entrepot_id'] as $key) {
+            $id = $payload[$key] ?? null;
+            if (is_numeric($id) && \Illuminate\Support\Facades\Schema::hasTable('agences')) {
+                $row = \Illuminate\Support\Facades\DB::table('agences')->where('id', (int) $id)->first(['uuid']);
+                if ($row && is_string($row->uuid ?? null) && trim((string) $row->uuid) !== '') {
+                    return strtolower(trim((string) $row->uuid));
+                }
+            }
+        }
+
+        return null;
     }
 }
