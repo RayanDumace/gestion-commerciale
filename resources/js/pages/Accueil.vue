@@ -1293,9 +1293,7 @@ const viewMap: Record<string, string> = {
     'Annuler pont': 'AnnulerPont',
     'Écritures comptables GesPro': 'EcrituresComptablesGesPro',
 
-    'Créer Clients': 'ListeClient',
-    'Action Clients': 'ListeClient',
-    'Afficher Clients': 'ListeClient',
+    Clients: 'ListeClient',
     Commerciaux: 'Commerciaux',
     "Chiffre d'affaire": 'ChiffreAffaire',
     'Gestion des Créances': 'GestionCreances',
@@ -1342,7 +1340,7 @@ const viewMap: Record<string, string> = {
     // 'Code facture': 'ParamCodeFacture',
     // 'Facturier': 'ParamFacturier',
     // 'Catégorie comptable': 'ParamCategorieComptable',
-    'Taux TVA': 'ParamTauxTVA',
+    'Taux deTaxes': 'ParamTauxTVA',
     'Taux precompte': 'TauxPrecompte',
     'Taux remise': 'ParamTauxRemise',
     'Types règlement': 'ModePaiement',
@@ -1353,6 +1351,10 @@ const viewMap: Record<string, string> = {
     'Écritures comptables GesCom': 'EcrituresComptablesGesCom',
     'Paramètres comptables GesCom': 'ParametresComptablesGesCom',
     'Paramètres comptables': 'ParametresComptables',
+    'Structure des comptes': 'ParametreComptable',
+    Monnaie: 'ParametreComptable',
+    'Catégories comptables': 'ParametreComptable',
+    'Plan comptable': 'GestionComptesStandards',
     'Gestion Comptes Standards': 'GestionComptesStandards',
     'Paramètres facturation': 'ParametresFacturation',
     'Format de facturation': 'BillingFormats',
@@ -1383,6 +1385,7 @@ const viewMap: Record<string, string> = {
     'Gestion caissiers': 'GestionCaissiers',
     Magasiniers: 'GestionMagasiniers',
     'Configuration caisses': 'ConfigurationCaisses',
+    'Configuration banques': 'ConfigurationCaisses',
     'Écritures Comptables': 'EcrituresComptables',
     // 'Types mouvements': 'TypesMouvements',
     // 'Régularisation': 'Regularisation',
@@ -1409,6 +1412,11 @@ const viewMap: Record<string, string> = {
 };
 
 const viewPropsMap: Record<string, Record<string, any>> = {
+    'Structure des comptes': { section: 'comptes' },
+    Monnaie: { section: 'monnaie' },
+    'Catégories comptables': { section: 'categories' },
+    'Configuration banques': { initialTab: 'banques' },
+    'Configuration caisses': { initialTab: 'caisses' },
     'Rapport de trésorerie': { reportType: 'tresorerie' },
     'Analyse des créances': { reportType: 'analyse_creances' },
     'Rapport de caisse': { reportType: 'rapport_caisse' },
@@ -1429,7 +1437,10 @@ const originalMenuItems: MenuItemType[] = [
             'Agence',
             'Paramètre société',
             'Paramètre réseau',
-            'Paramètre comptable',
+            {
+                label: 'Comptabilité',
+                children: ['Structure des comptes', 'Plan comptable'],
+            },
             // 'Import de données',
             {
                 label: 'Paramètres utilisateurs',
@@ -1502,8 +1513,8 @@ const originalMenuItems: MenuItemType[] = [
         label: 'Gestion Commerciale',
         children: [
             {
-                label: 'Clients',
-                children: ['Créer Clients', 'Action Clients', 'Afficher Clients'],
+                label: 'Tiers',
+                children: ['Clients', 'Fournisseurs achats'],
             },
             {
                 label: 'Ventes',
@@ -1575,13 +1586,12 @@ const originalMenuItems: MenuItemType[] = [
                         label: 'Afficher',
                         children: ['Afficher Achats'],
                     },
-                    'Fournisseurs achats',
                     'Créances fournisseurs',
                 ],
             },
             {
                 label: 'Configurations commerciales',
-                children: ['Taux TVA', 'Taux remise', 'Types règlement', 'Type avoir', 'Taux precompte'],
+                children: ['Taux deTaxes', 'Taux remise', 'Types règlement', 'Type avoir', 'Taux precompte'],
             },
             {
                 label: 'Paramètres facturation',
@@ -1628,6 +1638,7 @@ const originalMenuItems: MenuItemType[] = [
                 label: 'Paramètres trésorerie',
                 children: [
                     'Configuration caisses',
+                    'Configuration banques',
                     // 'Types mouvements', 'Régularisation', 'Comptes Tresorerie'
                 ],
             },

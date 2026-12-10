@@ -20,11 +20,19 @@ const specialMappings = {
     Villes: ['view.villes', 'create.villes'],
     Agence: ['view.agence', 'create.agence'],
     'Paramètre société': ['view.parametre_societe', 'edit.parametre_societe'],
+    'Paramètre comptable': ['view.parametre_societe', 'edit.parametre_societe', 'view.parametre_comptable', 'edit.parametre_comptable'],
+    'Structure des comptes': ['view.parametre_societe', 'edit.parametre_societe', 'view.parametre_comptable', 'edit.parametre_comptable'],
+    Monnaie: ['view.parametre_societe', 'edit.parametre_societe', 'view.parametre_comptable', 'edit.parametre_comptable'],
+    'Catégories comptables': ['view.parametre_societe', 'edit.parametre_societe', 'view.parametre_comptable', 'edit.parametre_comptable'],
+    'Plan comptable': ['view.plan_comptable', 'view.parametre_societe'],
+    'Gestion Comptes Standards': ['view.plan_comptable', 'view.parametre_societe'],
     'Paramètres utilisateurs': ['view.utilisateurs', 'create.utilisateurs'],
     'Configuration système': ['view.parametre_societe'],
     'Configurations commerciales': ['view.parametre_societe'],
+    'Taux deTaxes': ['view.taux_tva', 'create.taux_tva', 'edit.taux_tva', 'delete.taux_tva'],
 
     // Commercial
+    Clients: ['clients.view', 'clients.action', 'clients.create'],
     Commerciaux: ['view.commerciaux', 'create.commerciaux'],
     "Chiffre d'affaire": ['view.chiffre_affaire'],
 

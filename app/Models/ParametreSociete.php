@@ -144,6 +144,10 @@ class ParametreSociete extends Model
             return null;
         }
 
+        if (str_starts_with($this->logo_path, 'company-logo/')) {
+            return route('company-logo.show', ['filename' => basename($this->logo_path)]);
+        }
+
         return asset($this->logo_path);
     }
 

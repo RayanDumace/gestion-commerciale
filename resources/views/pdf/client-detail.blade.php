@@ -125,8 +125,8 @@
         <div class="info-row">
             <span class="info-label">Export:</span>
             <span class="info-value">
-                <span class="badge {{ $client->is_export ? 'badge-info' : 'badge-success' }}">
-                    {{ $client->is_export ? '🌍 Export (Exonéré)' : 'Local' }}
+                <span class="badge {{ $client->categorie === 'export' ? 'badge-info' : 'badge-success' }}">
+                    {{ $client->categorie === 'export' ? '🌍 Export (Exonéré)' : 'Local' }}
                 </span>
             </span>
         </div>
@@ -160,13 +160,25 @@
     </div>
 
     <!-- Autres informations -->
-    @if($client->commercial || $client->transporteur || $client->mode_livraison || $client->categorie_comptable || $client->info_libre_facture || $client->nui || $client->rcc)
+    @if($client->commercial || $client->transporteur || $client->mode_livraison || $client->compte_collectif || $client->info_libre_facture || $client->nui || $client->code_client || $client->siret || $client->rcc)
     <div class="section">
         <div class="section-title">📝 Autres Informations</div>
         @if($client->nui)
         <div class="info-row">
             <span class="info-label">NUI:</span>
             <span class="info-value" style="font-family: 'Courier New', monospace;">{{ $client->nui }}</span>
+        </div>
+        @endif
+        @if($client->code_client)
+        <div class="info-row">
+            <span class="info-label">Code client:</span>
+            <span class="info-value" style="font-family: 'Courier New', monospace;">{{ $client->code_client }}</span>
+        </div>
+        @endif
+        @if($client->siret)
+        <div class="info-row">
+            <span class="info-label">SIRET:</span>
+            <span class="info-value" style="font-family: 'Courier New', monospace;">{{ $client->siret }}</span>
         </div>
         @endif
         @if($client->rcc)
@@ -193,10 +205,12 @@
             <span class="info-value">{{ $client->mode_livraison }}</span>
         </div>
         @endif
-        @if($client->categorie_comptable)
+        @if($client->compte_collectif)
         <div class="info-row">
-            <span class="info-label">Catégorie comptable:</span>
-            <span class="info-value">{{ $client->categorie_comptable }}</span>
+            <span class="info-label">Compte collectif:</span>
+            <span class="info-value" style="font-family: 'Courier New', monospace;">
+                {{ $client->compte_collectif }}{{ $client->compte_collectif_libelle ? ' — ' . $client->compte_collectif_libelle : '' }}
+            </span>
         </div>
         @endif
         @if($client->info_libre_facture)

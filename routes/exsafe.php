@@ -7,6 +7,7 @@ use App\Http\Controllers\BanqueController;
 use App\Http\Controllers\BillingFormatController;
 use App\Http\Controllers\BordereauLivraisonController;
 use App\Http\Controllers\CategorieArticleController;
+use App\Http\Controllers\CategorieComptableController;
 use App\Http\Controllers\CategorieMarchandiseController;
 use App\Http\Controllers\CategorieMPController;
 use App\Http\Controllers\ChiffreMensuelComptableController;
@@ -22,6 +23,7 @@ use App\Http\Controllers\EcritureComptableProductionController;
 use App\Http\Controllers\EntreeStockController;
 use App\Http\Controllers\FactureVenteDirectController;
 use App\Http\Controllers\InventaireController;
+use App\Http\Controllers\JournalComptableController;
 use App\Http\Controllers\LivraisonController;
 use App\Http\Controllers\MarchandiseController;
 use App\Http\Controllers\MarchandiseProduiteController;
@@ -39,6 +41,7 @@ use App\Http\Controllers\ParametreComptableMPController;
 use App\Http\Controllers\ParametreFacturationController;
 use App\Http\Controllers\ParametreSocieteController;
 use App\Http\Controllers\PlanComptableController;
+use App\Http\Controllers\PlanTiersExportController;
 use App\Http\Controllers\ProformaController;
 use App\Http\Controllers\RapportAnalysesController;
 use App\Http\Controllers\RapportChiffreAffaireController;
@@ -144,6 +147,7 @@ Route::prefix('api/parametres-comptables-gescom')->group(function () {
     Route::get('/actifs', [ParametreComptableGesComController::class, 'getParametresActifs']);
     Route::get('/comptes-standards', [ParametreComptableGesComController::class, 'getComptesStandards']);
     Route::get('/all-comptes-standards', [ParametreComptableGesComController::class, 'getAllComptesStandards']);
+    Route::get('/comptes-standards/verifier', [ParametreComptableGesComController::class, 'verifierCompteStandard']);
     Route::get('/generer-numero', [ParametreComptableGesComController::class, 'genererProchainNumero']);
     Route::post('/', [ParametreComptableGesComController::class, 'store']);
     Route::post('/valider-ecriture', [ParametreComptableGesComController::class, 'validerEcriture']);
@@ -359,6 +363,17 @@ Route::get('/entreprise/preview-pdf', [ParametreSocieteController::class, 'previ
 
 Route::get('/parametres-comptables', [ParametreComptableController::class, 'show'])->middleware('auth');
 Route::put('/parametres-comptables', [ParametreComptableController::class, 'update'])->middleware('auth');
+Route::get('/categorie-comptables', [CategorieComptableController::class, 'index'])->middleware('auth');
+Route::post('/categorie-comptables', [CategorieComptableController::class, 'store'])->middleware('auth');
+Route::put('/categorie-comptables/{categorieComptable}', [CategorieComptableController::class, 'update'])->middleware('auth');
+Route::delete('/categorie-comptables/{categorieComptable}', [CategorieComptableController::class, 'destroy'])->middleware('auth');
+
+Route::get('/journal-comptables', [JournalComptableController::class, 'index'])->middleware('auth');
+Route::get('/comptes-comptables/lookup', [JournalComptableController::class, 'lookup'])->middleware('auth');
+Route::post('/journal-comptables', [JournalComptableController::class, 'store'])->middleware('auth');
+Route::put('/journal-comptables/{journalComptable}', [JournalComptableController::class, 'update'])->middleware('auth');
+Route::post('/journal-comptables/{journalComptable}/reset', [JournalComptableController::class, 'reset'])->middleware('auth');
+Route::delete('/journal-comptables/{journalComptable}', [JournalComptableController::class, 'destroy'])->middleware('auth');
 
 // Routes pour la configuration de la base de données
 Route::get('parametre-reseau', [DatabaseSettingsController::class, 'index'])->name('parametre-reseau')->middleware('auth');
@@ -390,6 +405,7 @@ Route::prefix('clients')->group(function () {
     Route::get('/', [ClientController::class, 'index']);
     Route::post('/', [ClientController::class, 'store']);
     Route::get('/form-data', [ClientController::class, 'getFormData']);
+    Route::get('/verifier-code', [ClientController::class, 'verifierCode']);
     Route::get('{id}', [ClientController::class, 'show']);
     Route::get('{id}/pdf', [ClientController::class, 'pdf']);
     Route::put('{id}', [ClientController::class, 'update']);
@@ -399,6 +415,14 @@ Route::prefix('clients')->group(function () {
 // Route d'export pour les clients
 Route::get('/export/clients.{format}', [ClientController::class, 'export'])
     ->where('format', 'pdf|csv|txt');
+
+// Exports du plan tiers (clients et fournisseurs)
+Route::get('/export/plan-tiers/clients.{format}', [PlanTiersExportController::class, 'clients'])
+    ->where('format', 'pdf|csv')
+    ->middleware('auth');
+Route::get('/export/plan-tiers/fournisseurs.{format}', [PlanTiersExportController::class, 'fournisseurs'])
+    ->where('format', 'pdf|csv')
+    ->middleware('auth');
 
 Route::get('/commerciaux', [CommerciauxController::class, 'index']);
 Route::get('/commerciaux/performances', [CommerciauxController::class, 'performances']);
@@ -736,9 +760,11 @@ Route::prefix('inventaire')->group(function () {
     Route::get('/liste', [InventaireController::class, 'liste']);
     Route::get('/statistiques', [InventaireController::class, 'statistiques']);
     Route::post('/', [InventaireController::class, 'store']);
+    Route::post('/importer', [InventaireController::class, 'importer']);
     Route::post('/valider', [InventaireController::class, 'valider']);
     Route::post('/exporter', [InventaireController::class, 'exporter']);
     Route::post('/{id}/valider', [InventaireController::class, 'validerBrouillon']);
+    Route::post('/{id}/valider-chunk', [InventaireController::class, 'validerBrouillonChunk']);
     Route::post('/{id}/justifier', [InventaireController::class, 'justifierEcarts']);
     Route::post('/{id}/annuler', [InventaireController::class, 'annuler']);
     Route::put('/{id}', [InventaireController::class, 'update']);
@@ -1614,6 +1640,10 @@ Route::prefix('api/achats')->middleware('auth')->group(function () {
         ->middleware('permission:achats.view|achats.create|achats.action|achats.valider');
 
     Route::get('/fournisseurs', [\App\Http\Controllers\FournisseurController::class, 'index'])
+        ->middleware('permission:achats.view|achats.create|achats.action');
+    Route::get('/fournisseurs/stats', [\App\Http\Controllers\FournisseurController::class, 'stats'])
+        ->middleware('permission:achats.view|achats.create|achats.action');
+    Route::get('/fournisseurs/form-data', [\App\Http\Controllers\FournisseurController::class, 'formData'])
         ->middleware('permission:achats.view|achats.create|achats.action');
     Route::get('/fournisseurs/options', [\App\Http\Controllers\FournisseurController::class, 'options'])
         ->middleware('permission:achats.view|achats.create|achats.action');

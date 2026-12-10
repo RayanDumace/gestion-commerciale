@@ -207,11 +207,14 @@
                     <!-- Mapping des colonnes -->
                     <div>
                         <h3 class="mb-4 text-lg font-medium text-gray-900">Mapping des colonnes</h3>
+                        <p class="mb-4 text-sm text-gray-500">
+                            Choisissez une colonne du fichier, ou <span class="font-medium text-purple-700">Saisie manuelle</span> pour appliquer une valeur fixe à toutes les lignes importées.
+                        </p>
                         <div class="space-y-4">
                             <div
                                 v-for="column in selectedTable.columns"
                                 :key="column.name"
-                                class="flex items-center space-x-4 rounded-lg bg-gray-50 p-4"
+                                class="flex items-start space-x-4 rounded-lg bg-gray-50 p-4"
                             >
                                 <div class="flex-1">
                                     <label class="mb-1 block text-sm font-medium text-gray-700">
@@ -220,16 +223,46 @@
                                     </label>
                                     <p class="text-xs text-gray-500">{{ columnDescription(column) }}</p>
                                 </div>
-                                <div class="flex-1">
+                                <div class="flex-1 space-y-2">
                                     <select
                                         v-model="fieldMapping[column.name]"
                                         class="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-transparent focus:ring-2 focus:ring-purple-500 focus:outline-none"
+                                        @change="onMappingChange(column.name)"
                                     >
                                         <option value="">-- Sélectionner une colonne --</option>
+                                        <option value="__manual__">Saisie manuelle (valeur fixe)</option>
                                         <option v-for="header in fileHeaders" :key="header" :value="header">
                                             {{ header }}
                                         </option>
                                     </select>
+
+                                    <div v-if="fieldMapping[column.name] === '__manual__'" class="rounded-md border border-purple-200 bg-purple-50 p-3">
+                                        <label class="mb-1 block text-xs font-medium text-purple-800">
+                                            Valeur à appliquer à toutes les lignes
+                                        </label>
+
+                                        <select
+                                            v-if="isBooleanColumn(column)"
+                                            v-model="manualValues[column.name]"
+                                            class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-transparent focus:ring-2 focus:ring-purple-500 focus:outline-none"
+                                        >
+                                            <option :value="''">-- Sélectionner --</option>
+                                            <option :value="1">Oui / Vrai (1)</option>
+                                            <option :value="0">Non / Faux (0)</option>
+                                        </select>
+
+                                        <input
+                                            v-else
+                                            v-model="manualValues[column.name]"
+                                            :type="manualInputType(column)"
+                                            :step="manualInputStep(column)"
+                                            :placeholder="manualInputPlaceholder(column)"
+                                            class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-transparent focus:ring-2 focus:ring-purple-500 focus:outline-none"
+                                        />
+                                        <p class="mt-1 text-xs text-purple-700">
+                                            Cette valeur sera enregistrée pour chaque ligne importée.
+                                        </p>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -603,6 +636,7 @@ export default {
             fileHeaders: [],
             previewData: [],
             fieldMapping: {},
+            manualValues: {},
             importMode: 'add',
             isDragOver: false,
             isImporting: false,
@@ -672,6 +706,11 @@ export default {
                 .filter((column) => this.isColumnRequired(column))
                 .every((column) => {
                     const mapping = this.fieldMapping[column.name];
+
+                    if (mapping === '__manual__') {
+                        return this.hasManualValue(column.name);
+                    }
+
                     return mapping && String(mapping).trim() !== '';
                 });
         },
@@ -731,6 +770,7 @@ export default {
         selectTable(table) {
             this.selectedTable = table;
             this.fieldMapping = {};
+            this.manualValues = {};
             this.selectedFile = null;
             this.fileExtension = null;
             this.fileData = null;
@@ -1516,6 +1556,98 @@ export default {
             }
             return column.nullable === false;
         },
+        onMappingChange(columnName) {
+            if (this.fieldMapping[columnName] !== '__manual__') {
+                delete this.manualValues[columnName];
+            } else if (this.manualValues[columnName] === undefined) {
+                this.manualValues[columnName] = '';
+            }
+        },
+        hasManualValue(columnName) {
+            const value = this.manualValues[columnName];
+            return value !== undefined && value !== null && String(value).trim() !== '';
+        },
+        getManualValuesPayload() {
+            const payload = {};
+
+            if (!this.selectedTable?.columns) {
+                return payload;
+            }
+
+            this.selectedTable.columns.forEach((column) => {
+                if (this.fieldMapping[column.name] === '__manual__') {
+                    const value = this.manualValues[column.name];
+                    payload[column.name] = value === undefined ? null : value;
+                }
+            });
+
+            return payload;
+        },
+        isBooleanColumn(column) {
+            const type = String(column?.type ?? '').toLowerCase();
+            return type.includes('bool') || type.includes('tinyint(1)');
+        },
+        manualInputType(column) {
+            const type = String(column?.type ?? '').toLowerCase();
+
+            if (type.includes('date') && type.includes('time')) {
+                return 'datetime-local';
+            }
+            if (type.includes('timestamp')) {
+                return 'datetime-local';
+            }
+            if (type === 'date' || type.includes('date')) {
+                return 'date';
+            }
+            if (type.includes('time')) {
+                return 'time';
+            }
+            if (
+                type.includes('int') ||
+                type.includes('decimal') ||
+                type.includes('float') ||
+                type.includes('double') ||
+                type.includes('numeric') ||
+                type.includes('real')
+            ) {
+                return 'number';
+            }
+            if (type.includes('email')) {
+                return 'email';
+            }
+
+            return 'text';
+        },
+        manualInputStep(column) {
+            const type = String(column?.type ?? '').toLowerCase();
+
+            if (type.includes('int')) {
+                return '1';
+            }
+            if (type.includes('decimal') || type.includes('float') || type.includes('double') || type.includes('numeric') || type.includes('real')) {
+                return 'any';
+            }
+
+            return undefined;
+        },
+        manualInputPlaceholder(column) {
+            const type = String(column?.type ?? '').toLowerCase();
+
+            if (type.includes('date') && type.includes('time')) {
+                return 'AAAA-MM-JJ HH:MM';
+            }
+            if (type === 'date' || (type.includes('date') && !type.includes('time'))) {
+                return 'AAAA-MM-JJ';
+            }
+            if (type.includes('int')) {
+                return 'Ex: 10';
+            }
+            if (type.includes('decimal') || type.includes('float') || type.includes('double') || type.includes('numeric')) {
+                return 'Ex: 10.50';
+            }
+
+            return 'Saisir une valeur';
+        },
         removeFile() {
             this.selectedFile = null;
             this.fileExtension = null;
@@ -1523,6 +1655,7 @@ export default {
             this.fileHeaders = [];
             this.previewData = [];
             this.fieldMapping = {};
+            this.manualValues = {};
             this.importResults = null;
         },
         formatFileSize(bytes) {
@@ -1551,11 +1684,14 @@ export default {
             this.isImporting = true;
 
             try {
+                const manualValues = this.getManualValuesPayload();
+
                 const formData = new FormData();
                 formData.append('file', this.selectedFile);
                 formData.append('type', this.selectedTable.table);
                 formData.append('mode', this.importMode);
                 formData.append('mapping', JSON.stringify(this.fieldMapping));
+                formData.append('manual_values', JSON.stringify(manualValues));
 
                 const response = await axiosInstance.post('/api/import', formData, {
                     headers: {
@@ -1613,6 +1749,7 @@ export default {
             this.fileHeaders = [];
             this.previewData = [];
             this.fieldMapping = {};
+            this.manualValues = {};
             this.importMode = 'add';
             this.importResults = null;
             this.isImporting = false;
@@ -1918,11 +2055,13 @@ export default {
                 const mappingFile = new File([mappingBlob], 'id_mapping.json', { type: 'application/json' });
 
                 // Réimporter avec le mapping
+                const manualValues = this.getManualValuesPayload();
                 const formData = new FormData();
                 formData.append('file', this.selectedFile);
                 formData.append('type', this.selectedTable.table);
                 formData.append('mode', this.importMode);
                 formData.append('mapping', JSON.stringify(this.fieldMapping));
+                formData.append('manual_values', JSON.stringify(manualValues));
                 formData.append('id_mapping', mappingFile);
 
                 const response = await axiosInstance.post('/api/import', formData, {

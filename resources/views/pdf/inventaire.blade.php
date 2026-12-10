@@ -44,6 +44,11 @@
                     <strong>Date de validation:</strong> {{ $inventaire->date_validation ? \Carbon\Carbon::parse($inventaire->date_validation)->format('d/m/Y H:i') : 'N/A' }}
                 </div>
             </div>
+            @if($inventaire->origine === 'import')
+                <div style="margin-bottom: 3px;">
+                    <strong>Origine:</strong> Import{{ $inventaire->fichier_importe ? ' — '.$inventaire->fichier_importe : '' }}
+                </div>
+            @endif
         </div>
 
         <table style="width: 100%; border-collapse: collapse; border: 1px solid #000;">

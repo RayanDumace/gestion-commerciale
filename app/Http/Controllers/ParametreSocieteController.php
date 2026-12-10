@@ -375,7 +375,7 @@ class ParametreSocieteController extends Controller
     private function storeLogo(Request $request, ParametreSociete $societe): string
     {
         $logoFile = $request->file('logo');
-        $logoDirectory = public_path('images/logo');
+        $logoDirectory = storage_path('app/public/company-logos');
 
         if (! File::exists($logoDirectory)) {
             File::makeDirectory($logoDirectory, 0755, true);
@@ -406,7 +406,7 @@ class ParametreSocieteController extends Controller
             throw new \RuntimeException('Le serveur n’a pas pu enregistrer le logo.');
         }
 
-        return 'images/logo/'.$fileName;
+        return 'company-logo/'.$fileName;
     }
 
     /**
@@ -455,19 +455,31 @@ class ParametreSocieteController extends Controller
         }
 
         $logoDirectory = public_path('images/logo');
-        if (! File::exists($logoDirectory)) {
-            File::makeDirectory($logoDirectory, 0755, true);
-        }
 
-        foreach (['jpg', 'png', 'jpeg'] as $oldExtension) {
-            $legacyPath = $logoDirectory.'/logo-entreprise.'.$oldExtension;
-            if (File::exists($legacyPath)) {
-                File::delete($legacyPath);
+        try {
+            if (! File::exists($logoDirectory)) {
+                File::makeDirectory($logoDirectory, 0755, true);
             }
-        }
 
-        $extension = pathinfo($source, PATHINFO_EXTENSION) ?: 'png';
-        File::copy($source, $logoDirectory.'/logo-entreprise.'.$extension);
+            if (! is_writable($logoDirectory)) {
+                \Log::warning('Sync logo legacy ignorée: dossier non inscriptible', ['directory' => $logoDirectory]);
+
+                return;
+            }
+
+            foreach (['jpg', 'png', 'jpeg'] as $oldExtension) {
+                $legacyPath = $logoDirectory.'/logo-entreprise.'.$oldExtension;
+                if (File::exists($legacyPath) && is_writable($legacyPath)) {
+                    File::delete($legacyPath);
+                }
+            }
+
+            $extension = pathinfo($source, PATHINFO_EXTENSION) ?: 'png';
+            File::copy($source, $logoDirectory.'/logo-entreprise.'.$extension);
+        } catch (\Throwable $e) {
+            // Le logo principal est déjà enregistré; la copie legacy ne doit pas bloquer la mise à jour.
+            \Log::warning('Sync logo legacy ignorée: '.$e->getMessage(), ['directory' => $logoDirectory]);
+        }
     }
 
     private function previewFacture(): object

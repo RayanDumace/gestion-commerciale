@@ -142,6 +142,18 @@ class BanqueController extends Controller
 
             return redirect()->route('banques.index')
                 ->with('success', 'Banque créée avec succès');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            DB::rollBack();
+
+            if ($request->wantsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Les données fournies sont invalides.',
+                    'errors' => $e->errors(),
+                ], 422);
+            }
+
+            throw $e;
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Erreur création banque', ['error' => $e->getMessage()]);
@@ -150,7 +162,7 @@ class BanqueController extends Controller
                 return response()->json([
                     'success' => false,
                     'message' => 'Erreur lors de la création de la banque',
-                    'errors' => $e->getMessage(),
+                    'errors' => ['general' => [$e->getMessage()]],
                 ], 422);
             }
 
@@ -214,6 +226,16 @@ class BanqueController extends Controller
 
             return redirect()->route('banques.index')
                 ->with('success', 'Banque mise à jour avec succès');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            if ($request->wantsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Les données fournies sont invalides.',
+                    'errors' => $e->errors(),
+                ], 422);
+            }
+
+            throw $e;
         } catch (\Exception $e) {
             Log::error('Erreur modification banque', ['error' => $e->getMessage()]);
 
@@ -221,7 +243,7 @@ class BanqueController extends Controller
                 return response()->json([
                     'success' => false,
                     'message' => 'Erreur lors de la modification',
-                    'errors' => $e->getMessage(),
+                    'errors' => ['general' => [$e->getMessage()]],
                 ], 422);
             }
 

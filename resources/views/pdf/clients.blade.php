@@ -180,7 +180,7 @@
                 <tr style="{{ $index % 2 == 0 ? 'background-color: #f9fafb;' : 'background-color: white;' }}">
                     <td style="padding: 5px; border: 1px solid #000; font-size: 8px; font-weight: bold;">
                         {{ $client->nom ?? 'N/A' }}
-                        @if($client->is_export)
+                        @if($client->categorie === 'export')
                             <span style="padding: 1px 3px; border-radius: 3px; font-size: 6px; font-weight: bold; background: #dbeafe; color: #1e40af; margin-left: 3px;">EXP</span>
                         @endif
                     </td>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\TauxTvaRequest;
 use App\Models\TauxTva;
 use App\Services\UuidForeignKeyResolver;
 use Illuminate\Http\Request;
@@ -26,23 +27,13 @@ class TauxTvaController extends Controller
         return response()->json($tauxTvas);
     }
 
-    public function store(Request $request)
+    public function store(TauxTvaRequest $request)
     {
-        $validated = $request->validate([
-            'code' => 'required|string|max:10|unique:taux_tvas,code',
-            'libelle' => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'taux_tva' => 'required|numeric|min:0|max:100',
-            'type_tva' => 'required|in:standard,reduit,super_reduit,zero,exonere',
-            'actif' => 'boolean',
-            'date_debut' => 'nullable|date',
-            'date_fin' => 'nullable|date|after_or_equal:date_debut',
-            'compte_comptable' => 'nullable|string|max:20',
-            'notes' => 'nullable|string',
-        ]);
+        $validated = $request->validated();
 
         // Ajouter l'utilisateur créateur
         $validated['created_by'] = Auth::id();
+        $validated['compte_comptable'] = ($validated['compte_taxe_numero'] ?? null) ?: (($validated['compte_comptable'] ?? null) ?: null);
 
         $tauxTva = TauxTva::create($validated);
         $tauxTva->load(['createdBy']);
@@ -69,23 +60,13 @@ class TauxTvaController extends Controller
         return response()->json($taux);
     }
 
-    public function update(Request $request, TauxTva $taux)
+    public function update(TauxTvaRequest $request, TauxTva $taux)
     {
-        $validated = $request->validate([
-            'code' => 'required|string|max:10|unique:taux_tvas,code,'.$taux->id,
-            'libelle' => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'taux_tva' => 'required|numeric|min:0|max:100',
-            'type_tva' => 'required|in:standard,reduit,super_reduit,zero,exonere',
-            'actif' => 'boolean',
-            'date_debut' => 'nullable|date',
-            'date_fin' => 'nullable|date|after_or_equal:date_debut',
-            'compte_comptable' => 'nullable|string|max:20',
-            'notes' => 'nullable|string',
-        ]);
+        $validated = $request->validated();
 
         // Ajouter l'utilisateur modificateur
         $validated['updated_by'] = Auth::id();
+        $validated['compte_comptable'] = ($validated['compte_taxe_numero'] ?? null) ?: (($validated['compte_comptable'] ?? null) ?: null);
 
         $taux->update($validated);
         $taux->load(['createdBy', 'updatedBy']);
@@ -131,9 +112,9 @@ class TauxTvaController extends Controller
     public function genererCode(Request $request)
     {
         $typeTva = $request->input('type_tva', 'standard');
+        $categorie = $request->input('categorie_taxe', 'tva');
 
-        // Préfixes par type de TVA
-        $prefixes = [
+        $prefixesTva = [
             'standard' => 'TVA-STD',
             'reduit' => 'TVA-RED',
             'super_reduit' => 'TVA-SUP',
@@ -141,7 +122,23 @@ class TauxTvaController extends Controller
             'exonere' => 'TVA-EXO',
         ];
 
-        $prefixe = $prefixes[$typeTva] ?? 'TVA-STD';
+        $prefixesCategorie = [
+            'tva_import' => 'TVAIMP-',
+            'precompte' => 'PREC-',
+            'precompte_tva' => 'PRECTVA-',
+            'retenue_salaire' => 'RTS-',
+            'retenue_loyer' => 'RTL-',
+            'retenue_prestation' => 'RTP-',
+            'droits_accises' => 'ACC-',
+            'droit_timbre' => 'TIM-',
+            'taxe_communale' => 'COM-',
+            'taxe_environnementale' => 'ENV-',
+            'taxe_specifique' => 'TAX-',
+        ];
+
+        $prefixe = $categorie === 'tva'
+            ? ($prefixesTva[$typeTva] ?? 'TVA-STD')
+            : ($prefixesCategorie[$categorie] ?? 'TAX-');
 
         // Trouver le dernier numéro pour ce type
         $dernierTaux = TauxTva::where('code', 'LIKE', $prefixe.'%')

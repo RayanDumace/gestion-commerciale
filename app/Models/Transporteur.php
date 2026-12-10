@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\ResolvesSyncPivotKeys;
 use App\Models\Concerns\ResolvesSyncRelationKeys;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -10,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class Transporteur extends Model
 {
-    use HasFactory, HasSyncUuid, ResolvesSyncRelationKeys;
+    use HasFactory, HasSyncUuid, ResolvesSyncPivotKeys, ResolvesSyncRelationKeys;
 
     protected $table = 'transporteurs';
 
@@ -62,6 +63,20 @@ class Transporteur extends Model
     public function agence()
     {
         return $this->syncBelongsTo(Agence::class, 'agence_uuid', 'agence_id');
+    }
+
+    /**
+     * Agences auxquelles le transporteur est rattaché (relation many-to-many).
+     * L'agence unique historique reste synchronisée avec la première sélection.
+     */
+    public function agences()
+    {
+        return $this->syncBelongsToMany(
+            Agence::class,
+            'transporteur_agences',
+            'transporteur_uuid',
+            'agence_uuid'
+        )->withTimestamps();
     }
 
     /**

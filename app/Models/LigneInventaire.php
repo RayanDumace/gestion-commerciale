@@ -30,6 +30,8 @@ class LigneInventaire extends Model
         'date_justification',
         'entree_stock_id',
         'sortie_stock_id',
+        'entree_theorique_id',
+        'validation_traitee_at',
 
         'entrepot_uuid',
         'article_uuid',
@@ -45,6 +47,7 @@ class LigneInventaire extends Model
         'conforme' => 'boolean',
         'justifie' => 'boolean',
         'date_justification' => 'datetime',
+        'validation_traitee_at' => 'datetime',
     ];
 
     public function inventaire(): BelongsTo
@@ -75,6 +78,11 @@ class LigneInventaire extends Model
     public function sortieStock(): BelongsTo
     {
         return $this->belongsTo(SortieStock::class, 'sortie_stock_id');
+    }
+
+    public function entreeStockTheorique(): BelongsTo
+    {
+        return $this->belongsTo(EntreeStock::class, 'entree_theorique_id');
     }
 
     protected function uuidForeignKeyMap(): array

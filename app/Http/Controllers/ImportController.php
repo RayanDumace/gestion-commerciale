@@ -42,6 +42,7 @@ class ImportController extends Controller
                 'type' => ['required', 'string', Rule::in($importables)],
                 'mode' => ['required', Rule::in(['add', 'replace'])],
                 'mapping' => ['required'],
+                'manual_values' => ['nullable'],
                 'id_mapping' => ['nullable', 'file', 'mimes:json,csv,txt'], // Fichier de mapping des IDs optionnel
             ]);
 
@@ -57,10 +58,15 @@ class ImportController extends Controller
             $mode = $request->input('mode');
             $file = $request->file('file');
             $mapping = $request->input('mapping');
+            $manualValues = $request->input('manual_values');
             $idMappingFile = $request->file('id_mapping');
 
             if (is_string($mapping)) {
                 $mapping = json_decode($mapping, true);
+            }
+
+            if (is_string($manualValues)) {
+                $manualValues = json_decode($manualValues, true);
             }
 
             // Vérifier que le mapping est valide
@@ -69,6 +75,10 @@ class ImportController extends Controller
                     'success' => false,
                     'message' => 'Mapping invalide',
                 ], 400);
+            }
+
+            if (! is_array($manualValues)) {
+                $manualValues = [];
             }
 
             // Charger le mapping des IDs si fourni
@@ -111,7 +121,7 @@ class ImportController extends Controller
             }
 
             // Import des données (le mapping des IDs sera appliqué dans processImport après le mapping des colonnes)
-            $results = $this->processImport($type, $data, $mapping, $metadata, $mode, $idMapping);
+            $results = $this->processImport($type, $data, $mapping, $metadata, $mode, $idMapping, $manualValues);
 
             return response()->json([
                 'success' => true,
@@ -1284,7 +1294,7 @@ class ImportController extends Controller
     /**
      * Traite l'import selon le type
      */
-    private function processImport(string $type, array $data, array $mapping, array $metadata, string $mode = 'add', array $idMapping = []): array
+    private function processImport(string $type, array $data, array $mapping, array $metadata, string $mode = 'add', array $idMapping = [], array $manualValues = []): array
     {
         $success = 0;
         $errors = 0;
@@ -1295,7 +1305,7 @@ class ImportController extends Controller
 
         foreach ($data as $index => $row) {
             try {
-                $mappedData = $this->mapRowData($row, $mapping, $metadata);
+                $mappedData = $this->mapRowData($row, $mapping, $metadata, $manualValues);
 
                 // Appliquer le mapping des IDs si fourni (après le mapping des colonnes)
                 if (! empty($idMapping)) {
@@ -1400,12 +1410,69 @@ class ImportController extends Controller
     /**
      * Mappe les données d'une ligne selon le mapping fourni
      */
-    private function mapRowData($row, $mapping, array $metadata = []): array
+    private function mapRowData($row, $mapping, array $metadata = [], array $manualValues = []): array
     {
         $mappedData = [];
         $columns = collect($metadata['columns'] ?? [])->keyBy('name');
 
-        foreach ($mapping as $field => $column) {
+        $allFields = array_unique(array_merge(array_keys($mapping), array_keys($manualValues)));
+
+        foreach ($allFields as $field) {
+            $column = $mapping[$field] ?? null;
+            $hasManualValue = array_key_exists($field, $manualValues);
+
+            if ($hasManualValue && ($column === null || $column === '' || $column === '__manual__')) {
+                $value = $manualValues[$field];
+
+                if ($value === '' || $value === null) {
+                    $value = null;
+                } elseif (is_string($value)) {
+                    $value = trim($value);
+                    if ($value === '') {
+                        $value = null;
+                    }
+                }
+
+                if ($columns->has($field)) {
+                    $columnInfo = $columns->get($field);
+                    $type = strtolower($columnInfo['type'] ?? '');
+                    $nullable = $columnInfo['nullable'] ?? false;
+
+                    if ($value === null && ! $nullable) {
+                        // Keep null as-is; validation/import will surface the issue if required.
+                    }
+
+                    if ($value !== null && is_string($value)) {
+                        if (str_contains($type, 'int') || str_contains($type, 'bigint')) {
+                            $trimmed = trim($value);
+                            if ($trimmed !== '' && is_numeric($trimmed)) {
+                                $value = (int) $trimmed;
+                            }
+                        } elseif (str_contains($type, 'decimal') || str_contains($type, 'float') || str_contains($type, 'double') || str_contains($type, 'numeric')) {
+                            $trimmed = trim($value);
+                            if ($trimmed !== '' && is_numeric($trimmed)) {
+                                $value = $trimmed + 0;
+                            }
+                        } elseif (str_contains($type, 'bool') || str_contains($type, 'tinyint(1)')) {
+                            $normalized = strtolower(trim($value));
+                            if (in_array($normalized, ['1', 'true', 'oui', 'yes', 'on'], true)) {
+                                $value = 1;
+                            } elseif (in_array($normalized, ['0', 'false', 'non', 'no', 'off'], true)) {
+                                $value = 0;
+                            }
+                        }
+                    }
+
+                    if ($nullable && ($value === '' || $value === null || (is_string($value) && trim($value) === ''))) {
+                        $value = null;
+                    }
+                }
+
+                $mappedData[$field] = $value;
+
+                continue;
+            }
+
             if (! empty($column) && isset($row[$column])) {
                 $value = $row[$column];
 
@@ -1449,6 +1516,13 @@ class ImportController extends Controller
                 if ($columnInfo['nullable'] ?? false) {
                     $mappedData[$field] = null;
                 }
+            }
+        }
+
+        // S'assurer que les colonnes non mappées mais nullable restent nullables (comportement existant)
+        foreach ($columns as $field => $columnInfo) {
+            if (! array_key_exists($field, $mappedData) && ($columnInfo['nullable'] ?? false)) {
+                $mappedData[$field] = null;
             }
         }
 
@@ -1758,6 +1832,7 @@ class ImportController extends Controller
      */
     private function validateAndMapForeignKeys(string $table, array $data, array $originalRow = [], array &$warnings = []): array
     {
+
         // Définir les mappings de clés étrangères pour les tables de pivot et autres
         $foreignKeyMappings = [
             'role_permissions' => [

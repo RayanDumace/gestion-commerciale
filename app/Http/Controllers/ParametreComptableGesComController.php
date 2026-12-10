@@ -482,14 +482,50 @@ class ParametreComptableGesComController extends Controller
     /**
      * Récupérer tous les comptes standards pour la gestion
      */
-    public function getAllComptesStandards()
+    public function getAllComptesStandards(Request $request)
     {
         try {
-            $comptes = CompteStandard::orderBy('numero')->get();
+            $query = CompteStandard::query()->orderBy('numero');
+
+            if ($request->filled('search')) {
+                $search = trim((string) $request->input('search'));
+                $query->where(function ($q) use ($search) {
+                    $q->where('numero', 'like', "%{$search}%")
+                        ->orWhere('libelle', 'like', "%{$search}%");
+                });
+            }
+
+            if ($request->filled('type')) {
+                $query->where('type', $request->input('type'));
+            }
+
+            if ($request->filled('niveau')) {
+                $query->where('niveau', (int) $request->input('niveau'));
+            }
+
+            $origine = $request->input('origine');
+            if ($origine === 'personnel') {
+                $query->whereNotNull('created_by');
+            } elseif ($origine === 'standard') {
+                $query->whereNull('created_by');
+            }
+
+            $perPage = max(1, min((int) $request->input('per_page', 10), 100));
+            $paginator = $query->paginate($perPage);
 
             return response()->json([
                 'success' => true,
-                'data' => $comptes,
+                'data' => $paginator->items(),
+                'meta' => [
+                    'current_page' => $paginator->currentPage(),
+                    'per_page' => $paginator->perPage(),
+                    'total' => $paginator->total(),
+                    'last_page' => $paginator->lastPage(),
+                ],
+                'stats' => [
+                    'total' => CompteStandard::count(),
+                    'personnels' => CompteStandard::whereNotNull('created_by')->count(),
+                ],
             ]);
         } catch (\Exception $e) {
             Log::error('Erreur lors de la récupération de tous les comptes standards: '.$e->getMessage());
@@ -502,6 +538,34 @@ class ParametreComptableGesComController extends Controller
     }
 
     /**
+     * Vérifier l'existence d'un compte standard avant création.
+     */
+    public function verifierCompteStandard(Request $request)
+    {
+        $numero = preg_replace('/\D+/', '', (string) $request->query('numero', '')) ?? '';
+
+        if ($numero === '') {
+            return response()->json([
+                'success' => true,
+                'exists' => false,
+                'compte' => null,
+            ]);
+        }
+
+        $compte = CompteStandard::where('numero', $numero)->first(['numero', 'libelle', 'type']);
+
+        return response()->json([
+            'success' => true,
+            'exists' => $compte !== null,
+            'compte' => $compte ? [
+                'numero' => $compte->numero,
+                'libelle' => $compte->libelle,
+                'type' => $compte->type,
+            ] : null,
+        ]);
+    }
+
+    /**
      * Ajouter un nouveau compte standard
      */
     public function ajouterCompteStandard(Request $request)
@@ -509,15 +573,9 @@ class ParametreComptableGesComController extends Controller
         try {
             $validator = Validator::make($request->all(), [
                 'plan_standard_id' => 'required_without:plan_standard_uuid|nullable|exists:plans_comptables_standards,id',
-
                 'plan_standard_uuid' => 'required_without:plan_standard_id|nullable|exists:plans_comptables_standards,uuid',
-                'numero' => 'required|string|max:20|unique:comptes_standards,numero',
+                'numero' => 'required|string|max:20|regex:/^\d+$/',
                 'libelle' => 'required|string|max:255',
-                'type' => 'required|in:actif,passif,charge,produit,tresorerie',
-                'niveau' => 'required|integer|min:1|max:10',
-                'parent_numero' => 'nullable|string|max:20|exists:comptes_standards,numero',
-                'collectif' => 'boolean',
-                'obligatoire' => 'boolean',
             ]);
 
             if ($validator->fails()) {
@@ -528,7 +586,32 @@ class ParametreComptableGesComController extends Controller
                 ], 422);
             }
 
-            $compte = CompteStandard::create($request->all());
+            $data = $validator->validated();
+            $numero = (string) $data['numero'];
+
+            $existant = CompteStandard::where('numero', $numero)->first();
+            if ($existant) {
+                return response()->json([
+                    'success' => false,
+                    'code' => 'duplicate',
+                    'message' => 'Ce numéro de compte existe déjà.',
+                    'existing' => [
+                        'numero' => $existant->numero,
+                        'libelle' => $existant->libelle,
+                        'type' => $existant->type,
+                    ],
+                ], 409);
+            }
+
+            $type = $this->resolveTypeFromNumero($numero);
+            $data['type'] = $type;
+            $data['niveau'] = strlen($numero);
+            $data['parent_numero'] = null;
+            $data['collectif'] = false;
+            $data['obligatoire'] = false;
+            $data['created_by'] = $request->user()?->id;
+
+            $compte = CompteStandard::create($data);
 
             Log::info('Nouveau compte standard créé', ['numero' => $compte->numero]);
 
@@ -564,15 +647,9 @@ class ParametreComptableGesComController extends Controller
 
             $validator = Validator::make($request->all(), [
                 'plan_standard_id' => 'required_without:plan_standard_uuid|nullable|exists:plans_comptables_standards,id',
-
                 'plan_standard_uuid' => 'required_without:plan_standard_id|nullable|exists:plans_comptables_standards,uuid',
-                'numero' => 'required|string|max:20|unique:comptes_standards,numero,'.$compte->id.',id',
+                'numero' => 'required|string|max:20|regex:/^\d+$/',
                 'libelle' => 'required|string|max:255',
-                'type' => 'required|in:actif,passif,charge,produit,tresorerie',
-                'niveau' => 'required|integer|min:1|max:10',
-                'parent_numero' => 'nullable|string|max:20|exists:comptes_standards,numero',
-                'collectif' => 'boolean',
-                'obligatoire' => 'boolean',
             ]);
 
             if ($validator->fails()) {
@@ -583,7 +660,27 @@ class ParametreComptableGesComController extends Controller
                 ], 422);
             }
 
-            $compte->update($request->all());
+            $data = $validator->validated();
+            $numeroNouveau = (string) $data['numero'];
+
+            $existant = CompteStandard::where('numero', $numeroNouveau)->where('id', '!=', $compte->id)->first();
+            if ($existant) {
+                return response()->json([
+                    'success' => false,
+                    'code' => 'duplicate',
+                    'message' => 'Ce numéro de compte existe déjà.',
+                    'existing' => [
+                        'numero' => $existant->numero,
+                        'libelle' => $existant->libelle,
+                        'type' => $existant->type,
+                    ],
+                ], 409);
+            }
+
+            $data['type'] = $this->resolveTypeFromNumero($numeroNouveau);
+            $data['niveau'] = strlen($numeroNouveau);
+
+            $compte->update($data);
 
             Log::info('Compte standard modifié', ['numero' => $compte->numero]);
 
@@ -600,6 +697,24 @@ class ParametreComptableGesComController extends Controller
                 'message' => 'Erreur lors de la modification du compte standard',
             ], 500);
         }
+    }
+
+    private function resolveTypeFromNumero(string $numero): string
+    {
+        $first = $numero[0] ?? '';
+        $two = substr($numero, 0, 2);
+
+        return match ($first) {
+            '1' => 'passif',
+            '2', '3' => 'actif',
+            '4' => in_array($two, ['40', '42', '43', '44', '49'], true) ? 'passif' : 'actif',
+            '5' => 'tresorerie',
+            '6' => 'charge',
+            '7' => 'produit',
+            '8' => in_array($two, ['82', '84', '86', '88'], true) ? 'produit' : 'charge',
+            '9' => 'charge',
+            default => 'actif',
+        };
     }
 
     /**

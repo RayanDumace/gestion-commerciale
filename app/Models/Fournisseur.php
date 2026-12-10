@@ -18,20 +18,56 @@ class Fournisseur extends Model
 
     protected $fillable = [
         'code',
+        'code_fournisseur',
         'nom',
+        'raison_sociale',
         'abrege',
+        'sigle',
+        'forme_juridique',
+        'secteur_activite',
+        'date_creation_entreprise',
         'contact_nom',
+        'contact_fonction',
+        'contact_2_nom',
+        'contact_2_tel',
+        'contact_2_email',
         'telephone',
+        'telephone_2',
+        'whatsapp',
+        'fax',
         'email',
+        'site_web',
         'adresse',
+        'adresse_facturation',
         'ville_id',
         'ville_uuid',
+        'pays',
+        'region',
+        'departement',
+        'quartier',
+        'rue',
+        'code_postal',
         'nui',
+        'numero_contribuable',
+        'siret',
         'rcc',
+        'categorie_fournisseur',
         'bp',
+        'compte_collectif',
+        'compte_collectif_libelle',
+        'mode_paiement',
         'conditions_paiement',
         'delai_echeance',
+        'escompte_paiement',
+        'penalite_retard',
+        'banque',
+        'rib',
+        'iban',
+        'numero_compte_bancaire',
         'plafond_credit',
+        'statut_credit',
+        'blocage_automatique',
+        'minimum_commande',
         'solde',
         'statut',
         'notes',
@@ -42,8 +78,13 @@ class Fournisseur extends Model
     ];
 
     protected $casts = [
+        'date_creation_entreprise' => 'date',
         'delai_echeance' => 'integer',
         'plafond_credit' => 'decimal:2',
+        'escompte_paiement' => 'decimal:2',
+        'penalite_retard' => 'decimal:2',
+        'minimum_commande' => 'decimal:2',
+        'blocage_automatique' => 'boolean',
         'solde' => 'decimal:2',
     ];
 
@@ -88,6 +129,11 @@ class Fournisseur extends Model
     public function paiements(): HasMany
     {
         return $this->syncHasMany(PaiementFournisseur::class, 'fournisseur_uuid', 'fournisseur_id');
+    }
+
+    public function ville()
+    {
+        return $this->syncBelongsTo(Ville::class, 'ville_uuid', 'ville_id');
     }
 
     public function scopeActifs($query)

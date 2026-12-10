@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ClientRequest;
 use App\Models\Client;
 use App\Models\ParametreSociete;
 use App\Models\TauxPrecompte;
@@ -38,7 +39,11 @@ class ClientController extends Controller
             $recherche = $request->recherche;
             $query->where(function ($q) use ($recherche) {
                 $q->where('nom', 'like', "%{$recherche}%")
+                    ->orWhere('raison_sociale', 'like', "%{$recherche}%")
+                    ->orWhere('sigle', 'like', "%{$recherche}%")
                     ->orWhere('code', 'like', "%{$recherche}%")
+                    ->orWhere('nui', 'like', "%{$recherche}%")
+                    ->orWhere('email', 'like', "%{$recherche}%")
                     ->orWhere('telephone', 'like', "%{$recherche}%");
             });
         }
@@ -49,7 +54,11 @@ class ClientController extends Controller
         }
 
         if ($request->filled('categorie')) {
-            $query->where('categorie', $request->categorie);
+            $categories = $this->categoriesEquivalentes((string) $request->categorie);
+            $query->whereRaw(
+                'LOWER(TRIM(categorie)) IN ('.implode(', ', array_fill(0, count($categories), '?')).')',
+                $categories
+            );
         }
 
         if ($request->filled('code')) {
@@ -98,11 +107,15 @@ class ClientController extends Controller
 
         $comptages = Client::query()
             ->selectRaw("COUNT(*) as total,
-                COALESCE(SUM(CASE WHEN categorie = 'taxable' THEN 1 ELSE 0 END), 0) as taxable,
-                COALESCE(SUM(CASE WHEN categorie = 'exonere' THEN 1 ELSE 0 END), 0) as exonere,
-                COALESCE(SUM(CASE WHEN categorie = 'export' THEN 1 ELSE 0 END), 0) as export,
-                COALESCE(SUM(CASE WHEN categorie = 'autre' THEN 1 ELSE 0 END), 0) as autre")
+                COALESCE(SUM(CASE WHEN LOWER(TRIM(categorie)) = 'taxable' THEN 1 ELSE 0 END), 0) as taxable,
+                COALESCE(SUM(CASE WHEN LOWER(TRIM(categorie)) IN ('exonere', 'exonéré') THEN 1 ELSE 0 END), 0) as exonere,
+                COALESCE(SUM(CASE WHEN LOWER(TRIM(categorie)) IN ('export', 'exports') THEN 1 ELSE 0 END), 0) as export")
             ->first();
+
+        $total = (int) $comptages->total;
+        $taxable = (int) $comptages->taxable;
+        $exonere = (int) $comptages->exonere;
+        $export = (int) $comptages->export;
 
         return response()->json([
             'data' => collect($resultats->items())->map($mapper)->values(),
@@ -114,54 +127,20 @@ class ClientController extends Controller
                 'from' => $resultats->firstItem(),
                 'to' => $resultats->lastItem(),
                 'counts' => [
-                    'total' => (int) $comptages->total,
-                    'taxable' => (int) $comptages->taxable,
-                    'exonere' => (int) $comptages->exonere,
-                    'export' => (int) $comptages->export,
-                    'autre' => (int) $comptages->autre,
+                    'total' => $total,
+                    'taxable' => $taxable,
+                    'exonere' => $exonere,
+                    'export' => $export,
+                    'autre' => max(0, $total - $taxable - $exonere - $export),
                 ],
             ],
         ]);
     }
 
-    public function store(Request $request)
+    public function store(ClientRequest $request)
     {
         try {
-            $validated = $request->validate([
-                'code' => 'nullable|string|max:20',
-                'nom' => 'required|string|max:255',
-                'type' => 'required|in:societe,commercial,comptoire',
-                'categorie' => 'nullable|string|max:100',
-                'adresse' => 'required|string|max:500',
-                'telephone' => 'required|string|max:20',
-                'email' => 'nullable|email|max:255',
-                'abrege' => 'nullable|string|max:100',
-                'nui' => 'required|string|max:50',
-                'rcc' => 'nullable|string|max:100',
-                'remise' => 'nullable|numeric|min:0|max:100',
-                'delai_echeance' => 'nullable|integer|min:0',
-                'credit' => 'nullable|numeric|min:0',
-                'plafond_credit' => 'nullable|numeric|min:0',
-                'solde' => 'nullable|numeric',
-                'mode_livraison' => 'nullable|string|max:100',
-                'categorie_comptable' => 'nullable|string|max:100',
-                'commercial' => 'nullable|string|max:100',
-                'transporteur' => 'nullable|string|max:100',
-                'lieu_de_livraison' => 'nullable|string|max:500',
-                'info_libre_facture' => 'nullable|string|max:1000',
-                'taux_tva_id' => 'nullable|exists:taux_tvas,id',
-                'taux_tva_uuid' => 'nullable|exists:taux_tvas,uuid',
-                'taux_precompte_id' => 'nullable|exists:taux_precomptes,id',
-                'taux_precompte_uuid' => 'nullable|exists:taux_precomptes,uuid',
-                'ville_id' => 'nullable|exists:villes,id',
-                'ville_uuid' => 'nullable|exists:villes,uuid',
-                'bp' => 'nullable|string|max:100',
-                'is_export' => 'nullable|boolean',
-                'nom_contact' => 'nullable|string|max:255',
-                'tel_contact' => 'nullable|string|max:20',
-                'adresse_contact' => 'nullable|string|max:500',
-                'mail_contact' => 'nullable|email|max:255',
-            ]);
+            $validated = $request->validated();
 
             $validated = \App\Services\UuidForeignKeyResolver::resolve($validated, [
                 'ville' => 'villes',
@@ -176,9 +155,16 @@ class ClientController extends Controller
             // Préparation des données avec valeurs par défaut (on ne prend que les colonnes de la table)
             $data = $request->only([
                 'code',
+                'code_client',
                 'nom',
+                'raison_sociale',
                 'abrege',
+                'sigle',
                 'type',
+                'forme_juridique',
+                'secteur_activite',
+                'date_creation_entreprise',
+                'capital_social',
                 'categorie',
                 'remise',
                 'commercial',
@@ -186,28 +172,85 @@ class ClientController extends Controller
                 'adresse',
                 'ville_id',
                 'ville_uuid',
+                'pays',
+                'region',
+                'departement',
+                'quartier',
+                'rue',
+                'code_postal',
                 'lieu_de_livraison',
                 'telephone',
+                'telephone_2',
+                'whatsapp',
+                'fax',
                 'email',
+                'site_web',
                 'nui',
+                'siret',
+                'numero_contribuable',
                 'rcc',
+                'num_cnps',
+                'statut_client',
+                'langue',
+                'devise',
+                'reference_externe',
+                'compte_auxiliaire',
+                'compte_collectif',
+                'compte_collectif_libelle',
+                'notes_internes',
                 'bp',
                 'info_libre_facture',
                 'mode_livraison',
                 'categorie_comptable',
                 'solde',
+                'solde_actuel',
+                'encours',
                 'delai_echeance',
                 'credit',
+                'credit_utilise',
                 'plafond_credit',
+                'statut_credit',
+                'blocage_automatique',
                 'taux_tva_id',
                 'taux_tva_uuid',
                 'taux_precompte_id',
                 'taux_precompte_uuid',
                 'is_export',
+                'tarif_categorie',
+                'type_remise',
+                'remise_max',
+                'majoration',
+                'mode_paiement',
+                'devise_tarif',
+                'incoterm',
+                'minimum_commande',
+                'franco_de_port',
+                'grille_tarifaire',
+                'mode_reglement',
+                'conditions_paiement',
+                'escompte_paiement',
+                'penalite_retard',
+                'banque',
+                'rib',
+                'iban',
+                'numero_compte_bancaire',
+                'assurance_credit',
+                'organisme_assurance',
+                'garantie',
+                'depot_garantie',
+                'chiffre_affaires_annuel',
+                'date_derniere_transaction',
+                'date_derniere_relance',
                 'nom_contact',
                 'tel_contact',
+                'contact_fonction',
                 'adresse_contact',
                 'mail_contact',
+                'contact_2_nom',
+                'contact_2_tel',
+                'contact_2_email',
+                'adresse_facturation',
+                'coordonnees_gps',
             ]);
 
             // Valeurs par défaut pour les champs numériques
@@ -244,6 +287,27 @@ class ClientController extends Controller
         }
     }
 
+    public function verifierCode(Request $request)
+    {
+        $code = trim((string) $request->query('code', ''));
+
+        if ($code === '') {
+            return response()->json(['existe' => false, 'client' => null]);
+        }
+
+        $excludeId = $request->query('exclude_id');
+
+        $client = Client::query()
+            ->where('code', $code)
+            ->when($excludeId, fn ($query) => $query->where('id', '!=', $excludeId))
+            ->first(['id', 'code', 'nom']);
+
+        return response()->json([
+            'existe' => $client !== null,
+            'client' => $client ? ['id' => $client->id, 'code' => $client->code, 'nom' => $client->nom] : null,
+        ]);
+    }
+
     public function show($id)
     {
         $client = $this->findClient($id)->load(['tauxTva', 'tauxPrecompte', 'ville', 'createdBy', 'updatedBy']);
@@ -255,43 +319,10 @@ class ClientController extends Controller
         ];
     }
 
-    public function update(Request $request, $id)
+    public function update(ClientRequest $request, $id)
     {
         try {
-            $validated = $request->validate([
-                'nom' => 'required|string|max:255',
-                'type' => 'required|in:societe,commercial,comptoire',
-                'categorie' => 'nullable|string|max:100',
-                'adresse' => 'required|string|max:500',
-                'telephone' => 'required|string|max:20',
-                'email' => 'nullable|email|max:255',
-                'abrege' => 'nullable|string|max:100',
-                'nui' => 'required|string|max:50',
-                'rcc' => 'nullable|string|max:100',
-                'remise' => 'nullable|numeric|min:0|max:100',
-                'delai_echeance' => 'nullable|integer|min:0',
-                'credit' => 'nullable|numeric|min:0',
-                'plafond_credit' => 'nullable|numeric|min:0',
-                'solde' => 'nullable|numeric',
-                'mode_livraison' => 'nullable|string|max:100',
-                'categorie_comptable' => 'nullable|string|max:100',
-                'commercial' => 'nullable|string|max:100',
-                'transporteur' => 'nullable|string|max:100',
-                'lieu_de_livraison' => 'nullable|string|max:500',
-                'info_libre_facture' => 'nullable|string|max:1000',
-                'taux_tva_id' => 'nullable|exists:taux_tvas,id',
-                'taux_tva_uuid' => 'nullable|exists:taux_tvas,uuid',
-                'taux_precompte_id' => 'nullable|exists:taux_precomptes,id',
-                'taux_precompte_uuid' => 'nullable|exists:taux_precomptes,uuid',
-                'ville_id' => 'nullable|exists:villes,id',
-                'ville_uuid' => 'nullable|exists:villes,uuid',
-                'bp' => 'nullable|string|max:100',
-                'is_export' => 'nullable|boolean',
-                'nom_contact' => 'nullable|string|max:255',
-                'tel_contact' => 'nullable|string|max:20',
-                'adresse_contact' => 'nullable|string|max:500',
-                'mail_contact' => 'nullable|email|max:255',
-            ]);
+            $validated = $request->validated();
 
             $validated = \App\Services\UuidForeignKeyResolver::resolve($validated, [
                 'ville' => 'villes',
@@ -308,9 +339,16 @@ class ClientController extends Controller
             // Préparation des données avec valeurs par défaut (on ne prend que les colonnes de la table)
             $data = $request->only([
                 'code',
+                'code_client',
                 'nom',
+                'raison_sociale',
                 'abrege',
+                'sigle',
                 'type',
+                'forme_juridique',
+                'secteur_activite',
+                'date_creation_entreprise',
+                'capital_social',
                 'categorie',
                 'remise',
                 'commercial',
@@ -318,28 +356,85 @@ class ClientController extends Controller
                 'adresse',
                 'ville_id',
                 'ville_uuid',
+                'pays',
+                'region',
+                'departement',
+                'quartier',
+                'rue',
+                'code_postal',
                 'lieu_de_livraison',
                 'telephone',
+                'telephone_2',
+                'whatsapp',
+                'fax',
                 'email',
+                'site_web',
                 'nui',
+                'siret',
+                'numero_contribuable',
                 'rcc',
+                'num_cnps',
+                'statut_client',
+                'langue',
+                'devise',
+                'reference_externe',
+                'compte_auxiliaire',
+                'compte_collectif',
+                'compte_collectif_libelle',
+                'notes_internes',
                 'bp',
                 'info_libre_facture',
                 'mode_livraison',
                 'categorie_comptable',
                 'solde',
+                'solde_actuel',
+                'encours',
                 'delai_echeance',
                 'credit',
+                'credit_utilise',
                 'plafond_credit',
+                'statut_credit',
+                'blocage_automatique',
                 'taux_tva_id',
                 'taux_tva_uuid',
                 'taux_precompte_id',
                 'taux_precompte_uuid',
                 'is_export',
+                'tarif_categorie',
+                'type_remise',
+                'remise_max',
+                'majoration',
+                'mode_paiement',
+                'devise_tarif',
+                'incoterm',
+                'minimum_commande',
+                'franco_de_port',
+                'grille_tarifaire',
+                'mode_reglement',
+                'conditions_paiement',
+                'escompte_paiement',
+                'penalite_retard',
+                'banque',
+                'rib',
+                'iban',
+                'numero_compte_bancaire',
+                'assurance_credit',
+                'organisme_assurance',
+                'garantie',
+                'depot_garantie',
+                'chiffre_affaires_annuel',
+                'date_derniere_transaction',
+                'date_derniere_relance',
                 'nom_contact',
                 'tel_contact',
+                'contact_fonction',
                 'adresse_contact',
                 'mail_contact',
+                'contact_2_nom',
+                'contact_2_tel',
+                'contact_2_email',
+                'adresse_facturation',
+                'coordonnees_gps',
             ]);
 
             // Valeurs par défaut pour les champs numériques
@@ -625,7 +720,11 @@ class ClientController extends Controller
             }
 
             if ($request->filled('categorie')) {
-                $query->where('categorie', $request->categorie);
+                $categories = $this->categoriesEquivalentes((string) $request->categorie);
+                $query->whereRaw(
+                    'LOWER(TRIM(categorie)) IN ('.implode(', ', array_fill(0, count($categories), '?')).')',
+                    $categories
+                );
             }
 
             if ($request->filled('tva')) {
@@ -762,5 +861,17 @@ class ClientController extends Controller
         }
 
         return $client;
+    }
+
+    /**
+     * Retourne les variantes connues d'une catégorie client (casse et pluriel historique).
+     *
+     * @return list<string>
+     */
+    private function categoriesEquivalentes(string $categorie): array
+    {
+        $normalisee = mb_strtolower(trim($categorie));
+
+        return $normalisee === 'export' ? ['export', 'exports'] : [$normalisee];
     }
 }

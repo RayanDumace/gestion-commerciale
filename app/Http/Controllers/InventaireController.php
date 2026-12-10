@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Inventaire\ImporterInventaireRequest;
 use App\Http\Requests\Inventaire\JustifierEcartRequest;
 use App\Http\Requests\Inventaire\StoreInventaireRequest;
 use App\Http\Requests\Inventaire\UpdateInventaireRequest;
@@ -11,6 +12,7 @@ use App\Models\Article;
 use App\Models\Inventaire;
 use App\Models\ParametreSociete;
 use App\Models\StockParEntrepot;
+use App\Services\InventaireImportService;
 use App\Services\InventaireService;
 use App\Services\UuidForeignKeyResolver;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -20,7 +22,10 @@ use Illuminate\Support\Facades\Log;
 
 class InventaireController extends Controller
 {
-    public function __construct(private readonly InventaireService $inventaireService) {}
+    public function __construct(
+        private readonly InventaireService $inventaireService,
+        private readonly InventaireImportService $inventaireImportService
+    ) {}
 
     /**
      * Obtenir les articles à inventorier pour une agence.
@@ -145,6 +150,92 @@ class InventaireController extends Controller
     }
 
     /**
+     * Importer un inventaire depuis un fichier mappé. Les lignes valides sont
+     * regroupées par agence et par date, puis créées en brouillon.
+     */
+    public function importer(ImporterInventaireRequest $request): JsonResponse
+    {
+        set_time_limit(300);
+
+        try {
+            $resultat = $this->inventaireImportService->importer(
+                $request->validated(),
+                $request->user()?->id
+            );
+
+            $inventaires = collect($resultat['inventaires'])->map(fn (Inventaire $inventaire): array => [
+                'id' => $inventaire->id,
+                'numero' => $inventaire->numero,
+                'date_inventaire' => $inventaire->date_inventaire?->toDateString(),
+                'entrepot_id' => $inventaire->entrepot_id,
+                'entrepot' => $inventaire->entrepot,
+                'statut' => $inventaire->statut,
+                'origine' => $inventaire->origine,
+                'total_articles' => $inventaire->total_articles,
+                'articles_comptes' => $inventaire->articles_comptes,
+                'articles_avec_ecarts' => $inventaire->articles_avec_ecarts,
+                'valeur_ecarts' => $inventaire->valeur_ecarts,
+            ])->values();
+
+            $requiresConfirmation = (bool) ($resultat['requires_confirmation'] ?? false);
+            $missingArticles = $resultat['missing_articles'] ?? [];
+
+            if ($requiresConfirmation) {
+                $count = count($missingArticles);
+
+                return response()->json([
+                    'success' => true,
+                    'requires_confirmation' => true,
+                    'message' => "{$count} article(s) introuvable(s). Confirmez leur création pour poursuivre l'import.",
+                    'data' => [
+                        'inventaires' => [],
+                        'lignes_importees' => 0,
+                        'lignes_ignorees' => $resultat['lignes_ignorees'],
+                        'erreurs' => $resultat['erreurs'],
+                        'missing_articles' => $missingArticles,
+                    ],
+                ]);
+            }
+
+            $message = "Import terminé : {$inventaires->count()} inventaire(s) en brouillon, "
+                ."{$resultat['lignes_importees']} ligne(s) importée(s)";
+
+            if ($resultat['lignes_ignorees'] > 0) {
+                $message .= ", {$resultat['lignes_ignorees']} ligne(s) ignorée(s).";
+            } else {
+                $message .= '.';
+            }
+
+            return response()->json([
+                'success' => true,
+                'requires_confirmation' => false,
+                'message' => $message,
+                'data' => [
+                    'inventaires' => $inventaires,
+                    'lignes_importees' => $resultat['lignes_importees'],
+                    'lignes_ignorees' => $resultat['lignes_ignorees'],
+                    'erreurs' => $resultat['erreurs'],
+                    'missing_articles' => $missingArticles,
+                ],
+            ], 201);
+        } catch (\Throwable $e) {
+            if ($e instanceof \Illuminate\Validation\ValidationException) {
+                throw $e;
+            }
+
+            Log::error("Erreur lors de l'import d'inventaire", [
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => "Erreur lors de l'import d'inventaire : ".$e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
      * Mettre à jour un brouillon.
      */
     public function update(UpdateInventaireRequest $request, mixed $id): JsonResponse
@@ -169,6 +260,8 @@ class InventaireController extends Controller
      */
     public function validerBrouillon(mixed $id): JsonResponse
     {
+        set_time_limit(300);
+
         $inventaire = UuidForeignKeyResolver::findModel(Inventaire::class, $id);
 
         if (! $inventaire) {
@@ -185,6 +278,32 @@ class InventaireController extends Controller
                 'entrees_creees' => $inventaire->entrees_creees,
                 'sorties_creees' => $inventaire->sorties_creees,
             ],
+        ]);
+    }
+
+    /**
+     * Valider un inventaire par lots (progression).
+     */
+    public function validerBrouillonChunk(mixed $id): JsonResponse
+    {
+        set_time_limit(120);
+
+        $inventaire = UuidForeignKeyResolver::findModel(Inventaire::class, $id);
+
+        if (! $inventaire) {
+            return response()->json(['success' => false, 'message' => 'Inventaire non trouvé'], 404);
+        }
+
+        $limit = (int) request()->input('limit', 50);
+        $resultat = $this->inventaireService->traiterValidationChunk($inventaire, request()->user()?->id, $limit);
+
+        return response()->json([
+            'success' => true,
+            'done' => $resultat['done'],
+            'message' => $resultat['done']
+                ? "Inventaire validé : {$resultat['entrees_creees']} entrée(s) et {$resultat['sorties_creees']} sortie(s) générée(s)."
+                : "Traitement en cours... {$resultat['traites']}/{$resultat['total']}",
+            'data' => $resultat,
         ]);
     }
 
@@ -223,7 +342,8 @@ class InventaireController extends Controller
             return response()->json(['success' => false, 'message' => 'Inventaire non trouvé'], 404);
         }
 
-        $inventaire = $this->inventaireService->annuler($inventaire, request()->user()?->id);
+        $motif = request()->string('motif')->toString();
+        $inventaire = $this->inventaireService->annuler($inventaire, request()->user()?->id, $motif);
 
         return response()->json([
             'success' => true,
@@ -403,6 +523,7 @@ class InventaireController extends Controller
                 'lignes.justifiePar',
                 'lignes.entreeStock',
                 'lignes.sortieStock',
+                'lignes.entreeStockTheorique',
                 'entrepot',
                 'valideur',
                 'createur',
@@ -451,6 +572,7 @@ class InventaireController extends Controller
                 'lignes.article.categorie',
                 'lignes.entrepot',
                 'lignes.justifiePar',
+                'lignes.entreeStockTheorique',
                 'entrepot',
                 'valideur',
                 'createur',

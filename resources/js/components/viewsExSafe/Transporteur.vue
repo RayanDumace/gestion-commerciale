@@ -62,7 +62,7 @@
             </div>
 
             <!-- Filtres avancés -->
-            <div class="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
                 <div>
                     <label class="mb-1 block text-sm font-medium text-gray-700">🔍 Recherche</label>
                     <input type="text" v-model="filtres.recherche" @input="rechercheDynamique" class="input" placeholder="Nom, téléphone, email..." />
@@ -73,6 +73,16 @@
                         <option value="">Tous les statuts</option>
                         <option value="actif">Actif</option>
                         <option value="inactif">Inactif</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="mb-1 block text-sm font-medium text-gray-700">🏢 Agence</label>
+                    <select v-model="filtres.agence_uuid" @change="rechercheDynamique" class="input">
+                        <option value="">Toutes les agences</option>
+                        <option value="__global__">Transporteurs globaux</option>
+                        <option v-for="agence in agences" :key="agence.uuid" :value="agence.uuid">
+                            {{ agence.libelle }}
+                        </option>
                     </select>
                 </div>
                 <div>
@@ -101,6 +111,9 @@
                     <thead class="bg-gradient-to-r from-blue-50 to-blue-100">
                         <tr>
                             <th class="px-5 py-3 text-left text-[11px] font-semibold tracking-wide text-blue-700 uppercase">Transporteur</th>
+                            <th class="hidden px-5 py-3 text-left text-[11px] font-semibold tracking-wide text-blue-700 uppercase md:table-cell">
+                                Agence
+                            </th>
                             <th class="hidden px-5 py-3 text-left text-[11px] font-semibold tracking-wide text-blue-700 uppercase sm:table-cell">
                                 Contact
                             </th>
@@ -120,6 +133,21 @@
                                 <div class="text-sm font-semibold text-gray-900">{{ transporteur.nom }}</div>
                                 <div class="text-xs text-gray-500">{{ transporteur.adresse_complete || 'Adresse non renseignée' }}</div>
                                 <div class="mt-1 text-xs text-gray-500 sm:hidden">{{ transporteur.contact_formate }}</div>
+                            </td>
+                            <td class="hidden px-5 py-4 md:table-cell">
+                                <div v-if="agencesAffichees(transporteur).length" class="flex flex-wrap gap-1">
+                                    <span
+                                        v-for="agence in agencesAffichees(transporteur)"
+                                        :key="agence.uuid"
+                                        class="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700"
+                                        :title="agence.identifiant"
+                                    >
+                                        🏢 {{ agence.libelle }}
+                                    </span>
+                                </div>
+                                <span v-else class="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-600">
+                                    🌍 Globale
+                                </span>
                             </td>
                             <td class="hidden px-5 py-4 whitespace-nowrap sm:table-cell">
                                 <div class="text-sm text-gray-900">{{ transporteur.contact_formate }}</div>
@@ -144,40 +172,21 @@
                                 </div>
                             </td>
                             <td class="px-5 py-4 text-right text-sm font-medium whitespace-nowrap">
-                                <div class="inline-flex items-center gap-1">
-                                    <button
-                                        @click="editerTransporteur(transporteur)"
-                                        title="Modifier"
-                                        aria-label="Modifier"
-                                        class="rounded-lg p-2 text-blue-600 transition hover:bg-blue-50 hover:text-blue-800"
-                                    >
-                                        ✏️
-                                    </button>
-                                    <button
-                                        @click="voirDetails(transporteur)"
-                                        title="Voir les détails"
-                                        aria-label="Voir les détails"
-                                        class="rounded-lg p-2 text-emerald-600 transition hover:bg-emerald-50 hover:text-emerald-800"
-                                    >
-                                        👁️
-                                    </button>
-                                    <button
-                                        @click="calculerTarif(transporteur)"
-                                        title="Calculer un tarif"
-                                        aria-label="Calculer un tarif"
-                                        class="rounded-lg p-2 text-violet-600 transition hover:bg-violet-50 hover:text-violet-800"
-                                    >
-                                        💰
-                                    </button>
-                                    <button
-                                        @click="supprimerTransporteur(transporteur)"
-                                        title="Supprimer"
-                                        aria-label="Supprimer"
-                                        class="rounded-lg p-2 text-red-600 transition hover:bg-red-50 hover:text-red-800"
-                                    >
-                                        🗑️
-                                    </button>
-                                </div>
+                                <button
+                                    type="button"
+                                    @click="ouvrirMenuActions($event, transporteur)"
+                                    :aria-expanded="menuActions?.id === transporteur.id"
+                                    title="Plus d'actions"
+                                    aria-label="Plus d'actions"
+                                    :class="[
+                                        'inline-flex h-9 w-9 items-center justify-center rounded-lg text-lg leading-none transition',
+                                        menuActions?.id === transporteur.id
+                                            ? 'bg-blue-600 text-white shadow-sm'
+                                            : 'text-gray-500 hover:bg-gray-100 hover:text-gray-800',
+                                    ]"
+                                >
+                                    ⋯
+                                </button>
                             </td>
                         </tr>
                     </tbody>
@@ -209,24 +218,73 @@
             </div>
         </div>
 
+        <!-- Menu d'actions flottant -->
+        <Teleport to="body">
+            <div v-if="menuActions" class="fixed inset-0 z-[9998]" @click="fermerMenuActions"></div>
+            <div
+                v-if="menuActions"
+                class="fixed z-[9999] w-60 overflow-hidden rounded-2xl border border-gray-100 bg-white p-1.5 shadow-2xl ring-1 ring-black/5"
+                :style="{ top: `${positionMenu.top}px`, right: `${positionMenu.right}px` }"
+            >
+                <div class="px-3 pb-2 pt-2 text-[11px] font-semibold tracking-wide text-gray-400 uppercase">
+                    {{ menuActions.nom }}
+                </div>
+                <button
+                    type="button"
+                    @click="executerAction(voirDetails)"
+                    class="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium text-gray-700 transition hover:bg-emerald-50 hover:text-emerald-700"
+                >
+                    <span class="text-base">👁️</span>
+                    <span>Voir les détails</span>
+                </button>
+                <button
+                    type="button"
+                    @click="executerAction(editerTransporteur)"
+                    class="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium text-gray-700 transition hover:bg-blue-50 hover:text-blue-700"
+                >
+                    <span class="text-base">✏️</span>
+                    <span>Modifier</span>
+                </button>
+                <button
+                    type="button"
+                    @click="executerAction(calculerTarif)"
+                    class="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium text-gray-700 transition hover:bg-violet-50 hover:text-violet-700"
+                >
+                    <span class="text-base">💰</span>
+                    <span>Calculer un tarif</span>
+                </button>
+                <div class="my-1 h-px bg-gray-100"></div>
+                <button
+                    type="button"
+                    @click="executerAction(supprimerTransporteur)"
+                    class="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium text-red-600 transition hover:bg-red-50"
+                >
+                    <span class="text-base">🗑️</span>
+                    <span>Supprimer</span>
+                </button>
+            </div>
+        </Teleport>
+
         <!-- Modal de création / modification -->
         <div v-if="showForm" class="fixed inset-0 z-50 h-full w-full overflow-y-auto bg-gray-900/60 p-3 backdrop-blur-sm sm:p-6">
-            <div class="mx-auto w-full max-w-5xl overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-black/5">
+            <div class="mx-auto w-full max-w-4xl overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-black/5">
                 <!-- En-tête du modal -->
-                <div class="relative overflow-hidden bg-gradient-to-r from-blue-600 via-blue-600 to-indigo-600 px-5 py-5 text-white sm:px-6">
-                    <div class="pointer-events-none absolute -top-16 -right-12 h-40 w-40 rounded-full bg-white/10"></div>
-                    <div class="pointer-events-none absolute -bottom-20 left-24 h-40 w-40 rounded-full bg-white/5"></div>
+                <div class="relative overflow-hidden bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-950 px-5 py-6 text-white sm:px-7">
+                    <div class="pointer-events-none absolute -top-24 -right-16 h-56 w-56 rounded-full bg-blue-500/25 blur-3xl"></div>
+                    <div class="pointer-events-none absolute -bottom-28 left-16 h-56 w-56 rounded-full bg-indigo-500/25 blur-3xl"></div>
 
                     <div class="relative flex items-start justify-between gap-4">
-                        <div class="flex items-center gap-3">
-                            <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15 text-2xl ring-1 ring-white/20">
+                        <div class="flex items-center gap-3.5">
+                            <div
+                                class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-2xl ring-1 ring-white/20 backdrop-blur"
+                            >
                                 🚛
                             </div>
                             <div>
-                                <h2 class="text-lg font-bold">
+                                <h2 class="text-xl font-semibold tracking-tight">
                                     {{ isEditing ? 'Modifier le transporteur' : 'Nouveau transporteur' }}
                                 </h2>
-                                <p class="text-sm text-blue-100">
+                                <p class="mt-0.5 text-sm text-blue-100/80">
                                     {{
                                         isEditing
                                             ? 'Mettez à jour les informations et le compte de connexion du livreur.'
@@ -238,24 +296,24 @@
                         <button
                             type="button"
                             @click="annulerTransporteur"
-                            class="rounded-lg p-1.5 text-2xl leading-none text-white/70 transition hover:bg-white/10 hover:text-white"
+                            class="rounded-full bg-white/10 p-2 text-lg leading-none text-white/70 ring-1 ring-white/15 transition hover:bg-white/20 hover:text-white"
                             aria-label="Fermer"
                         >
                             ✕
                         </button>
                     </div>
 
-                    <div class="relative mt-4 flex flex-wrap gap-2 text-[11px] font-semibold">
-                        <span class="rounded-full bg-white/15 px-3 py-1 ring-1 ring-white/20">🔐 Compte de connexion</span>
-                        <span class="rounded-full bg-white/10 px-3 py-1">🏢 Identité</span>
-                        <span class="rounded-full bg-white/10 px-3 py-1">📍 Localisation</span>
-                        <span class="rounded-full bg-white/10 px-3 py-1">🚚 Véhicule</span>
-                        <span class="rounded-full bg-white/10 px-3 py-1">💰 Tarifs</span>
+                    <div class="relative mt-5 flex flex-wrap gap-2 text-[11px] font-semibold">
+                        <span class="rounded-full bg-white px-3 py-1 text-blue-950 shadow-sm">🔐 Compte</span>
+                        <span class="rounded-full bg-white/10 px-3 py-1 text-blue-50/90 ring-1 ring-white/15">🏢 Identité</span>
+                        <span class="rounded-full bg-white/10 px-3 py-1 text-blue-50/90 ring-1 ring-white/15">📍 Localisation</span>
+                        <span class="rounded-full bg-white/10 px-3 py-1 text-blue-50/90 ring-1 ring-white/15">🚚 Véhicule</span>
+                        <span class="rounded-full bg-white/10 px-3 py-1 text-blue-50/90 ring-1 ring-white/15">💰 Tarifs</span>
                     </div>
                 </div>
 
                 <form @submit.prevent="sauvegarderTransporteur">
-                    <div class="max-h-[68vh] space-y-5 overflow-y-auto bg-gray-50 px-4 py-5 sm:px-6">
+                    <div class="max-h-[70vh] space-y-4 overflow-y-auto bg-slate-50/70 px-4 py-5 sm:px-7 sm:py-6">
                         <!-- Message d'erreur -->
                         <div
                             v-if="messageErreur"
@@ -267,7 +325,7 @@
 
                         <!-- Compte de connexion -->
                         <section
-                            class="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50/80 via-white to-white p-4 shadow-sm sm:p-5"
+                            class="rounded-2xl border border-indigo-100 bg-white p-5 shadow-sm"
                         >
                             <div class="mb-4 flex items-start gap-3">
                                 <div
@@ -434,15 +492,74 @@
                         </section>
 
                         <!-- Identité -->
-                        <section class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
+                        <section class="rounded-2xl border border-gray-200/80 bg-white p-5 shadow-sm">
                             <div class="mb-4 flex items-center gap-3">
-                                <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-base text-blue-700">🏢</div>
+                                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-blue-100 text-base text-blue-700">🏢</div>
                                 <div>
                                     <h3 class="text-base font-semibold text-gray-900">Identité</h3>
                                     <p class="text-xs text-gray-500">Coordonnées du transporteur</p>
                                 </div>
                             </div>
                             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                <div v-if="peutAttribuerAgence" class="md:col-span-2">
+                                    <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                                        <label class="text-sm font-medium text-gray-700">🏢 Agences de rattachement</label>
+                                        <div class="flex items-center gap-2">
+                                            <span class="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700">
+                                                {{ formTransporteur.agence_uuids.length }} sélectionnée(s)
+                                            </span>
+                                            <button
+                                                type="button"
+                                                @click="basculerToutesAgences"
+                                                class="text-[11px] font-semibold text-blue-600 transition hover:text-blue-800"
+                                            >
+                                                {{ toutesAgencesSelectionnees ? 'Tout désélectionner' : 'Tout sélectionner' }}
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div
+                                        class="grid max-h-44 grid-cols-1 gap-2 overflow-y-auto rounded-xl border border-gray-200 bg-gray-50/60 p-2 sm:grid-cols-2"
+                                    >
+                                        <label
+                                            v-for="agence in agences"
+                                            :key="agence.uuid"
+                                            :class="[
+                                                'flex cursor-pointer items-center gap-2.5 rounded-lg border p-2.5 transition',
+                                                formTransporteur.agence_uuids.includes(agence.uuid)
+                                                    ? 'border-blue-500 bg-white ring-1 ring-blue-500/20'
+                                                    : 'border-transparent bg-white hover:border-blue-200',
+                                            ]"
+                                        >
+                                            <input type="checkbox" :value="agence.uuid" v-model="formTransporteur.agence_uuids" class="sr-only" />
+                                            <span
+                                                :class="[
+                                                    'flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-xs font-bold',
+                                                    formTransporteur.agence_uuids.includes(agence.uuid)
+                                                        ? 'border-blue-600 bg-blue-600 text-white'
+                                                        : 'border-gray-300 bg-white text-transparent',
+                                                ]"
+                                            >
+                                                ✓
+                                            </span>
+                                            <span class="min-w-0">
+                                                <span class="block truncate text-sm font-medium text-gray-800">{{ agence.libelle }}</span>
+                                                <span v-if="agence.identifiant" class="block truncate text-[11px] text-gray-500">
+                                                    {{ agence.identifiant }}
+                                                </span>
+                                            </span>
+                                        </label>
+                                        <p v-if="agences.length === 0" class="col-span-full px-2 py-1 text-sm text-gray-500">
+                                            Aucune agence disponible.
+                                        </p>
+                                    </div>
+                                    <p class="mt-1.5 text-xs text-gray-500">
+                                        Sélectionnez une ou plusieurs agences. Sans sélection, le transporteur est
+                                        <span class="font-semibold text-gray-700">global</span> et proposé à toutes les agences.
+                                    </p>
+                                </div>
+                                <div v-else class="md:col-span-2 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-xs font-medium text-blue-700">
+                                    🏢 Ce transporteur sera automatiquement rattaché à votre agence.
+                                </div>
                                 <div>
                                     <label class="mb-1.5 block text-sm font-medium text-gray-700">
                                         🏢 Nom du transporteur <span class="text-red-500">*</span>
@@ -468,9 +585,9 @@
                         </section>
 
                         <!-- Localisation -->
-                        <section class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
+                        <section class="rounded-2xl border border-gray-200/80 bg-white p-5 shadow-sm">
                             <div class="mb-4 flex items-center gap-3">
-                                <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-base text-emerald-700">
+                                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-base text-emerald-700">
                                     📍
                                 </div>
                                 <div>
@@ -509,9 +626,9 @@
                         </section>
 
                         <!-- Véhicule et agrément -->
-                        <section class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
+                        <section class="rounded-2xl border border-gray-200/80 bg-white p-5 shadow-sm">
                             <div class="mb-4 flex items-center gap-3">
-                                <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange-100 text-base text-orange-700">
+                                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-orange-100 text-base text-orange-700">
                                     🚚
                                 </div>
                                 <div>
@@ -551,9 +668,9 @@
                         </section>
 
                         <!-- Tarification et notes -->
-                        <section class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
+                        <section class="rounded-2xl border border-gray-200/80 bg-white p-5 shadow-sm">
                             <div class="mb-4 flex items-center gap-3">
-                                <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-base text-violet-700">
+                                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-violet-100 text-base text-violet-700">
                                     💰
                                 </div>
                                 <div>
@@ -712,7 +829,7 @@
 
                     <!-- Actions -->
                     <div
-                        class="flex flex-col-reverse gap-3 border-t border-gray-200 bg-white px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6"
+                        class="flex flex-col-reverse gap-3 border-t border-gray-200/80 bg-white/90 px-4 py-4 backdrop-blur sm:flex-row sm:items-center sm:justify-between sm:px-7"
                     >
                         <p class="text-xs text-gray-500"><span class="text-red-500">*</span> Champs obligatoires</p>
                         <div class="flex flex-col-reverse gap-2 sm:flex-row">
@@ -772,6 +889,24 @@
                                 <div>
                                     <label class="block text-sm font-medium text-gray-700">👤 Contact principal</label>
                                     <p class="text-sm text-gray-900">{{ transporteurSelectionne.contact_principal || 'Non renseigné' }}</p>
+                                </div>
+                                <div class="md:col-span-2">
+                                    <label class="block text-sm font-medium text-gray-700">🏢 Agences</label>
+                                    <div class="mt-1 flex flex-wrap gap-1">
+                                        <span
+                                            v-for="agence in agencesAffichees(transporteurSelectionne)"
+                                            :key="agence.uuid"
+                                            class="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-700"
+                                        >
+                                            🏢 {{ agence.libelle }}
+                                        </span>
+                                        <span
+                                            v-if="agencesAffichees(transporteurSelectionne).length === 0"
+                                            class="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-600"
+                                        >
+                                            🌍 Globale
+                                        </span>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -991,7 +1126,8 @@
 <script setup lang="ts">
 import axiosInstance from '@/lib/axios';
 import { displayNumber } from '@/lib/numberDisplay';
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { usePage } from '@inertiajs/vue3';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 
 // Types
 interface CompteUtilisateur {
@@ -1027,9 +1163,22 @@ interface FraisExpedition {
     ordre: number;
 }
 
+interface Agence {
+    id: number;
+    uuid: string;
+    libelle: string;
+    identifiant?: string;
+    statut?: string;
+}
+
 interface Transporteur {
     id: number;
+    uuid?: string;
     nom: string;
+    agence_id?: number | null;
+    agence_uuid?: string | null;
+    agence?: Agence | null;
+    agences?: Agence[];
     adresse?: string;
     telephone?: string;
     email?: string;
@@ -1064,6 +1213,7 @@ interface Transporteur {
 interface Filtres {
     recherche: string;
     statut: string;
+    agence_uuid: string;
     zone: string;
     type_vehicule: string;
 }
@@ -1086,6 +1236,7 @@ interface Stats {
 interface FormTransporteur {
     id: number | null;
     nom: string;
+    agence_uuids: string[];
     adresse: string;
     telephone: string;
     email: string;
@@ -1122,15 +1273,36 @@ const transporteurTarif = ref<Transporteur | null>(null);
 const resultatTarif = ref<any>(null);
 const rolesDisponibles = ref<Role[]>([]);
 const permissionsDisponibles = ref<Permission[]>([]);
+const agences = ref<Agence[]>([]);
 const enregistrement = ref(false);
 const showPassword = ref(false);
 const recherchePermission = ref('');
 const messageErreur = ref('');
+const menuActions = ref<Transporteur | null>(null);
+const positionMenu = reactive({ top: 0, right: 0 });
+
+const page = usePage();
+const peutAttribuerAgence = computed(() => {
+    const auth = ((page.props as any).auth || {}) as any;
+
+    if (typeof auth.is_supervisor === 'boolean' && auth.is_supervisor) {
+        return true;
+    }
+
+    const roles = Array.isArray(auth.user?.roles) ? auth.user.roles : [];
+
+    return roles.some((role: Role) => {
+        const nom = role?.name || '';
+
+        return nom === 'super_admin' || nom.startsWith('superviseur_');
+    });
+});
 
 // Filtres
 const filtres = reactive<Filtres>({
     recherche: '',
     statut: '',
+    agence_uuid: '',
     zone: '',
     type_vehicule: '',
 });
@@ -1185,6 +1357,7 @@ const creerRegleFrais = (mode: FraisExpedition['mode_calcul'] = 'forfaitaire', o
 const formTransporteur = reactive<FormTransporteur>({
     id: null,
     nom: '',
+    agence_uuids: [],
     adresse: '',
     telephone: '',
     email: '',
@@ -1234,8 +1407,7 @@ const zonesDisponibles = computed(() => {
 const roleLivreur = computed(() => rolesDisponibles.value.find((role) => role.name === 'livreur'));
 const permissionSuivi = computed(() => permissionsDisponibles.value.find((permission) => permission.name === 'view.suivi_livraisons'));
 
-const permissionsFiltrees = computed(() => {
-    const terme = recherchePermission.value.trim().toLowerCase();
+const permissionsFiltrees = computed(() => {    const terme = recherchePermission.value.trim().toLowerCase();
 
     if (!terme) {
         return permissionsDisponibles.value;
@@ -1247,6 +1419,67 @@ const permissionsFiltrees = computed(() => {
         return libelle.includes(terme);
     });
 });
+
+const toutesAgencesSelectionnees = computed(
+    () => agences.value.length > 0 && formTransporteur.agence_uuids.length === agences.value.length,
+);
+
+const basculerToutesAgences = () => {
+    formTransporteur.agence_uuids = toutesAgencesSelectionnees.value ? [] : agences.value.map((agence) => agence.uuid);
+};
+
+const agencesAffichees = (transporteur: Transporteur): Agence[] => {
+    if (Array.isArray(transporteur.agences) && transporteur.agences.length > 0) {
+        return transporteur.agences;
+    }
+
+    return transporteur.agence ? [transporteur.agence] : [];
+};
+
+const ouvrirMenuActions = (event: MouseEvent, transporteur: Transporteur) => {
+    if (menuActions.value?.id === transporteur.id) {
+        menuActions.value = null;
+
+        return;
+    }
+
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const hauteurMenu = 240;
+    let top = rect.bottom + 8;
+
+    if (top + hauteurMenu > window.innerHeight) {
+        top = Math.max(12, rect.top - hauteurMenu - 8);
+    }
+
+    positionMenu.top = top;
+    positionMenu.right = Math.max(12, window.innerWidth - rect.right);
+    menuActions.value = transporteur;
+};
+
+const fermerMenuActions = () => {
+    menuActions.value = null;
+};
+
+const fermerMenuSurEchap = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') {
+        fermerMenuActions();
+    }
+};
+
+const fermerMenuSurDefilement = () => {
+    if (menuActions.value) {
+        fermerMenuActions();
+    }
+};
+
+const executerAction = (action: (transporteur: Transporteur) => void) => {
+    const transporteur = menuActions.value;
+    fermerMenuActions();
+
+    if (transporteur) {
+        action(transporteur);
+    }
+};
 
 const forceMotDePasse = computed(() => {
     const motDePasse = formTransporteur.password || '';
@@ -1384,6 +1617,7 @@ const reinitialiserFormulaire = () => {
     Object.assign(formTransporteur, {
         id: null,
         nom: '',
+        agence_uuids: [],
         adresse: '',
         telephone: '',
         email: '',
@@ -1507,6 +1741,9 @@ const editerTransporteur = async (transporteur: Transporteur) => {
 
     Object.assign(formTransporteur, {
         ...source,
+        agence_uuids: (source.agences || [])
+            .map((agence) => agence.uuid)
+            .filter((uuid): uuid is string => typeof uuid === 'string' && uuid !== ''),
         password: '',
         frais_expedition_actif: !!source.frais_expedition_actif,
         frais_expeditions: normaliserFraisExpeditions(source.frais_expeditions),
@@ -1546,9 +1783,13 @@ const sauvegarderTransporteur = async () => {
     try {
         const payload: any = {
             ...formTransporteur,
+            agence_uuids: [...formTransporteur.agence_uuids],
             roles: formTransporteur.roles,
             permissions: formTransporteur.permissions,
         };
+
+        delete payload.agence;
+        delete payload.agences;
 
         if (isEditing.value && !payload.password) {
             delete payload.password;
@@ -1729,13 +1970,19 @@ const chargerDonnees = async () => {
     const identifiantRequete = ++derniereRequeteTransporteurs;
 
     try {
-        const params = {
+        const params: Record<string, unknown> = {
             page: pagination.current_page,
             recherche: filtres.recherche,
             statut: filtres.statut,
             zone: filtres.zone,
             type_vehicule: filtres.type_vehicule,
         };
+
+        if (filtres.agence_uuid === '__global__') {
+            params.sans_agence = 1;
+        } else if (filtres.agence_uuid) {
+            params.agence_uuid = filtres.agence_uuid;
+        }
 
         const response = await axiosInstance.get('/transporteurs', { params });
 
@@ -1792,13 +2039,33 @@ const chargerRolesEtPermissions = async () => {
     }
 };
 
+const chargerAgences = async () => {
+    try {
+        const response = await axiosInstance.get('/api/agences', { params: { all: 1 } });
+        agences.value = Array.isArray(response.data) ? response.data : response.data?.data || [];
+    } catch (error) {
+        console.error('Erreur lors du chargement des agences:', error);
+        agences.value = [];
+    }
+};
+
 const formatMontant = (montant: number | undefined): string => {
     return new Intl.NumberFormat('fr-FR').format(montant || 0);
 };
 
 // Chargement initial
 onMounted(async () => {
-    await Promise.all([chargerDonnees(), chargerRolesEtPermissions()]);
+    await Promise.all([chargerDonnees(), chargerRolesEtPermissions(), chargerAgences()]);
+
+    window.addEventListener('keydown', fermerMenuSurEchap);
+    window.addEventListener('scroll', fermerMenuSurDefilement, true);
+    window.addEventListener('resize', fermerMenuSurDefilement);
+});
+
+onBeforeUnmount(() => {
+    window.removeEventListener('keydown', fermerMenuSurEchap);
+    window.removeEventListener('scroll', fermerMenuSurDefilement, true);
+    window.removeEventListener('resize', fermerMenuSurDefilement);
 });
 </script>
 

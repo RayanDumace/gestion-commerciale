@@ -29,6 +29,7 @@ class UpdateInventaireRequest extends FormRequest
             'articles.*.article_id' => ['required', 'integer', 'exists:articles,id'],
             'articles.*.entrepot_id' => ['nullable', 'integer', 'exists:agences,id'],
             'articles.*.stock_reel' => ['nullable', 'numeric', 'min:0'],
+            'articles.*.stock_theorique' => ['nullable', 'numeric', 'min:0'],
             'articles.*.prix_unitaire' => ['nullable', 'numeric', 'min:0'],
             'articles.*.unite' => ['nullable', 'string', 'max:50'],
         ];

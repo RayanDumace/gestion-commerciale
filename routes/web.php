@@ -19,6 +19,25 @@ Route::get('dashboard', function () {
     return redirect()->route('accueil');
 })->middleware(['auth', 'verified'])->name('dashboard');
 
+Route::get('/company-logo/{filename}', function (string $filename) {
+    abort_unless(preg_match('/\Alogo-entreprise-[A-Za-z0-9_-]+\.(jpg|png|jpeg)\z/i', $filename), 404);
+
+    $path = storage_path('app/public/company-logos/'.$filename);
+
+    if (! is_file($path)) {
+        $legacy = public_path('images/logo/'.$filename);
+        if (is_file($legacy)) {
+            $path = $legacy;
+        } else {
+            abort(404);
+        }
+    }
+
+    return response()->file($path, [
+        'Cache-Control' => 'public, max-age=3600',
+    ]);
+})->where('filename', '.*')->name('company-logo.show');
+
 // Route pour la gestion des accès utilisateurs
 Route::get('gestion-acces', function () {
     return Inertia::render('viewsExSafe/GestionAcces');

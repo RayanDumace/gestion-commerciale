@@ -1,9 +1,48 @@
 <template>
-    <div class="mx-auto min-h-screen max-w-7xl bg-gray-50 p-6">
-        <h1 class="mb-6 text-3xl font-bold text-blue-700">🏦 Configuration Caisses</h1>
+    <div class="mx-auto min-h-screen max-w-7xl bg-gray-50 p-4 sm:p-6">
+        <div
+            class="relative mb-5 overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-950 px-5 py-5 shadow-lg shadow-slate-900/10 sm:px-6 sm:py-6"
+        >
+            <div class="pointer-events-none absolute -top-24 -right-16 h-56 w-56 rounded-full bg-blue-500/25 blur-3xl"></div>
+            <div class="pointer-events-none absolute -bottom-24 left-1/3 h-48 w-48 rounded-full bg-indigo-500/20 blur-3xl"></div>
+
+            <div class="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex min-w-0 items-center gap-3.5">
+                    <span
+                        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-white ring-1 ring-white/20 backdrop-blur sm:h-12 sm:w-12"
+                    >
+                        <svg class="h-5 w-5 sm:h-6 sm:w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                stroke-width="1.8"
+                                d="M3 10l9-6 9 6M4.5 10h15M5 10v7m4-7v7m6-7v7m4-7v7M4 17h16v3H4z"
+                            />
+                        </svg>
+                    </span>
+                    <div class="min-w-0">
+                        <p class="text-[10px] font-bold tracking-[0.2em] text-blue-300 uppercase sm:text-[11px]">Gestion financière · Trésorerie</p>
+                        <h1 class="mt-1 truncate text-xl font-black tracking-tight text-white sm:text-2xl">{{ enTeteOnglet.titre }}</h1>
+                        <p class="mt-0.5 truncate text-xs text-blue-100/75 sm:text-sm">{{ enTeteOnglet.sousTitre }}</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <span
+                        class="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-semibold text-blue-100 ring-1 ring-white/10 sm:text-[11px]"
+                    >
+                        <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span> Paramètres trésorerie
+                    </span>
+                    <span
+                        class="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-semibold text-blue-100 ring-1 ring-white/10 sm:text-[11px]"
+                    >
+                        <span class="h-1.5 w-1.5 rounded-full bg-blue-400"></span> Plan OHADA
+                    </span>
+                </div>
+            </div>
+        </div>
 
         <!-- Statistiques -->
-        <div class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-4">
+        <div v-if="ongletActif !== 'banques'" class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-4">
             <div class="rounded-lg border border-blue-200 bg-blue-50 p-4">
                 <div class="text-2xl font-bold text-blue-600">{{ stats.total_caisses }}</div>
                 <div class="text-sm text-blue-700">Total caisses</div>
@@ -23,27 +62,34 @@
         </div>
 
         <!-- Onglets -->
-        <div class="mb-6 flex space-x-1 rounded-lg bg-white p-2 shadow">
+        <div class="mb-6 flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
             <button
                 @click="ongletActif = 'caisses'"
-                :class="ongletActif === 'caisses' ? 'bg-blue-600 text-white' : 'bg-gray-200 hover:bg-gray-300'"
-                class="rounded-lg px-4 py-2 transition-colors"
+                :class="ongletActif === 'caisses' ? 'bg-blue-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+                class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition"
             >
-                🏦 Caisses
+                <span>🏦</span> Caisses
             </button>
             <button
                 @click="ongletActif = 'pieces'"
-                :class="ongletActif === 'pieces' ? 'bg-blue-600 text-white' : 'bg-gray-200 hover:bg-gray-300'"
-                class="rounded-lg px-4 py-2 transition-colors"
+                :class="ongletActif === 'pieces' ? 'bg-blue-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+                class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition"
             >
-                💰 Pièces de caisse
+                <span>💰</span> Pièces de caisse
+            </button>
+            <button
+                @click="ongletActif = 'banques'"
+                :class="ongletActif === 'banques' ? 'bg-blue-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+                class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition"
+            >
+                <span>🏛️</span> Configuration banques
             </button>
             <button
                 @click="ongletActif = 'securite'"
-                :class="ongletActif === 'securite' ? 'bg-blue-600 text-white' : 'bg-gray-200 hover:bg-gray-300'"
-                class="rounded-lg px-4 py-2 transition-colors"
+                :class="ongletActif === 'securite' ? 'bg-blue-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+                class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition"
             >
-                🔐 Sécurité
+                <span>🔐</span> Sécurité
             </button>
         </div>
 
@@ -225,6 +271,257 @@
                         <div>
                             <div class="text-sm text-blue-600">Valeur totale</div>
                             <div class="text-lg font-bold text-blue-800">{{ resume.valeur_totale }} FCFA</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Contenu de l'onglet Banques -->
+        <div v-if="ongletActif === 'banques'" class="space-y-6">
+            <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div class="border-b border-slate-100 bg-gradient-to-r from-slate-50 via-blue-50/40 to-white px-4 py-5 sm:px-6">
+                    <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                        <div class="flex min-w-0 items-start gap-3 sm:gap-4">
+                            <span
+                                class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-lg shadow-blue-600/20"
+                            >
+                                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        stroke-width="1.8"
+                                        d="M3 10l9-6 9 6M4.5 10h15M5 10v7m4-7v7m6-7v7m4-7v7M4 17h16v3H4z"
+                                    />
+                                </svg>
+                            </span>
+                            <div class="min-w-0">
+                                <p class="text-[11px] font-bold tracking-[0.16em] text-blue-600 uppercase">Paramètres trésorerie</p>
+                                <h3 class="mt-1 text-xl font-black tracking-tight text-slate-900">Configuration des banques</h3>
+                                <p class="mt-1 text-sm text-slate-500">Gérez les banques partenaires utilisées pour les opérations de trésorerie.</p>
+                            </div>
+                        </div>
+                        <button
+                            @click="ouvrirModalBanque()"
+                            class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 sm:w-auto"
+                        >
+                            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                            </svg>
+                            Nouvelle banque
+                        </button>
+                    </div>
+                </div>
+
+                <div class="p-4 sm:p-6">
+                    <div class="mb-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
+                        <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+                            <p class="text-[11px] font-bold tracking-widest text-slate-400 uppercase">Total</p>
+                            <p class="mt-2 text-2xl font-black text-slate-900 tabular-nums">{{ banquesStats.total }}</p>
+                        </div>
+                        <div class="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4">
+                            <p class="text-[11px] font-bold tracking-widest text-emerald-600/80 uppercase">Actives</p>
+                            <p class="mt-2 text-2xl font-black text-emerald-700 tabular-nums">{{ banquesStats.actives }}</p>
+                        </div>
+                        <div class="rounded-2xl border border-amber-100 bg-amber-50/60 p-4">
+                            <p class="text-[11px] font-bold tracking-widest text-amber-600/80 uppercase">Inactives</p>
+                            <p class="mt-2 text-2xl font-black text-amber-700 tabular-nums">{{ banquesStats.inactives }}</p>
+                        </div>
+                        <div class="rounded-2xl border border-blue-100 bg-blue-50/60 p-4">
+                            <p class="text-[11px] font-bold tracking-widest text-blue-600/80 uppercase">Comptes</p>
+                            <p class="mt-2 text-2xl font-black text-blue-700 tabular-nums">{{ banquesStats.comptes }}</p>
+                        </div>
+                    </div>
+
+                    <div class="mb-5 rounded-2xl border border-slate-200 bg-slate-50/60 p-4">
+                        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+                            <div class="md:col-span-2 xl:col-span-1">
+                                <label class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase">Recherche</label>
+                                <input v-model="filtresBanques.search" type="text" class="input" placeholder="Code, libellé, pays..." />
+                            </div>
+                            <div>
+                                <label class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase">Pays</label>
+                                <select v-model="filtresBanques.pays" class="input">
+                                    <option value="">Tous les pays</option>
+                                    <option v-for="p in paysBanqueOptions" :key="p" :value="p">{{ p }}</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase">Devise</label>
+                                <select v-model="filtresBanques.devise" class="input">
+                                    <option value="">Toutes</option>
+                                    <option v-for="d in devisesBanqueOptions" :key="d.value" :value="d.value">{{ d.label }}</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase">Statut</label>
+                                <select v-model="filtresBanques.statut" class="input">
+                                    <option value="">Tous</option>
+                                    <option value="actif">Actives</option>
+                                    <option value="inactif">Inactives</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                            <p class="text-sm text-slate-500">
+                                <span class="font-semibold text-slate-700">{{ banquesFiltrees.length }}</span> banque(s)
+                            </p>
+                            <div class="flex gap-2">
+                                <button
+                                    @click="reinitialiserFiltresBanques"
+                                    class="inline-flex flex-1 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 sm:flex-none"
+                                >
+                                    Réinitialiser
+                                </button>
+                                <button
+                                    @click="chargerBanques"
+                                    class="inline-flex flex-1 items-center justify-center rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 sm:flex-none"
+                                >
+                                    Actualiser
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="overflow-hidden rounded-2xl border border-slate-200">
+                        <div v-if="chargementBanques" class="space-y-3 p-6">
+                            <div v-for="n in 4" :key="n" class="h-12 animate-pulse rounded-xl bg-slate-100"></div>
+                        </div>
+                        <div v-else-if="banquesFiltrees.length === 0" class="px-6 py-14 text-center">
+                            <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+                                <svg class="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        stroke-width="1.8"
+                                        d="M3 10l9-6 9 6M4.5 10h15M5 10v7m4-7v7m6-7v7m4-7v7M4 17h16v3H4z"
+                                    />
+                                </svg>
+                            </div>
+                            <h4 class="mt-4 text-base font-bold text-slate-900">Aucune banque trouvée</h4>
+                            <p class="mx-auto mt-1 max-w-sm text-sm text-slate-500">
+                                Ajoutez une banque pour l'utiliser dans vos opérations de trésorerie.
+                            </p>
+                            <button
+                                @click="ouvrirModalBanque()"
+                                class="mt-5 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+                            >
+                                Ajouter une banque
+                            </button>
+                        </div>
+                        <div v-else class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-slate-100">
+                                <thead class="bg-slate-50">
+                                    <tr>
+                                        <th class="px-4 py-3.5 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase sm:px-5">
+                                            Banque
+                                        </th>
+                                        <th class="px-4 py-3.5 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase sm:px-5">
+                                            Comptabilité
+                                        </th>
+                                        <th
+                                            class="hidden px-5 py-3.5 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase lg:table-cell"
+                                        >
+                                            Contact
+                                        </th>
+                                        <th class="px-4 py-3.5 text-left text-[11px] font-bold tracking-wider text-slate-500 uppercase sm:px-5">
+                                            Statut
+                                        </th>
+                                        <th class="px-4 py-3.5 text-right text-[11px] font-bold tracking-wider text-slate-500 uppercase sm:px-5">
+                                            Actions
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 bg-white">
+                                    <tr v-for="banque in banquesFiltrees" :key="banque.id" class="transition hover:bg-slate-50/70">
+                                        <td class="px-4 py-4 sm:px-5">
+                                            <div class="flex items-center gap-3">
+                                                <div
+                                                    class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-sm font-bold text-white"
+                                                >
+                                                    {{ (banque.code || 'B').slice(0, 2).toUpperCase() }}
+                                                </div>
+                                                <div class="min-w-0">
+                                                    <div class="flex flex-wrap items-center gap-2">
+                                                        <p class="truncate text-sm font-bold text-slate-900">{{ banque.libelle }}</p>
+                                                        <span
+                                                            class="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-600"
+                                                            >{{ banque.code }}</span
+                                                        >
+                                                    </div>
+                                                    <p class="mt-0.5 truncate text-xs text-slate-500">
+                                                        {{ banque.pays || '—' }} · {{ banque.devise || 'FCFA' }}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td class="px-4 py-4 sm:px-5">
+                                            <p class="text-sm text-slate-700">
+                                                <span class="text-slate-400">Journal:</span> {{ banque.code_journal || '—' }}
+                                            </p>
+                                            <p class="mt-0.5 text-xs text-slate-500">
+                                                <span class="text-slate-400">Compte:</span> {{ banque.compte || '—' }}
+                                                <span class="text-slate-300">·</span> Cl. {{ banque.classe || '—' }}
+                                            </p>
+                                        </td>
+                                        <td class="hidden px-5 py-4 lg:table-cell">
+                                            <p class="max-w-[220px] truncate text-sm text-slate-700">{{ banque.adresse || '—' }}</p>
+                                            <p class="mt-0.5 truncate text-xs text-slate-500">
+                                                {{ banque.telephone || banque.email || 'Aucun contact' }}
+                                            </p>
+                                        </td>
+                                        <td class="px-4 py-4 sm:px-5">
+                                            <button
+                                                @click="toggleStatutBanque(banque)"
+                                                class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 transition"
+                                                :class="
+                                                    banque.actif
+                                                        ? 'bg-emerald-50 text-emerald-700 ring-emerald-200 hover:bg-emerald-100'
+                                                        : 'bg-slate-100 text-slate-600 ring-slate-200 hover:bg-slate-200'
+                                                "
+                                            >
+                                                <span
+                                                    class="h-1.5 w-1.5 rounded-full"
+                                                    :class="banque.actif ? 'bg-emerald-500' : 'bg-slate-400'"
+                                                ></span>
+                                                {{ banque.actif ? 'Active' : 'Inactive' }}
+                                            </button>
+                                        </td>
+                                        <td class="px-4 py-4 sm:px-5">
+                                            <div class="flex items-center justify-end gap-1">
+                                                <button
+                                                    @click="ouvrirModalBanque(banque)"
+                                                    class="rounded-lg p-2 text-slate-400 transition hover:bg-blue-50 hover:text-blue-600"
+                                                    title="Modifier"
+                                                >
+                                                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path
+                                                            stroke-linecap="round"
+                                                            stroke-linejoin="round"
+                                                            stroke-width="2"
+                                                            d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z"
+                                                        />
+                                                    </svg>
+                                                </button>
+                                                <button
+                                                    @click="confirmerSuppressionBanque(banque)"
+                                                    class="rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                                                    title="Supprimer"
+                                                >
+                                                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path
+                                                            stroke-linecap="round"
+                                                            stroke-linejoin="round"
+                                                            stroke-width="2"
+                                                            d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"
+                                                        />
+                                                    </svg>
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
                         </div>
                     </div>
                 </div>
@@ -601,6 +898,638 @@
                                 </svg>
                                 <span>{{ modeEdition ? '✏️ Modifier' : '➕ Créer' }} la caisse</span>
                             </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </transition>
+
+        <!-- Modal banque -->
+        <transition name="modal">
+            <div
+                v-if="modalBanqueOuvert"
+                class="fixed inset-0 z-50 flex items-stretch justify-center bg-slate-950/60 backdrop-blur-sm sm:items-center sm:p-4"
+                @click.self="fermerModalBanque"
+            >
+                <div
+                    class="modal-panel flex h-full w-full flex-col overflow-hidden bg-slate-50 shadow-2xl sm:h-auto sm:max-h-[92vh] sm:max-w-5xl sm:rounded-3xl sm:ring-1 sm:ring-slate-900/10"
+                >
+                    <!-- En-tête -->
+                    <div
+                        class="relative shrink-0 overflow-hidden bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-950 px-5 py-5 sm:px-7 sm:py-6"
+                    >
+                        <div class="pointer-events-none absolute -top-24 -right-16 h-56 w-56 rounded-full bg-blue-500/25 blur-3xl"></div>
+                        <div class="pointer-events-none absolute -bottom-28 left-1/3 h-52 w-52 rounded-full bg-indigo-500/20 blur-3xl"></div>
+
+                        <div class="relative flex items-start justify-between gap-4">
+                            <div class="flex min-w-0 items-start gap-3 sm:gap-4">
+                                <span
+                                    class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-white ring-1 ring-white/20 backdrop-blur sm:h-12 sm:w-12"
+                                >
+                                    <svg class="h-5 w-5 sm:h-6 sm:w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path
+                                            stroke-linecap="round"
+                                            stroke-linejoin="round"
+                                            stroke-width="1.8"
+                                            d="M3 10l9-6 9 6M4.5 10h15M5 10v7m4-7v7m6-7v7m4-7v7M4 17h16v3H4z"
+                                        />
+                                    </svg>
+                                </span>
+                                <div class="min-w-0">
+                                    <p class="text-[10px] font-bold tracking-[0.2em] text-blue-300 uppercase sm:text-[11px]">Banque partenaire</p>
+                                    <h3 class="mt-1 truncate text-lg font-black tracking-tight text-white sm:text-2xl">
+                                        {{ modeEditionBanque ? 'Modifier la banque' : 'Nouvelle banque' }}
+                                    </h3>
+                                    <p class="mt-1 max-w-xl text-xs leading-relaxed text-blue-100/75 sm:text-sm">
+                                        Identification, contacts et compte bancaire — tout au même endroit.
+                                    </p>
+                                    <div class="mt-3 flex flex-wrap items-center gap-1.5">
+                                        <span
+                                            class="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-semibold text-blue-100 ring-1 ring-white/10 sm:text-[11px]"
+                                        >
+                                            <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span> Trésorerie
+                                        </span>
+                                        <span
+                                            class="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-semibold text-blue-100 ring-1 ring-white/10 sm:text-[11px]"
+                                        >
+                                            <span class="h-1.5 w-1.5 rounded-full bg-blue-400"></span> Plan OHADA
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                @click="fermerModalBanque"
+                                class="shrink-0 rounded-xl p-2 text-white/70 transition hover:bg-white/10 hover:text-white focus:ring-2 focus:ring-white/40 focus:outline-none"
+                                aria-label="Fermer"
+                            >
+                                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <form @submit.prevent="sauvegarderBanque" class="flex min-h-0 flex-1 flex-col">
+                        <div class="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-7 sm:py-6">
+                            <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+                                <!-- Identification -->
+                                <section class="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+                                    <div class="mb-4 flex items-start gap-3">
+                                        <span
+                                            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-blue-100"
+                                        >
+                                            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path
+                                                    stroke-linecap="round"
+                                                    stroke-linejoin="round"
+                                                    stroke-width="2"
+                                                    d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0"
+                                                />
+                                            </svg>
+                                        </span>
+                                        <div class="min-w-0">
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <h4 class="text-sm font-bold text-slate-900">Identification</h4>
+                                                <span
+                                                    class="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-slate-500 uppercase"
+                                                    >Requis</span
+                                                >
+                                            </div>
+                                            <p class="mt-0.5 text-xs leading-relaxed text-slate-500">
+                                                Le nom et le code qui identifieront la banque.
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                        <div class="min-w-0">
+                                            <label class="mb-1.5 block text-[11px] font-semibold tracking-[0.08em] text-slate-500 uppercase">
+                                                Code banque <span class="text-rose-500">*</span>
+                                            </label>
+                                            <input
+                                                v-model="formBanque.code"
+                                                type="text"
+                                                class="input font-mono uppercase"
+                                                placeholder="Ex: ECOBANK"
+                                                autocomplete="off"
+                                                required
+                                            />
+                                        </div>
+                                        <div class="min-w-0">
+                                            <label class="mb-1.5 block text-[11px] font-semibold tracking-[0.08em] text-slate-500 uppercase">
+                                                Libellé <span class="text-rose-500">*</span>
+                                            </label>
+                                            <input
+                                                v-model="formBanque.libelle"
+                                                type="text"
+                                                class="input"
+                                                placeholder="Ex: Ecobank Cameroun"
+                                                autocomplete="off"
+                                                required
+                                            />
+                                        </div>
+                                        <div class="min-w-0 sm:col-span-2">
+                                            <label class="mb-1.5 block text-[11px] font-semibold tracking-[0.08em] text-slate-500 uppercase"
+                                                >Sigle / nom usuel</label
+                                            >
+                                            <input
+                                                v-model="formBanque.nom_affichage"
+                                                type="text"
+                                                class="input"
+                                                placeholder="Ex: Ecobank (optionnel)"
+                                                autocomplete="off"
+                                            />
+                                        </div>
+                                        <div class="min-w-0">
+                                            <label class="mb-1.5 block text-[11px] font-semibold tracking-[0.08em] text-slate-500 uppercase">
+                                                Pays <span class="text-rose-500">*</span>
+                                            </label>
+                                            <select v-model="formBanque.pays" class="input" required>
+                                                <option value="">Sélectionner un pays</option>
+                                                <option v-for="p in paysBanqueOptions" :key="p" :value="p">{{ p }}</option>
+                                            </select>
+                                        </div>
+                                        <div class="min-w-0">
+                                            <label class="mb-1.5 block text-[11px] font-semibold tracking-[0.08em] text-slate-500 uppercase">
+                                                Devise <span class="text-rose-500">*</span>
+                                            </label>
+                                            <select v-model="formBanque.devise" class="input" required>
+                                                <option v-for="d in devisesBanqueOptions" :key="d.value" :value="d.value">{{ d.label }}</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </section>
+
+                                <!-- Contacts -->
+                                <section class="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+                                    <div class="mb-4 flex items-start gap-3">
+                                        <span
+                                            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100"
+                                        >
+                                            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path
+                                                    stroke-linecap="round"
+                                                    stroke-linejoin="round"
+                                                    stroke-width="2"
+                                                    d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"
+                                                />
+                                            </svg>
+                                        </span>
+                                        <div class="min-w-0">
+                                            <h4 class="text-sm font-bold text-slate-900">Contacts</h4>
+                                            <p class="mt-0.5 text-xs leading-relaxed text-slate-500">
+                                                Coordonnées de l'agence et de votre interlocuteur.
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                        <div class="min-w-0 sm:col-span-2">
+                                            <label class="mb-1.5 block text-[11px] font-semibold tracking-[0.08em] text-slate-500 uppercase"
+                                                >Adresse</label
+                                            >
+                                            <input
+                                                v-model="formBanque.adresse"
+                                                type="text"
+                                                class="input"
+                                                placeholder="Adresse de l'agence bancaire"
+                                                autocomplete="off"
+                                            />
+                                        </div>
+                                        <div class="min-w-0">
+                                            <label class="mb-1.5 block text-[11px] font-semibold tracking-[0.08em] text-slate-500 uppercase"
+                                                >Ville / agence</label
+                                            >
+                                            <input v-model="formBanque.ville" type="text" class="input" placeholder="Ex: Douala" autocomplete="off" />
+                                        </div>
+                                        <div class="min-w-0">
+                                            <label class="mb-1.5 block text-[11px] font-semibold tracking-[0.08em] text-slate-500 uppercase"
+                                                >Téléphone</label
+                                            >
+                                            <input
+                                                v-model="formBanque.telephone"
+                                                type="tel"
+                                                class="input"
+                                                placeholder="+237 ..."
+                                                autocomplete="off"
+                                            />
+                                        </div>
+                                        <div class="min-w-0">
+                                            <label class="mb-1.5 block text-[11px] font-semibold tracking-[0.08em] text-slate-500 uppercase"
+                                                >Email</label
+                                            >
+                                            <input
+                                                v-model="formBanque.email"
+                                                type="email"
+                                                class="input"
+                                                placeholder="contact@banque.com"
+                                                autocomplete="off"
+                                            />
+                                        </div>
+                                        <div class="min-w-0">
+                                            <label class="mb-1.5 block text-[11px] font-semibold tracking-[0.08em] text-slate-500 uppercase"
+                                                >Gestionnaire</label
+                                            >
+                                            <input
+                                                v-model="formBanque.gestionnaire"
+                                                type="text"
+                                                class="input"
+                                                placeholder="Nom du contact"
+                                                autocomplete="off"
+                                            />
+                                        </div>
+                                    </div>
+                                </section>
+                            </div>
+
+                            <!-- Compte bancaire -->
+                            <section class="mt-4 min-w-0 overflow-visible rounded-2xl border border-violet-200/70 bg-white p-4 shadow-sm sm:p-5">
+                                <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                                    <div class="flex items-start gap-3">
+                                        <span
+                                            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600 ring-1 ring-violet-100"
+                                        >
+                                            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path
+                                                    stroke-linecap="round"
+                                                    stroke-linejoin="round"
+                                                    stroke-width="2"
+                                                    d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"
+                                                />
+                                            </svg>
+                                        </span>
+                                        <div class="min-w-0">
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <h4 class="text-sm font-bold text-slate-900">Compte bancaire</h4>
+                                                <span
+                                                    class="rounded-md bg-violet-50 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-violet-600 uppercase ring-1 ring-violet-100"
+                                                    >Comptabilité</span
+                                                >
+                                            </div>
+                                            <p class="mt-0.5 text-xs leading-relaxed text-slate-500">
+                                                Choisissez un journal et un compte : la classe se déduit automatiquement.
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <span
+                                        class="inline-flex w-fit items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-100"
+                                    >
+                                        <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span> Classe auto
+                                    </span>
+                                </div>
+
+                                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                                    <!-- Code journal avec suggestions -->
+                                    <div class="min-w-0">
+                                        <label class="mb-1.5 block text-[11px] font-semibold tracking-[0.08em] text-slate-500 uppercase">
+                                            Code journal <span class="text-rose-500">*</span>
+                                        </label>
+                                        <div class="relative">
+                                            <input
+                                                v-model="formBanque.code_journal"
+                                                type="text"
+                                                class="input font-mono uppercase"
+                                                placeholder="Ex: BQ1"
+                                                autocomplete="off"
+                                                required
+                                                @focus="ouvrirSuggestions('journal')"
+                                                @input="ouvrirSuggestions('journal')"
+                                                @blur="fermerSuggestionsDiffere"
+                                            />
+                                            <div
+                                                v-if="champSuggestionActif === 'journal' && suggestionsJournalAffichees.length"
+                                                class="suggestions-panel"
+                                            >
+                                                <button
+                                                    v-for="suggestion in suggestionsJournalAffichees"
+                                                    :key="suggestion.value"
+                                                    type="button"
+                                                    class="suggestion-item"
+                                                    @mousedown.prevent="choisirSuggestion('journal', suggestion)"
+                                                >
+                                                    <span class="font-mono text-sm font-bold text-slate-900">{{ suggestion.value }}</span>
+                                                    <span class="truncate text-xs text-slate-500">{{ suggestion.label }}</span>
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <p class="mt-1 truncate text-[11px] text-slate-400">
+                                            {{ libelleJournalSelectionne || 'Sélectionnez un journal proposé pour éviter les erreurs.' }}
+                                        </p>
+                                    </div>
+
+                                    <!-- N° de compte avec suggestions -->
+                                    <div class="min-w-0">
+                                        <label class="mb-1.5 block text-[11px] font-semibold tracking-[0.08em] text-slate-500 uppercase">
+                                            N° de compte <span class="text-rose-500">*</span>
+                                        </label>
+                                        <div class="relative">
+                                            <input
+                                                v-model="formBanque.compte"
+                                                type="text"
+                                                inputmode="numeric"
+                                                class="input font-mono"
+                                                placeholder="Ex: 521100"
+                                                autocomplete="off"
+                                                required
+                                                @focus="ouvrirSuggestions('compte')"
+                                                @input="onSaisieCompte"
+                                                @blur="fermerSuggestionsDiffere"
+                                            />
+                                            <div v-if="champSuggestionActif === 'compte'" class="suggestions-panel">
+                                                <button
+                                                    v-for="suggestion in suggestionsCompteAffichees"
+                                                    :key="suggestion.value"
+                                                    type="button"
+                                                    class="suggestion-item"
+                                                    @mousedown.prevent="choisirSuggestion('compte', suggestion)"
+                                                >
+                                                    <span class="font-mono text-sm font-bold text-slate-900">{{ suggestion.value }}</span>
+                                                    <span class="truncate text-xs text-slate-500">{{ suggestion.label }}</span>
+                                                </button>
+                                                <p v-if="!suggestionsCompteAffichees.length" class="px-3 py-2 text-xs text-slate-500">
+                                                    {{ chargementReferentiels ? 'Chargement des comptes…' : 'Aucun compte trouvé.' }}
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <p class="mt-1 truncate text-[11px] text-slate-400">
+                                            {{ libelleCompteSelectionne || 'Saisissez ou choisissez un compte du plan comptable.' }}
+                                        </p>
+                                    </div>
+
+                                    <!-- Classe auto -->
+                                    <div class="min-w-0">
+                                        <label class="mb-1.5 block text-[11px] font-semibold tracking-[0.08em] text-slate-500 uppercase">
+                                            Classe <span class="text-rose-500">*</span>
+                                        </label>
+                                        <div class="relative">
+                                            <input
+                                                :value="classeBanqueCalculee"
+                                                type="text"
+                                                class="input bg-slate-100 pr-14 font-mono font-bold text-slate-700"
+                                                placeholder="—"
+                                                readonly
+                                            />
+                                            <span
+                                                class="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md bg-violet-100 px-1.5 py-0.5 text-[10px] font-bold text-violet-700"
+                                                >auto</span
+                                            >
+                                        </div>
+                                        <p class="mt-1 truncate text-[11px] text-slate-400">
+                                            {{ libelleClasseBanque || 'Déduite du numéro de compte.' }}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <!-- Aperçu comptable -->
+                                <div
+                                    class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-slate-900 px-3.5 py-2.5 text-[11px] text-slate-400 sm:text-xs"
+                                >
+                                    <span class="inline-flex items-center gap-1.5">
+                                        <span class="text-slate-500">Compte</span>
+                                        <span class="font-mono font-bold text-white">{{ formBanque.compte || '—' }}</span>
+                                    </span>
+                                    <span class="hidden text-slate-600 sm:inline">→</span>
+                                    <span class="inline-flex items-center gap-1.5">
+                                        <span class="text-slate-500">Classe</span>
+                                        <span class="font-bold text-white">{{ classeBanqueCalculee || '—' }}</span>
+                                        <span v-if="libelleClasseBanque" class="text-slate-500">· {{ libelleClasseBanque }}</span>
+                                    </span>
+                                    <span class="hidden text-slate-600 sm:inline">·</span>
+                                    <span class="inline-flex items-center gap-1.5">
+                                        <span class="text-slate-500">Journal</span>
+                                        <span class="font-mono font-bold text-white">{{ formBanque.code_journal || '—' }}</span>
+                                    </span>
+                                </div>
+
+                                <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2"></div>
+
+                                <div class="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                                    <div class="flex items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-4 py-3">
+                                        <div class="flex items-center gap-2.5">
+                                            <span
+                                                class="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-slate-500 ring-1 ring-slate-200"
+                                            >
+                                                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path
+                                                        stroke-linecap="round"
+                                                        stroke-linejoin="round"
+                                                        stroke-width="1.8"
+                                                        d="M2.25 8.25h19.5M4.5 6h15a2.25 2.25 0 012.25 2.25v7.5A2.25 2.25 0 0119.5 18h-15a2.25 2.25 0 01-2.25-2.25v-7.5A2.25 2.25 0 014.5 6z"
+                                                    />
+                                                </svg>
+                                            </span>
+                                            <div>
+                                                <h5 class="text-sm font-bold text-slate-900">Informations bancaires (RIB)</h5>
+                                                <p class="text-[11px] text-slate-500">
+                                                    Optionnel — à renseigner si vous disposez des coordonnées bancaires.
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <span class="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-500">Optionnel</span>
+                                    </div>
+
+                                    <div class="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 xl:grid-cols-4">
+                                        <div class="min-w-0">
+                                            <label class="mb-1.5 block text-[11px] font-semibold tracking-[0.08em] text-slate-500 uppercase"
+                                                >Code banque</label
+                                            >
+                                            <input
+                                                v-model="formBanque.code_banque_rib"
+                                                type="text"
+                                                class="input font-mono uppercase"
+                                                placeholder="Ex: 10001"
+                                                autocomplete="off"
+                                            />
+                                        </div>
+                                        <div class="min-w-0">
+                                            <label class="mb-1.5 block text-[11px] font-semibold tracking-[0.08em] text-slate-500 uppercase"
+                                                >Code guichet</label
+                                            >
+                                            <input
+                                                v-model="formBanque.code_guichet"
+                                                type="text"
+                                                class="input font-mono uppercase"
+                                                placeholder="Ex: 00001"
+                                                autocomplete="off"
+                                            />
+                                        </div>
+                                        <div class="min-w-0">
+                                            <label class="mb-1.5 block text-[11px] font-semibold tracking-[0.08em] text-slate-500 uppercase"
+                                                >N° de compte bancaire</label
+                                            >
+                                            <input
+                                                v-model="formBanque.numero_compte_bancaire"
+                                                type="text"
+                                                class="input font-mono"
+                                                placeholder="Ex: 12345678901"
+                                                autocomplete="off"
+                                            />
+                                        </div>
+                                        <div class="min-w-0">
+                                            <label class="mb-1.5 block text-[11px] font-semibold tracking-[0.08em] text-slate-500 uppercase"
+                                                >Clé RIB</label
+                                            >
+                                            <input
+                                                v-model="formBanque.cle_rib"
+                                                type="text"
+                                                class="input font-mono uppercase"
+                                                placeholder="Ex: 12"
+                                                autocomplete="off"
+                                            />
+                                        </div>
+                                        <div class="min-w-0 sm:col-span-2">
+                                            <label class="mb-1.5 block text-[11px] font-semibold tracking-[0.08em] text-slate-500 uppercase"
+                                                >Domiciliation</label
+                                            >
+                                            <input
+                                                v-model="formBanque.domiciliation"
+                                                type="text"
+                                                class="input"
+                                                placeholder="Ex: Ecobank Douala Akwa"
+                                                autocomplete="off"
+                                            />
+                                        </div>
+                                        <div class="min-w-0">
+                                            <label class="mb-1.5 block text-[11px] font-semibold tracking-[0.08em] text-slate-500 uppercase"
+                                                >Code SWIFT / BIC</label
+                                            >
+                                            <input
+                                                v-model="formBanque.swift_code"
+                                                type="text"
+                                                class="input font-mono uppercase"
+                                                placeholder="Ex: ECOCCMCX"
+                                                autocomplete="off"
+                                            />
+                                            <p class="mt-1 text-[11px] text-slate-400">Identifiant international.</p>
+                                        </div>
+                                        <div class="min-w-0">
+                                            <label class="mb-1.5 block text-[11px] font-semibold tracking-[0.08em] text-slate-500 uppercase"
+                                                >IBAN</label
+                                            >
+                                            <input
+                                                v-model="formBanque.iban_prefix"
+                                                type="text"
+                                                class="input font-mono uppercase"
+                                                placeholder="Ex: CM21 ..."
+                                                autocomplete="off"
+                                            />
+                                            <p class="mt-1 text-[11px] text-slate-400">IBAN / préfixe IBAN.</p>
+                                        </div>
+                                        <div class="min-w-0 sm:col-span-2 xl:col-span-4">
+                                            <label class="mb-1.5 block text-[11px] font-semibold tracking-[0.08em] text-slate-500 uppercase"
+                                                >Aperçu du n° de compte / RIB</label
+                                            >
+                                            <div class="flex min-h-[44px] items-center rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5">
+                                                <span
+                                                    class="font-mono text-sm font-semibold tracking-[0.08em] break-all text-slate-900 sm:text-base"
+                                                    >{{ ribApercu || '—' }}</span
+                                                >
+                                            </div>
+                                            <p class="mt-1 text-[11px] text-slate-400">
+                                                Affiché automatiquement au fur et à mesure de la saisie (code banque, guichet, n° de compte, clé).
+                                            </p>
+                                        </div>
+                                        <div class="min-w-0 sm:col-span-2 xl:col-span-4">
+                                            <label class="mb-1.5 block text-[11px] font-semibold tracking-[0.08em] text-slate-500 uppercase"
+                                                >Notes internes</label
+                                            >
+                                            <textarea
+                                                v-model="formBanque.notes"
+                                                rows="2"
+                                                class="input min-h-[74px] resize-y"
+                                                placeholder="Informations complémentaires (interlocuteur, horaires, etc.)..."
+                                            ></textarea>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    <label
+                                        class="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-white p-3 transition hover:border-blue-200 hover:bg-blue-50/40"
+                                    >
+                                        <input
+                                            v-model="formBanque.actif"
+                                            type="checkbox"
+                                            class="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                                        />
+                                        <span class="min-w-0">
+                                            <span class="block text-sm font-semibold text-slate-800">Banque active</span>
+                                            <span class="block text-xs leading-relaxed text-slate-500"
+                                                >Disponible dans les opérations de trésorerie.</span
+                                            >
+                                        </span>
+                                    </label>
+                                    <label
+                                        v-if="!modeEditionBanque"
+                                        class="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-white p-3 transition hover:border-blue-200 hover:bg-blue-50/40"
+                                    >
+                                        <input
+                                            v-model="formBanque.creer_compte_defaut"
+                                            type="checkbox"
+                                            class="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                                        />
+                                        <span class="min-w-0">
+                                            <span class="block text-sm font-semibold text-slate-800">Créer un compte par défaut</span>
+                                            <span class="block text-xs leading-relaxed text-slate-500"
+                                                >Un compte bancaire principal sera créé automatiquement.</span
+                                            >
+                                        </span>
+                                    </label>
+                                </div>
+                            </section>
+
+                            <div
+                                v-if="erreursBanque.length"
+                                class="mt-4 flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+                            >
+                                <svg class="mt-0.5 h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        stroke-width="2"
+                                        d="M12 9v3.75m0 3.75h.008M10.34 3.94l-8.4 14.55A1.5 1.5 0 003.24 21h17.52a1.5 1.5 0 001.3-2.51l-8.4-14.55a1.5 1.5 0 00-2.6 0z"
+                                    />
+                                </svg>
+                                <div class="min-w-0">
+                                    <p class="font-semibold">Veuillez corriger les points suivants :</p>
+                                    <ul class="mt-1 list-disc space-y-0.5 pl-4">
+                                        <li v-for="(err, i) in erreursBanque" :key="i" class="break-words">{{ err }}</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Pied du formulaire -->
+                        <div class="shrink-0 border-t border-slate-200 bg-white/90 px-4 py-3.5 backdrop-blur sm:px-7 sm:py-4">
+                            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                <p class="text-[11px] text-slate-500"><span class="font-semibold text-rose-500">*</span> Champs obligatoires</p>
+                                <div class="flex flex-col-reverse gap-2.5 sm:flex-row sm:items-center">
+                                    <button
+                                        type="button"
+                                        @click="fermerModalBanque"
+                                        class="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                                    >
+                                        Annuler
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        :disabled="enregistrementBanque"
+                                        class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                                    >
+                                        <svg v-if="enregistrementBanque" class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+                                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
+                                        </svg>
+                                        <svg v-else class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                                        </svg>
+                                        {{
+                                            enregistrementBanque ? 'Enregistrement...' : modeEditionBanque ? 'Mettre à jour' : 'Enregistrer la banque'
+                                        }}
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                     </form>
                 </div>
@@ -1007,12 +1936,50 @@
 </template>
 
 <script setup lang="ts">
+const props = defineProps<{
+    initialTab?: string;
+}>();
 import axiosInstance from '@/lib/axios';
 import { displayNumber } from '@/lib/numberDisplay';
-import { onMounted, reactive, ref, watch } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 
 // État réactif
-const ongletActif = ref('caisses');
+const ongletActif = ref(props.initialTab || 'caisses');
+
+watch(
+    () => props.initialTab,
+    (tab) => {
+        if (tab) {
+            ongletActif.value = tab;
+        }
+    },
+);
+
+const enTeteOnglet = computed(() => {
+    switch (ongletActif.value) {
+        case 'banques':
+            return {
+                titre: 'Configuration des banques',
+                sousTitre: 'Banques partenaires, journaux et comptes bancaires.',
+            };
+        case 'pieces':
+            return {
+                titre: 'Pièces de caisse',
+                sousTitre: 'Inventaire et suivi des coupures disponibles.',
+            };
+        case 'securite':
+            return {
+                titre: 'Paramètres de sécurité',
+                sousTitre: 'Limites, contrôles d’accès et horaires.',
+            };
+        default:
+            return {
+                titre: 'Gestion des caisses',
+                sousTitre: 'Caisses, soldes et affectations des caissiers.',
+            };
+    }
+});
+
 const modalCaisseOuvert = ref(false);
 const modeEdition = ref(false);
 const notification = ref({ visible: false, message: '', type: 'success' });
@@ -1082,6 +2049,363 @@ const formCaisse = reactive({
     solde_actuel: 0,
     limite_journaliere: 0,
 });
+
+// --- Banques ---
+const banques = ref<any[]>([]);
+const chargementBanques = ref(false);
+const enregistrementBanque = ref(false);
+const modalBanqueOuvert = ref(false);
+const modeEditionBanque = ref(false);
+const banqueASupprimer = ref<any>(null);
+const erreursBanque = ref<string[]>([]);
+
+const filtresBanques = reactive({
+    search: '',
+    pays: '',
+    devise: '',
+    statut: '',
+});
+
+const paysBanqueOptions = [
+    'Cameroun',
+    'Burkina Faso',
+    "Côte d'Ivoire",
+    'Mali',
+    'Niger',
+    'Sénégal',
+    'Togo',
+    'Bénin',
+    'Guinée-Bissau',
+    'Gabon',
+    'Congo',
+    'Tchad',
+];
+
+const devisesBanqueOptions = [
+    { value: 'FCFA', label: 'FCFA (Franc CFA)' },
+    { value: 'EUR', label: 'EUR (Euro)' },
+    { value: 'USD', label: 'USD (Dollar US)' },
+    { value: 'GBP', label: 'GBP (Livre Sterling)' },
+];
+
+const formBanque = reactive({
+    id: null as number | null,
+    code: '',
+    libelle: '',
+    nom_affichage: '',
+    code_journal: '',
+    compte: '',
+    classe: '',
+    adresse: '',
+    ville: '',
+    telephone: '',
+    email: '',
+    swift_code: '',
+    iban_prefix: '',
+    pays: 'Cameroun',
+    devise: 'FCFA',
+    gestionnaire: '',
+    actif: true,
+    notes: '',
+    creer_compte_defaut: false,
+});
+
+const classeBanqueCalculee = computed(() => {
+    const val = String(formBanque.compte || '').trim();
+    if (!val) return '';
+    const prefix = val.replace(/\s+/g, '');
+    if (!prefix) return '';
+    // déduction: premier chiffre = classe (plan comptable OHADA: 5 = trésorerie)
+    return prefix.charAt(0);
+});
+
+const banquesStats = computed(() => {
+    const list = banques.value || [];
+    return {
+        total: list.length,
+        actives: list.filter((b: any) => b.actif).length,
+        inactives: list.filter((b: any) => !b.actif).length,
+        comptes: list.reduce((sum: number, b: any) => sum + Number(b.nombre_comptes || 0), 0),
+    };
+});
+
+const banquesFiltrees = computed(() => {
+    const q = filtresBanques.search.trim().toLowerCase();
+    return (banques.value || []).filter((b: any) => {
+        const matchSearch =
+            !q ||
+            [b.code, b.libelle, b.pays, b.ville, b.email, b.telephone, b.swift_code]
+                .filter(Boolean)
+                .some((v: any) => String(v).toLowerCase().includes(q));
+        const matchPays = !filtresBanques.pays || b.pays === filtresBanques.pays;
+        const matchDevise = !filtresBanques.devise || b.devise === filtresBanques.devise;
+        const matchStatut = !filtresBanques.statut || (filtresBanques.statut === 'actif' ? !!b.actif : !b.actif);
+        return matchSearch && matchPays && matchDevise && matchStatut;
+    });
+});
+
+type SuggestionBanque = { value: string; label: string };
+
+const journauxBanquePresets: SuggestionBanque[] = [
+    { value: 'BQ1', label: 'Journal banque principal' },
+    { value: 'BQ2', label: 'Journal banque secondaire' },
+    { value: 'BQ3', label: 'Journal banque — devises' },
+    { value: 'BQ4', label: 'Journal banque — mobile money' },
+];
+
+const comptesBanquePresets: SuggestionBanque[] = [
+    { value: '521000', label: 'Banques locales' },
+    { value: '521100', label: 'Banques locales — compte principal' },
+    { value: '521200', label: 'Banques locales — compte secondaire' },
+    { value: '521300', label: 'Banques locales — compte devises' },
+    { value: '522000', label: 'Banques étrangères' },
+    { value: '523000', label: 'Banques en liquidation' },
+    { value: '524000', label: 'Chèques à encaisser' },
+    { value: '525000', label: 'Virements à recevoir' },
+];
+
+const libellesClassesComptables: Record<string, string> = {
+    '1': 'Ressources durables',
+    '2': 'Actif immobilisé',
+    '3': 'Stocks',
+    '4': 'Tiers',
+    '5': 'Trésorerie',
+    '6': 'Charges',
+    '7': 'Produits',
+    '8': 'Comptes des autres charges et produits',
+    '9': 'Comptabilité analytique',
+};
+
+const fusionnerSuggestions = (presets: SuggestionBanque[], existantes: SuggestionBanque[]): SuggestionBanque[] => {
+    const map = new Map<string, SuggestionBanque>();
+    [...presets, ...existantes].forEach((suggestion) => {
+        if (suggestion.value && !map.has(suggestion.value)) {
+            map.set(suggestion.value, suggestion);
+        }
+    });
+
+    return Array.from(map.values());
+};
+
+const journauxComptables = ref<SuggestionBanque[]>([]);
+const comptesComptables = ref<SuggestionBanque[]>([]);
+const chargementReferentiels = ref(false);
+const referentielsCharges = ref(false);
+const compteComptableTrouve = ref<{ numero: string; libelle: string } | null>(null);
+
+const extraireListeReponse = (payload: any): any[] => {
+    if (Array.isArray(payload)) {
+        return payload;
+    }
+    if (Array.isArray(payload?.data)) {
+        return payload.data;
+    }
+    if (Array.isArray(payload?.comptes)) {
+        return payload.comptes;
+    }
+
+    return [];
+};
+
+const chargerReferentielsComptables = async () => {
+    if (chargementReferentiels.value || referentielsCharges.value) {
+        return;
+    }
+
+    chargementReferentiels.value = true;
+
+    const [journauxResult, comptesResult] = await Promise.allSettled([
+        axiosInstance.get('/journal-comptables', { headers: { Accept: 'application/json' } }),
+        axiosInstance.get('/comptes-standards', { headers: { Accept: 'application/json' } }),
+    ]);
+
+    if (journauxResult.status === 'fulfilled') {
+        journauxComptables.value = extraireListeReponse(journauxResult.value.data)
+            .map((j: any) => ({
+                value: String(j.code || '')
+                    .trim()
+                    .toUpperCase(),
+                label: String(j.libelle || 'Journal comptable'),
+            }))
+            .filter((s) => s.value);
+    }
+
+    if (comptesResult.status === 'fulfilled') {
+        comptesComptables.value = extraireListeReponse(comptesResult.value.data)
+            .map((c: any) => ({
+                value: String(c.numero || '').trim(),
+                label: String(c.libelle || c.intitule || 'Compte comptable'),
+            }))
+            .filter((s) => s.value.startsWith('5'));
+    }
+
+    referentielsCharges.value = journauxResult.status === 'fulfilled' || comptesResult.status === 'fulfilled';
+    chargementReferentiels.value = false;
+};
+
+const suggestionsCodeJournal = computed<SuggestionBanque[]>(() => {
+    const existantes = (banques.value || [])
+        .map((b: any) => ({
+            value: String(b.code_journal || '')
+                .trim()
+                .toUpperCase(),
+            label: String(b.libelle || 'Journal existant'),
+        }))
+        .filter((s) => s.value);
+
+    return fusionnerSuggestions([...journauxComptables.value, ...journauxBanquePresets], existantes);
+});
+
+const suggestionsCompte = computed<SuggestionBanque[]>(() => {
+    const existantes = (banques.value || [])
+        .map((b: any) => ({
+            value: String(b.compte || '').trim(),
+            label: String(b.libelle || 'Compte existant'),
+        }))
+        .filter((s) => s.value);
+
+    return fusionnerSuggestions([...comptesComptables.value, ...comptesBanquePresets], existantes);
+});
+
+const champSuggestionActif = ref<'journal' | 'compte' | ''>('');
+
+const filtrerSuggestions = (suggestions: SuggestionBanque[], recherche: string): SuggestionBanque[] => {
+    const q = recherche.trim().toLowerCase();
+    if (!q) {
+        return suggestions.slice(0, 8);
+    }
+
+    const correspondances = suggestions.filter((s) => s.value.toLowerCase().includes(q) || s.label.toLowerCase().includes(q));
+    if (correspondances.length) {
+        return correspondances.slice(0, 8);
+    }
+
+    const prefixe = q.slice(0, 3);
+    const proches = suggestions.filter((s) => s.value.toLowerCase().startsWith(prefixe));
+
+    return (proches.length ? proches : suggestions).slice(0, 8);
+};
+
+const suggestionsJournalAffichees = computed<SuggestionBanque[]>(() => filtrerSuggestions(suggestionsCodeJournal.value, formBanque.code_journal));
+
+const suggestionsCompteAffichees = computed<SuggestionBanque[]>(() => filtrerSuggestions(suggestionsCompte.value, formBanque.compte));
+
+const libelleCompteSelectionne = computed(() => {
+    const valeur = String(formBanque.compte || '').trim();
+    if (!valeur) {
+        return '';
+    }
+
+    const exact = suggestionsCompte.value.find((s) => s.value === valeur);
+    if (exact) {
+        return exact.label;
+    }
+
+    const trouve = compteComptableTrouve.value;
+    if (trouve && (trouve.numero === valeur || trouve.numero.startsWith(valeur))) {
+        return trouve.libelle;
+    }
+
+    return suggestionsCompte.value.find((s) => s.value.startsWith(valeur))?.label || '';
+});
+
+const libelleJournalSelectionne = computed(() => {
+    const valeur = String(formBanque.code_journal || '')
+        .trim()
+        .toUpperCase();
+    if (!valeur) {
+        return '';
+    }
+
+    return suggestionsCodeJournal.value.find((s) => s.value.toUpperCase() === valeur)?.label || '';
+});
+
+const libelleClasseBanque = computed(() => {
+    const classe = classeBanqueCalculee.value;
+
+    return classe ? libellesClassesComptables[classe] || '' : '';
+});
+
+const ribApercu = computed(() => {
+    const parties = [
+        String(formBanque.code_banque_rib || '').trim(),
+        String(formBanque.code_guichet || '').trim(),
+        String(formBanque.numero_compte_bancaire || '').trim(),
+        String(formBanque.cle_rib || '').trim(),
+    ].filter(Boolean);
+
+    return parties.join(' ');
+});
+
+const choisirSuggestion = (champ: 'journal' | 'compte', suggestion: SuggestionBanque) => {
+    if (champ === 'journal') {
+        formBanque.code_journal = suggestion.value.toUpperCase();
+    } else {
+        formBanque.compte = suggestion.value;
+        compteComptableTrouve.value = { numero: suggestion.value, libelle: suggestion.label };
+    }
+    champSuggestionActif.value = '';
+};
+
+const ouvrirSuggestions = (champ: 'journal' | 'compte') => {
+    champSuggestionActif.value = champ;
+    chargerReferentielsComptables();
+};
+
+let compteLookupTimer: number | undefined;
+
+const rechercherCompteComptable = (valeur: string) => {
+    window.clearTimeout(compteLookupTimer);
+    compteComptableTrouve.value = null;
+
+    const numero = valeur.trim();
+    if (numero.length < 3) {
+        return;
+    }
+
+    compteLookupTimer = window.setTimeout(async () => {
+        try {
+            const response = await axiosInstance.get('/comptes-comptables/lookup', {
+                params: { numero },
+                headers: { Accept: 'application/json' },
+            });
+
+            const compte = response.data?.compte;
+            if (compte?.numero) {
+                compteComptableTrouve.value = {
+                    numero: String(compte.numero),
+                    libelle: String(compte.libelle || 'Compte comptable'),
+                };
+            }
+
+            const suggestions = Array.isArray(response.data?.suggestions) ? response.data.suggestions : [];
+            if (suggestions.length) {
+                comptesComptables.value = fusionnerSuggestions(
+                    comptesComptables.value,
+                    suggestions
+                        .map((c: any) => ({
+                            value: String(c.numero || '').trim(),
+                            label: String(c.libelle || 'Compte comptable'),
+                        }))
+                        .filter((s) => s.value),
+                );
+            }
+        } catch {
+            // le référentiel local reste disponible en cas d'échec
+        }
+    }, 250);
+};
+
+const onSaisieCompte = () => {
+    champSuggestionActif.value = 'compte';
+    rechercherCompteComptable(formBanque.compte);
+};
+
+const fermerSuggestionsDiffere = () => {
+    window.setTimeout(() => {
+        champSuggestionActif.value = '';
+    }, 120);
+};
 
 // Méthodes
 const getTypeClass = (type: string) => {
@@ -1251,9 +2575,18 @@ const supprimerCaisse = (caisse: any) => {
 
 const confirmerSuppression = async () => {
     if (!caisseASupprimer.value) return;
+    const cible: any = caisseASupprimer.value;
+    const estBanque = cible.__type === 'banque';
+
+    if (estBanque) {
+        modalConfirmationOuvert.value = false;
+        caisseASupprimer.value = null;
+        await supprimerBanqueConfirmee();
+        return;
+    }
 
     try {
-        await axiosInstance.delete(`/caisses/${(caisseASupprimer.value as any).id}`);
+        await axiosInstance.delete(`/caisses/${cible.id}`);
         modalConfirmationOuvert.value = false;
         caisseASupprimer.value = null;
         await chargerDonnees();
@@ -1267,6 +2600,7 @@ const confirmerSuppression = async () => {
 const annulerSuppression = () => {
     modalConfirmationOuvert.value = false;
     caisseASupprimer.value = null;
+    banqueASupprimer.value = null;
 };
 
 const ouvrirModalPiece = () => {};
@@ -1395,27 +2729,249 @@ watch(
 );
 
 // Chargement initial
+const resetFormBanque = () => {
+    formBanque.id = null;
+    formBanque.code = '';
+    formBanque.libelle = '';
+    formBanque.nom_affichage = '';
+    formBanque.code_journal = '';
+    formBanque.compte = '';
+    formBanque.classe = '';
+    formBanque.adresse = '';
+    formBanque.ville = '';
+    formBanque.telephone = '';
+    formBanque.email = '';
+    formBanque.swift_code = '';
+    formBanque.iban_prefix = '';
+    formBanque.pays = 'Cameroun';
+    formBanque.devise = 'FCFA';
+    formBanque.gestionnaire = '';
+    formBanque.actif = true;
+    formBanque.notes = '';
+    formBanque.creer_compte_defaut = false;
+    champSuggestionActif.value = '';
+    erreursBanque.value = [];
+};
+
+const chargerBanques = async () => {
+    chargementBanques.value = true;
+    try {
+        const response = await axiosInstance.get('/banques', {
+            params: { per_page: 100 },
+            headers: { Accept: 'application/json' },
+        });
+        const payload = response.data;
+        const items = Array.isArray(payload) ? payload : (payload?.data ?? []);
+        banques.value = items.map((b: any) => ({
+            ...b,
+            nombre_comptes:
+                b.nombre_comptes ??
+                b.comptes_count ??
+                b.comptes_bancaires_count ??
+                (Array.isArray(b.comptes_bancaires) ? b.comptes_bancaires.length : 0),
+            actif: b.actif !== false && b.actif !== 0,
+        }));
+    } catch (error) {
+        console.error('Erreur chargement banques:', error);
+        afficherNotification('Erreur lors du chargement des banques', 'error');
+    } finally {
+        chargementBanques.value = false;
+    }
+};
+
+const ouvrirModalBanque = (banque: any = null) => {
+    erreursBanque.value = [];
+    if (banque) {
+        modeEditionBanque.value = true;
+        formBanque.id = banque.id;
+        formBanque.code = banque.code || '';
+        formBanque.libelle = banque.libelle || '';
+        formBanque.nom_affichage = banque.nom_affichage || '';
+        formBanque.code_journal = banque.code_journal || '';
+        formBanque.compte = banque.compte || '';
+        formBanque.classe = banque.classe || '';
+        formBanque.adresse = banque.adresse || '';
+        formBanque.ville = banque.ville || '';
+        formBanque.telephone = banque.telephone || '';
+        formBanque.email = banque.email || '';
+        formBanque.swift_code = banque.swift_code || '';
+        formBanque.iban_prefix = banque.iban_prefix || '';
+        formBanque.pays = banque.pays || 'Cameroun';
+        formBanque.devise = banque.devise || 'FCFA';
+        formBanque.gestionnaire = banque.gestionnaire || '';
+        formBanque.actif = banque.actif !== false && banque.actif !== 0;
+        formBanque.notes = banque.notes || '';
+        formBanque.creer_compte_defaut = false;
+    } else {
+        modeEditionBanque.value = false;
+        resetFormBanque();
+    }
+    modalBanqueOuvert.value = true;
+    chargerReferentielsComptables();
+};
+
+const fermerModalBanque = () => {
+    modalBanqueOuvert.value = false;
+    modeEditionBanque.value = false;
+    resetFormBanque();
+};
+
+const sauvegarderBanque = async () => {
+    erreursBanque.value = [];
+    enregistrementBanque.value = true;
+    try {
+        const payload: any = {
+            code: String(formBanque.code || '')
+                .trim()
+                .toUpperCase(),
+            libelle: String(formBanque.libelle || '').trim(),
+            code_journal: String(formBanque.code_journal || '')
+                .trim()
+                .toUpperCase(),
+            compte: String(formBanque.compte || '').trim(),
+            classe: String(classeBanqueCalculee.value || formBanque.classe || '').trim(),
+            adresse: String(formBanque.adresse || '').trim() || null,
+            telephone: String(formBanque.telephone || '').trim() || null,
+            email: String(formBanque.email || '').trim() || null,
+            swift_code:
+                String(formBanque.swift_code || '')
+                    .trim()
+                    .toUpperCase() || null,
+            iban_prefix:
+                String(formBanque.iban_prefix || '')
+                    .trim()
+                    .toUpperCase() || null,
+            code_banque_rib: String(formBanque.code_banque_rib || '').trim() || null,
+            code_guichet: String(formBanque.code_guichet || '').trim() || null,
+            numero_compte_bancaire: String(formBanque.numero_compte_bancaire || '').trim() || null,
+            cle_rib: String(formBanque.cle_rib || '').trim() || null,
+            domiciliation: String(formBanque.domiciliation || '').trim() || null,
+            pays: formBanque.pays,
+            devise: formBanque.devise,
+            actif: !!formBanque.actif,
+            notes: String(formBanque.notes || '').trim() || null,
+            creer_compte_defaut: !!formBanque.creer_compte_defaut,
+        };
+
+        if (modeEditionBanque.value && formBanque.id) {
+            await axiosInstance.put(`/banques/${formBanque.id}`, payload, { headers: { Accept: 'application/json' } });
+            afficherNotification('Banque mise à jour avec succès', 'success');
+        } else {
+            await axiosInstance.post('/banques', payload, { headers: { Accept: 'application/json' } });
+            afficherNotification('Banque créée avec succès', 'success');
+        }
+        fermerModalBanque();
+        await chargerBanques();
+    } catch (error: any) {
+        console.error('Erreur sauvegarde banque:', error);
+        const data = error?.response?.data;
+        if (data?.errors && typeof data.errors === 'object') {
+            erreursBanque.value = Object.values(data.errors)
+                .flat()
+                .map((v: any) => String(v));
+        } else if (data?.message) {
+            erreursBanque.value = [String(data.message)];
+        } else {
+            erreursBanque.value = ["Une erreur est survenue lors de l'enregistrement."];
+        }
+        const resume = erreursBanque.value[0] || "Impossible d'enregistrer la banque";
+        afficherNotification(resume, 'error');
+    } finally {
+        enregistrementBanque.value = false;
+    }
+};
+
+const confirmerSuppressionBanque = (banque: any) => {
+    banqueASupprimer.value = banque;
+    caisseASupprimer.value = { ...banque, __type: 'banque', nom: banque.libelle || banque.code };
+    modalConfirmationOuvert.value = true;
+};
+
+const supprimerBanqueConfirmee = async () => {
+    if (!banqueASupprimer.value) return;
+    try {
+        await axiosInstance.delete(`/banques/${banqueASupprimer.value.id}`, { headers: { Accept: 'application/json' } });
+        afficherNotification('Banque supprimée avec succès', 'success');
+        banqueASupprimer.value = null;
+        await chargerBanques();
+    } catch (error: any) {
+        const message = error?.response?.data?.message || 'Erreur lors de la suppression de la banque';
+        afficherNotification(message, 'error');
+    }
+};
+
+const toggleStatutBanque = async (banque: any) => {
+    try {
+        const response = await axiosInstance.patch(`/banques/${banque.id}/toggle-status`, {}, { headers: { Accept: 'application/json' } });
+        const actif = response?.data?.actif ?? !banque.actif;
+        banque.actif = !!actif;
+        afficherNotification(actif ? 'Banque activée' : 'Banque désactivée', 'success');
+    } catch (error) {
+        console.error('Erreur toggle statut banque:', error);
+        afficherNotification('Erreur lors du changement de statut', 'error');
+    }
+};
+
+const reinitialiserFiltresBanques = () => {
+    filtresBanques.search = '';
+    filtresBanques.pays = '';
+    filtresBanques.devise = '';
+    filtresBanques.statut = '';
+};
+
+watch(ongletActif, (tab) => {
+    if (tab === 'banques' && banques.value.length === 0 && !chargementBanques.value) {
+        chargerBanques();
+    }
+});
+
 onMounted(async () => {
+    if (ongletActif.value === 'banques') {
+        chargerBanques();
+    }
     await chargerDonnees();
 });
 </script>
 
-<style module>
+<style scoped>
+@reference '../../../css/app.css';
+
 .input {
-    @apply w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:outline-none;
+    @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 focus:outline-none;
+}
+
+.input:disabled,
+.input[readonly] {
+    @apply cursor-default;
+}
+
+.input.uppercase {
+    text-transform: uppercase;
+}
+
+.suggestions-panel {
+    @apply absolute top-full right-0 left-0 z-30 mt-2 max-h-60 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xl ring-1 ring-slate-900/5;
+}
+
+.suggestion-item {
+    @apply flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left transition hover:bg-blue-50 focus:bg-blue-50 focus:outline-none;
+}
+
+.suggestion-item > span:first-child {
+    @apply shrink-0;
 }
 
 /* Animation du modal */
 .modal-enter-active,
 .modal-leave-active {
-    transition: opacity 0.3s ease;
+    transition: opacity 0.25s ease;
 }
 
-.modal-enter-active .bg-white,
-.modal-leave-active .bg-white {
+.modal-enter-active .modal-panel,
+.modal-leave-active .modal-panel {
     transition:
-        transform 0.3s ease,
-        opacity 0.3s ease;
+        transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.25s ease;
 }
 
 .modal-enter-from,
@@ -1423,15 +2979,15 @@ onMounted(async () => {
     opacity: 0;
 }
 
-.modal-enter-from .bg-white,
-.modal-leave-to .bg-white {
-    transform: scale(0.95);
+.modal-enter-from .modal-panel,
+.modal-leave-to .modal-panel {
+    transform: translateY(14px) scale(0.98);
     opacity: 0;
 }
 
-.modal-enter-to .bg-white,
-.modal-leave-from .bg-white {
-    transform: scale(1);
+.modal-enter-to .modal-panel,
+.modal-leave-from .modal-panel {
+    transform: translateY(0) scale(1);
     opacity: 1;
 }
 

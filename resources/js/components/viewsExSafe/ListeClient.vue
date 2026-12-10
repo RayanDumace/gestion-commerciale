@@ -135,6 +135,15 @@
                             {{ format.label }}
                         </button>
                     </div>
+                    <button
+                        type="button"
+                        class="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-white px-3 py-2 text-[11px] font-semibold text-indigo-600 transition hover:border-indigo-300 hover:bg-indigo-50"
+                        title="Exporter le plan tiers clients (PDF ou CSV)"
+                        @click="planTiersOpen = true"
+                    >
+                        <BookOpen class="h-3.5 w-3.5" />
+                        Plan tiers
+                    </button>
                 </div>
             </div>
 
@@ -357,14 +366,14 @@
                                     <span
                                         class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold"
                                         :class="
-                                            client.is_export
+                                            normaliserCategorie(client.categorie) === 'export'
                                                 ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-200/70'
                                                 : 'bg-slate-100 text-slate-600 ring-1 ring-slate-200'
                                         "
                                     >
-                                        <Globe v-if="client.is_export" class="h-3 w-3" />
+                                        <Globe v-if="normaliserCategorie(client.categorie) === 'export'" class="h-3 w-3" />
                                         <MapPin v-else class="h-3 w-3" />
-                                        {{ client.is_export ? 'Export' : 'Local' }}
+                                        {{ normaliserCategorie(client.categorie) === 'export' ? 'Export' : 'Local' }}
                                     </span>
                                 </td>
                                 <td
@@ -448,7 +457,7 @@
                                 <p class="flex items-center justify-end gap-1.5 text-slate-500">
                                     <Clock class="h-3 w-3 text-slate-400" />
                                     {{ client.delai_echeance || 30 }} j
-                                    <Globe v-if="client.is_export" class="h-3 w-3 text-amber-500" />
+                                    <Globe v-if="normaliserCategorie(client.categorie) === 'export'" class="h-3 w-3 text-amber-500" />
                                 </p>
                             </div>
                         </div>
@@ -647,6 +656,48 @@
             </div>
         </div>
 
+        <!-- Modal de confirmation de suppression -->
+        <Teleport to="body">
+            <div
+                v-if="showDeleteModal"
+                class="fixed inset-0 z-[2500] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
+                @click.self="showDeleteModal = false"
+            >
+                <div class="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl">
+                    <div class="flex items-start gap-3 border-b border-slate-100 px-6 py-5">
+                        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-600">
+                            <Trash2 class="h-5 w-5" />
+                        </span>
+                        <div class="min-w-0">
+                            <h2 class="text-base font-bold text-slate-900">Supprimer le client</h2>
+                            <p class="mt-1 text-sm text-slate-500">
+                                Cette action est irréversible. Confirmez la suppression de
+                                <span class="font-semibold text-slate-700">{{ clientASupprimer?.nom || 'ce client' }}</span
+                                >.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="flex flex-col-reverse justify-end gap-3 px-6 py-4 sm:flex-row">
+                        <button
+                            type="button"
+                            class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+                            @click="showDeleteModal = false"
+                        >
+                            Annuler
+                        </button>
+                        <button
+                            type="button"
+                            class="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-rose-600/20 transition hover:bg-rose-700"
+                            @click="confirmerSuppression()"
+                        >
+                            <Trash2 class="h-4 w-4" />
+                            Supprimer
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </Teleport>
+
         <!-- Modal du formulaire -->
         <div v-if="showModal && !isConsultationMode" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
             <div class="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
@@ -692,131 +743,537 @@
                     </div>
 
                     <form @submit.prevent="enregistrer()" class="space-y-4">
-                        <!-- Informations principales -->
-                        <div :class="sectionClass">
-                            <div class="mb-4 flex items-center gap-2">
-                                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600">
-                                    <UserRound class="h-4 w-4" />
-                                </span>
-                                <h3 class="text-sm font-bold text-slate-800">Informations principales</h3>
-                            </div>
-                            <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-                                <div>
-                                    <label :class="labelClass"> Nom <span class="text-rose-500">*</span> </label>
-                                    <input
-                                        v-model="form.nom"
-                                        type="text"
-                                        required
-                                        :disabled="isConsultationMode"
-                                        :readonly="isConsultationMode"
-                                        :class="[inputClass, isConsultationMode ? 'cursor-not-allowed bg-slate-100' : '']"
-                                        placeholder="Nom complet du client"
-                                    />
-                                    <p class="mt-1 text-[11px] text-slate-400">Nom complet de l'entreprise ou du client</p>
-                                </div>
-                                <div>
-                                    <label :class="labelClass"> Type <span class="text-rose-500">*</span> </label>
-                                    <select v-model="form.type" required :class="inputClass">
-                                        <option value="">Sélectionner un type</option>
-                                        <option v-for="option in typeOptions" :key="option.value" :value="option.value">
-                                            {{ option.label }}
-                                        </option>
-                                    </select>
-                                    <p class="mt-1 text-[11px] text-slate-400">Type de client pour la catégorisation</p>
-                                </div>
-                                <div>
-                                    <label :class="labelClass"> Téléphone <span class="text-rose-500">*</span> </label>
-                                    <input v-model="form.telephone" type="tel" required :class="inputClass" placeholder="Numéro de téléphone" />
-                                    <p class="mt-1 text-[11px] text-slate-400">Numéro de contact principal</p>
-                                </div>
-                                <div>
-                                    <label :class="labelClass">Email</label>
-                                    <input v-model="form.email" type="email" :class="inputClass" placeholder="exemple@email.com" />
-                                </div>
-                            </div>
+                        <!-- Navigation par volets -->
+                        <div
+                            class="sticky top-0 z-10 flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white/95 p-1.5 shadow-sm backdrop-blur"
+                        >
+                            <button
+                                v-for="tab in formTabs"
+                                :key="tab.id"
+                                type="button"
+                                class="inline-flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold whitespace-nowrap transition"
+                                :class="
+                                    activeFormTab === tab.id
+                                        ? 'bg-indigo-600 text-white shadow-sm'
+                                        : 'text-slate-500 hover:bg-slate-100 hover:text-slate-700'
+                                "
+                                @click="activeFormTab = tab.id"
+                            >
+                                <component :is="tab.icon" class="h-4 w-4" />
+                                {{ tab.label }}
+                            </button>
                         </div>
 
-                        <!-- Informations complémentaires -->
-                        <div :class="sectionClass">
-                            <div class="mb-4 flex items-center gap-2">
-                                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-100 text-violet-600">
-                                    <IdCard class="h-4 w-4" />
-                                </span>
-                                <h3 class="text-sm font-bold text-slate-800">Informations complémentaires</h3>
-                            </div>
-                            <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-                                <div>
-                                    <label :class="labelClass">Abrégé</label>
-                                    <input v-model="form.abrege" type="text" :class="inputClass" placeholder="Nom abrégé du client" />
-                                </div>
-                                <div>
-                                    <label :class="labelClass">
-                                        NUI (Numéro Unique d'Identification)
-                                        <span class="text-rose-500">*</span>
-                                    </label>
-                                    <input v-model="form.nui" type="text" required :class="inputClass" placeholder="Numéro fiscal" />
-                                </div>
-                                <div>
-                                    <label :class="labelClass">RCC</label>
-                                    <input v-model="form.rcc" type="text" :class="inputClass" placeholder="Numéro de registre de commerce" />
-                                </div>
-                                <div>
-                                    <label :class="labelClass">Commercial assigné</label>
-                                    <select v-model="form.commercial" :class="inputClass">
-                                        <option value="">-- Sélectionner un commercial --</option>
-                                        <option v-for="commercial in commerciaux" :key="commercial.id" :value="commercial.nom_complet">
-                                            {{ commercial.nom_complet }}
-                                            ({{ commercial.zone_geographique || 'Zone non définie' }})
-                                        </option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label :class="labelClass">Transporteur</label>
-                                    <select v-model="form.transporteur" :class="inputClass">
-                                        <option value="">-- Sélectionner un transporteur --</option>
-                                        <option v-for="transporteur in transporteurs" :key="transporteur.id" :value="transporteur.nom">
-                                            {{ transporteur.nom }}
-                                            ({{ transporteur.type_vehicule || 'Véhicule non défini' }})
-                                        </option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label :class="labelClass">Mode de livraison</label>
-                                    <input
-                                        v-model="form.mode_livraison"
-                                        type="text"
-                                        :class="inputClass"
-                                        placeholder="Ex: Transport, Livraison directe"
-                                    />
-                                </div>
-                                <div>
-                                    <label :class="labelClass">Catégorie comptable</label>
-                                    <input
-                                        v-model="form.categorie_comptable"
-                                        type="text"
-                                        :class="inputClass"
-                                        placeholder="Catégorie pour la comptabilité"
-                                    />
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Informations financières -->
-                        <div class="rounded-2xl border border-emerald-200/80 bg-emerald-50/50 p-5">
-                            <div class="mb-4 flex items-center gap-2">
-                                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600">
-                                    <Wallet class="h-4 w-4" />
-                                </span>
-                                <h3 class="text-sm font-bold text-emerald-900">Informations financières</h3>
-                            </div>
-
-                            <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                                <div class="space-y-4">
+                        <!-- ============ VOLET IDENTITÉ ============ -->
+                        <div v-if="activeFormTab === 'identite'" class="space-y-4">
+                            <div :class="sectionClass">
+                                <div class="mb-4 flex items-center gap-2">
+                                    <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600">
+                                        <UserRound class="h-4 w-4" />
+                                    </span>
                                     <div>
-                                        <label :class="labelClass">
-                                            Catégorie client
-                                            <span class="text-rose-500">*</span>
-                                        </label>
+                                        <h3 class="text-sm font-bold text-slate-800">Identité du client</h3>
+                                        <p class="text-[11px] text-slate-400">Informations légales et administratives du client.</p>
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                                    <div>
+                                        <label :class="labelClass">Nom <span class="text-rose-500">*</span></label>
+                                        <input v-model="form.nom" type="text" required :class="inputClass" placeholder="Nom complet du client" />
+                                        <p class="mt-1 text-[11px] text-slate-400">Nom complet de l'entreprise ou du client</p>
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Raison sociale</label>
+                                        <input v-model="form.raison_sociale" type="text" :class="inputClass" placeholder="Raison sociale légale" />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Sigle</label>
+                                        <input v-model="form.sigle" type="text" :class="inputClass" placeholder="Ex : CIMENCAM" />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Abrégé</label>
+                                        <input v-model="form.abrege" type="text" :class="inputClass" placeholder="Nom abrégé du client" />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Type <span class="text-rose-500">*</span></label>
+                                        <select v-model="form.type" required :class="inputClass">
+                                            <option value="">Sélectionner un type</option>
+                                            <option v-for="option in typeOptions" :key="option.value" :value="option.value">
+                                                {{ option.label }}
+                                            </option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Forme juridique</label>
+                                        <select v-model="form.forme_juridique" :class="inputClass">
+                                            <option value="">-- Sélectionner --</option>
+                                            <option value="SARL">SARL</option>
+                                            <option value="SA">SA</option>
+                                            <option value="SAS">SAS</option>
+                                            <option value="SASU">SASU</option>
+                                            <option value="EURL">EURL</option>
+                                            <option value="EI">Entreprise individuelle</option>
+                                            <option value="GIE">GIE</option>
+                                            <option value="Association">Association</option>
+                                            <option value="Administration">Administration</option>
+                                            <option value="Particulier">Particulier</option>
+                                            <option value="Autre">Autre</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Secteur d'activité</label>
+                                        <input
+                                            v-model="form.secteur_activite"
+                                            type="text"
+                                            :class="inputClass"
+                                            placeholder="Ex : Commerce, BTP, Industrie..."
+                                        />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Date de création</label>
+                                        <input v-model="form.date_creation_entreprise" type="date" :class="inputClass" />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Capital social (FCFA)</label>
+                                        <input
+                                            v-model.number="form.capital_social"
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            :class="inputClass"
+                                            placeholder="0"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Statut du client</label>
+                                        <select v-model="form.statut_client" :class="inputClass">
+                                            <option value="actif">Actif</option>
+                                            <option value="prospect">Prospect</option>
+                                            <option value="suspendu">Suspendu</option>
+                                            <option value="bloque">Bloqué</option>
+                                            <option value="inactif">Inactif</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Langue</label>
+                                        <select v-model="form.langue" :class="inputClass">
+                                            <option value="fr">Français</option>
+                                            <option value="en">Anglais</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Devise</label>
+                                        <select v-model="form.devise" :class="inputClass">
+                                            <option value="XAF">FCFA (XAF)</option>
+                                            <option value="EUR">Euro (EUR)</option>
+                                            <option value="USD">Dollar (USD)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div :class="sectionClass">
+                                <div class="mb-4 flex items-center gap-2">
+                                    <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-100 text-violet-600">
+                                        <IdCard class="h-4 w-4" />
+                                    </span>
+                                    <div>
+                                        <h3 class="text-sm font-bold text-slate-800">Identification légale</h3>
+                                        <p class="text-[11px] text-slate-400">Références fiscales et registres officiels.</p>
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                                    <div>
+                                        <label :class="labelClass">NUI <span class="text-rose-500">*</span></label>
+                                        <input
+                                            v-model="form.nui"
+                                            type="text"
+                                            required
+                                            :class="inputClass"
+                                            placeholder="Numéro Unique d'Identification"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">SIRET</label>
+                                        <input v-model="form.siret" type="text" :class="inputClass" placeholder="Numéro SIRET" />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">RCCM</label>
+                                        <input v-model="form.rcc" type="text" :class="inputClass" placeholder="Registre du commerce" />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Numéro contribuable</label>
+                                        <input v-model="form.numero_contribuable" type="text" :class="inputClass" placeholder="Numéro fiscal" />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">CNPS</label>
+                                        <input v-model="form.num_cnps" type="text" :class="inputClass" placeholder="Numéro CNPS" />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Référence externe</label>
+                                        <input
+                                            v-model="form.reference_externe"
+                                            type="text"
+                                            :class="inputClass"
+                                            placeholder="Référence ERP / partenaire"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Code client</label>
+                                        <input v-model="form.code_client" type="text" :class="inputClass" placeholder="Code client interne" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div :class="sectionClass">
+                                <div class="mb-4 flex items-center gap-2">
+                                    <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-100 text-sky-600">
+                                        <Hash class="h-4 w-4" />
+                                    </span>
+                                    <div>
+                                        <h3 class="text-sm font-bold text-slate-800">Compte comptable</h3>
+                                        <p class="text-[11px] text-slate-400">Codification et rattachement comptable du client.</p>
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                                    <div>
+                                        <label :class="labelClass">Code de base</label>
+                                        <input
+                                            v-model="codeBase"
+                                            type="text"
+                                            readonly
+                                            disabled
+                                            :class="[
+                                                inputClass,
+                                                'cursor-not-allowed border-sky-200 bg-sky-50 font-mono text-base font-bold text-sky-700',
+                                            ]"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Référence</label>
+                                        <input
+                                            v-model="referenceClient"
+                                            type="text"
+                                            maxlength="10"
+                                            :class="inputClass + ' font-mono'"
+                                            placeholder="REF001"
+                                            @input="genererCodeComplet"
+                                        />
+                                        <p class="mt-1 text-[11px] text-slate-400">Référence unique du client</p>
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Code complet</label>
+                                        <input
+                                            v-model="form.code"
+                                            type="text"
+                                            readonly
+                                            disabled
+                                            :class="[
+                                                inputClass,
+                                                'cursor-not-allowed border-emerald-200 bg-emerald-50 font-mono text-base font-bold text-emerald-700',
+                                            ]"
+                                            :placeholder="
+                                                formMode === 'add' ? 'Code généré automatiquement' : form.code || 'Code comptable du client'
+                                            "
+                                        />
+                                        <p v-if="verificationCodeEnCours" class="mt-1 text-[11px] text-slate-400">Vérification du code…</p>
+                                        <p v-else-if="codeExiste" class="mt-1 flex items-center gap-1 text-[11px] font-medium text-rose-600">
+                                            <AlertTriangle class="h-3 w-3" />
+                                            Ce code existe déjà{{ codeExisteClient?.nom ? ` pour le client « ${codeExisteClient.nom} »` : '' }}.
+                                            Modifiez la référence pour obtenir un code unique.
+                                        </p>
+                                        <p v-else-if="form.code" class="mt-1 text-[11px] font-medium text-emerald-600">Code disponible.</p>
+                                    </div>
+                                    <div class="relative md:col-span-2">
+                                        <label :class="labelClass">Compte collectif</label>
+                                        <input
+                                            v-model="compteCollectifRecherche"
+                                            type="text"
+                                            :class="inputClass"
+                                            placeholder="Rechercher un compte collectif par numéro ou libellé..."
+                                            @focus="compteCollectifOuvert = true"
+                                            @input="compteCollectifOuvert = true"
+                                        />
+                                        <p v-if="form.compte_collectif" class="mt-1 text-[11px] text-slate-400">
+                                            {{ libelleCompteCollectif }}
+                                        </p>
+                                        <div v-if="compteCollectifOuvert" class="fixed inset-0 z-10" @click="compteCollectifOuvert = false"></div>
+                                        <div
+                                            v-if="compteCollectifOuvert"
+                                            class="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-xl"
+                                        >
+                                            <button
+                                                v-for="compte in comptesCollectifsFiltres"
+                                                :key="compte.numero"
+                                                type="button"
+                                                class="flex w-full items-start gap-2 px-3 py-2 text-left transition hover:bg-indigo-50"
+                                                @click="choisirCompteCollectif(compte)"
+                                            >
+                                                <span class="font-mono text-xs font-semibold text-indigo-600">{{ compte.numero }}</span>
+                                                <span class="truncate text-sm text-slate-700">{{ compte.libelle }}</span>
+                                            </button>
+                                            <p v-if="comptesCollectifsFiltres.length === 0" class="px-3 py-3 text-xs text-slate-500">
+                                                Aucun compte ne correspond à votre recherche.
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div :class="sectionClass">
+                                <div class="mb-4 flex items-center gap-2">
+                                    <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-100 text-rose-600">
+                                        <NotebookPen class="h-4 w-4" />
+                                    </span>
+                                    <h3 class="text-sm font-bold text-slate-800">Notes internes</h3>
+                                </div>
+                                <textarea
+                                    v-model="form.notes_internes"
+                                    rows="3"
+                                    :class="inputClass"
+                                    placeholder="Notes internes sur le client (non imprimées sur les documents)..."
+                                ></textarea>
+                            </div>
+                        </div>
+
+                        <!-- ============ VOLET COORDONNÉES ============ -->
+                        <div v-if="activeFormTab === 'coordonnees'" class="space-y-4">
+                            <div :class="sectionClass">
+                                <div class="mb-4 flex items-center gap-2">
+                                    <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-100 text-teal-600">
+                                        <MapPin class="h-4 w-4" />
+                                    </span>
+                                    <div>
+                                        <h3 class="text-sm font-bold text-slate-800">Adresse principale</h3>
+                                        <p class="text-[11px] text-slate-400">Localisation géographique et postale du client.</p>
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                                    <div class="md:col-span-2">
+                                        <label :class="labelClass">Adresse <span class="text-rose-500">*</span></label>
+                                        <input
+                                            v-model="form.adresse"
+                                            type="text"
+                                            required
+                                            :class="inputClass"
+                                            placeholder="Adresse complète du client"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Ville <span class="text-rose-500">*</span></label>
+                                        <select v-model="form.ville_id" required :class="inputClass">
+                                            <option value="">-- Sélectionner une ville --</option>
+                                            <option v-for="ville in villes" :key="ville.id" :value="ville.id">
+                                                {{ ville.nom }}
+                                                {{ ville.pays ? `(${ville.pays})` : '' }}
+                                            </option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Pays</label>
+                                        <input v-model="form.pays" type="text" :class="inputClass" placeholder="Ex : Cameroun" />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Région</label>
+                                        <input v-model="form.region" type="text" :class="inputClass" placeholder="Ex : Littoral" />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Département</label>
+                                        <input v-model="form.departement" type="text" :class="inputClass" placeholder="Ex : Wouri" />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Quartier</label>
+                                        <input v-model="form.quartier" type="text" :class="inputClass" placeholder="Quartier" />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Rue</label>
+                                        <input v-model="form.rue" type="text" :class="inputClass" placeholder="Rue / avenue" />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Code postal</label>
+                                        <input v-model="form.code_postal" type="text" :class="inputClass" placeholder="Code postal" />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">BP</label>
+                                        <input v-model="form.bp" type="text" :class="inputClass" placeholder="Ex : BP 1234 Yaoundé" />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Coordonnées GPS</label>
+                                        <input v-model="form.coordonnees_gps" type="text" :class="inputClass" placeholder="Ex : 4.0511, 9.7679" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div :class="sectionClass">
+                                <div class="mb-4 flex items-center gap-2">
+                                    <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-100 text-sky-600">
+                                        <Contact class="h-4 w-4" />
+                                    </span>
+                                    <div>
+                                        <h3 class="text-sm font-bold text-slate-800">Contacts</h3>
+                                        <p class="text-[11px] text-slate-400">Canaux de communication du client.</p>
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                                    <div>
+                                        <label :class="labelClass">Téléphone <span class="text-rose-500">*</span></label>
+                                        <input v-model="form.telephone" type="tel" required :class="inputClass" placeholder="Numéro principal" />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Téléphone 2</label>
+                                        <input v-model="form.telephone_2" type="tel" :class="inputClass" placeholder="Numéro secondaire" />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">WhatsApp</label>
+                                        <input v-model="form.whatsapp" type="tel" :class="inputClass" placeholder="Numéro WhatsApp" />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Fax</label>
+                                        <input v-model="form.fax" type="tel" :class="inputClass" placeholder="Numéro fax" />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Email</label>
+                                        <input v-model="form.email" type="email" :class="inputClass" placeholder="exemple@email.com" />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Site web</label>
+                                        <input v-model="form.site_web" type="url" :class="inputClass" placeholder="https://..." />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div :class="sectionClass">
+                                <div class="mb-4 flex items-center gap-2">
+                                    <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-100 text-orange-600">
+                                        <UserPlus class="h-4 w-4" />
+                                    </span>
+                                    <div>
+                                        <h3 class="text-sm font-bold text-slate-800">Contact principal</h3>
+                                        <p class="text-[11px] text-slate-400">Personne de référence chez le client.</p>
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                    <div>
+                                        <label :class="labelClass">Nom du contact</label>
+                                        <input v-model="form.nom_contact" type="text" :class="inputClass" placeholder="Nom complet du contact" />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Fonction</label>
+                                        <input v-model="form.contact_fonction" type="text" :class="inputClass" placeholder="Ex : Directeur achats" />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Téléphone</label>
+                                        <input v-model="form.tel_contact" type="tel" :class="inputClass" placeholder="Téléphone du contact" />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Email</label>
+                                        <input v-model="form.mail_contact" type="email" :class="inputClass" placeholder="exemple@email.com" />
+                                    </div>
+                                    <div class="md:col-span-2">
+                                        <label :class="labelClass">Adresse</label>
+                                        <input v-model="form.adresse_contact" type="text" :class="inputClass" placeholder="Adresse du contact" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div :class="sectionClass">
+                                <div class="mb-4 flex items-center gap-2">
+                                    <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-100 text-violet-600">
+                                        <UsersRound class="h-4 w-4" />
+                                    </span>
+                                    <h3 class="text-sm font-bold text-slate-800">Contact secondaire</h3>
+                                </div>
+                                <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                                    <div>
+                                        <label :class="labelClass">Nom</label>
+                                        <input v-model="form.contact_2_nom" type="text" :class="inputClass" placeholder="Nom du second contact" />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Téléphone</label>
+                                        <input v-model="form.contact_2_tel" type="tel" :class="inputClass" placeholder="Téléphone" />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Email</label>
+                                        <input v-model="form.contact_2_email" type="email" :class="inputClass" placeholder="exemple@email.com" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div :class="sectionClass">
+                                <div class="mb-4 flex items-center gap-2">
+                                    <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600">
+                                        <Landmark class="h-4 w-4" />
+                                    </span>
+                                    <div>
+                                        <h3 class="text-sm font-bold text-slate-800">Livraison & facturation</h3>
+                                        <p class="text-[11px] text-slate-400">Adresses et acteurs logistiques.</p>
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                    <div>
+                                        <label :class="labelClass">Lieu de livraison</label>
+                                        <input
+                                            v-model="form.lieu_de_livraison"
+                                            type="text"
+                                            :class="inputClass"
+                                            placeholder="Adresse de livraison (si différente)"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Mode de livraison</label>
+                                        <input
+                                            v-model="form.mode_livraison"
+                                            type="text"
+                                            :class="inputClass"
+                                            placeholder="Ex : Transport, Livraison directe"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Commercial assigné</label>
+                                        <select v-model="form.commercial" :class="inputClass">
+                                            <option value="">-- Sélectionner un commercial --</option>
+                                            <option v-for="commercial in commerciaux" :key="commercial.id" :value="commercial.nom_complet">
+                                                {{ commercial.nom_complet }} ({{ commercial.zone_geographique || 'Zone non définie' }})
+                                            </option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Transporteur</label>
+                                        <select v-model="form.transporteur" :class="inputClass">
+                                            <option value="">-- Sélectionner un transporteur --</option>
+                                            <option v-for="transporteur in transporteurs" :key="transporteur.id" :value="transporteur.nom">
+                                                {{ transporteur.nom }} ({{ transporteur.type_vehicule || 'Véhicule non défini' }})
+                                            </option>
+                                        </select>
+                                    </div>
+                                    <div class="md:col-span-2">
+                                        <label :class="labelClass">Adresse de facturation</label>
+                                        <textarea
+                                            v-model="form.adresse_facturation"
+                                            rows="2"
+                                            :class="inputClass"
+                                            placeholder="Adresse de facturation si différente de l'adresse principale"
+                                        ></textarea>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ============ VOLET TARIF ============ -->
+                        <div v-if="activeFormTab === 'tarif'" class="space-y-4">
+                            <div class="rounded-2xl border border-emerald-200/80 bg-emerald-50/50 p-5">
+                                <div class="mb-4 flex items-center gap-2">
+                                    <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600">
+                                        <Percent class="h-4 w-4" />
+                                    </span>
+                                    <div>
+                                        <h3 class="text-sm font-bold text-emerald-900">Conditions tarifaires</h3>
+                                        <p class="text-[11px] text-emerald-700/70">Remises, majorations et grille de prix appliquées au client.</p>
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                    <div>
+                                        <label :class="labelClass">Catégorie client <span class="text-rose-500">*</span></label>
                                         <select v-model="selectedCategorie" @change="gererCategorie" :class="inputClass">
                                             <option value="">-- Choisir une catégorie --</option>
                                             <option v-for="option in categorieOptions" :key="option.value" :value="option.value">
@@ -825,7 +1282,93 @@
                                         </select>
                                     </div>
                                     <div>
-                                        <label :class="labelClass"> Taux de TVA <span class="text-rose-500">*</span> </label>
+                                        <label :class="labelClass">Tarif catégorie</label>
+                                        <select v-model="form.tarif_categorie" :class="inputClass">
+                                            <option value="">-- Sélectionner --</option>
+                                            <option value="detail">Détail</option>
+                                            <option value="semi_gros">Semi-gros</option>
+                                            <option value="gros">Gros</option>
+                                            <option value="distributeur">Distributeur</option>
+                                            <option value="vip">VIP / Partenaire</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">
+                                            Remise client
+                                            <span class="text-[10px] font-normal text-slate-400">({{ tauxRemises.length }} disponible(s))</span>
+                                        </label>
+                                        <select v-model="selectedRemiseId" @change="appliquerRemise" :class="inputClass">
+                                            <option value="">-- Choisir un taux de remise --</option>
+                                            <option v-for="remise in tauxRemises" :key="remise.id" :value="remise.id">
+                                                {{ remise.libelle }} - {{ getMontantRemiseFormate(remise) }} ({{
+                                                    getCategorieClientLabel(remise.categorie_client)
+                                                }})
+                                            </option>
+                                        </select>
+                                        <div
+                                            v-if="selectedRemiseId"
+                                            class="mt-2 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800"
+                                        >
+                                            <CircleCheck class="h-3.5 w-3.5 shrink-0" />
+                                            {{ getSelectedRemiseInfo() }}
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Type de remise</label>
+                                        <select v-model="form.type_remise" :class="inputClass">
+                                            <option value="pourcentage">Pourcentage (%)</option>
+                                            <option value="montant_fixe">Montant fixe (FCFA)</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Remise maximale (%)</label>
+                                        <input
+                                            v-model.number="form.remise_max"
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            max="100"
+                                            :class="inputClass"
+                                            placeholder="0"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Majoration (%)</label>
+                                        <input
+                                            v-model.number="form.majoration"
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            max="100"
+                                            :class="inputClass"
+                                            placeholder="0"
+                                        />
+                                    </div>
+                                    <div class="md:col-span-2">
+                                        <label :class="labelClass">Grille tarifaire</label>
+                                        <input
+                                            v-model="form.grille_tarifaire"
+                                            type="text"
+                                            :class="inputClass"
+                                            placeholder="Nom / référence de la grille de prix"
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div :class="sectionClass">
+                                <div class="mb-4 flex items-center gap-2">
+                                    <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600">
+                                        <Tags class="h-4 w-4" />
+                                    </span>
+                                    <div>
+                                        <h3 class="text-sm font-bold text-slate-800">Fiscalité</h3>
+                                        <p class="text-[11px] text-slate-400">TVA, précompte et régime douanier.</p>
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                                    <div>
+                                        <label :class="labelClass">Taux de TVA <span class="text-rose-500">*</span></label>
                                         <select
                                             v-model="form.taux_tva_id"
                                             :required="selectedCategorie === 'taxable' || selectedCategorie === 'autre'"
@@ -848,18 +1391,9 @@
                                         <p v-else-if="selectedCategorie === 'exonere'" class="mt-1 text-[11px] text-emerald-700">
                                             Client exonéré — pas de TVA
                                         </p>
-                                        <p
-                                            v-else-if="selectedCategorie === 'taxable' || selectedCategorie === 'autre'"
-                                            class="mt-1 text-[11px] text-emerald-700"
-                                        >
-                                            Le taux de TVA est obligatoire pour les clients taxables et autres
-                                        </p>
-                                        <p v-else class="mt-1 text-[11px] text-slate-500">
-                                            Sélectionnez une catégorie pour définir les champs requis
-                                        </p>
                                     </div>
                                     <div>
-                                        <label :class="labelClass"> Taux de précompte <span class="text-rose-500">*</span> </label>
+                                        <label :class="labelClass">Taux de précompte <span class="text-rose-500">*</span></label>
                                         <template v-if="tauxPrecomptes.length > 0">
                                             <select
                                                 v-model="form.taux_precompte_id"
@@ -879,21 +1413,6 @@
                                                     }})
                                                 </option>
                                             </select>
-                                            <p v-if="selectedCategorie === 'export'" class="mt-1 text-[11px] text-emerald-700">
-                                                Client export — exonéré de précompte (0%)
-                                            </p>
-                                            <p v-else-if="selectedCategorie === 'exonere'" class="mt-1 text-[11px] text-emerald-700">
-                                                Client exonéré — pas de précompte
-                                            </p>
-                                            <p
-                                                v-else-if="selectedCategorie === 'taxable' || selectedCategorie === 'autre'"
-                                                class="mt-1 text-[11px] text-emerald-700"
-                                            >
-                                                Le taux de précompte est obligatoire pour les clients taxables et autres
-                                            </p>
-                                            <p v-else class="mt-1 text-[11px] text-slate-500">
-                                                Sélectionnez une catégorie pour définir les champs requis
-                                            </p>
                                         </template>
                                         <div v-else class="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5">
                                             <Info class="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
@@ -903,34 +1422,107 @@
                                         </div>
                                     </div>
                                     <div>
-                                        <label :class="labelClass">
-                                            Remise client
-                                            <span class="text-[10px] font-normal text-slate-400"> ({{ tauxRemises.length }} disponible(s)) </span>
-                                        </label>
-                                        <select v-model="selectedRemiseId" @change="appliquerRemise" :class="inputClass">
-                                            <option value="">-- Choisir un taux de remise --</option>
-                                            <option v-for="remise in tauxRemises" :key="remise.id" :value="remise.id">
-                                                {{ remise.libelle }} -
-                                                {{ getMontantRemiseFormate(remise) }}
-                                                ({{ getCategorieClientLabel(remise.categorie_client) }})
-                                            </option>
+                                        <label :class="labelClass">Incoterm</label>
+                                        <select v-model="form.incoterm" :class="inputClass">
+                                            <option value="">-- Sélectionner --</option>
+                                            <option value="EXW">EXW</option>
+                                            <option value="FCA">FCA</option>
+                                            <option value="FOB">FOB</option>
+                                            <option value="CFR">CFR</option>
+                                            <option value="CIF">CIF</option>
+                                            <option value="DAP">DAP</option>
+                                            <option value="DDP">DDP</option>
                                         </select>
-                                        <div
-                                            v-if="selectedRemiseId"
-                                            class="mt-2 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800"
-                                        >
-                                            <CircleCheck class="h-3.5 w-3.5 shrink-0" />
-                                            {{ getSelectedRemiseInfo() }}
-                                        </div>
                                     </div>
                                 </div>
+                            </div>
 
-                                <div class="space-y-4">
+                            <div :class="sectionClass">
+                                <div class="mb-4 flex items-center gap-2">
+                                    <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-100 text-amber-600">
+                                        <SlidersHorizontal class="h-4 w-4" />
+                                    </span>
+                                    <h3 class="text-sm font-bold text-slate-800">Conditions commerciales</h3>
+                                </div>
+                                <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                                     <div>
-                                        <label :class="labelClass">
-                                            Délai échéance (jours)
-                                            <span class="text-rose-500">*</span>
+                                        <label :class="labelClass">Devise tarifaire</label>
+                                        <select v-model="form.devise_tarif" :class="inputClass">
+                                            <option value="">-- Utiliser la devise du client --</option>
+                                            <option value="XAF">FCFA (XAF)</option>
+                                            <option value="EUR">Euro (EUR)</option>
+                                            <option value="USD">Dollar (USD)</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Mode de paiement</label>
+                                        <select v-model="form.mode_paiement" :class="inputClass">
+                                            <option value="">-- Sélectionner --</option>
+                                            <option
+                                                v-if="form.mode_paiement && !modesPaiement.some((mode) => mode.libelle === form.mode_paiement)"
+                                                :value="form.mode_paiement"
+                                            >
+                                                {{ getModePaiementLabel(form.mode_paiement) }}
+                                            </option>
+                                            <option v-for="mode in modesPaiement" :key="mode.id" :value="mode.libelle">
+                                                {{ mode.icone ? `${mode.icone} ` : '' }}{{ mode.libelle }}
+                                            </option>
+                                        </select>
+                                        <p v-if="modesPaiement.length === 0" class="mt-1 text-[11px] text-amber-600">
+                                            Aucun mode de paiement actif. Ajoutez-en dans « Modes de Paiement ».
+                                        </p>
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Minimum de commande (FCFA)</label>
+                                        <input
+                                            v-model.number="form.minimum_commande"
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            :class="inputClass"
+                                            placeholder="0"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label
+                                            class="flex w-fit cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                                        >
+                                            <input
+                                                v-model="form.franco_de_port"
+                                                type="checkbox"
+                                                class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                            />
+                                            <span class="text-sm font-medium text-slate-700">Franco de port</span>
                                         </label>
+                                    </div>
+                                    <div class="md:col-span-2">
+                                        <label :class="labelClass">Info libre facture</label>
+                                        <textarea
+                                            v-model="form.info_libre_facture"
+                                            rows="2"
+                                            :class="inputClass"
+                                            placeholder="Informations libres à afficher sur les factures..."
+                                        ></textarea>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ============ VOLET FINANCIER ============ -->
+                        <div v-if="activeFormTab === 'financier'" class="space-y-4">
+                            <div class="rounded-2xl border border-emerald-200/80 bg-emerald-50/50 p-5">
+                                <div class="mb-4 flex items-center gap-2">
+                                    <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600">
+                                        <Wallet class="h-4 w-4" />
+                                    </span>
+                                    <div>
+                                        <h3 class="text-sm font-bold text-emerald-900">Crédit & encours</h3>
+                                        <p class="text-[11px] text-emerald-700/70">Encours, limites et statut de crédit du client.</p>
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                                    <div>
+                                        <label :class="labelClass">Délai échéance (jours) <span class="text-rose-500">*</span></label>
                                         <input
                                             v-model.number="form.delai_echeance"
                                             type="number"
@@ -949,167 +1541,210 @@
                                             <option value="90">90 jours</option>
                                             <option value="120">120 jours</option>
                                         </datalist>
-                                        <p class="mt-1 text-[11px] text-slate-400">Délai de paiement accordé au client</p>
                                     </div>
                                     <div>
                                         <label :class="labelClass">Solde initial (FCFA)</label>
-                                        <input v-model="form.solde" type="number" step="0.01" :class="inputClass" placeholder="0" />
+                                        <input v-model.number="form.solde" type="number" step="0.01" :class="inputClass" placeholder="0" />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Solde actuel (FCFA)</label>
+                                        <input v-model.number="form.solde_actuel" type="number" step="0.01" :class="inputClass" placeholder="0" />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Encours (FCFA)</label>
+                                        <input v-model.number="form.encours" type="number" step="0.01" :class="inputClass" placeholder="0" />
                                     </div>
                                     <div>
                                         <label :class="labelClass">Crédit autorisé (FCFA)</label>
-                                        <input v-model="form.credit" type="number" step="0.01" min="0" :class="inputClass" placeholder="0" />
+                                        <input v-model.number="form.credit" type="number" step="0.01" min="0" :class="inputClass" placeholder="0" />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Crédit utilisé (FCFA)</label>
+                                        <input
+                                            v-model.number="form.credit_utilise"
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            :class="inputClass"
+                                            placeholder="0"
+                                        />
                                     </div>
                                     <div>
                                         <label :class="labelClass">Plafond crédit (FCFA)</label>
-                                        <input v-model="form.plafond_credit" type="number" step="0.01" min="0" :class="inputClass" placeholder="0" />
+                                        <input
+                                            v-model.number="form.plafond_credit"
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            :class="inputClass"
+                                            placeholder="0"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Statut du crédit</label>
+                                        <select v-model="form.statut_credit" :class="inputClass">
+                                            <option value="autorise">Autorisé</option>
+                                            <option value="suspendu">Suspendu</option>
+                                            <option value="bloque">Bloqué</option>
+                                            <option value="depasse">Plafond dépassé</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label
+                                            class="mt-6 flex w-fit cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                                        >
+                                            <input
+                                                v-model="form.blocage_automatique"
+                                                type="checkbox"
+                                                class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                            />
+                                            <span class="text-sm font-medium text-slate-700">Blocage automatique</span>
+                                        </label>
                                     </div>
                                 </div>
                             </div>
-                        </div>
 
-                        <!-- Code comptable -->
-                        <div :class="sectionClass">
-                            <div class="mb-4 flex items-center gap-2">
-                                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-100 text-sky-600">
-                                    <Hash class="h-4 w-4" />
-                                </span>
-                                <h3 class="text-sm font-bold text-slate-800">Code comptable</h3>
+                            <div :class="sectionClass">
+                                <div class="mb-4 flex items-center gap-2">
+                                    <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-100 text-sky-600">
+                                        <Landmark class="h-4 w-4" />
+                                    </span>
+                                    <div>
+                                        <h3 class="text-sm font-bold text-slate-800">Règlement & banque</h3>
+                                        <p class="text-[11px] text-slate-400">Conditions de paiement et coordonnées bancaires.</p>
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                                    <div>
+                                        <label :class="labelClass">Mode de règlement</label>
+                                        <select v-model="form.mode_reglement" :class="inputClass">
+                                            <option value="comptant">Comptant</option>
+                                            <option value="credit">Crédit</option>
+                                            <option value="virement">Virement</option>
+                                            <option value="cheque">Chèque</option>
+                                            <option value="espece">Espèces</option>
+                                            <option value="mobile_money">Mobile Money</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Escompte de paiement (%)</label>
+                                        <input
+                                            v-model.number="form.escompte_paiement"
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            max="100"
+                                            :class="inputClass"
+                                            placeholder="0"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Pénalité de retard (%)</label>
+                                        <input
+                                            v-model.number="form.penalite_retard"
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            max="100"
+                                            :class="inputClass"
+                                            placeholder="0"
+                                        />
+                                    </div>
+                                    <div class="md:col-span-3">
+                                        <label :class="labelClass">Conditions de paiement</label>
+                                        <input
+                                            v-model="form.conditions_paiement"
+                                            type="text"
+                                            :class="inputClass"
+                                            placeholder="Ex : 30% à la commande, solde à la livraison"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Banque</label>
+                                        <input v-model="form.banque" type="text" :class="inputClass" placeholder="Nom de la banque" />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">RIB</label>
+                                        <input v-model="form.rib" type="text" :class="inputClass" placeholder="Relevé d'identité bancaire" />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">IBAN</label>
+                                        <input v-model="form.iban" type="text" :class="inputClass" placeholder="IBAN" />
+                                    </div>
+                                    <div class="md:col-span-2">
+                                        <label :class="labelClass">Numéro de compte bancaire</label>
+                                        <input v-model="form.numero_compte_bancaire" type="text" :class="inputClass" placeholder="Numéro de compte" />
+                                    </div>
+                                </div>
                             </div>
-                            <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-                                <div>
-                                    <label :class="labelClass">Code de base</label>
-                                    <input
-                                        v-model="codeBase"
-                                        type="text"
-                                        readonly
-                                        disabled
-                                        :class="[
-                                            inputClass,
-                                            'cursor-not-allowed border-sky-200 bg-sky-50 font-mono text-base font-bold text-sky-700',
-                                        ]"
-                                        placeholder="4111"
-                                    />
-                                    <p class="mt-1 text-[11px] text-slate-400">Code de base configuré</p>
-                                </div>
-                                <div>
-                                    <label :class="labelClass">Référence</label>
-                                    <input
-                                        v-model="referenceClient"
-                                        type="text"
-                                        maxlength="10"
-                                        :class="inputClass + ' font-mono'"
-                                        placeholder="REF001"
-                                        @input="genererCodeComplet"
-                                    />
-                                    <p class="mt-1 text-[11px] text-slate-400">Référence unique du client</p>
-                                </div>
-                                <div>
-                                    <label :class="labelClass">Code complet</label>
-                                    <input
-                                        v-model="form.code"
-                                        type="text"
-                                        readonly
-                                        disabled
-                                        :class="[
-                                            inputClass,
-                                            'cursor-not-allowed border-emerald-200 bg-emerald-50 font-mono text-base font-bold text-emerald-700',
-                                        ]"
-                                        :placeholder="formMode === 'add' ? 'Code généré automatiquement' : form.code || 'Code comptable du client'"
-                                    />
-                                    <p class="mt-1 text-[11px] text-slate-400">
-                                        {{
-                                            formMode === 'edition' && form.code
-                                                ? 'Code actuel du client (non modifiable)'
-                                                : 'Code de base + Référence'
-                                        }}
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
 
-                        <!-- Adresse -->
-                        <div :class="sectionClass">
-                            <div class="mb-4 flex items-center gap-2">
-                                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-100 text-teal-600">
-                                    <MapPin class="h-4 w-4" />
-                                </span>
-                                <h3 class="text-sm font-bold text-slate-800">Adresse</h3>
-                            </div>
-                            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                <div>
-                                    <label :class="labelClass"> Adresse <span class="text-rose-500">*</span> </label>
-                                    <input v-model="form.adresse" type="text" required :class="inputClass" placeholder="Adresse complète du client" />
+                            <div :class="sectionClass">
+                                <div class="mb-4 flex items-center gap-2">
+                                    <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-100 text-violet-600">
+                                        <ShieldCheck class="h-4 w-4" />
+                                    </span>
+                                    <div>
+                                        <h3 class="text-sm font-bold text-slate-800">Garanties & analyse</h3>
+                                        <p class="text-[11px] text-slate-400">Assurance crédit, garanties et historique financier.</p>
+                                    </div>
                                 </div>
-                                <div>
-                                    <label :class="labelClass"> Ville <span class="text-rose-500">*</span> </label>
-                                    <select v-model="form.ville_id" required :class="inputClass">
-                                        <option value="">-- Sélectionner une ville --</option>
-                                        <option v-for="ville in villes" :key="ville.id" :value="ville.id">
-                                            {{ ville.nom }}
-                                            {{ ville.pays ? `(${ville.pays})` : '' }}
-                                        </option>
-                                    </select>
+                                <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                                    <div class="md:col-span-3">
+                                        <label
+                                            class="flex w-fit cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                                        >
+                                            <input
+                                                v-model="form.assurance_credit"
+                                                type="checkbox"
+                                                class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                            />
+                                            <span class="text-sm font-medium text-slate-700">Assurance crédit souscrite</span>
+                                        </label>
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Organisme d'assurance</label>
+                                        <input v-model="form.organisme_assurance" type="text" :class="inputClass" placeholder="Nom de l'assureur" />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Dépôt de garantie (FCFA)</label>
+                                        <input
+                                            v-model.number="form.depot_garantie"
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            :class="inputClass"
+                                            placeholder="0"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Chiffre d'affaires annuel (FCFA)</label>
+                                        <input
+                                            v-model.number="form.chiffre_affaires_annuel"
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            :class="inputClass"
+                                            placeholder="0"
+                                        />
+                                    </div>
+                                    <div class="md:col-span-3">
+                                        <label :class="labelClass">Garanties</label>
+                                        <input
+                                            v-model="form.garantie"
+                                            type="text"
+                                            :class="inputClass"
+                                            placeholder="Ex : caution bancaire, nantissement..."
+                                        />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Date dernière transaction</label>
+                                        <input v-model="form.date_derniere_transaction" type="date" :class="inputClass" />
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Date dernière relance</label>
+                                        <input v-model="form.date_derniere_relance" type="date" :class="inputClass" />
+                                    </div>
                                 </div>
-                                <div>
-                                    <label :class="labelClass">BP (Boîte Postale)</label>
-                                    <input v-model="form.bp" type="text" :class="inputClass" placeholder="Ex: BP 1234 Yaoundé" />
-                                </div>
-                                <div>
-                                    <label :class="labelClass">Lieu de livraison</label>
-                                    <input
-                                        v-model="form.lieu_de_livraison"
-                                        type="text"
-                                        :class="inputClass"
-                                        placeholder="Adresse de livraison (si différente)"
-                                    />
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Personne à contacter -->
-                        <div :class="sectionClass">
-                            <div class="mb-4 flex items-center gap-2">
-                                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-100 text-orange-600">
-                                    <Contact class="h-4 w-4" />
-                                </span>
-                                <h3 class="text-sm font-bold text-slate-800">Personne à contacter</h3>
-                            </div>
-                            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                <div>
-                                    <label :class="labelClass">Nom du contact</label>
-                                    <input v-model="form.nom_contact" type="text" :class="inputClass" placeholder="Nom complet du contact" />
-                                </div>
-                                <div>
-                                    <label :class="labelClass">Téléphone</label>
-                                    <input v-model="form.tel_contact" type="tel" :class="inputClass" placeholder="Numéro de téléphone du contact" />
-                                </div>
-                                <div>
-                                    <label :class="labelClass">Adresse</label>
-                                    <input v-model="form.adresse_contact" type="text" :class="inputClass" placeholder="Adresse du contact" />
-                                </div>
-                                <div>
-                                    <label :class="labelClass">Email</label>
-                                    <input v-model="form.mail_contact" type="email" :class="inputClass" placeholder="exemple@email.com" />
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Informations supplémentaires -->
-                        <div :class="sectionClass">
-                            <div class="mb-4 flex items-center gap-2">
-                                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-100 text-rose-600">
-                                    <NotebookPen class="h-4 w-4" />
-                                </span>
-                                <h3 class="text-sm font-bold text-slate-800">Informations supplémentaires</h3>
-                            </div>
-                            <div>
-                                <label :class="labelClass">Info libre facture</label>
-                                <textarea
-                                    v-model="form.info_libre_facture"
-                                    rows="3"
-                                    :class="inputClass"
-                                    placeholder="Informations libres à afficher sur les factures..."
-                                ></textarea>
                             </div>
                         </div>
 
@@ -1136,17 +1771,23 @@
                 </div>
             </div>
         </div>
+
+        <PlanTiersExportModal :show="planTiersOpen" type="clients" :filters="filtresPlanTiers" @close="planTiersOpen = false" />
     </div>
 </template>
 
+<!-- eslint-disable vue/block-lang -->
 <script setup>
+import PlanTiersExportModal from '@/components/shared/PlanTiersExportModal.vue';
 import { useDataRefresh } from '@/composables/useDataRefresh';
 import { useModeDetection } from '@/composables/useModeDetection';
 import axiosInstance from '@/lib/axios';
 import { displayNumber } from '@/lib/numberDisplay';
 import { getDownloadUrl } from '@/utils/url';
 import {
+    AlertTriangle,
     BadgeCheck,
+    BookOpen,
     ChevronDown,
     ChevronLeft,
     ChevronRight,
@@ -1156,7 +1797,6 @@ import {
     Contact,
     EllipsisVertical,
     Eye,
-    FileText,
     Globe,
     Hash,
     IdCard,
@@ -1207,16 +1847,36 @@ const tauxPrecomptes = ref([]);
 const commerciaux = ref([]);
 const transporteurs = ref([]);
 const villes = ref([]);
+const modesPaiement = ref([]);
+const comptesComptables = ref([]);
+const compteCollectifRecherche = ref('');
+const compteCollectifOuvert = ref(false);
 const showModal = ref(false);
 const showDetailsModal = ref(false);
+const showDeleteModal = ref(false);
+const clientASupprimer = ref(null);
 const selectedClient = ref(null);
 const formMode = ref('add');
 const codeBase = ref('4111');
 const referenceClient = ref('');
+const codeExiste = ref(false);
+const codeExisteClient = ref(null);
+const verificationCodeEnCours = ref(false);
+let minuteurVerificationCode = null;
+let jetonVerificationCode = 0;
 const selectedRemiseId = ref('');
 const selectedCategorie = ref('');
 const isLoading = ref(false);
 const filtersOpen = ref(false);
+const planTiersOpen = ref(false);
+const activeFormTab = ref('identite');
+
+const formTabs = [
+    { id: 'identite', label: 'Identité', icon: UserRound },
+    { id: 'coordonnees', label: 'Coordonnées', icon: MapPin },
+    { id: 'tarif', label: 'Tarif', icon: Percent },
+    { id: 'financier', label: 'Financier', icon: Wallet },
+];
 
 // Tri et menu d'actions
 const tri = ref({ colonne: 'nom', direction: 'asc' });
@@ -1398,30 +2058,99 @@ const detailSections = computed(() => {
         return [];
     }
 
+    const valeurOuNa = (valeur) => valeur || 'N/A';
+
     return [
         {
-            titre: 'Informations principales',
+            titre: 'Identité',
             icon: UserRound,
             champs: [
                 { label: 'Code comptable', valeur: client.code || 'N/A', mono: true, accent: true },
-                { label: 'Nom', valeur: client.nom || 'N/A' },
-                { label: 'Abrégé', valeur: client.abrege || 'N/A' },
+                { label: 'Nom', valeur: valeurOuNa(client.nom) },
+                { label: 'Raison sociale', valeur: valeurOuNa(client.raison_sociale) },
+                { label: 'Sigle', valeur: valeurOuNa(client.sigle) },
+                { label: 'Abrégé', valeur: valeurOuNa(client.abrege) },
                 {
                     label: 'Type',
                     valeur: getTypeLabel(client.type),
                     badgeClass: getTypeBadgeClass(client.type),
                 },
-                { label: 'Catégorie', valeur: client.categorie || 'Non définie' },
-                { label: 'Téléphone', valeur: client.telephone || 'N/A' },
-                { label: 'Email', valeur: client.email || 'N/A' },
-                { label: 'NUI', valeur: client.nui || 'N/A', mono: true },
+                { label: 'Forme juridique', valeur: valeurOuNa(client.forme_juridique) },
+                { label: 'Secteur d’activité', valeur: valeurOuNa(client.secteur_activite) },
+                {
+                    label: 'Date de création',
+                    valeur: client.date_creation_entreprise ? formatDate(client.date_creation_entreprise) : 'N/A',
+                },
+                { label: 'Capital social', valeur: formatMontant(client.capital_social || 0) },
+                { label: 'NUI', valeur: valeurOuNa(client.nui), mono: true },
+                { label: 'SIRET', valeur: valeurOuNa(client.siret), mono: true },
+                { label: 'RCCM', valeur: valeurOuNa(client.rcc), mono: true },
+                { label: 'Numéro contribuable', valeur: valeurOuNa(client.numero_contribuable), mono: true },
+                { label: 'CNPS', valeur: valeurOuNa(client.num_cnps), mono: true },
+                {
+                    label: 'Statut',
+                    valeur: getStatutClientLabel(client.statut_client),
+                    badgeClass: getStatutClientBadgeClass(client.statut_client),
+                },
+                { label: 'Langue', valeur: (client.langue || 'fr').toUpperCase() },
+                { label: 'Devise', valeur: valeurOuNa(client.devise) },
+                { label: 'Référence externe', valeur: valeurOuNa(client.reference_externe) },
+                { label: 'Code client', valeur: valeurOuNa(client.code_client), mono: true },
+                {
+                    label: 'Compte collectif',
+                    valeur: client.compte_collectif
+                        ? `${client.compte_collectif}${client.compte_collectif_libelle ? ` — ${client.compte_collectif_libelle}` : ''}`
+                        : 'N/A',
+                    mono: true,
+                },
+                { label: 'Notes internes', valeur: valeurOuNa(client.notes_internes), large: true },
             ],
         },
         {
-            titre: 'Informations financières',
-            icon: Wallet,
+            titre: 'Coordonnées',
+            icon: MapPin,
             champs: [
+                { label: 'Adresse', valeur: valeurOuNa(client.adresse), large: true },
+                { label: 'Ville', valeur: client.ville?.nom || 'N/A' },
+                { label: 'Pays', valeur: valeurOuNa(client.pays) },
+                { label: 'Région', valeur: valeurOuNa(client.region) },
+                { label: 'Département', valeur: valeurOuNa(client.departement) },
+                { label: 'Quartier', valeur: valeurOuNa(client.quartier) },
+                { label: 'Rue', valeur: valeurOuNa(client.rue) },
+                { label: 'Code postal', valeur: valeurOuNa(client.code_postal) },
+                { label: 'BP', valeur: valeurOuNa(client.bp) },
+                { label: 'Coordonnées GPS', valeur: valeurOuNa(client.coordonnees_gps) },
+                { label: 'Téléphone', valeur: valeurOuNa(client.telephone) },
+                { label: 'Téléphone 2', valeur: valeurOuNa(client.telephone_2) },
+                { label: 'WhatsApp', valeur: valeurOuNa(client.whatsapp) },
+                { label: 'Fax', valeur: valeurOuNa(client.fax) },
+                { label: 'Email', valeur: valeurOuNa(client.email) },
+                { label: 'Site web', valeur: valeurOuNa(client.site_web) },
+                { label: 'Contact principal', valeur: valeurOuNa(client.nom_contact) },
+                { label: 'Fonction', valeur: valeurOuNa(client.contact_fonction) },
+                { label: 'Téléphone contact', valeur: valeurOuNa(client.tel_contact) },
+                { label: 'Email contact', valeur: valeurOuNa(client.mail_contact) },
+                { label: 'Contact secondaire', valeur: valeurOuNa(client.contact_2_nom) },
+                { label: 'Téléphone contact 2', valeur: valeurOuNa(client.contact_2_tel) },
+                { label: 'Email contact 2', valeur: valeurOuNa(client.contact_2_email) },
+                { label: 'Lieu de livraison', valeur: valeurOuNa(client.lieu_de_livraison), large: true },
+                { label: 'Mode de livraison', valeur: valeurOuNa(client.mode_livraison) },
+                { label: 'Adresse de facturation', valeur: valeurOuNa(client.adresse_facturation), large: true },
+            ],
+        },
+        {
+            titre: 'Tarif & fiscalité',
+            icon: Percent,
+            champs: [
+                { label: 'Catégorie client', valeur: getCategorieClientLabel(client.categorie) },
+                { label: 'Tarif catégorie', valeur: getTarifCategorieLabel(client.tarif_categorie) },
                 { label: 'Remise', valeur: `${displayNumber(client.remise || 0)}%` },
+                {
+                    label: 'Type de remise',
+                    valeur: client.type_remise === 'montant_fixe' ? 'Montant fixe' : 'Pourcentage',
+                },
+                { label: 'Remise maximale', valeur: `${displayNumber(client.remise_max || 0)}%` },
+                { label: 'Majoration', valeur: `${displayNumber(client.majoration || 0)}%` },
                 {
                     label: 'Taux TVA',
                     valeur: client.taux_tva ? `${displayNumber(client.taux_tva.taux_tva)}% (${client.taux_tva.libelle})` : 'N/A',
@@ -1432,38 +2161,64 @@ const detailSections = computed(() => {
                         ? `${displayNumber(client.taux_precompte.taux_precompte)}% (${client.taux_precompte.libelle})`
                         : 'N/A',
                 },
+                { label: 'Incoterm', valeur: valeurOuNa(client.incoterm) },
+                { label: 'Devise tarifaire', valeur: valeurOuNa(client.devise_tarif) },
+                { label: 'Minimum de commande', valeur: formatMontant(client.minimum_commande || 0) },
+                {
+                    label: 'Franco de port',
+                    valeur: client.franco_de_port ? 'Oui' : 'Non',
+                },
+                { label: 'Grille tarifaire', valeur: valeurOuNa(client.grille_tarifaire) },
+                { label: 'Mode de paiement', valeur: getModePaiementLabel(client.mode_paiement) },
+                { label: 'Commercial assigné', valeur: valeurOuNa(client.commercial) },
+                { label: 'Transporteur', valeur: valeurOuNa(client.transporteur) },
+                { label: 'Info libre facture', valeur: valeurOuNa(client.info_libre_facture), large: true },
+            ],
+        },
+        {
+            titre: 'Financier',
+            icon: Wallet,
+            champs: [
                 { label: 'Délai échéance', valeur: `${client.delai_echeance || 30} jours` },
                 { label: 'Solde initial', valeur: formatMontant(client.solde || 0) },
+                { label: 'Solde actuel', valeur: formatMontant(client.solde_actuel || 0) },
+                { label: 'Encours', valeur: formatMontant(client.encours || 0) },
                 { label: 'Crédit autorisé', valeur: formatMontant(client.credit || 0) },
+                { label: 'Crédit utilisé', valeur: formatMontant(client.credit_utilise || 0) },
                 { label: 'Plafond crédit', valeur: formatMontant(client.plafond_credit || 0) },
                 {
-                    label: 'Export',
-                    valeur: client.is_export ? 'Export (exonéré)' : 'Local',
-                    badgeClass: client.is_export
-                        ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-200/70'
-                        : 'bg-slate-100 text-slate-600 ring-1 ring-slate-200',
+                    label: 'Statut crédit',
+                    valeur: getStatutCreditLabel(client.statut_credit),
+                    badgeClass: getStatutCreditBadgeClass(client.statut_credit),
                 },
-            ],
-        },
-        {
-            titre: 'Adresse',
-            icon: MapPin,
-            champs: [
-                { label: 'Adresse', valeur: client.adresse || 'N/A', large: true },
-                { label: 'Ville', valeur: client.ville?.nom || 'N/A' },
-                { label: 'BP', valeur: client.bp || 'N/A' },
-                { label: 'Lieu de livraison', valeur: client.lieu_de_livraison || 'N/A', large: true },
-            ],
-        },
-        {
-            titre: 'Autres informations',
-            icon: FileText,
-            champs: [
-                { label: 'Commercial assigné', valeur: client.commercial || 'N/A' },
-                { label: 'Transporteur', valeur: client.transporteur || 'N/A' },
-                { label: 'Mode de livraison', valeur: client.mode_livraison || 'N/A' },
-                { label: 'Catégorie comptable', valeur: client.categorie_comptable || 'N/A' },
-                { label: 'Info libre facture', valeur: client.info_libre_facture || 'N/A', large: true },
+                {
+                    label: 'Blocage automatique',
+                    valeur: client.blocage_automatique ? 'Oui' : 'Non',
+                },
+                { label: 'Mode de règlement', valeur: getModeReglementLabel(client.mode_reglement) },
+                { label: 'Conditions de paiement', valeur: valeurOuNa(client.conditions_paiement), large: true },
+                { label: 'Escompte de paiement', valeur: `${displayNumber(client.escompte_paiement || 0)}%` },
+                { label: 'Pénalité de retard', valeur: `${displayNumber(client.penalite_retard || 0)}%` },
+                { label: 'Banque', valeur: valeurOuNa(client.banque) },
+                { label: 'RIB', valeur: valeurOuNa(client.rib) },
+                { label: 'IBAN', valeur: valeurOuNa(client.iban) },
+                { label: 'Numéro de compte bancaire', valeur: valeurOuNa(client.numero_compte_bancaire) },
+                {
+                    label: 'Assurance crédit',
+                    valeur: client.assurance_credit ? 'Souscrite' : 'Non souscrite',
+                },
+                { label: 'Organisme d’assurance', valeur: valeurOuNa(client.organisme_assurance) },
+                { label: 'Garanties', valeur: valeurOuNa(client.garantie), large: true },
+                { label: 'Dépôt de garantie', valeur: formatMontant(client.depot_garantie || 0) },
+                { label: 'Chiffre d’affaires annuel', valeur: formatMontant(client.chiffre_affaires_annuel || 0) },
+                {
+                    label: 'Dernière transaction',
+                    valeur: client.date_derniere_transaction ? formatDate(client.date_derniere_transaction) : 'N/A',
+                },
+                {
+                    label: 'Dernière relance',
+                    valeur: client.date_derniere_relance ? formatDate(client.date_derniere_relance) : 'N/A',
+                },
             ],
         },
         {
@@ -1489,34 +2244,95 @@ const detailSections = computed(() => {
 const form = ref({
     code: '',
     nom: '',
+    raison_sociale: '',
     abrege: '',
+    sigle: '',
     type: 'societe',
+    forme_juridique: '',
+    secteur_activite: '',
+    date_creation_entreprise: '',
+    capital_social: null,
     categorie: '',
     remise: 0,
     commercial: '',
     transporteur: '',
     adresse: '',
     ville_id: '',
+    pays: '',
+    region: '',
+    departement: '',
+    quartier: '',
+    rue: '',
+    code_postal: '',
     lieu_de_livraison: '',
     telephone: '',
+    telephone_2: '',
+    whatsapp: '',
+    fax: '',
     email: '',
+    site_web: '',
     nui: '',
+    siret: '',
+    numero_contribuable: '',
     rcc: '',
+    num_cnps: '',
+    statut_client: 'actif',
+    langue: 'fr',
+    devise: 'XAF',
+    reference_externe: '',
+    code_client: '',
+    compte_collectif: '',
+    compte_collectif_libelle: '',
+    notes_internes: '',
     bp: '',
     info_libre_facture: '',
     mode_livraison: '',
-    categorie_comptable: '',
     solde: 0,
+    solde_actuel: 0,
+    encours: 0,
     delai_echeance: 30,
     credit: 0,
+    credit_utilise: 0,
     plafond_credit: 0,
+    statut_credit: 'autorise',
+    blocage_automatique: false,
     taux_tva_id: '',
     taux_precompte_id: '',
-    is_export: false,
+    tarif_categorie: '',
+    type_remise: 'pourcentage',
+    remise_max: null,
+    majoration: null,
+    mode_paiement: '',
+    devise_tarif: '',
+    incoterm: '',
+    minimum_commande: 0,
+    franco_de_port: false,
+    grille_tarifaire: '',
+    mode_reglement: 'credit',
+    conditions_paiement: '',
+    escompte_paiement: null,
+    penalite_retard: null,
+    banque: '',
+    rib: '',
+    iban: '',
+    numero_compte_bancaire: '',
+    assurance_credit: false,
+    organisme_assurance: '',
+    garantie: '',
+    depot_garantie: 0,
+    chiffre_affaires_annuel: 0,
+    date_derniere_transaction: '',
+    date_derniere_relance: '',
     nom_contact: '',
     tel_contact: '',
+    contact_fonction: '',
     adresse_contact: '',
     mail_contact: '',
+    contact_2_nom: '',
+    contact_2_tel: '',
+    contact_2_email: '',
+    adresse_facturation: '',
+    coordonnees_gps: '',
 });
 
 // Fonctions utilitaires
@@ -1538,6 +2354,13 @@ const getTypeBadgeClass = (type) => {
     return classes[type] || 'bg-slate-100 text-slate-600 ring-1 ring-slate-200';
 };
 
+const normaliserCategorie = (categorie) => {
+    const valeur = String(categorie || '')
+        .toLowerCase()
+        .trim();
+    return valeur === 'exports' ? 'export' : valeur;
+};
+
 const getCategorieBadgeClass = (categorie) => {
     const classes = {
         taxable: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70',
@@ -1545,18 +2368,110 @@ const getCategorieBadgeClass = (categorie) => {
         export: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200/70',
         autre: 'bg-sky-50 text-sky-700 ring-1 ring-sky-200/70',
     };
-    return classes[categorie] || 'bg-slate-100 text-slate-600 ring-1 ring-slate-200';
+    return classes[normaliserCategorie(categorie)] || 'bg-slate-100 text-slate-600 ring-1 ring-slate-200';
 };
 
 const getCategorieClientLabel = (categorie) => {
     const labels = {
+        taxable: 'Taxable',
+        exonere: 'Exonéré',
+        export: 'Export',
+        autre: 'Autre',
         particulier: '👤 Particulier',
         professionnel: '🏢 Professionnel',
         gros_client: '💼 Gros Client',
         distributeur: '🚚 Distributeur',
         tous: '🌍 Tous',
     };
-    return labels[categorie] || categorie;
+    return labels[normaliserCategorie(categorie)] || categorie || 'Non définie';
+};
+
+const getTarifCategorieLabel = (tarif) => {
+    const labels = {
+        detail: 'Détail',
+        semi_gros: 'Semi-gros',
+        gros: 'Gros',
+        distributeur: 'Distributeur',
+        vip: 'VIP / Partenaire',
+    };
+    return labels[tarif] || tarif || 'N/A';
+};
+
+const getStatutClientLabel = (statut) => {
+    const labels = {
+        actif: 'Actif',
+        prospect: 'Prospect',
+        suspendu: 'Suspendu',
+        bloque: 'Bloqué',
+        inactif: 'Inactif',
+    };
+    return labels[statut] || 'Actif';
+};
+
+const getStatutClientBadgeClass = (statut) => {
+    const classes = {
+        actif: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70',
+        prospect: 'bg-sky-50 text-sky-700 ring-1 ring-sky-200/70',
+        suspendu: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200/70',
+        bloque: 'bg-rose-50 text-rose-700 ring-1 ring-rose-200/70',
+        inactif: 'bg-slate-100 text-slate-600 ring-1 ring-slate-200',
+    };
+    return classes[statut] || classes.actif;
+};
+
+const getStatutCreditLabel = (statut) => {
+    const labels = {
+        autorise: 'Autorisé',
+        suspendu: 'Suspendu',
+        bloque: 'Bloqué',
+        depasse: 'Plafond dépassé',
+    };
+    return labels[statut] || 'Autorisé';
+};
+
+const getStatutCreditBadgeClass = (statut) => {
+    const classes = {
+        autorise: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70',
+        suspendu: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200/70',
+        bloque: 'bg-rose-50 text-rose-700 ring-1 ring-rose-200/70',
+        depasse: 'bg-orange-50 text-orange-700 ring-1 ring-orange-200/70',
+    };
+    return classes[statut] || classes.autorise;
+};
+
+const getModePaiementLabel = (mode) => {
+    if (!mode) {
+        return 'N/A';
+    }
+
+    const modePaiement = modesPaiement.value.find((element) => String(element.libelle).toLowerCase() === String(mode).toLowerCase());
+
+    if (modePaiement) {
+        return `${modePaiement.icone ? `${modePaiement.icone} ` : ''}${modePaiement.libelle}`;
+    }
+
+    const labels = {
+        espece: 'Espèces',
+        virement: 'Virement',
+        cheque: 'Chèque',
+        mobile_money: 'Mobile Money',
+        carte: 'Carte bancaire',
+        credit: 'Crédit',
+    };
+
+    return labels[mode] || mode;
+};
+
+const getModeReglementLabel = (mode) => {
+    const labels = {
+        comptant: 'Comptant',
+        credit: 'Crédit',
+        virement: 'Virement',
+        cheque: 'Chèque',
+        espece: 'Espèces',
+        mobile_money: 'Mobile Money',
+    };
+    return labels[mode] || mode || 'N/A';
 };
 
 const getTypeTvaLabel = (type) => {
@@ -1755,10 +2670,70 @@ const chargerDonneesAuBesoin = async () => {
 
     chargementFormulaire.value = true;
     try {
-        await Promise.all([chargerDonneesFormulaire(), chargerCodeBase()]);
+        await Promise.all([chargerDonneesFormulaire(), chargerCodeBase(), chargerModesPaiement(), chargerComptesComptables()]);
     } finally {
         chargementFormulaire.value = false;
     }
+};
+
+const chargerModesPaiement = async () => {
+    try {
+        const response = await axiosInstance.get('/mode-paiements');
+        const modes = Array.isArray(response.data) ? response.data : [];
+
+        modesPaiement.value = modes.filter((mode) => mode.actif !== false);
+    } catch (error) {
+        console.error('Erreur lors du chargement des modes de paiement:', error);
+        modesPaiement.value = [];
+    }
+};
+
+const chargerComptesComptables = async () => {
+    try {
+        const response = await axiosInstance.get('/plan-comptable/comptes');
+        const comptesData = Array.isArray(response.data) ? response.data : [];
+
+        comptesComptables.value = comptesData
+            .map((compte) => ({
+                numero: String(compte.numero ?? ''),
+                libelle: compte.libelle ?? '',
+                type: compte.type ?? '',
+            }))
+            .filter((compte) => compte.numero !== '');
+    } catch (error) {
+        console.error('Erreur lors du chargement des comptes comptables:', error);
+        comptesComptables.value = [];
+    }
+};
+
+const comptesCollectifsFiltres = computed(() => {
+    const recherche = compteCollectifRecherche.value.trim().toLowerCase();
+    const comptes = comptesComptables.value;
+
+    if (!recherche) {
+        return comptes.slice(0, 40);
+    }
+
+    return comptes
+        .filter((compte) => compte.numero.toLowerCase().includes(recherche) || compte.libelle.toLowerCase().includes(recherche))
+        .slice(0, 40);
+});
+
+const libelleCompteCollectif = computed(() => {
+    if (!form.value.compte_collectif) {
+        return '';
+    }
+
+    const compte = comptesComptables.value.find((element) => element.numero === form.value.compte_collectif);
+
+    return compte ? `${compte.numero} — ${compte.libelle}` : form.value.compte_collectif_libelle || form.value.compte_collectif;
+});
+
+const choisirCompteCollectif = (compte) => {
+    form.value.compte_collectif = compte.numero;
+    form.value.compte_collectif_libelle = compte.libelle;
+    compteCollectifRecherche.value = `${compte.numero} — ${compte.libelle}`;
+    compteCollectifOuvert.value = false;
 };
 
 const getMontantRemiseFormate = (remise) => {
@@ -1782,7 +2757,6 @@ const gererCategorie = () => {
     form.value.categorie = selectedCategorie.value;
 
     if (selectedCategorie.value === 'export') {
-        form.value.is_export = true;
         const tauxTvaExonere = tauxTva.value.find((tva) => tva.type_tva === 'exonere' || tva.taux_tva === 0);
         const tauxPrecompteExonere = tauxPrecomptes.value.find(
             (precompte) => precompte.type_precompte === 'exonere' || precompte.taux_precompte === 0,
@@ -1795,11 +2769,8 @@ const gererCategorie = () => {
             form.value.taux_precompte_id = tauxPrecompteExonere.id;
         }
     } else if (selectedCategorie.value === 'exonere') {
-        form.value.is_export = false;
         form.value.taux_tva_id = '';
         form.value.taux_precompte_id = '';
-    } else {
-        form.value.is_export = false;
     }
 
     genererCodeComplet();
@@ -1826,13 +2797,9 @@ const appliquerRemise = () => {
             if (remise.type_remise === 'pourcentage') {
                 form.value.remise = remise.taux_remise;
             } else {
-                const message =
-                    `Remise sélectionnée: ${remise.libelle}\n` +
-                    `Type: ${remise.type_remise}\n` +
-                    `Valeur: ${getMontantRemiseFormate(remise)}\n` +
-                    `Catégorie: ${getCategorieClientLabel(remise.categorie_client)}\n\n` +
-                    `Note: Cette remise sera appliquée lors de la facturation selon les conditions définies.`;
-                alert(message);
+                window.$toast?.warning(
+                    `Remise « ${remise.libelle} » (${getMontantRemiseFormate(remise)}) appliquée lors de la facturation selon les conditions définies.`,
+                );
                 form.value.remise = 0;
             }
         }
@@ -1840,6 +2807,67 @@ const appliquerRemise = () => {
         form.value.remise = 0;
     }
 };
+
+const verifierDisponibiliteCode = async () => {
+    const code = (form.value.code || '').trim();
+
+    if (!code) {
+        codeExiste.value = false;
+        codeExisteClient.value = null;
+        verificationCodeEnCours.value = false;
+        return;
+    }
+
+    const jeton = ++jetonVerificationCode;
+    verificationCodeEnCours.value = true;
+
+    try {
+        const params = { code };
+
+        if (formMode.value === 'edition' && selectedClient.value?.id) {
+            params.exclude_id = selectedClient.value.id;
+        }
+
+        const response = await axiosInstance.get('/clients/verifier-code', { params });
+
+        if (jeton !== jetonVerificationCode) {
+            return;
+        }
+
+        codeExiste.value = Boolean(response.data?.existe);
+        codeExisteClient.value = response.data?.client ?? null;
+    } catch (error) {
+        if (jeton === jetonVerificationCode) {
+            codeExiste.value = false;
+            codeExisteClient.value = null;
+            console.error('Erreur lors de la vérification du code client:', error);
+        }
+    } finally {
+        if (jeton === jetonVerificationCode) {
+            verificationCodeEnCours.value = false;
+        }
+    }
+};
+
+watch(
+    () => form.value.code,
+    () => {
+        if (minuteurVerificationCode) {
+            clearTimeout(minuteurVerificationCode);
+        }
+
+        if (!form.value.code) {
+            codeExiste.value = false;
+            codeExisteClient.value = null;
+            verificationCodeEnCours.value = false;
+            return;
+        }
+
+        minuteurVerificationCode = setTimeout(() => {
+            void verifierDisponibiliteCode();
+        }, 350);
+    },
+);
 
 const genererCodeComplet = () => {
     if (!codeBase.value) {
@@ -1877,34 +2905,95 @@ const genererCodeComplet = () => {
 const nouveauFormulaire = () => ({
     code: '',
     nom: '',
+    raison_sociale: '',
     abrege: '',
+    sigle: '',
     type: 'societe',
+    forme_juridique: '',
+    secteur_activite: '',
+    date_creation_entreprise: '',
+    capital_social: null,
     categorie: '',
     remise: 0,
     commercial: '',
     transporteur: '',
     adresse: '',
     ville_id: '',
+    pays: '',
+    region: '',
+    departement: '',
+    quartier: '',
+    rue: '',
+    code_postal: '',
     lieu_de_livraison: '',
     telephone: '',
+    telephone_2: '',
+    whatsapp: '',
+    fax: '',
     email: '',
+    site_web: '',
     nui: '',
+    siret: '',
+    numero_contribuable: '',
     rcc: '',
+    num_cnps: '',
+    statut_client: 'actif',
+    langue: 'fr',
+    devise: 'XAF',
+    reference_externe: '',
+    code_client: '',
+    compte_collectif: '',
+    compte_collectif_libelle: '',
+    notes_internes: '',
     bp: '',
     info_libre_facture: '',
     mode_livraison: '',
-    categorie_comptable: '',
     solde: 0,
+    solde_actuel: 0,
+    encours: 0,
     delai_echeance: 30,
     credit: 0,
+    credit_utilise: 0,
     plafond_credit: 0,
+    statut_credit: 'autorise',
+    blocage_automatique: false,
     taux_tva_id: '',
     taux_precompte_id: '',
-    is_export: false,
+    tarif_categorie: '',
+    type_remise: 'pourcentage',
+    remise_max: null,
+    majoration: null,
+    mode_paiement: '',
+    devise_tarif: '',
+    incoterm: '',
+    minimum_commande: 0,
+    franco_de_port: false,
+    grille_tarifaire: '',
+    mode_reglement: 'credit',
+    conditions_paiement: '',
+    escompte_paiement: null,
+    penalite_retard: null,
+    banque: '',
+    rib: '',
+    iban: '',
+    numero_compte_bancaire: '',
+    assurance_credit: false,
+    organisme_assurance: '',
+    garantie: '',
+    depot_garantie: 0,
+    chiffre_affaires_annuel: 0,
+    date_derniere_transaction: '',
+    date_derniere_relance: '',
     nom_contact: '',
     tel_contact: '',
+    contact_fonction: '',
     adresse_contact: '',
     mail_contact: '',
+    contact_2_nom: '',
+    contact_2_tel: '',
+    contact_2_email: '',
+    adresse_facturation: '',
+    coordonnees_gps: '',
 });
 
 const chargerClientComplet = async (client) => {
@@ -1924,6 +3013,16 @@ const chargerClientComplet = async (client) => {
     }
 };
 
+const toDateInput = (date) => {
+    if (!date) {
+        return '';
+    }
+
+    const valeur = new Date(date);
+
+    return isNaN(valeur.getTime()) ? '' : valeur.toISOString().slice(0, 10);
+};
+
 const ouvrirEdition = async (client) => {
     if (isConsultationMode.value) {
         return;
@@ -1941,14 +3040,26 @@ const ouvrirFormulaire = (mode, client = null) => {
     void chargerDonneesAuBesoin();
     formMode.value = mode;
     selectedClient.value = client;
+    activeFormTab.value = 'identite';
 
     if (mode === 'edition' && client) {
-        form.value = { ...client };
+        form.value = {
+            ...nouveauFormulaire(),
+            ...client,
+            date_creation_entreprise: toDateInput(client.date_creation_entreprise),
+            date_derniere_transaction: toDateInput(client.date_derniere_transaction),
+            date_derniere_relance: toDateInput(client.date_derniere_relance),
+        };
         if (client.code && client.code.length > 4) {
             referenceClient.value = client.code.substring(5) || '';
         } else {
             referenceClient.value = '';
         }
+        compteCollectifRecherche.value = client.compte_collectif
+            ? `${client.compte_collectif}${client.compte_collectif_libelle ? ` — ${client.compte_collectif_libelle}` : ''}`
+            : '';
+        codeExiste.value = false;
+        codeExisteClient.value = null;
         selectedRemiseId.value = '';
         if (client.categorie) {
             const categorieMap = {
@@ -1957,13 +3068,16 @@ const ouvrirFormulaire = (mode, client = null) => {
                 export: 'export',
                 autre: 'autre',
             };
-            selectedCategorie.value = categorieMap[client.categorie] || client.categorie;
+            selectedCategorie.value = categorieMap[normaliserCategorie(client.categorie)] || client.categorie;
         } else {
             selectedCategorie.value = '';
         }
     } else {
         form.value = nouveauFormulaire();
         referenceClient.value = '';
+        compteCollectifRecherche.value = '';
+        codeExiste.value = false;
+        codeExisteClient.value = null;
         selectedRemiseId.value = '';
         selectedCategorie.value = '';
         genererCodeComplet();
@@ -1990,66 +3104,73 @@ const chargerCodeBase = async () => {
 
 const validerFormulaire = () => {
     const erreurs = [];
+    const ajouterErreur = (message, volet = 'identite') => {
+        erreurs.push({ message, volet });
+    };
 
     if (!form.value.nom || form.value.nom.trim() === '') {
-        erreurs.push('Le nom du client est obligatoire');
-    }
-
-    if (!form.value.telephone || form.value.telephone.trim() === '') {
-        erreurs.push('Le numéro de téléphone est obligatoire');
-    }
-
-    if (!form.value.adresse || form.value.adresse.trim() === '') {
-        erreurs.push("L'adresse est obligatoire");
-    }
-
-    if (!form.value.nui || form.value.nui.trim() === '') {
-        erreurs.push("Le NUI (Numéro Unique d'Identification) est obligatoire");
-    }
-
-    if (!form.value.ville_id || form.value.ville_id === '') {
-        erreurs.push('La ville est obligatoire');
+        ajouterErreur('Le nom du client est obligatoire', 'identite');
     }
 
     if (!form.value.type || form.value.type === '') {
-        erreurs.push('Le type de client est obligatoire');
+        ajouterErreur('Le type de client est obligatoire', 'identite');
+    }
+
+    if (!form.value.nui || form.value.nui.trim() === '') {
+        ajouterErreur("Le NUI (Numéro Unique d'Identification) est obligatoire", 'identite');
+    }
+
+    if (!form.value.telephone || form.value.telephone.trim() === '') {
+        ajouterErreur('Le numéro de téléphone est obligatoire', 'coordonnees');
+    }
+
+    if (!form.value.adresse || form.value.adresse.trim() === '') {
+        ajouterErreur("L'adresse est obligatoire", 'coordonnees');
+    }
+
+    if (!form.value.ville_id || form.value.ville_id === '') {
+        ajouterErreur('La ville est obligatoire', 'coordonnees');
     }
 
     if (
         (selectedCategorie.value === 'taxable' || selectedCategorie.value === 'autre') &&
         (!form.value.taux_tva_id || form.value.taux_tva_id === '')
     ) {
-        erreurs.push('Le taux de TVA est obligatoire pour les clients taxables et autres');
+        ajouterErreur('Le taux de TVA est obligatoire pour les clients taxables et autres', 'tarif');
     }
 
     if (
         (selectedCategorie.value === 'taxable' || selectedCategorie.value === 'autre') &&
         (!form.value.taux_precompte_id || form.value.taux_precompte_id === '')
     ) {
-        erreurs.push('Le taux de précompte est obligatoire pour les clients taxables et autres');
+        ajouterErreur('Le taux de précompte est obligatoire pour les clients taxables et autres', 'tarif');
     }
 
     if (!form.value.delai_echeance || form.value.delai_echeance === '') {
-        erreurs.push("Le délai d'échéance est obligatoire");
+        ajouterErreur("Le délai d'échéance est obligatoire", 'financier');
     }
 
     if (referenceClient.value && referenceClient.value.trim() !== '') {
         const reference = referenceClient.value.replace(/[^A-Z0-9]/g, '');
         if (reference.length < 2) {
-            erreurs.push('La référence doit contenir au moins 2 caractères (lettres ou chiffres)');
+            ajouterErreur('La référence doit contenir au moins 2 caractères (lettres ou chiffres)', 'identite');
         }
     }
 
+    if (codeExiste.value) {
+        ajouterErreur('Ce code client existe déjà. Modifiez la référence pour générer un code unique.', 'identite');
+    }
+
     if (form.value.remise && (form.value.remise < 0 || form.value.remise > 100)) {
-        erreurs.push('La remise doit être comprise entre 0 et 100%');
+        ajouterErreur('La remise doit être comprise entre 0 et 100%', 'tarif');
     }
 
     if (form.value.credit && form.value.credit < 0) {
-        erreurs.push('Le crédit autorisé ne peut pas être négatif');
+        ajouterErreur('Le crédit autorisé ne peut pas être négatif', 'financier');
     }
 
     if (form.value.plafond_credit && form.value.plafond_credit < 0) {
-        erreurs.push('Le plafond de crédit ne peut pas être négatif');
+        ajouterErreur('Le plafond de crédit ne peut pas être négatif', 'financier');
     }
 
     return erreurs;
@@ -2059,29 +3180,54 @@ const enregistrer = async () => {
     try {
         const erreurs = validerFormulaire();
         if (erreurs.length > 0) {
-            alert('Erreurs de validation:\n' + erreurs.join('\n'));
+            activeFormTab.value = erreurs[0].volet;
+            window.$toast?.warning(erreurs.map((erreur) => erreur.message).join(' • '));
             return;
         }
 
         const selectedVille = villes.value?.find((v) => String(v?.id) === String(form.value.ville_id));
         const selectedTauxTva = tauxTva.value?.find((t) => String(t?.id) === String(form.value.taux_tva_id));
         const selectedTauxPrecompte = tauxPrecomptes.value?.find((t) => String(t?.id) === String(form.value.taux_precompte_id));
+        const nombre = (valeur) => {
+            const valeurNumerique = parseFloat(valeur);
+
+            return Number.isFinite(valeurNumerique) ? valeurNumerique : 0;
+        };
         const donnees = {
             ...form.value,
             ville_uuid: selectedVille?.uuid ?? null,
             taux_tva_uuid: selectedTauxTva?.uuid ?? null,
             taux_precompte_uuid: selectedTauxPrecompte?.uuid ?? null,
-            remise: parseFloat(form.value.remise) || 0,
+            remise: nombre(form.value.remise),
             delai_echeance: parseInt(form.value.delai_echeance) || 30,
-            credit: parseFloat(form.value.credit) || 0,
-            plafond_credit: parseFloat(form.value.plafond_credit) || 0,
-            solde: parseFloat(form.value.solde) || 0,
+            credit: nombre(form.value.credit),
+            plafond_credit: nombre(form.value.plafond_credit),
+            solde: nombre(form.value.solde),
+            solde_actuel: nombre(form.value.solde_actuel),
+            encours: nombre(form.value.encours),
+            credit_utilise: nombre(form.value.credit_utilise),
+            capital_social: form.value.capital_social === '' ? null : nombre(form.value.capital_social),
+            remise_max: form.value.remise_max === '' ? null : nombre(form.value.remise_max),
+            majoration: form.value.majoration === '' ? null : nombre(form.value.majoration),
+            escompte_paiement: form.value.escompte_paiement === '' ? null : nombre(form.value.escompte_paiement),
+            penalite_retard: form.value.penalite_retard === '' ? null : nombre(form.value.penalite_retard),
+            minimum_commande: nombre(form.value.minimum_commande),
+            depot_garantie: nombre(form.value.depot_garantie),
+            chiffre_affaires_annuel: nombre(form.value.chiffre_affaires_annuel),
+            franco_de_port: Boolean(form.value.franco_de_port),
+            blocage_automatique: Boolean(form.value.blocage_automatique),
+            assurance_credit: Boolean(form.value.assurance_credit),
+            date_creation_entreprise: form.value.date_creation_entreprise || null,
+            date_derniere_transaction: form.value.date_derniere_transaction || null,
+            date_derniere_relance: form.value.date_derniere_relance || null,
         };
 
         if (formMode.value === 'add') {
             await axiosInstance.post('/clients', donnees);
+            window.$toast?.success('Client créé avec succès.');
         } else if (formMode.value === 'edition') {
             await axiosInstance.put(`/clients/${selectedClient.value.id}`, donnees);
+            window.$toast?.success('Client mis à jour avec succès.');
         }
 
         fermerModal();
@@ -2100,7 +3246,7 @@ const enregistrer = async () => {
 
             if (data.errors) {
                 const erreursValidation = Object.values(data.errors).flat();
-                messageErreur = 'Erreurs de validation:\n' + erreursValidation.join('\n');
+                messageErreur = 'Erreurs de validation : ' + erreursValidation.join(' • ');
             } else if (data.message) {
                 messageErreur = data.message;
             } else {
@@ -2109,30 +3255,60 @@ const enregistrer = async () => {
         } else if (error.request) {
             messageErreur = 'Impossible de contacter le serveur. Vérifiez votre connexion.';
         } else {
-            messageErreur = 'Erreur de configuration: ' + error.message;
+            messageErreur = 'Erreur de configuration : ' + error.message;
         }
 
-        alert(messageErreur);
+        window.$toast?.error(messageErreur);
     }
 };
 
-const supprimerClient = async (id) => {
-    if (confirm('Êtes-vous sûr de vouloir supprimer ce client ?')) {
-        try {
-            await axiosInstance.delete(`/clients/${id}`);
-            const dernierePage =
-                pagination.value.current_page > 1 && pagination.value.total - 1 <= (pagination.value.current_page - 1) * pagination.value.per_page;
-            if (dernierePage) {
-                pagination.value.current_page -= 1;
-            } else {
-                await chargerClients();
-            }
-        } catch (error) {
-            console.error('Erreur lors de la suppression:', error);
-            alert('Erreur lors de la suppression du client.');
+const supprimerClient = (id) => {
+    const client = clients.value.find((element) => String(element.id) === String(id)) || null;
+    clientASupprimer.value = client || { id };
+    showDeleteModal.value = true;
+};
+
+const confirmerSuppression = async () => {
+    const id = clientASupprimer.value?.id;
+    if (!id) {
+        return;
+    }
+
+    try {
+        await axiosInstance.delete(`/clients/${id}`);
+        window.$toast?.success('Client supprimé avec succès.');
+        showDeleteModal.value = false;
+        clientASupprimer.value = null;
+        const dernierePage =
+            pagination.value.current_page > 1 && pagination.value.total - 1 <= (pagination.value.current_page - 1) * pagination.value.per_page;
+        if (dernierePage) {
+            pagination.value.current_page -= 1;
+        } else {
+            await chargerClients();
         }
+    } catch (error) {
+        console.error('Erreur lors de la suppression:', error);
+        window.$toast?.error('Erreur lors de la suppression du client.');
     }
 };
+
+const filtresPlanTiers = computed(() => {
+    const resultat = {};
+
+    if (filtres.value.nom) resultat.nom = filtres.value.nom;
+    if (filtres.value.type) resultat.type = filtres.value.type;
+    if (filtres.value.categorie) resultat.categorie = filtres.value.categorie;
+    if (filtres.value.code) resultat.code = filtres.value.code;
+    if (filtres.value.tva) resultat.tva = filtres.value.tva;
+    if (filtres.value.precompte) resultat.precompte = filtres.value.precompte;
+    if (filtres.value.date_creation) resultat.date_creation = filtres.value.date_creation;
+
+    if (isCreateMode.value && !filtres.value.afficher_tous && !filtres.value.date_creation) {
+        resultat.date_creation = dateDuJour();
+    }
+
+    return resultat;
+});
 
 const exporter = (format) => {
     const params = new URLSearchParams();
@@ -2187,7 +3363,7 @@ const imprimerDetails = async (client) => {
         window.URL.revokeObjectURL(downloadUrl);
     } catch (error) {
         console.error('❌ Erreur lors du téléchargement du PDF:', error);
-        alert('Erreur lors du téléchargement du PDF. Veuillez réessayer.');
+        window.$toast?.error('Erreur lors du téléchargement du PDF. Veuillez réessayer.');
     }
 };
 
@@ -2237,7 +3413,7 @@ const reinitialiserFiltres = () => {
 };
 
 watch(
-    [() => form.value.is_export, () => selectedCategorie.value, () => form.value.taux_tva_id],
+    [() => selectedCategorie.value, () => form.value.taux_tva_id],
     () => {
         if (showModal.value) {
             genererCodeComplet();
@@ -2290,6 +3466,9 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
+    if (minuteurVerificationCode) {
+        clearTimeout(minuteurVerificationCode);
+    }
     window.removeEventListener('scroll', synchroniserMenuActions, true);
     window.removeEventListener('resize', synchroniserMenuActions);
     if (minuteurFiltres) {

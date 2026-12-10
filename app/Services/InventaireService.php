@@ -48,6 +48,40 @@ class InventaireService
     }
 
     /**
+     * Crée un inventaire en brouillon à partir d'un fichier importé. Les stocks
+     * théoriques du fichier sont conservés : ils servent de base à l'entrée
+     * « stock théorique » générée lors de la validation.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function creerBrouillonImporte(array $data, ?int $userId = null): Inventaire
+    {
+        return DB::transaction(function () use ($data, $userId): Inventaire {
+            $entrepotId = $data['entrepot_id'] ?? null;
+
+            $inventaire = Inventaire::create(array_merge([
+                'numero' => $this->prochainNumeroInventaire(),
+                'date_inventaire' => $data['date_inventaire'] ?? now()->toDateString(),
+                'entrepot_id' => $entrepotId,
+                'statut' => 'brouillon',
+                'origine' => 'import',
+                'fichier_importe' => $data['fichier_importe'] ?? null,
+                'importe_le' => now(),
+                'commentaire' => $data['commentaire'] ?? null,
+                'created_by' => $userId ?? Auth::id(),
+            ], $this->foreignKeyAttributes('inventaires', [
+                'entrepot_id' => ['uuid' => 'entrepot_uuid', 'table' => 'agences', 'value' => $entrepotId],
+                'created_by' => ['uuid' => 'created_by_uuid', 'table' => 'users', 'value' => $userId ?? Auth::id()],
+            ])));
+
+            $this->remplacerLignes($inventaire, $data['articles'] ?? [], true);
+            $this->recalculerTotaux($inventaire);
+
+            return $inventaire->fresh(['lignes.article.categorie', 'entrepot', 'createur']);
+        });
+    }
+
+    /**
      * Met à jour un brouillon existant (agence, date, commentaire et comptage).
      *
      * @param  array<string, mixed>  $data
@@ -72,7 +106,16 @@ class InventaireService
             ])));
 
             if (array_key_exists('articles', $data)) {
-                $this->remplacerLignes($inventaire, $data['articles'] ?? []);
+                $theoriquesExistants = $inventaire->estImporte()
+                    ? $inventaire->lignes()->pluck('stock_theorique', 'article_id')->all()
+                    : [];
+
+                $this->remplacerLignes(
+                    $inventaire,
+                    $data['articles'] ?? [],
+                    $inventaire->estImporte(),
+                    $theoriquesExistants
+                );
             }
 
             $this->recalculerTotaux($inventaire);
@@ -127,13 +170,22 @@ class InventaireService
                     ]
                 );
 
-                $stockTheorique = (float) $stock->stock_actuel;
-                $stockReel = (float) $ligne->stock_reel;
+                $estImporte = $inventaire->estImporte();
+
+                if ($estImporte) {
+                    $stockTheorique = $this->normaliserStockReel($ligne->stock_theorique) ?? 0.0;
+                    $stockReel = $this->normaliserStockReel($ligne->stock_reel) ?? 0.0;
+                } else {
+                    $stockTheorique = (float) $stock->stock_actuel;
+                    $stockReel = (float) $ligne->stock_reel;
+                }
+
                 $ecart = $stockReel - $stockTheorique;
                 $prixUnitaire = (float) ($ligne->prix_unitaire ?: ($article->prix_achat ?? $article->prix_vente_ht ?? 0));
 
                 $ligne->update([
                     'stock_theorique' => $stockTheorique,
+                    'stock_reel' => $stockReel,
                     'ecart' => $ecart,
                     'prix_unitaire' => $prixUnitaire,
                     'valeur_ecart' => $ecart * $prixUnitaire,
@@ -141,6 +193,27 @@ class InventaireService
                 ]);
 
                 $articlesComptes++;
+
+                if ($estImporte && $stockTheorique > 0) {
+                    $entreeTheorique = $this->creerEntreeCorrection(
+                        $article,
+                        (int) $entrepotId,
+                        $stockTheorique,
+                        (float) $stock->stock_actuel,
+                        $prixUnitaire,
+                        $inventaire,
+                        $userId,
+                        "Import d'inventaire - Stock théorique",
+                        'inventaire_import'
+                    );
+
+                    $ligne->update(['entree_theorique_id' => $entreeTheorique->id]);
+                    $stock->update(['stock_actuel' => max(0, (float) $stock->stock_actuel + $stockTheorique)]);
+                    $article->update([
+                        'stock_actuel' => max(0, (float) $article->stock_actuel + $stockTheorique),
+                    ]);
+                    $entreesCreees++;
+                }
 
                 if (abs($ecart) < 0.0001) {
                     continue;
@@ -171,10 +244,17 @@ class InventaireService
                     $sortiesCreees++;
                 }
 
-                $stock->update(['stock_actuel' => $stockReel]);
-                $article->update([
-                    'stock_actuel' => max(0, (float) $article->stock_actuel + $ecart),
-                ]);
+                if ($estImporte) {
+                    $stock->update(['stock_actuel' => max(0, (float) $stock->stock_actuel + $ecart)]);
+                    $article->update([
+                        'stock_actuel' => max(0, (float) $article->stock_actuel + $ecart),
+                    ]);
+                } else {
+                    $stock->update(['stock_actuel' => $stockReel]);
+                    $article->update([
+                        'stock_actuel' => max(0, (float) $article->stock_actuel + $ecart),
+                    ]);
+                }
             }
 
             if ($articlesComptes === 0) {
@@ -203,6 +283,196 @@ class InventaireService
                 'createur',
             ]);
         });
+    }
+
+    /**
+     * Valide un inventaire par lots pour afficher la progression et permettre la reprise.
+     *
+     * @return array{done: bool, total: int, traites: int, restants: int, pourcentage: int, entrees_creees: int, sorties_creees: int, inventaire: Inventaire}
+     */
+    public function traiterValidationChunk(Inventaire $inventaire, ?int $userId = null, int $limit = 50): array
+    {
+        if ($inventaire->statut === 'valide') {
+            $inventaire->loadMissing('lignes');
+            $total = $inventaire->lignes->whereNotNull('stock_reel')->count();
+
+            return [
+                'done' => true,
+                'total' => $total,
+                'traites' => $total,
+                'restants' => 0,
+                'pourcentage' => 100,
+                'entrees_creees' => (int) ($inventaire->entrees_creees ?? 0),
+                'sorties_creees' => (int) ($inventaire->sorties_creees ?? 0),
+                'inventaire' => $inventaire->fresh(),
+            ];
+        }
+
+        if (! $inventaire->estBrouillon()) {
+            throw ValidationException::withMessages([
+                'inventaire' => 'Cet inventaire a déjà été traité.',
+            ]);
+        }
+
+        $limit = max(1, min($limit, 200));
+        $userId ??= Auth::id();
+
+        $result = DB::transaction(function () use ($inventaire, $userId, $limit): array {
+            $inventaire->refresh();
+            $inventaire->loadMissing('lignes.article');
+
+            $lignesComptees = $inventaire->lignes->whereNotNull('stock_reel')->values();
+            $total = $lignesComptees->count();
+
+            if ($total === 0) {
+                throw ValidationException::withMessages([
+                    'articles' => 'Aucun article compté : renseignez au moins un stock réel avant de valider.',
+                ]);
+            }
+
+            $pending = $lignesComptees->whereNull('validation_traitee_at')->take($limit);
+            $entreesCreees = (int) ($inventaire->entrees_creees ?? 0);
+            $sortiesCreees = (int) ($inventaire->sorties_creees ?? 0);
+            $estImporte = $inventaire->estImporte();
+
+            foreach ($pending as $ligne) {
+                $article = $ligne->article ?: Article::query()->find($ligne->article_id);
+                if (! $article) {
+                    $ligne->update(['validation_traitee_at' => now()]);
+
+                    continue;
+                }
+
+                $entrepotId = $ligne->entrepot_id ?? $inventaire->entrepot_id;
+                if (! $entrepotId) {
+                    $ligne->update(['validation_traitee_at' => now()]);
+
+                    continue;
+                }
+
+                $stock = StockParEntrepot::query()->firstOrCreate(
+                    StockParEntrepot::identityAttributes($article->id, $entrepotId),
+                    [
+                        'stock_actuel' => 0,
+                        'stock_min' => $article->stock_min ?? 0,
+                        'stock_max' => $article->stock_max ?? 0,
+                        'seuil_alerte' => $article->seuil_alerte ?? 0,
+                    ]
+                );
+
+                if ($estImporte) {
+                    $stockTheorique = $this->normaliserStockReel($ligne->stock_theorique) ?? 0.0;
+                    $stockReel = $this->normaliserStockReel($ligne->stock_reel) ?? 0.0;
+                } else {
+                    $stockTheorique = (float) $stock->stock_actuel;
+                    $stockReel = (float) $ligne->stock_reel;
+                }
+
+                $ecart = $stockReel - $stockTheorique;
+                $prixUnitaire = (float) ($ligne->prix_unitaire ?: ($article->prix_achat ?? $article->prix_vente_ht ?? 0));
+
+                $updates = [
+                    'stock_theorique' => $stockTheorique,
+                    'stock_reel' => $stockReel,
+                    'ecart' => $ecart,
+                    'prix_unitaire' => $prixUnitaire,
+                    'valeur_ecart' => $ecart * $prixUnitaire,
+                    'conforme' => abs($ecart) < 0.0001,
+                ];
+
+                if ($estImporte && $stockTheorique > 0 && ! $ligne->entree_theorique_id) {
+                    $entreeTheorique = $this->creerEntreeCorrection(
+                        $article,
+                        (int) $entrepotId,
+                        $stockTheorique,
+                        (float) $stock->stock_actuel,
+                        $prixUnitaire,
+                        $inventaire,
+                        $userId,
+                        "Import d'inventaire - Stock théorique",
+                        'inventaire_import'
+                    );
+
+                    $updates['entree_theorique_id'] = $entreeTheorique->id;
+                    $stock->update(['stock_actuel' => max(0, (float) $stock->stock_actuel + $stockTheorique)]);
+                    $article->update(['stock_actuel' => max(0, (float) $article->stock_actuel + $stockTheorique)]);
+                    $entreesCreees++;
+                    $stock->refresh();
+                    $article->refresh();
+                }
+
+                if (abs($ecart) >= 0.0001) {
+                    if ($ecart > 0 && ! $ligne->entree_stock_id) {
+                        $entree = $this->creerEntreeCorrection(
+                            $article,
+                            (int) $entrepotId,
+                            $ecart,
+                            $stockTheorique,
+                            $prixUnitaire,
+                            $inventaire,
+                            $userId
+                        );
+                        $updates['entree_stock_id'] = $entree->id;
+                        $entreesCreees++;
+                    } elseif ($ecart < 0 && ! $ligne->sortie_stock_id) {
+                        $sortie = $this->creerSortieCorrection(
+                            $article,
+                            (int) $entrepotId,
+                            abs($ecart),
+                            $stockTheorique,
+                            $inventaire,
+                            $userId
+                        );
+                        $updates['sortie_stock_id'] = $sortie->id;
+                        $sortiesCreees++;
+                    }
+
+                    if ($estImporte) {
+                        $stock->update(['stock_actuel' => max(0, (float) $stock->stock_actuel + $ecart)]);
+                        $article->update(['stock_actuel' => max(0, (float) $article->stock_actuel + $ecart)]);
+                    } else {
+                        $stock->update(['stock_actuel' => $stockReel]);
+                        $article->update(['stock_actuel' => max(0, (float) $article->stock_actuel + $ecart)]);
+                    }
+                }
+
+                $updates['validation_traitee_at'] = now();
+                $ligne->update($updates);
+            }
+
+            $traites = $inventaire->lignes()->whereNotNull('stock_reel')->whereNotNull('validation_traitee_at')->count();
+            $restants = max(0, $total - $traites);
+            $done = $restants === 0;
+
+            $inventaire->update([
+                'entrees_creees' => $entreesCreees,
+                'sorties_creees' => $sortiesCreees,
+            ]);
+
+            if ($done) {
+                $this->recalculerTotaux($inventaire);
+                $inventaire->update(array_merge([
+                    'statut' => 'valide',
+                    'valide_par' => $userId,
+                    'date_validation' => now(),
+                ], $this->foreignKeyAttributes('inventaires', [
+                    'valide_par' => ['uuid' => 'valide_par_uuid', 'table' => 'users', 'value' => $userId],
+                ])));
+            }
+
+            return [
+                'done' => $done,
+                'total' => $total,
+                'traites' => $traites,
+                'restants' => $restants,
+                'pourcentage' => $total > 0 ? (int) floor(($traites / $total) * 100) : 100,
+                'entrees_creees' => $entreesCreees,
+                'sorties_creees' => $sortiesCreees,
+                'inventaire' => $inventaire->fresh(),
+            ];
+        });
+
+        return $result;
     }
 
     /**
@@ -262,7 +532,7 @@ class InventaireService
 
                 LigneEntreeStock::create(array_merge([
                     'quantite' => $quantite,
-                    'unite' => $article->unite,
+                    'unite' => $article->unite ?: 'Unité',
                     'prix_achat' => $entree['prix_achat'] ?? $article->prix_achat ?? 0,
                     'montant_total_ht' => $quantite * ($entree['prix_achat'] ?? $article->prix_achat ?? 0),
                 ], $this->foreignKeyAttributes('lignes_entree_stock', [
@@ -365,7 +635,7 @@ class InventaireService
                     'ecart' => $articleData['ecart'] ?? 0,
                     'prix_unitaire' => $articleData['prix_unitaire'] ?? $article->prix_achat ?? $article->prix_vente_ht ?? 0,
                     'valeur_ecart' => $articleData['valeur_ecart'] ?? 0,
-                    'unite' => $article->unite,
+                    'unite' => $article->unite ?: 'Unité',
                     'conforme' => (float) ($articleData['ecart'] ?? 0) === 0.0,
                 ], $this->foreignKeyAttributes('ligne_inventaires', [
                     'inventaire_id' => ['uuid' => 'inventaire_uuid', 'table' => 'inventaires', 'value' => $inventaire->id],
@@ -424,7 +694,7 @@ class InventaireService
         });
     }
 
-    public function annuler(Inventaire $inventaire, ?int $userId = null): Inventaire
+    public function annuler(Inventaire $inventaire, ?int $userId = null, ?string $motif = null): Inventaire
     {
         if (! $inventaire->estBrouillon()) {
             throw ValidationException::withMessages([
@@ -433,11 +703,18 @@ class InventaireService
         }
 
         $userId ??= Auth::id();
+        $motif = trim((string) $motif);
+        $commentaire = $inventaire->commentaire;
+
+        if ($motif !== '') {
+            $commentaire = trim(($commentaire ? $commentaire."\n" : '').'[Annulation] '.$motif);
+        }
 
         $inventaire->update(array_merge([
             'statut' => 'annule',
             'annule_par' => $userId,
             'date_annulation' => now(),
+            'commentaire' => $commentaire,
         ], $this->foreignKeyAttributes('inventaires', [
             'annule_par' => ['uuid' => 'annule_par_uuid', 'table' => 'users', 'value' => $userId],
         ])));
@@ -461,9 +738,14 @@ class InventaireService
 
     /**
      * @param  array<int, array<string, mixed>>  $lignes
+     * @param  array<int|string, mixed>  $theoriquesExistants
      */
-    private function remplacerLignes(Inventaire $inventaire, array $lignes): void
-    {
+    private function remplacerLignes(
+        Inventaire $inventaire,
+        array $lignes,
+        bool $conserverTheorique = false,
+        array $theoriquesExistants = []
+    ): void {
         $inventaire->lignes()->delete();
 
         foreach ($lignes as $ligne) {
@@ -477,7 +759,14 @@ class InventaireService
                 ? StockParEntrepot::query()->where(StockParEntrepot::identityAttributes($article->id, $entrepotId))->first()
                 : null;
 
-            $stockTheorique = (float) ($stock?->stock_actuel ?? 0);
+            if ($conserverTheorique) {
+                $stockTheorique = $this->normaliserStockReel(
+                    $ligne['stock_theorique'] ?? $theoriquesExistants[$article->id] ?? 0
+                ) ?? 0.0;
+            } else {
+                $stockTheorique = (float) ($stock?->stock_actuel ?? 0);
+            }
+
             $stockReel = $this->normaliserStockReel($ligne['stock_reel'] ?? null);
             $ecart = $stockReel === null ? 0.0 : $stockReel - $stockTheorique;
             $prixUnitaire = (float) ($ligne['prix_unitaire'] ?? $article->prix_achat ?? $article->prix_vente_ht ?? 0);
@@ -488,7 +777,7 @@ class InventaireService
                 'ecart' => $ecart,
                 'prix_unitaire' => $prixUnitaire,
                 'valeur_ecart' => $ecart * $prixUnitaire,
-                'unite' => $ligne['unite'] ?? $article->unite,
+                'unite' => ($ligne['unite'] ?? $article->unite) ?: 'Unité',
                 'conforme' => abs($ecart) < 0.0001,
             ], $this->foreignKeyAttributes('ligne_inventaires', [
                 'inventaire_id' => ['uuid' => 'inventaire_uuid', 'table' => 'inventaires', 'value' => $inventaire->id],
@@ -518,16 +807,18 @@ class InventaireService
         float $stockTheorique,
         float $prixUnitaire,
         Inventaire $inventaire,
-        ?int $userId
+        ?int $userId,
+        string $motif = "Correction d'Inventaire - Écart positif",
+        string $typeCorrection = 'ecart_positif'
     ): EntreeStock {
         $entree = EntreeStock::create(array_merge([
             'numero' => $this->prochainNumeroMouvement('INV-ENT'),
             'date_entree' => now()->toDateString(),
-            'motif' => "Correction d'Inventaire - Écart positif",
-            'commentaire' => "Inventaire {$inventaire->numero} — écart positif +{$quantite}",
+            'motif' => $motif,
+            'commentaire' => "{$motif} — inventaire {$inventaire->numero}",
             'statut' => 'validee',
             'date_validation' => now(),
-            'type_correction' => 'ecart_positif',
+            'type_correction' => $typeCorrection,
             'stock_theorique' => $stockTheorique,
             'stock_physique' => $stockTheorique + $quantite,
             'responsable_inventaire' => Auth::user()?->name ?? 'Système',
@@ -540,7 +831,7 @@ class InventaireService
 
         LigneEntreeStock::create(array_merge([
             'quantite' => $quantite,
-            'unite' => $article->unite,
+            'unite' => $article->unite ?: 'Unité',
             'prix_achat' => $prixUnitaire,
             'montant_total_ht' => $quantite * $prixUnitaire,
         ], $this->foreignKeyAttributes('lignes_entree_stock', [
@@ -558,21 +849,23 @@ class InventaireService
         float $quantite,
         float $stockTheorique,
         Inventaire $inventaire,
-        ?int $userId
+        ?int $userId,
+        string $motif = "Correction d'Inventaire - Écart négatif",
+        string $typeCorrection = 'ecart_negatif'
     ): SortieStock {
         $sortie = SortieStock::create(array_merge([
             'numero' => $this->prochainNumeroMouvement('INV-SORT'),
             'date_sortie' => now()->toDateString(),
-            'motif' => "Correction d'Inventaire - Écart négatif",
-            'commentaire' => "Inventaire {$inventaire->numero} — écart négatif -{$quantite}",
+            'motif' => $motif,
+            'commentaire' => "{$motif} — inventaire {$inventaire->numero}",
             'statut' => 'validee',
             'date_validation' => now(),
-            'type_correction' => 'ecart_negatif',
+            'type_correction' => $typeCorrection,
             'stock_theorique' => $stockTheorique,
             'stock_physique' => max(0, $stockTheorique - $quantite),
             'responsable_correction' => Auth::user()?->name ?? 'Système',
             'date_constat' => now()->toDateString(),
-            'commentaire_correction' => "Inventaire {$inventaire->numero} — écart négatif -{$quantite}",
+            'commentaire_correction' => "{$motif} — inventaire {$inventaire->numero}",
         ], $this->foreignKeyAttributes('sorties_stock', [
             'entrepot_id' => ['uuid' => 'entrepot_uuid', 'table' => 'agences', 'value' => $entrepotId],
             'valide_par' => ['uuid' => 'valide_par_uuid', 'table' => 'users', 'value' => $userId],

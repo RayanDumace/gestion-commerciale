@@ -26,6 +26,9 @@ class Inventaire extends Model
         'entrees_creees',
         'sorties_creees',
         'statut',
+        'origine',
+        'fichier_importe',
+        'importe_le',
         'valide_par',
         'date_validation',
         'annule_par',
@@ -42,6 +45,7 @@ class Inventaire extends Model
         'date_inventaire' => 'date',
         'date_validation' => 'datetime',
         'date_annulation' => 'datetime',
+        'importe_le' => 'datetime',
         'total_ecarts' => 'decimal:2',
         'valeur_ecarts' => 'decimal:2',
     ];
@@ -79,6 +83,11 @@ class Inventaire extends Model
     public function estBrouillon(): bool
     {
         return $this->statut === 'brouillon';
+    }
+
+    public function estImporte(): bool
+    {
+        return $this->origine === 'import';
     }
 
     protected function uuidForeignKeyMap(): array

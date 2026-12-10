@@ -22,12 +22,14 @@ class CompteStandard extends Model
         'parent_numero',
         'collectif',
         'obligatoire',
-
-        'plan_standard_uuid', ];
+        'created_by',
+        'plan_standard_uuid',
+    ];
 
     protected $casts = [
         'collectif' => 'boolean',
         'obligatoire' => 'boolean',
+        'created_by' => 'integer',
     ];
 
     public function planComptable(): BelongsTo

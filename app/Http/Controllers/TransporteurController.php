@@ -12,6 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 
 class TransporteurController extends Controller
@@ -32,11 +33,34 @@ class TransporteurController extends Controller
                 );
             }
 
-            $query->with(['user.roles', 'user.permissions']);
+            $relations = ['user.roles', 'user.permissions'];
+            if (Schema::hasColumn('transporteurs', 'agence_uuid') || Schema::hasColumn('transporteurs', 'agence_id')) {
+                $relations[] = 'agence';
+            }
+            if ($this->pivotAgencesDisponible()) {
+                $relations[] = 'agences';
+            }
+            $query->with($relations);
 
             // Recherche par nom, téléphone, email
             if ($request->has('recherche') && ! empty($request->recherche)) {
                 $query->recherche($request->recherche);
+            }
+
+            // Filtre par agence (UUID) ou transporteurs globaux
+            if ($this->pivotUtiliseUuid()) {
+                if ($request->filled('agence_uuid')) {
+                    $agenceUuid = (string) $request->agence_uuid;
+                    $query->whereHas('agences', fn ($agence) => $agence->where('agences.uuid', $agenceUuid));
+                } elseif ($request->boolean('sans_agence')) {
+                    $query->whereDoesntHave('agences');
+                }
+            } elseif (Schema::hasColumn('transporteurs', 'agence_uuid')) {
+                if ($request->filled('agence_uuid')) {
+                    $query->where('agence_uuid', $request->agence_uuid);
+                } elseif ($request->boolean('sans_agence')) {
+                    $query->whereNull('agence_uuid');
+                }
             }
 
             // Filtre par statut
@@ -90,6 +114,12 @@ class TransporteurController extends Controller
             if (\Illuminate\Support\Facades\Schema::hasTable('transporteur_frais_expeditions')) {
                 $relations[] = 'fraisExpeditions';
             }
+            if ($this->pivotAgencesDisponible()) {
+                $relations[] = 'agences';
+            }
+            if (Schema::hasColumn('transporteurs', 'agence_uuid') || Schema::hasColumn('transporteurs', 'agence_id')) {
+                $relations[] = 'agence';
+            }
             $transporteur->load($relations);
             $transporteur->loadCount(['livraisons', 'bordereauxLivraison']);
 
@@ -122,7 +152,16 @@ class TransporteurController extends Controller
     {
         try {
             $validator = Validator::make($request->all(), [
-                'agence_id' => 'nullable|integer|exists:agences,id',
+                'agence_id' => Schema::hasColumn('agences', 'id')
+                    ? 'nullable|integer|exists:agences,id'
+                    : 'nullable',
+                'agence_uuid' => Schema::hasColumn('agences', 'uuid')
+                    ? 'nullable|string|exists:agences,uuid'
+                    : 'nullable|string',
+                'agence_uuids' => 'nullable|array',
+                'agence_uuids.*' => Schema::hasColumn('agences', 'uuid')
+                    ? 'string|exists:agences,uuid'
+                    : 'string',
                 'nom' => 'required|string|max:255',
                 'adresse' => 'nullable|string|max:500',
                 'telephone' => 'nullable|string|max:20',
@@ -166,15 +205,7 @@ class TransporteurController extends Controller
 
             $data = $validator->validated();
 
-            $user = auth()->user();
-            if ($user && ! $user->canViewAllAgencies()) {
-                $data['agence_id'] = $user->getAgenceId();
-            }
-            if (! empty($data['agence_id'])) {
-                $data['agence_uuid'] = \App\Services\UuidForeignKeyResolver::uuidForId('agences', $data['agence_id']);
-            } elseif (array_key_exists('agence_id', $data) && empty($data['agence_id'])) {
-                $data['agence_uuid'] = null;
-            }
+            [$data, $agenceUuids] = $this->resoudreAgencesTransporteur($data, true);
 
             // Traitement des zones de couverture
             if (isset($data['zone_couverture']) && is_array($data['zone_couverture'])) {
@@ -198,6 +229,7 @@ class TransporteurController extends Controller
             if (is_array($fraisExpeditions)) {
                 $this->synchroniserFraisExpeditions($transporteur, $fraisExpeditions);
             }
+            $this->synchroniserAgences($transporteur, $agenceUuids ?? []);
 
             DB::commit();
 
@@ -205,6 +237,12 @@ class TransporteurController extends Controller
             $relations = ['user.roles', 'user.permissions'];
             if (\Illuminate\Support\Facades\Schema::hasTable('transporteur_frais_expeditions')) {
                 $relations[] = 'fraisExpeditions';
+            }
+            if ($this->pivotAgencesDisponible()) {
+                $relations[] = 'agences';
+            }
+            if (Schema::hasColumn('transporteurs', 'agence_uuid') || Schema::hasColumn('transporteurs', 'agence_id')) {
+                $relations[] = 'agence';
             }
             $transporteur->load($relations);
             $transporteur->loadCount(['livraisons', 'bordereauxLivraison']);
@@ -234,7 +272,16 @@ class TransporteurController extends Controller
                 : 'sometimes|email|max:255|unique:users,email';
 
             $validator = Validator::make($request->all(), [
-                'agence_id' => 'nullable|integer|exists:agences,id',
+                'agence_id' => Schema::hasColumn('agences', 'id')
+                    ? 'nullable|integer|exists:agences,id'
+                    : 'nullable',
+                'agence_uuid' => Schema::hasColumn('agences', 'uuid')
+                    ? 'nullable|string|exists:agences,uuid'
+                    : 'nullable|string',
+                'agence_uuids' => 'nullable|array',
+                'agence_uuids.*' => Schema::hasColumn('agences', 'uuid')
+                    ? 'string|exists:agences,uuid'
+                    : 'string',
                 'nom' => 'required|string|max:255',
                 'adresse' => 'nullable|string|max:500',
                 'telephone' => 'nullable|string|max:20',
@@ -278,15 +325,7 @@ class TransporteurController extends Controller
 
             $data = $validator->validated();
 
-            $user = auth()->user();
-            if ($user && ! $user->canViewAllAgencies()) {
-                $data['agence_id'] = $user->getAgenceId();
-            }
-            if (! empty($data['agence_id'])) {
-                $data['agence_uuid'] = \App\Services\UuidForeignKeyResolver::uuidForId('agences', $data['agence_id']);
-            } elseif (array_key_exists('agence_id', $data) && empty($data['agence_id'])) {
-                $data['agence_uuid'] = null;
-            }
+            [$data, $agenceUuids] = $this->resoudreAgencesTransporteur($data, false);
 
             // Traitement des zones de couverture
             if (isset($data['zone_couverture']) && is_array($data['zone_couverture'])) {
@@ -304,6 +343,9 @@ class TransporteurController extends Controller
             if (is_array($fraisExpeditions)) {
                 $this->synchroniserFraisExpeditions($transporteur, $fraisExpeditions);
             }
+            if ($agenceUuids !== null) {
+                $this->synchroniserAgences($transporteur, $agenceUuids);
+            }
 
             DB::commit();
 
@@ -311,6 +353,12 @@ class TransporteurController extends Controller
             $relations = ['user.roles', 'user.permissions'];
             if (\Illuminate\Support\Facades\Schema::hasTable('transporteur_frais_expeditions')) {
                 $relations[] = 'fraisExpeditions';
+            }
+            if ($this->pivotAgencesDisponible()) {
+                $relations[] = 'agences';
+            }
+            if (Schema::hasColumn('transporteurs', 'agence_uuid') || Schema::hasColumn('transporteurs', 'agence_id')) {
+                $relations[] = 'agence';
             }
             $transporteur->load($relations);
             $transporteur->loadCount(['livraisons', 'bordereauxLivraison']);
@@ -619,7 +667,118 @@ class TransporteurController extends Controller
     }
 
     /**
-     * Restreint les transporteurs à l'agence de l'utilisateur (sauf accès global).
+     * Résout les agences du transporteur. L'UUID est la source de vérité,
+     * l'ID legacy n'est qu'un miroir. Les utilisateurs non habilités ne
+     * peuvent rattacher un transporteur qu'à leur propre agence.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{0: array<string, mixed>, 1: array<int, string>|null}
+     */
+    private function resoudreAgencesTransporteur(array $data, bool $creation): array
+    {
+        $user = auth()->user();
+        $pivotDisponible = $this->pivotAgencesDisponible();
+
+        if ($user && ! $user->canViewAllAgencies()) {
+            if (! $creation) {
+                unset($data['agence_uuids'], $data['agence_uuid'], $data['agence_id']);
+
+                return [$data, null];
+            }
+
+            $agenceId = $user->getAgenceId();
+            $agenceUuid = $agenceId
+                ? UuidForeignKeyResolver::uuidForId('agences', $agenceId)
+                : null;
+
+            $agenceUuids = $agenceUuid ? [(string) $agenceUuid] : [];
+        } else {
+            $agenceUuids = $data['agence_uuids'] ?? null;
+
+            if (! is_array($agenceUuids)) {
+                $agenceUuids = [];
+                $unique = $data['agence_uuid'] ?? null;
+
+                if (empty($unique) && ! empty($data['agence_id'])) {
+                    $unique = UuidForeignKeyResolver::uuidForId('agences', $data['agence_id']);
+                }
+
+                if (! empty($unique)) {
+                    $agenceUuids = [(string) $unique];
+                }
+            }
+
+            $agenceUuids = collect($agenceUuids)
+                ->filter(fn ($uuid): bool => is_string($uuid) && trim($uuid) !== '')
+                ->map(fn (string $uuid): string => trim($uuid))
+                ->unique()
+                ->values()
+                ->all();
+
+            $champFourni = array_key_exists('agence_uuids', $data)
+                || array_key_exists('agence_uuid', $data)
+                || array_key_exists('agence_id', $data);
+
+            if (! $champFourni) {
+                return [$data, null];
+            }
+        }
+
+        unset($data['agence_uuids']);
+
+        $principale = $agenceUuids[0] ?? null;
+        $data['agence_uuid'] = $principale;
+        $data['agence_id'] = $principale
+            ? UuidForeignKeyResolver::idForUuid('agences', $principale)
+            : null;
+
+        if (! Schema::hasColumn('transporteurs', 'agence_uuid')) {
+            unset($data['agence_uuid']);
+        }
+
+        if (! Schema::hasColumn('transporteurs', 'agence_id')) {
+            unset($data['agence_id']);
+        }
+
+        return [$data, $agenceUuids];
+    }
+
+    /**
+     * Synchronise le pivot transporteur_agences à partir d'UUID d'agences.
+     *
+     * @param  array<int, string>  $agenceUuids
+     */
+    private function synchroniserAgences(Transporteur $transporteur, array $agenceUuids): void
+    {
+        if (! $this->pivotAgencesDisponible()) {
+            return;
+        }
+
+        $cles = $agenceUuids;
+        if (! $this->pivotUtiliseUuid()) {
+            $cles = UuidForeignKeyResolver::ids('agences', $agenceUuids);
+        }
+
+        $transporteur->agences()->sync($cles);
+    }
+
+    private function pivotAgencesDisponible(): bool
+    {
+        return Schema::hasTable('transporteur_agences');
+    }
+
+    private function pivotUtiliseUuid(): bool
+    {
+        return $this->pivotAgencesDisponible()
+            && Schema::hasColumn('transporteur_agences', 'transporteur_uuid')
+            && Schema::hasColumn('transporteur_agences', 'agence_uuid')
+            && Schema::hasColumn('transporteurs', 'uuid')
+            && Schema::hasColumn('agences', 'uuid');
+    }
+
+    /**
+     * Restreint les transporteurs aux agences de l'utilisateur (sauf accès global).
+     * Un transporteur sans agence est global et reste visible par tous.
      *
      * @param  \Illuminate\Database\Eloquent\Builder<Transporteur>  $query
      */
@@ -627,28 +786,68 @@ class TransporteurController extends Controller
     {
         $user = auth()->user();
         $validAgencyIds = \App\Models\Agence::getValidAgencyIds();
+        $pivot = $this->pivotUtiliseUuid();
 
         if ($user && ! $user->canViewAllAgencies()) {
             $agenceId = $user->getAgenceId();
-            if ($agenceId && in_array($agenceId, $validAgencyIds)) {
-                $query->where('agence_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $agenceId));
+            $agenceUuid = $agenceId ? UuidForeignKeyResolver::uuidForId('agences', $agenceId) : null;
+
+            if ($pivot && $agenceUuid) {
+                $query->where(function ($q) use ($agenceUuid): void {
+                    $q->whereDoesntHave('agences')
+                        ->orWhereHas('agences', fn ($agence) => $agence->where('agences.uuid', $agenceUuid));
+                });
+
+                return;
+            }
+
+            if (! Schema::hasColumn('transporteurs', 'agence_uuid')) {
+                return;
+            }
+
+            if ($agenceUuid) {
+                $query->where(function ($q) use ($agenceUuid): void {
+                    $q->where('agence_uuid', $agenceUuid)
+                        ->orWhereNull('agence_uuid');
+                });
             } else {
-                $query->whereRaw('1 = 0');
+                $query->whereNull('agence_uuid');
             }
 
             return;
         }
 
+        if ($pivot) {
+            if (! empty($validAgencyIds)) {
+                $validUuids = UuidForeignKeyResolver::uuidsForIds('agences', $validAgencyIds);
+
+                $query->where(function ($q) use ($validUuids): void {
+                    $q->whereDoesntHave('agences')
+                        ->orWhereHas('agences', fn ($agence) => $agence->whereIn('agences.uuid', $validUuids));
+                });
+
+                return;
+            }
+
+            $query->whereDoesntHave('agences');
+
+            return;
+        }
+
+        if (! Schema::hasColumn('transporteurs', 'agence_uuid')) {
+            return;
+        }
+
         if (! empty($validAgencyIds)) {
             $query->where(function ($q) use ($validAgencyIds): void {
-                $q->whereIn('agence_uuid', \App\Services\UuidForeignKeyResolver::uuidsForIds('agences', $validAgencyIds))
+                $q->whereIn('agence_uuid', UuidForeignKeyResolver::uuidsForIds('agences', $validAgencyIds))
                     ->orWhereNull('agence_uuid');
             });
 
             return;
         }
 
-        $query->whereRaw('1 = 0');
+        $query->whereNull('agence_uuid');
     }
 
     private function refuserSiHorsAgence(Transporteur $transporteur): ?JsonResponse
@@ -659,9 +858,29 @@ class TransporteurController extends Controller
         }
 
         $agenceId = $user->getAgenceId();
-        $transporteurAgenceId = $transporteur->agence_id ? (int) $transporteur->agence_id : null;
+        if (! $agenceId) {
+            return response()->json(['error' => 'Accès non autorisé à ce transporteur.'], 403);
+        }
 
-        if ($agenceId && $transporteurAgenceId === (int) $agenceId) {
+        $agenceUuid = UuidForeignKeyResolver::uuidForId('agences', $agenceId);
+
+        if ($this->pivotUtiliseUuid() && $agenceUuid) {
+            $appartient = $transporteur->agences()
+                ->where('agences.uuid', $agenceUuid)
+                ->exists();
+
+            if ($appartient) {
+                return null;
+            }
+        }
+
+        if ($agenceUuid
+            && $transporteur->agence_uuid
+            && strcasecmp((string) $transporteur->agence_uuid, (string) $agenceUuid) === 0) {
+            return null;
+        }
+
+        if ($transporteur->agence_id && (int) $transporteur->agence_id === (int) $agenceId) {
             return null;
         }
 

@@ -3,7 +3,9 @@
         <div class="mx-auto w-full max-w-[1600px] space-y-5 px-4 py-5 lg:px-6">
             <!-- En-tête -->
             <header class="relative overflow-hidden rounded-3xl border border-indigo-100 bg-white shadow-sm">
-                <div class="pointer-events-none absolute inset-y-0 right-0 w-2/3 bg-gradient-to-l from-indigo-50 via-indigo-50/40 to-transparent"></div>
+                <div
+                    class="pointer-events-none absolute inset-y-0 right-0 w-2/3 bg-gradient-to-l from-indigo-50 via-indigo-50/40 to-transparent"
+                ></div>
                 <div class="relative flex flex-col gap-4 p-5 lg:flex-row lg:items-center lg:justify-between lg:p-6">
                     <div class="flex items-start gap-4">
                         <div
@@ -27,6 +29,14 @@
                         >
                             <RefreshCw class="h-4 w-4" :class="loadingTableau ? 'animate-spin' : ''" />
                             Actualiser
+                        </button>
+                        <button
+                            type="button"
+                            class="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-sm font-semibold text-indigo-700 shadow-sm transition hover:border-indigo-300 hover:bg-indigo-100"
+                            @click="showImport = true"
+                        >
+                            <Upload class="h-4 w-4" />
+                            Importer
                         </button>
                         <button
                             type="button"
@@ -92,83 +102,153 @@
                 </article>
             </section>
 
-            <!-- Brouillons -->
+            <!-- Inventaires -->
             <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <div class="flex flex-col gap-2 border-b border-slate-100 p-5 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                        <h2 class="text-sm font-bold text-slate-800">Brouillons en cours</h2>
-                        <p class="text-xs text-slate-500">Reprenez un comptage interrompu. Aucun stock n'est modifié avant validation.</p>
+                <div class="flex flex-col gap-3 border-b border-slate-100 p-5">
+                    <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                            <h2 class="text-sm font-bold text-slate-800">Inventaires</h2>
+                            <p class="text-xs text-slate-500">Reprenez, validez, annulez ou supprimez les inventaires selon leur statut.</p>
+                        </div>
+                        <span class="inline-flex w-fit items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-[11px] font-semibold text-slate-700">
+                            {{ inventairesAffiches.length }} affiché(s) / {{ inventaires.length }}
+                        </span>
                     </div>
-                    <span class="inline-flex w-fit items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-700">
-                        <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
-                        {{ brouillons.length }} brouillon(s)
-                    </span>
+
+                    <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-6">
+                        <input
+                            v-model="filtresListe.recherche"
+                            type="search"
+                            placeholder="Rechercher numéro, agence..."
+                            class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 sm:col-span-2 xl:col-span-2"
+                        />
+                        <select v-model="filtresListe.statut" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:border-indigo-500 focus:bg-white">
+                            <option value="">Tous les statuts</option>
+                            <option value="brouillon">Brouillon</option>
+                            <option value="valide">Validé</option>
+                            <option value="annule">Annulé</option>
+                        </select>
+                        <select v-model="filtresListe.entrepot_id" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:border-indigo-500 focus:bg-white">
+                            <option value="">Toutes les agences</option>
+                            <option v-for="agence in agences" :key="agence.id" :value="agence.id">{{ agence.libelle }}</option>
+                        </select>
+                        <div class="min-w-0">
+                            <label class="mb-1 block text-[11px] font-medium text-slate-500">Du</label>
+                            <input v-model="filtresListe.date_debut" type="date" class="w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:border-indigo-500 focus:bg-white" />
+                        </div>
+                        <div class="min-w-0">
+                            <label class="mb-1 block text-[11px] font-medium text-slate-500">Au</label>
+                            <input v-model="filtresListe.date_fin" type="date" class="w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:border-indigo-500 focus:bg-white" />
+                        </div>
+                    </div>
                 </div>
 
                 <div v-if="loadingTableau" class="p-10 text-center text-sm text-slate-500">
                     <Loader2 class="mx-auto mb-3 h-5 w-5 animate-spin text-indigo-500" />
-                    Chargement des brouillons…
+                    Chargement des inventaires…
                 </div>
-                <div v-else-if="brouillons.length === 0" class="p-10 text-center">
+                <div v-else-if="inventairesAffiches.length === 0" class="p-10 text-center">
                     <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-500">
                         <PackageSearch class="h-6 w-6" />
                     </div>
-                    <p class="text-sm font-semibold text-slate-700">Aucun inventaire en brouillon</p>
-                    <p class="mt-1 text-xs text-slate-500">Lancez un nouvel inventaire pour commencer un comptage.</p>
-                    <button
-                        type="button"
-                        class="mt-4 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
-                        @click="ouvrirNouvelInventaire"
-                    >
-                        <Plus class="h-4 w-4" /> Créer un inventaire
-                    </button>
+                    <p class="text-sm font-semibold text-slate-700">Aucun inventaire trouvé</p>
+                    <p class="mt-1 text-xs text-slate-500">Ajustez les filtres ou créez un nouvel inventaire.</p>
                 </div>
-                <div v-else class="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
-                    <article
-                        v-for="brouillon in brouillons"
-                        :key="brouillon.id"
-                        class="group rounded-2xl border border-slate-200 bg-slate-50/60 p-4 transition hover:border-indigo-200 hover:bg-white hover:shadow-sm"
-                    >
-                        <div class="flex items-start justify-between gap-3">
-                            <div class="min-w-0">
-                                <p class="truncate font-mono text-sm font-bold text-indigo-700">{{ brouillon.numero }}</p>
-                                <p class="mt-0.5 truncate text-xs text-slate-500">{{ brouillon.entrepot?.libelle ?? 'Agence non précisée' }}</p>
-                            </div>
-                            <span class="rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-bold text-amber-700 uppercase">Brouillon</span>
-                        </div>
-                        <dl class="mt-3 grid grid-cols-3 gap-2 text-center">
-                            <div class="rounded-xl bg-white p-2 ring-1 ring-slate-100">
-                                <dt class="text-[10px] font-semibold text-slate-400 uppercase">Articles</dt>
-                                <dd class="text-sm font-bold text-slate-700">{{ brouillon.total_articles ?? 0 }}</dd>
-                            </div>
-                            <div class="rounded-xl bg-white p-2 ring-1 ring-slate-100">
-                                <dt class="text-[10px] font-semibold text-slate-400 uppercase">Comptés</dt>
-                                <dd class="text-sm font-bold text-indigo-600">{{ brouillon.articles_comptes ?? 0 }}</dd>
-                            </div>
-                            <div class="rounded-xl bg-white p-2 ring-1 ring-slate-100">
-                                <dt class="text-[10px] font-semibold text-slate-400 uppercase">Écarts</dt>
-                                <dd class="text-sm font-bold text-rose-600">{{ brouillon.articles_avec_ecarts ?? 0 }}</dd>
-                            </div>
-                        </dl>
-                        <div class="mt-3 flex items-center gap-2">
-                            <button
-                                type="button"
-                                class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700"
-                                @click="reprendreBrouillon(brouillon)"
-                            >
-                                <ArrowRight class="h-3.5 w-3.5" /> Reprendre
-                            </button>
-                            <button
-                                type="button"
-                                class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-400 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
-                                title="Supprimer le brouillon"
-                                aria-label="Supprimer le brouillon"
-                                @click="supprimerBrouillon(brouillon)"
-                            >
-                                <Trash2 class="h-4 w-4" />
-                            </button>
-                        </div>
-                    </article>
+                <div v-else class="overflow-x-auto overflow-y-visible">
+                    <table class="w-full min-w-[860px] text-sm">
+                        <thead class="bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                            <tr>
+                                <th class="px-4 py-3 text-left">Numéro</th>
+                                <th class="px-4 py-3 text-left">Agence</th>
+                                <th class="px-4 py-3 text-left">Date</th>
+                                <th class="px-4 py-3 text-left">Statut</th>
+                                <th class="px-4 py-3 text-right">Articles</th>
+                                <th class="px-4 py-3 text-right">Comptés</th>
+                                <th class="px-4 py-3 text-right">Écarts</th>
+                                <th class="px-4 py-3 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            <tr v-for="inv in inventairesAffiches" :key="inv.id" class="hover:bg-slate-50/70">
+                                <td class="px-4 py-3">
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-mono text-xs font-bold text-indigo-700">{{ inv.numero }}</span>
+                                        <span
+                                            v-if="inv.origine === 'import'"
+                                            class="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-700 uppercase"
+                                        >
+                                            <Upload class="h-2.5 w-2.5" /> Importé
+                                        </span>
+                                    </div>
+                                </td>
+                                <td class="px-4 py-3 text-slate-700">{{ inv.entrepot?.libelle ?? '—' }}</td>
+                                <td class="px-4 py-3 text-slate-600">{{ formatDate(inv.date_inventaire) }}</td>
+                                <td class="px-4 py-3">
+                                    <span
+                                        class="rounded-full px-2.5 py-1 text-[10px] font-bold uppercase"
+                                        :class="inv.statut === 'valide' ? 'bg-emerald-100 text-emerald-700' : inv.statut === 'annule' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'"
+                                    >
+                                        {{ inv.statut === 'valide' ? 'Validé' : inv.statut === 'annule' ? 'Annulé' : 'Brouillon' }}
+                                    </span>
+                                </td>
+                                <td class="px-4 py-3 text-right font-semibold text-slate-700">{{ inv.total_articles ?? 0 }}</td>
+                                <td class="px-4 py-3 text-right font-semibold text-indigo-600">{{ inv.articles_comptes ?? 0 }}</td>
+                                <td class="px-4 py-3 text-right font-semibold text-rose-600">{{ inv.articles_avec_ecarts ?? 0 }}</td>
+                                <td class="px-4 py-3 text-right">
+                                    <div class="relative inline-block text-left">
+                                        <button
+                                            type="button"
+                                            class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50"
+                                            aria-label="Actions"
+                                            @click="toggleMenu(inv.id, $event)"
+                                        >
+                                            <span class="text-lg leading-none">⋯</span>
+                                        </button>
+
+                                        <div
+                                            v-if="openMenuId === inv.id"
+                                            class="fixed z-[80] w-44 rounded-xl border border-slate-200 bg-white p-1 shadow-lg"
+                                            :style="{ top: `${menuPos.top}px`, left: `${menuPos.left}px` }"
+                                        >
+                                            <button
+                                                v-if="inv.statut === 'brouillon'"
+                                                type="button"
+                                                class="flex w-full items-center rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
+                                                @click="reprendreBrouillon(inv); openMenuId = null"
+                                            >
+                                                Reprendre
+                                            </button>
+                                            <button
+                                                v-if="inv.statut === 'brouillon'"
+                                                type="button"
+                                                class="flex w-full items-center rounded-lg px-3 py-2 text-left text-sm text-emerald-700 hover:bg-emerald-50"
+                                                @click="ouvrirAction('valider', inv)"
+                                            >
+                                                Valider
+                                            </button>
+                                            <button
+                                                v-if="inv.statut === 'brouillon'"
+                                                type="button"
+                                                class="flex w-full items-center rounded-lg px-3 py-2 text-left text-sm text-amber-700 hover:bg-amber-50"
+                                                @click="ouvrirAction('annuler', inv)"
+                                            >
+                                                Annuler
+                                            </button>
+                                            <button
+                                                v-if="inv.statut === 'brouillon'"
+                                                type="button"
+                                                class="flex w-full items-center rounded-lg px-3 py-2 text-left text-sm text-rose-700 hover:bg-rose-50"
+                                                @click="ouvrirAction('supprimer', inv)"
+                                            >
+                                                Supprimer
+                                            </button>
+                                            <div v-if="inv.statut !== 'brouillon'" class="px-3 py-2 text-xs text-slate-400">Aucune action</div>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
             </section>
         </div>
@@ -225,15 +305,23 @@
                             />
                         </div>
                         <div class="flex items-end">
-                            <label class="flex w-full cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50">
-                                <input v-model="agenceForm.inclure_tous_articles" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                            <label
+                                class="flex w-full cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50"
+                            >
+                                <input
+                                    v-model="agenceForm.inclure_tous_articles"
+                                    type="checkbox"
+                                    class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                />
                                 Afficher tous les articles
                             </label>
                         </div>
                     </div>
 
                     <div>
-                        <label class="mb-1 block text-xs font-semibold text-slate-600">Commentaire <span class="font-normal text-slate-400">(facultatif)</span></label>
+                        <label class="mb-1 block text-xs font-semibold text-slate-600"
+                            >Commentaire <span class="font-normal text-slate-400">(facultatif)</span></label
+                        >
                         <textarea
                             v-model="agenceForm.commentaire"
                             rows="2"
@@ -243,7 +331,8 @@
                     </div>
 
                     <p class="rounded-xl bg-indigo-50/70 px-3 py-2 text-[11px] leading-5 text-indigo-700">
-                        « Afficher tous les articles » inclut les articles sans ligne de stock dans l'agence. Décochez pour ne voir que les articles déjà suivis.
+                        « Afficher tous les articles » inclut les articles sans ligne de stock dans l'agence. Décochez pour ne voir que les articles
+                        déjà suivis.
                     </p>
 
                     <div class="flex justify-end gap-2 pt-1">
@@ -280,14 +369,19 @@
                             <div>
                                 <div class="flex flex-wrap items-center gap-2">
                                     <h3 class="text-base font-bold text-slate-900">Comptage physique</h3>
-                                    <span v-if="entrepotSelectionne" class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700">
+                                    <span
+                                        v-if="entrepotSelectionne"
+                                        class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700"
+                                    >
                                         {{ entrepotSelectionne.libelle }}
                                     </span>
-                                    <span v-if="currentDraftId" class="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700">Brouillon</span>
+                                    <span
+                                        v-if="currentDraftId"
+                                        class="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700"
+                                        >Brouillon</span
+                                    >
                                 </div>
-                                <p class="mt-0.5 text-xs text-slate-500">
-                                    Saisissez le stock réel constaté. L'écart se calcule automatiquement.
-                                </p>
+                                <p class="mt-0.5 text-xs text-slate-500">Saisissez le stock réel constaté. L'écart se calcule automatiquement.</p>
                             </div>
                         </div>
                         <button
@@ -300,34 +394,54 @@
                         </button>
                     </div>
 
-                    <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
-                        <div class="relative flex-1">
-                            <Search class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                            <input
-                                v-model="filtres.recherche"
-                                type="search"
-                                placeholder="Rechercher par nom, code ou catégorie…"
-                                class="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pr-3 pl-9 text-sm focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/10"
-                            />
+                    <div class="flex flex-col gap-2">
+                        <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+                            <div class="relative flex-1">
+                                <Search class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                                <input
+                                    v-model="filtres.recherche"
+                                    type="search"
+                                    placeholder="Rechercher par nom, code ou catégorie…"
+                                    class="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pr-3 pl-9 text-sm focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/10"
+                                />
+                            </div>
+                            <select
+                                v-model="filtres.categorie"
+                                class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 sm:w-52"
+                            >
+                                <option value="">Toutes les catégories</option>
+                                <option v-for="categorie in categories" :key="categorie.id" :value="categorie.id">{{ categorie.libelle }}</option>
+                            </select>
+                            <select v-model="filtres.comptage" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:border-indigo-500 focus:bg-white sm:w-44">
+                                <option value="tous">Tous (comptage)</option>
+                                <option value="comptes">Comptés</option>
+                                <option value="non_comptes">Non comptés</option>
+                            </select>
+                            <select v-model="filtres.ecart" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:border-indigo-500 focus:bg-white sm:w-44">
+                                <option value="tous">Tous (écarts)</option>
+                                <option value="avec_ecart">Avec écart</option>
+                                <option value="sans_ecart">Sans écart</option>
+                            </select>
                         </div>
-                        <select
-                            v-model="filtres.categorie"
-                            class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 sm:w-52"
-                        >
-                            <option value="">Toutes les catégories</option>
-                            <option v-for="categorie in categories" :key="categorie.id" :value="categorie.id">{{ categorie.libelle }}</option>
-                        </select>
-                        <label class="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-600 transition hover:bg-white">
-                            <input v-model="inclureTous" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" @change="rechargerArticles" />
-                            Tous les articles
-                        </label>
-                        <button
-                            type="button"
-                            class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700"
-                            @click="toutConforme"
-                        >
-                            <CheckCircle2 class="h-4 w-4" /> Tout conforme
-                        </button>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <label class="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-600 transition hover:bg-white">
+                                <input
+                                    v-model="inclureTous"
+                                    type="checkbox"
+                                    class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                    @change="rechargerArticles"
+                                />
+                                Tous les articles
+                            </label>
+                            <button
+                                type="button"
+                                class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700"
+                                @click="toutConforme"
+                            >
+                                <CheckCircle2 class="h-4 w-4" /> Tout conforme
+                            </button>
+                            <span class="ml-auto text-xs text-slate-500">{{ articlesFiltres.length }} résultat(s)</span>
+                        </div>
                     </div>
                 </div>
 
@@ -345,14 +459,11 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
-                            <tr
-                                v-for="article in articlesFiltres"
-                                :key="article.id"
-                                class="transition"
-                                :class="ligneClass(article)"
-                            >
+                            <tr v-for="article in articlesPage" :key="article.id" class="transition" :class="ligneClass(article)">
                                 <td class="px-4 py-2.5">
-                                    <span class="rounded-lg bg-slate-100 px-2 py-1 font-mono text-[11px] font-semibold text-slate-600">{{ article.code }}</span>
+                                    <span class="rounded-lg bg-slate-100 px-2 py-1 font-mono text-[11px] font-semibold text-slate-600">{{
+                                        article.code
+                                    }}</span>
                                 </td>
                                 <td class="px-4 py-2.5">
                                     <p class="font-semibold text-slate-800">{{ article.nom }}</p>
@@ -400,38 +511,51 @@
                 </div>
 
                 <div class="border-t border-slate-100 bg-white px-4 py-3 sm:px-5">
-                    <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                        <div class="flex flex-wrap items-center gap-2 text-xs">
-                            <span class="rounded-lg bg-slate-100 px-2.5 py-1.5 font-semibold text-slate-600">
-                                {{ articles.length }} article(s)
-                            </span>
-                            <span class="rounded-lg bg-indigo-50 px-2.5 py-1.5 font-semibold text-indigo-700">
-                                {{ comptes.length }} compté(s)
-                            </span>
-                            <span class="rounded-lg bg-rose-50 px-2.5 py-1.5 font-semibold text-rose-700">
-                                {{ ecarts.length }} écart(s)
-                            </span>
-                            <span class="rounded-lg bg-violet-50 px-2.5 py-1.5 font-semibold text-violet-700">
-                                {{ fmtMontant(valeurEcart) }}
-                            </span>
+                    <div class="flex flex-col gap-3">
+                        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                            <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                                <span>Affichage {{ articlesPage.length }} sur {{ articlesFiltres.length }} ({{ articles.length }} total)</span>
+                                <select v-model.number="pagination.perPage" class="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs">
+                                    <option :value="10">10 / page</option>
+                                    <option :value="20">20 / page</option>
+                                    <option :value="50">50 / page</option>
+                                    <option :value="100">100 / page</option>
+                                </select>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button type="button" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 disabled:opacity-40" :disabled="pagination.page <= 1" @click="pagination.page--">Précédent</button>
+                                <span class="text-xs text-slate-600">Page {{ Math.min(pagination.page, totalPages) }} / {{ totalPages }}</span>
+                                <button type="button" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 disabled:opacity-40" :disabled="pagination.page >= totalPages" @click="pagination.page++">Suivant</button>
+                            </div>
                         </div>
-                        <div class="flex flex-wrap justify-end gap-2">
-                            <button
-                                type="button"
-                                class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
-                                @click="fermerComptage"
-                            >
-                                Fermer
-                            </button>
-                            <button
-                                type="button"
-                                class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
-                                :disabled="comptes.length === 0"
-                                @click="ouvrirConfirmation"
-                            >
-                                <Save class="h-4 w-4" />
-                                Enregistrer le brouillon
-                            </button>
+
+                        <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                            <div class="flex flex-wrap items-center gap-2 text-xs">
+                                <span class="rounded-lg bg-slate-100 px-2.5 py-1.5 font-semibold text-slate-600"> {{ articles.length }} article(s) </span>
+                                <span class="rounded-lg bg-indigo-50 px-2.5 py-1.5 font-semibold text-indigo-700"> {{ comptes.length }} compté(s) </span>
+                                <span class="rounded-lg bg-rose-50 px-2.5 py-1.5 font-semibold text-rose-700"> {{ ecarts.length }} écart(s) </span>
+                                <span class="rounded-lg bg-violet-50 px-2.5 py-1.5 font-semibold text-violet-700">
+                                    {{ fmtMontant(valeurEcart) }}
+                                </span>
+                            </div>
+                            <div class="flex flex-wrap justify-end gap-2">
+                                <button
+                                    type="button"
+                                    class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+                                    @click="fermerComptage"
+                                >
+                                    Fermer
+                                </button>
+                                <button
+                                    type="button"
+                                    class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                    :disabled="comptes.length === 0"
+                                    @click="ouvrirConfirmation"
+                                >
+                                    <Save class="h-4 w-4" />
+                                    Enregistrer le brouillon
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -455,7 +579,12 @@
                             <p class="text-xs text-indigo-100">L'inventaire sera enregistré en brouillon.</p>
                         </div>
                     </div>
-                    <button type="button" class="rounded-lg p-1 text-indigo-100 transition hover:bg-white/10" aria-label="Fermer" @click="showConfirmation = false">
+                    <button
+                        type="button"
+                        class="rounded-lg p-1 text-indigo-100 transition hover:bg-white/10"
+                        aria-label="Fermer"
+                        @click="showConfirmation = false"
+                    >
                         <X class="h-5 w-5" />
                     </button>
                 </div>
@@ -494,7 +623,8 @@
                     </div>
 
                     <p class="rounded-xl bg-amber-50 px-3 py-2 text-[11px] leading-5 text-amber-700">
-                        Aucun mouvement de stock n'est généré maintenant. Les entrées/sorties seront créées lors de la validation depuis la liste des inventaires.
+                        Aucun mouvement de stock n'est généré maintenant. Les entrées/sorties seront créées lors de la validation depuis la liste des
+                        inventaires.
                     </p>
 
                     <div class="flex justify-end gap-2">
@@ -516,6 +646,83 @@
                             Confirmer
                         </button>
                     </div>
+                </div>
+            </div>
+        </div>
+
+        <ImportInventaire :open="showImport" :agences="agences" @close="showImport = false" @imported="importTermine" />
+
+        <!-- Modal action inventaire -->
+        <div
+            v-if="showActionModal && actionInventaire"
+            class="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
+            @click.self="fermerAction"
+        >
+            <div class="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl">
+                <div class="border-b border-slate-100 px-5 py-4">
+                    <h3 class="text-base font-bold text-slate-900">
+                        {{ actionType === 'valider' ? "Valider l'inventaire" : actionType === 'annuler' ? "Annuler l'inventaire" : "Supprimer l'inventaire" }}
+                    </h3>
+                    <p class="mt-1 text-sm text-slate-500">
+                        {{ actionInventaire.numero }} — {{ actionInventaire.entrepot?.libelle ?? 'Agence' }}
+                    </p>
+                </div>
+                <div class="space-y-4 px-5 py-4">
+                    <p class="text-sm text-slate-600">
+                        <template v-if="actionType === 'valider'">
+                            Confirmez la validation. Les corrections de stock seront générées à partir des écarts.
+                        </template>
+                        <template v-else-if="actionType === 'annuler'">
+                            Confirmez l'annulation de cet inventaire brouillon. Cette action ne modifie pas le stock.
+                        </template>
+                        <template v-else>
+                            Confirmez la suppression définitive de ce brouillon.
+                        </template>
+                    </p>
+
+                    <div v-if="actionType === 'valider'" class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                        <div class="mb-2 flex items-center justify-between gap-3 text-xs text-slate-600">
+                            <span>{{ validationProgress.message || 'Prêt à valider.' }}</span>
+                            <span class="font-semibold">{{ validationProgress.traites }}/{{ validationProgress.total || (actionInventaire.total_articles ?? 0) }}</span>
+                        </div>
+                        <div class="h-2.5 overflow-hidden rounded-full bg-slate-200">
+                            <div class="h-full rounded-full bg-emerald-500 transition-all" :style="{ width: `${validationProgress.pourcentage || 0}%` }"></div>
+                        </div>
+                        <p class="mt-2 text-[11px] text-slate-500">
+                            Restant : {{ validationProgress.restants ?? 0 }} ligne(s). En cas d'erreur, la validation s'arrête et peut être reprise.
+                        </p>
+                        <p v-if="validationProgress.erreur" class="mt-2 text-[11px] font-medium text-rose-600">{{ validationProgress.erreur }}</p>
+                    </div>
+
+                    <div v-if="actionType === 'annuler'">
+                        <label class="mb-1 block text-xs font-semibold text-slate-600">Motif d'annulation <span class="text-rose-500">*</span></label>
+                        <textarea
+                            v-model="actionMotif"
+                            rows="3"
+                            placeholder="Saisissez le motif d'annulation..."
+                            class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+                        ></textarea>
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 border-t border-slate-100 px-5 py-3">
+                    <button
+                        type="button"
+                        class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+                        :disabled="actionLoading"
+                        @click="fermerAction"
+                    >
+                        Fermer
+                    </button>
+                    <button
+                        type="button"
+                        class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-50"
+                        :class="actionType === 'valider' ? 'bg-emerald-600 hover:bg-emerald-700' : actionType === 'annuler' ? 'bg-amber-600 hover:bg-amber-700' : 'bg-rose-600 hover:bg-rose-700'"
+                        :disabled="actionLoading || (actionType === 'annuler' && !actionMotif.trim())"
+                        @click="confirmerAction"
+                    >
+                        <Loader2 v-if="actionLoading" class="h-4 w-4 animate-spin" />
+                        {{ actionType === 'valider' ? 'Valider' : actionType === 'annuler' ? "Confirmer l'annulation" : 'Supprimer' }}
+                    </button>
                 </div>
             </div>
         </div>
@@ -544,9 +751,11 @@ import {
     Trash2,
     TrendingDown,
     TrendingUp,
+    Upload,
     X,
 } from 'lucide-vue-next';
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+import ImportInventaire from './ImportInventaire.vue';
 
 const agences = ref([]);
 const categories = ref([]);
@@ -560,11 +769,28 @@ const saving = ref(false);
 const showAgenceModal = ref(false);
 const showComptage = ref(false);
 const showConfirmation = ref(false);
+const showImport = ref(false);
+const showActionModal = ref(false);
 
 const entrepotSelectionne = ref(null);
 const currentDraftId = ref(null);
 const articles = ref([]);
 const inclureTous = ref(false);
+const actionType = ref(null); // 'valider' | 'annuler' | 'supprimer'
+const actionInventaire = ref(null);
+const actionMotif = ref('');
+const actionLoading = ref(false);
+const openMenuId = ref(null);
+const menuPos = ref({ top: 0, left: 0 });
+const validationProgress = reactive({
+    actif: false,
+    total: 0,
+    traites: 0,
+    restants: 0,
+    pourcentage: 0,
+    message: '',
+    erreur: '',
+});
 
 const agenceForm = reactive({
     entrepot_id: '',
@@ -576,6 +802,21 @@ const agenceForm = reactive({
 const filtres = reactive({
     recherche: '',
     categorie: '',
+    ecart: 'tous', // tous | avec_ecart | sans_ecart
+    comptage: 'tous', // tous | comptes | non_comptes
+});
+
+const pagination = reactive({
+    page: 1,
+    perPage: 10,
+});
+
+const filtresListe = reactive({
+    recherche: '',
+    statut: '',
+    entrepot_id: '',
+    date_debut: '',
+    date_fin: '',
 });
 
 const comptes = computed(() =>
@@ -595,6 +836,14 @@ const articlesFiltres = computed(() => {
                 return false;
             }
 
+            const estCompte = article.stock_reel !== null && article.stock_reel !== undefined && article.stock_reel !== '';
+            const aEcart = Math.abs(Number(article.ecart || 0)) > 0.0001;
+
+            if (filtres.comptage === 'comptes' && !estCompte) return false;
+            if (filtres.comptage === 'non_comptes' && estCompte) return false;
+            if (filtres.ecart === 'avec_ecart' && !aEcart) return false;
+            if (filtres.ecart === 'sans_ecart' && aEcart) return false;
+
             if (!terme) {
                 return true;
             }
@@ -606,6 +855,38 @@ const articlesFiltres = computed(() => {
         .slice()
         .sort((a, b) => String(a.nom ?? '').localeCompare(String(b.nom ?? ''), 'fr', { sensitivity: 'base' }));
 });
+
+const totalPages = computed(() => Math.max(1, Math.ceil(articlesFiltres.value.length / pagination.perPage)));
+
+const articlesPage = computed(() => {
+    const page = Math.min(pagination.page, totalPages.value);
+    const debut = (page - 1) * pagination.perPage;
+    return articlesFiltres.value.slice(debut, debut + pagination.perPage);
+});
+
+const inventairesAffiches = computed(() => {
+    const terme = filtresListe.recherche.trim().toLowerCase();
+
+    return inventaires.value.filter((inventaire) => {
+        if (filtresListe.statut && inventaire.statut !== filtresListe.statut) return false;
+        if (filtresListe.entrepot_id && String(inventaire.entrepot_id ?? inventaire.entrepot?.id ?? '') !== String(filtresListe.entrepot_id)) return false;
+        if (filtresListe.date_debut && String(inventaire.date_inventaire || '').slice(0, 10) < filtresListe.date_debut) return false;
+        if (filtresListe.date_fin && String(inventaire.date_inventaire || '').slice(0, 10) > filtresListe.date_fin) return false;
+
+        if (!terme) return true;
+
+        return [inventaire.numero, inventaire.entrepot?.libelle, inventaire.commentaire]
+            .filter(Boolean)
+            .some((valeur) => String(valeur).toLowerCase().includes(terme));
+    });
+});
+
+watch(
+    () => [filtres.recherche, filtres.categorie, filtres.ecart, filtres.comptage, pagination.perPage],
+    () => {
+        pagination.page = 1;
+    },
+);
 
 const statistiques = computed(() => {
     const valides = inventaires.value.filter((inventaire) => inventaire.statut === 'valide');
@@ -759,6 +1040,11 @@ async function demarrerComptage() {
     inclureTous.value = Boolean(agenceForm.inclure_tous_articles);
     currentDraftId.value = null;
     articles.value = [];
+    filtres.recherche = '';
+    filtres.categorie = '';
+    filtres.ecart = 'tous';
+    filtres.comptage = 'tous';
+    pagination.page = 1;
 
     await chargerArticles();
     showAgenceModal.value = false;
@@ -837,6 +1123,11 @@ async function reprendreBrouillon(brouillon) {
             unite: ligne.unite,
         }));
 
+        filtres.recherche = '';
+        filtres.categorie = '';
+        filtres.ecart = 'tous';
+        filtres.comptage = 'tous';
+        pagination.page = 1;
         showComptage.value = true;
     } catch (error) {
         console.error('Erreur lors de la reprise du brouillon:', error);
@@ -870,6 +1161,7 @@ function construirePayload() {
         articles: articles.value.map((article) => ({
             article_id: article.id,
             entrepot_id: article.entrepot?.id ?? Number(agenceForm.entrepot_id),
+            stock_theorique: article.stock_theorique,
             stock_reel: article.stock_reel,
             prix_unitaire: article.prix_achat ?? article.prix_vente_ht ?? 0,
             unite: article.unite,
@@ -887,11 +1179,7 @@ async function confirmerEnregistrement() {
             : await axiosInstance.post('/inventaire', payload);
 
         const numero = response.data?.data?.numero;
-        window.$toast?.success(
-            currentDraftId.value
-                ? 'Brouillon mis à jour avec succès.'
-                : `Inventaire ${numero ?? ''} enregistré en brouillon.`,
-        );
+        window.$toast?.success(currentDraftId.value ? 'Brouillon mis à jour avec succès.' : `Inventaire ${numero ?? ''} enregistré en brouillon.`);
 
         showConfirmation.value = false;
         showComptage.value = false;
@@ -907,19 +1195,130 @@ async function confirmerEnregistrement() {
     }
 }
 
-async function supprimerBrouillon(brouillon) {
-    if (!window.confirm(`Supprimer le brouillon ${brouillon.numero} ?`)) {
+function toggleMenu(id, event) {
+    if (openMenuId.value === id) {
+        openMenuId.value = null;
         return;
     }
 
+    const rect = event?.currentTarget?.getBoundingClientRect();
+    if (rect) {
+        const menuWidth = 176; // w-44
+        const menuHeight = 180;
+        let top = rect.top - menuHeight - 8;
+        if (top < 8) {
+            top = rect.bottom + 8;
+        }
+        let left = rect.right - menuWidth;
+        if (left < 8) left = 8;
+        menuPos.value = { top, left };
+    }
+
+    openMenuId.value = id;
+}
+
+function ouvrirAction(type, inventaire) {
+    openMenuId.value = null;
+    actionType.value = type;
+    actionInventaire.value = inventaire;
+    actionMotif.value = '';
+    validationProgress.actif = false;
+    validationProgress.total = Number(inventaire?.articles_comptes ?? inventaire?.total_articles ?? 0);
+    validationProgress.traites = 0;
+    validationProgress.restants = validationProgress.total;
+    validationProgress.pourcentage = 0;
+    validationProgress.message = '';
+    validationProgress.erreur = '';
+    showActionModal.value = true;
+}
+
+function fermerAction(force = false) {
+    if (actionLoading.value && !force) return;
+    showActionModal.value = false;
+    actionType.value = null;
+    actionInventaire.value = null;
+    actionMotif.value = '';
+    openMenuId.value = null;
+}
+
+async function confirmerAction() {
+    if (!actionInventaire.value || !actionType.value) return;
+    if (actionType.value === 'annuler' && !actionMotif.value.trim()) {
+        window.$toast?.warning("Le motif d'annulation est obligatoire.");
+        return;
+    }
+
+    actionLoading.value = true;
+    validationProgress.erreur = '';
+
     try {
-        await axiosInstance.delete(`/inventaire/${brouillon.id}`);
-        window.$toast?.success('Brouillon supprimé.');
+        const id = actionInventaire.value.id;
+
+        if (actionType.value === 'valider') {
+            validationProgress.actif = true;
+            validationProgress.total = 0;
+            validationProgress.traites = 0;
+            validationProgress.restants = 0;
+            validationProgress.pourcentage = 0;
+            validationProgress.message = 'Démarrage de la validation...';
+
+            let done = false;
+            let gardeFou = 0;
+
+            while (!done && gardeFou < 5000) {
+                gardeFou++;
+                const response = await axiosInstance.post(`/inventaire/${id}/valider-chunk`, { limit: 50 });
+                const data = response.data?.data ?? {};
+                const restants = Number(data.restants ?? 0);
+                done = Boolean(response.data?.done ?? data.done) || restants === 0 || data?.inventaire?.statut === 'valide';
+
+                validationProgress.total = Number(data.total ?? validationProgress.total ?? 0);
+                validationProgress.traites = Number(data.traites ?? validationProgress.traites ?? 0);
+                validationProgress.restants = Number.isFinite(restants) ? restants : Math.max(0, validationProgress.total - validationProgress.traites);
+                validationProgress.pourcentage = Number(data.pourcentage ?? (validationProgress.total > 0 ? Math.floor((validationProgress.traites / validationProgress.total) * 100) : (done ? 100 : 0)));
+                validationProgress.message = response.data?.message || 'Traitement en cours...';
+
+                if (done) {
+                    validationProgress.pourcentage = 100;
+                    validationProgress.restants = 0;
+                    window.$toast?.success(response.data?.message || 'Inventaire validé.');
+                    break;
+                }
+            }
+
+            if (!done) {
+                throw new Error("La validation n'a pas pu se terminer. Vous pouvez reprendre.");
+            }
+        } else if (actionType.value === 'annuler') {
+            const response = await axiosInstance.post(`/inventaire/${id}/annuler`, { motif: actionMotif.value.trim() });
+            window.$toast?.success(response.data?.message || 'Inventaire annulé.');
+        } else if (actionType.value === 'supprimer') {
+            const response = await axiosInstance.delete(`/inventaire/${id}`);
+            window.$toast?.success(response.data?.message || 'Brouillon supprimé.');
+        }
+
+        actionLoading.value = false;
+        validationProgress.actif = false;
+        fermerAction(true);
         await chargerTableauDeBord();
     } catch (error) {
-        console.error('Erreur lors de la suppression du brouillon:', error);
-        window.$toast?.error('Impossible de supprimer ce brouillon.');
+        console.error("Erreur action inventaire:", error);
+        const message = error?.response?.data?.message || error?.message || "Impossible d'effectuer cette action.";
+        validationProgress.erreur = message;
+        validationProgress.message = message;
+        window.$toast?.error(message);
+        await chargerTableauDeBord();
+    } finally {
+        actionLoading.value = false;
     }
+}
+
+async function supprimerBrouillon(brouillon) {
+    ouvrirAction('supprimer', brouillon);
+}
+
+async function importTermine() {
+    await chargerTableauDeBord();
 }
 
 useDataRefresh(['inventaires', 'stock', 'articles', 'categories-articles', 'agences'], async () => {

@@ -34,8 +34,9 @@ class ImportCatalogService
                     } catch (\Exception $e) {
                         // Logger l'erreur mais continuer avec les autres tables
                         Log::warning(
-                            "Impossible de récupérer les métadonnées de la table {$table}: " . $e->getMessage()
+                            "Impossible de récupérer les métadonnées de la table {$table}: ".$e->getMessage()
                         );
+
                         return null;
                     }
                 })
@@ -45,7 +46,7 @@ class ImportCatalogService
             return $tables->all();
         } catch (\Exception $e) {
             Log::error(
-                'Erreur lors de la récupération de la liste des tables: ' . $e->getMessage(),
+                'Erreur lors de la récupération de la liste des tables: '.$e->getMessage(),
                 ['trace' => $e->getTraceAsString()]
             );
             throw $e;
@@ -81,7 +82,7 @@ class ImportCatalogService
             ];
         } catch (\Exception $e) {
             Log::error(
-                "Erreur lors de la récupération des métadonnées de la table {$table}: " . $e->getMessage(),
+                "Erreur lors de la récupération des métadonnées de la table {$table}: ".$e->getMessage(),
                 ['trace' => $e->getTraceAsString()]
             );
             throw $e;
@@ -103,28 +104,30 @@ class ImportCatalogService
                     // La clé peut varier selon le nom de la base de données
                     // On prend la première valeur du tableau
                     $value = reset($row);
+
                     return is_string($value) ? $value : null;
                 })->filter()->values(),
-            'pgsql' => collect(
-                $this->connection
-                    ->select("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
-            )->pluck('tablename'),
-            'sqlite' => collect(
-                $this->connection
-                    ->select("SELECT name FROM sqlite_master WHERE type = 'table'")
-            )->pluck('name')
-                ->reject(fn (string $name) => Str::startsWith($name, 'sqlite_')),
-            'sqlsrv' => collect(
-                $this->connection
-                    ->select("SELECT name FROM sys.tables")
-            )->pluck('name'),
-            default => collect(),
-        };
+                'pgsql' => collect(
+                    $this->connection
+                        ->select("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
+                )->pluck('tablename'),
+                'sqlite' => collect(
+                    $this->connection
+                        ->select("SELECT name FROM sqlite_master WHERE type = 'table'")
+                )->pluck('name')
+                    ->reject(fn (string $name) => Str::startsWith($name, 'sqlite_')),
+                'sqlsrv' => collect(
+                    $this->connection
+                        ->select('SELECT name FROM sys.tables')
+                )->pluck('name'),
+                default => collect(),
+            };
         } catch (\Exception $e) {
             Log::error(
-                'Erreur lors de la récupération de la liste des tables de la base de données: ' . $e->getMessage(),
+                'Erreur lors de la récupération de la liste des tables de la base de données: '.$e->getMessage(),
                 ['driver' => $driver ?? 'unknown', 'trace' => $e->getTraceAsString()]
             );
+
             return collect();
         }
     }
@@ -151,7 +154,7 @@ class ImportCatalogService
             }),
             'pgsql' => collect(
                 $this->connection->select(
-                    <<<SQL
+                    <<<'SQL'
                     SELECT
                         column_name,
                         data_type,
@@ -194,7 +197,7 @@ class ImportCatalogService
             }),
             'sqlsrv' => collect(
                 $this->connection->select(
-                    <<<SQL
+                    <<<'SQL'
                     SELECT
                         c.name as column_name,
                         t.Name as data_type,
@@ -229,7 +232,7 @@ class ImportCatalogService
     private function isPrimaryKey(string $table, string $column): bool
     {
         $result = $this->connection->select(
-            <<<SQL
+            <<<'SQL'
             SELECT
                 kcu.column_name
             FROM information_schema.table_constraints tc
@@ -254,5 +257,3 @@ class ImportCatalogService
         return in_array($table, $systemTables, true);
     }
 }
-
-

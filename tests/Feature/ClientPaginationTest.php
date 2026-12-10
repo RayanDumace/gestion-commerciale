@@ -50,9 +50,13 @@ beforeEach(function (): void {
         $table->id();
         $table->string('code')->nullable();
         $table->string('nom');
+        $table->string('raison_sociale')->nullable();
+        $table->string('sigle')->nullable();
         $table->string('abrege')->nullable();
         $table->string('type')->nullable();
         $table->string('categorie')->nullable();
+        $table->string('nui')->nullable();
+        $table->string('email')->nullable();
         $table->decimal('remise', 8, 2)->default(0);
         $table->decimal('solde', 12, 2)->default(0);
         $table->decimal('credit', 12, 2)->default(0);
@@ -115,6 +119,27 @@ it('returns ten clients per page with global counters', function (): void {
         ->assertOk()
         ->assertJsonCount(2, 'data')
         ->assertJsonPath('meta.current_page', 2);
+});
+
+it('normalises mixed-case and plural client categories in the counters', function (): void {
+    creerClientPaginate('Client taxable majuscule', 'TAXABLE', 'CLI-TM1');
+    creerClientPaginate('Client exonere majuscule', 'EXONERE', 'CLI-EM1');
+    creerClientPaginate('Client export pluriel', 'EXPORTS', 'CLI-XP1');
+    creerClientPaginate('Client export minuscule', 'export', 'CLI-XP2');
+    creerClientPaginate('Client categorie diverse', 'particulier', 'CLI-PD1');
+
+    $this->getJson('/clients?paginate=1')
+        ->assertOk()
+        ->assertJsonPath('meta.counts.total', 5)
+        ->assertJsonPath('meta.counts.taxable', 1)
+        ->assertJsonPath('meta.counts.exonere', 1)
+        ->assertJsonPath('meta.counts.export', 2)
+        ->assertJsonPath('meta.counts.autre', 1);
+
+    $this->getJson('/clients?paginate=1&categorie=export')
+        ->assertOk()
+        ->assertJsonPath('meta.total', 2)
+        ->assertJsonPath('meta.counts.total', 5);
 });
 
 it('applies filters and safe sorting on the paginated endpoint', function (): void {
