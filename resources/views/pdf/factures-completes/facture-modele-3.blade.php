@@ -195,14 +195,12 @@
 <body>
     {{-- Logo à droite --}}
     <div style="text-align: right; margin-bottom: 0.3cm; padding: 0.2cm;">
-        @if(file_exists(public_path('images/logo/logo-entreprise.jpg')))
-            <img src="{{ public_path('images/logo/logo-entreprise.jpg') }}" alt="Logo" style="width: 80px; height: 100px;" />
-        @elseif(file_exists(public_path('images/logo/logo-entreprise.png')))
-            <img src="{{ public_path('images/logo/logo-entreprise.png') }}" alt="Logo" style="width: 80px; height: 100px;" />
-        @elseif(file_exists(public_path('storage/logo/logo_entreprise.png')))
-            <img src="{{ public_path('storage/logo/logo_entreprise.png') }}" alt="Logo" style="width: 80px; height: 100px;" />
-        @elseif(file_exists(public_path('images/logo/logo.png')))
-            <img src="{{ public_path('images/logo/logo.png') }}" alt="Logo" style="width: 80px; height: 100px;" />
+        @php
+            $entreprise = $entreprise ?? \App\Models\ParametreSociete::getConfigured();
+            $logoPath = $entreprise && method_exists($entreprise, 'resolveLogoFilePath') ? $entreprise->resolveLogoFilePath() : null;
+        @endphp
+        @if($logoPath)
+            <img src="{{ $logoPath }}" alt="Logo" style="width: 80px; height: 100px;" / />
         @endif
     </div>
     

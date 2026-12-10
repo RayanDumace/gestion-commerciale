@@ -500,409 +500,738 @@
         </Teleport>
 
         <!-- Modal du formulaire -->
-        <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-            <div class="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-                <!-- En-tête du modal -->
-                <div class="flex shrink-0 items-center justify-between bg-gradient-to-r from-indigo-600 to-violet-600 px-6 py-5 text-white">
-                    <div class="flex items-center gap-3">
-                        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15">
+        <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-3 backdrop-blur-sm sm:p-5">
+            <div class="flex max-h-[94vh] w-full max-w-7xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-slate-200/70">
+                <div class="flex shrink-0 items-start justify-between gap-4 border-b border-slate-200 bg-white px-5 py-4 sm:px-6">
+                    <div class="flex min-w-0 items-start gap-3">
+                        <span
+                            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-lg shadow-indigo-500/20"
+                        >
                             <component :is="formMode === 'add' ? Plus : Pencil" class="h-5 w-5" />
                         </span>
-                        <div>
-                            <h2 class="text-lg font-bold">
-                                {{ formMode === 'add' ? 'Nouveau commercial' : 'Modifier la fiche commerciale' }}
-                            </h2>
-                            <p class="text-xs text-indigo-100">Identité, objectifs et paramètres de commission.</p>
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h2 class="text-lg font-bold tracking-tight text-slate-900">
+                                    {{ formMode === 'add' ? 'Nouveau commercial' : 'Modifier la fiche commerciale' }}
+                                </h2>
+                                <span
+                                    class="rounded-full px-2.5 py-1 text-[10px] font-semibold tracking-wide uppercase"
+                                    :class="
+                                        formMode === 'add'
+                                            ? 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-100'
+                                            : 'bg-amber-50 text-amber-700 ring-1 ring-amber-100'
+                                    "
+                                >
+                                    {{ formMode === 'add' ? 'Création' : 'Mise à jour' }}
+                                </span>
+                            </div>
+                            <p class="mt-1 text-xs text-slate-500">
+                                Renseignez les informations du commercial par volet pour une fiche ERP complète.
+                            </p>
                         </div>
                     </div>
                     <button
                         type="button"
                         @click="fermerModal"
-                        class="flex h-9 w-9 items-center justify-center rounded-xl text-white/80 transition hover:bg-white/15 hover:text-white"
+                        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
                         aria-label="Fermer"
                     >
                         <X class="h-5 w-5" />
                     </button>
                 </div>
 
-                <!-- Contenu du formulaire -->
-                <div class="overflow-y-auto px-6 py-5">
-                    <div class="mb-5 flex items-start gap-3 rounded-xl border border-indigo-100 bg-indigo-50/70 px-4 py-3">
-                        <CircleAlert class="mt-0.5 h-4 w-4 shrink-0 text-indigo-500" />
-                        <p class="text-xs text-indigo-800">
-                            Les champs marqués d'un <span class="font-bold text-rose-500">*</span> sont obligatoires. Un code commercial est généré
-                            automatiquement.
-                        </p>
+                <div class="border-b border-slate-100 bg-slate-50/80 px-5 py-3 sm:px-6">
+                    <div class="flex flex-wrap gap-2">
+                        <button
+                            v-for="(tab, index) in voletsFormulaire"
+                            :key="tab.id"
+                            type="button"
+                            @click="activeFormTab = tab.id"
+                            class="group inline-flex items-center gap-2 rounded-2xl border px-3 py-2 text-left transition"
+                            :class="
+                                activeFormTab === tab.id
+                                    ? 'border-indigo-200 bg-white shadow-sm ring-1 ring-indigo-100'
+                                    : 'border-transparent bg-transparent hover:border-slate-200 hover:bg-white/70'
+                            "
+                        >
+                            <span
+                                class="flex h-8 w-8 items-center justify-center rounded-xl text-xs font-bold"
+                                :class="
+                                    activeFormTab === tab.id
+                                        ? 'bg-indigo-600 text-white'
+                                        : 'bg-slate-200 text-slate-600 group-hover:bg-indigo-100 group-hover:text-indigo-700'
+                                "
+                            >
+                                <component :is="tab.icon" class="h-4 w-4" />
+                            </span>
+                            <span class="min-w-0">
+                                <span class="block text-xs font-semibold" :class="activeFormTab === tab.id ? 'text-slate-900' : 'text-slate-600'"
+                                    >{{ index + 1 }}. {{ tab.label }}</span
+                                >
+                                <span class="hidden text-[10px] text-slate-400 sm:block">{{ tab.description }}</span>
+                            </span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="overflow-y-auto px-5 py-5 sm:px-6">
+                    <div v-if="formErrors.length" class="mb-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3">
+                        <div class="flex items-start gap-3">
+                            <CircleAlert class="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
+                            <div>
+                                <p class="text-xs font-semibold text-rose-800">Veuillez corriger les points suivants</p>
+                                <ul class="mt-1 list-disc space-y-0.5 pl-4 text-xs text-rose-700">
+                                    <li v-for="erreur in formErrors" :key="erreur">{{ erreur }}</li>
+                                </ul>
+                            </div>
+                        </div>
                     </div>
 
-                    <form @submit.prevent="enregistrer" class="space-y-4">
-                        <!-- Informations principales -->
-                        <div :class="sectionClass">
-                            <div class="mb-4 flex items-center gap-2">
-                                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600">
-                                    <UserRound class="h-4 w-4" />
-                                </span>
-                                <h3 class="text-sm font-bold text-slate-800">Informations principales</h3>
-                            </div>
-                            <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-                                <div>
-                                    <label :class="labelClass"> Code <span class="text-rose-500">*</span> </label>
-                                    <input
-                                        v-model="form.code"
-                                        type="text"
-                                        required
-                                        readonly
-                                        :class="[
-                                            inputClass,
-                                            'cursor-not-allowed border-indigo-200 bg-indigo-50 font-mono text-base font-bold text-indigo-700',
-                                        ]"
-                                        :placeholder="formMode === 'add' ? 'Généré automatiquement' : 'Code du commercial'"
-                                    />
-                                    <p class="mt-1 text-[11px] text-slate-400">Code unique généré automatiquement</p>
-                                </div>
-                                <div v-if="formMode === 'edition' && form.code">
-                                    <label :class="labelClass">Statut du code</label>
-                                    <div
-                                        class="flex w-full items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm font-semibold text-emerald-700"
-                                    >
-                                        <CircleCheck class="h-4 w-4" />
-                                        Code commercial actif
+                    <form @submit.prevent="enregistrer" class="space-y-5">
+                        <!-- Volet Identification -->
+                        <div v-show="activeFormTab === 'identification'" class="space-y-5">
+                            <div class="grid grid-cols-1 gap-5 xl:grid-cols-[280px_minmax(0,1fr)]">
+                                <div class="rounded-2xl border border-slate-200 bg-gradient-to-b from-slate-50 to-white p-5">
+                                    <div class="flex items-center gap-4">
+                                        <div
+                                            class="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-lg font-bold text-white shadow-lg shadow-indigo-500/20"
+                                        >
+                                            {{ (form.prenom?.[0] || form.nom?.[0] || 'C').toUpperCase()
+                                            }}{{ (form.nom?.[0] || form.prenom?.[1] || '').toUpperCase() }}
+                                        </div>
+                                        <div class="min-w-0">
+                                            <p class="truncate text-sm font-bold text-slate-900">
+                                                {{ [form.prenom, form.nom].filter(Boolean).join(' ') || 'Nouveau commercial' }}
+                                            </p>
+                                            <p class="mt-0.5 truncate text-xs text-slate-500">{{ form.poste || 'Poste non défini' }}</p>
+                                            <span
+                                                class="mt-2 inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                                                :class="
+                                                    form.statut === 'actif'
+                                                        ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
+                                                        : form.statut === 'en_conge'
+                                                          ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-200'
+                                                          : 'bg-slate-100 text-slate-600 ring-1 ring-slate-200'
+                                                "
+                                            >
+                                                {{ statutOptions.find((s) => s.value === form.statut)?.label || 'Statut' }}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div class="mt-5 space-y-3 border-t border-slate-200 pt-4">
+                                        <div>
+                                            <p class="text-[10px] font-semibold tracking-wide text-slate-400 uppercase">Code commercial</p>
+                                            <p class="mt-1 font-mono text-sm font-bold text-indigo-700">
+                                                {{ form.code || 'Génération automatique' }}
+                                            </p>
+                                        </div>
+                                        <div>
+                                            <p class="text-[10px] font-semibold tracking-wide text-slate-400 uppercase">Agence / zone</p>
+                                            <p class="mt-1 text-xs text-slate-600">
+                                                {{
+                                                    agences.find((a) => String(a.id) === String(form.agence_id) || a.uuid === form.agence_id)
+                                                        ?.libelle ||
+                                                    form.zone_geographique ||
+                                                    'Non rattaché'
+                                                }}
+                                            </p>
+                                        </div>
+                                        <div>
+                                            <p class="text-[10px] font-semibold tracking-wide text-slate-400 uppercase">Contact</p>
+                                            <p class="mt-1 truncate text-xs text-slate-600">{{ form.email || 'Aucun email' }}</p>
+                                            <p class="truncate text-xs text-slate-500">
+                                                {{ form.telephone_portable || form.telephone || 'Aucun téléphone' }}
+                                            </p>
+                                        </div>
                                     </div>
                                 </div>
-                                <div>
-                                    <label :class="labelClass"> Nom <span class="text-rose-500">*</span> </label>
-                                    <input v-model="form.nom" type="text" required :class="inputClass" placeholder="Nom de famille" />
-                                </div>
-                                <div>
-                                    <label :class="labelClass">Prénom</label>
-                                    <input v-model="form.prenom" type="text" :class="inputClass" placeholder="Prénom" />
-                                </div>
-                            </div>
-                        </div>
 
-                        <!-- Informations de contact -->
-                        <div :class="sectionClass">
-                            <div class="mb-4 flex items-center gap-2">
-                                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-100 text-sky-600">
-                                    <Contact class="h-4 w-4" />
-                                </span>
-                                <h3 class="text-sm font-bold text-slate-800">Informations de contact</h3>
-                            </div>
-                            <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-                                <div>
-                                    <label :class="labelClass"> Email <span class="text-rose-500">*</span> </label>
-                                    <input v-model="form.email" type="email" required :class="inputClass" placeholder="email@exemple.com" />
-                                </div>
-                                <div>
-                                    <label :class="labelClass">Téléphone fixe</label>
-                                    <input v-model="form.telephone" type="tel" :class="inputClass" placeholder="Numéro de téléphone" />
-                                </div>
-                                <div>
-                                    <label :class="labelClass">Téléphone portable</label>
-                                    <input v-model="form.telephone_portable" type="tel" :class="inputClass" placeholder="Numéro portable" />
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Informations professionnelles -->
-                        <div :class="sectionClass">
-                            <div class="mb-4 flex items-center gap-2">
-                                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-100 text-violet-600">
-                                    <Briefcase class="h-4 w-4" />
-                                </span>
-                                <h3 class="text-sm font-bold text-slate-800">Informations professionnelles</h3>
-                            </div>
-                            <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
-                                <div>
-                                    <label :class="labelClass">Matricule</label>
-                                    <input v-model="form.matricule" type="text" :class="inputClass" placeholder="Numéro matricule" />
-                                </div>
-                                <div>
-                                    <label :class="labelClass">Date d'embauche</label>
-                                    <input v-model="form.date_embauche" type="date" :class="inputClass" />
-                                </div>
-                                <div>
-                                    <label :class="labelClass">Statut</label>
-                                    <select v-model="form.statut" :class="inputClass">
-                                        <option v-for="option in statutOptions" :key="option.value" :value="option.value">
-                                            {{ option.label }}
-                                        </option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label :class="labelClass">Poste</label>
-                                    <input v-model="form.poste" type="text" :class="inputClass" placeholder="Poste occupé" />
-                                </div>
-                                <div>
-                                    <label :class="labelClass">Département</label>
-                                    <input v-model="form.departement" type="text" :class="inputClass" placeholder="Département" />
-                                </div>
-                                <div>
-                                    <label :class="labelClass">Superviseur</label>
-                                    <input v-model="form.superviseur" type="text" :class="inputClass" placeholder="Nom du superviseur" />
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Informations géographiques -->
-                        <div :class="sectionClass">
-                            <div class="mb-4 flex items-center gap-2">
-                                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-100 text-teal-600">
-                                    <MapPin class="h-4 w-4" />
-                                </span>
-                                <h3 class="text-sm font-bold text-slate-800">Informations géographiques</h3>
-                            </div>
-                            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                <div>
-                                    <label :class="labelClass">Adresse</label>
-                                    <textarea v-model="form.adresse" rows="3" :class="inputClass" placeholder="Adresse complète"></textarea>
-                                </div>
-                                <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                                    <div>
-                                        <label :class="labelClass">Ville</label>
-                                        <input v-model="form.ville" type="text" :class="inputClass" placeholder="Ville" />
+                                <div class="space-y-5">
+                                    <div :class="sectionClass">
+                                        <div class="mb-4 flex items-center gap-2">
+                                            <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600"
+                                                ><UserRound class="h-4 w-4"
+                                            /></span>
+                                            <div>
+                                                <h3 class="text-sm font-bold text-slate-800">Identité</h3>
+                                                <p class="text-[11px] text-slate-400">Informations civiles et professionnelles de base.</p>
+                                            </div>
+                                        </div>
+                                        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+                                            <div>
+                                                <label :class="labelClass">Code <span class="text-rose-500">*</span></label>
+                                                <input
+                                                    v-model="form.code"
+                                                    type="text"
+                                                    readonly
+                                                    :class="[inputClass, 'cursor-not-allowed bg-indigo-50 font-mono font-semibold text-indigo-700']"
+                                                    placeholder="Généré automatiquement"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label :class="labelClass">Nom <span class="text-rose-500">*</span></label>
+                                                <input v-model="form.nom" type="text" :class="inputClass" placeholder="Nom de famille" />
+                                            </div>
+                                            <div>
+                                                <label :class="labelClass">Prénom</label>
+                                                <input v-model="form.prenom" type="text" :class="inputClass" placeholder="Prénom" />
+                                            </div>
+                                            <div>
+                                                <label :class="labelClass">Matricule</label>
+                                                <input v-model="form.matricule" type="text" :class="inputClass" placeholder="Matricule interne" />
+                                            </div>
+                                            <div>
+                                                <label :class="labelClass">Date de naissance</label>
+                                                <input v-model="form.date_naissance" type="date" :class="inputClass" />
+                                            </div>
+                                            <div>
+                                                <label :class="labelClass">Lieu de naissance</label>
+                                                <input
+                                                    v-model="form.lieu_naissance"
+                                                    type="text"
+                                                    :class="inputClass"
+                                                    placeholder="Lieu de naissance"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label :class="labelClass">Sexe</label>
+                                                <select v-model="form.sexe" :class="inputClass">
+                                                    <option value="">Sélectionner</option>
+                                                    <option value="M">Masculin</option>
+                                                    <option value="F">Féminin</option>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label :class="labelClass">N° CNI / pièce d'identité</label>
+                                                <input v-model="form.numero_cni" type="text" :class="inputClass" placeholder="Numéro de pièce" />
+                                            </div>
+                                        </div>
                                     </div>
+
+                                    <div :class="sectionClass">
+                                        <div class="mb-4 flex items-center gap-2">
+                                            <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-100 text-sky-600"
+                                                ><Contact class="h-4 w-4"
+                                            /></span>
+                                            <div>
+                                                <h3 class="text-sm font-bold text-slate-800">Contacts</h3>
+                                                <p class="text-[11px] text-slate-400">
+                                                    Canaux de contact utilisés pour l'exploitation et la connexion.
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                                            <div>
+                                                <label :class="labelClass">Email professionnel <span class="text-rose-500">*</span></label>
+                                                <input v-model="form.email" type="email" :class="inputClass" placeholder="email@exemple.com" />
+                                            </div>
+                                            <div>
+                                                <label :class="labelClass">Téléphone portable</label>
+                                                <input
+                                                    v-model="form.telephone_portable"
+                                                    type="tel"
+                                                    :class="inputClass"
+                                                    placeholder="Ex: +237 6XX XXX XXX"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label :class="labelClass">Téléphone fixe</label>
+                                                <input v-model="form.telephone" type="tel" :class="inputClass" placeholder="Numéro fixe" />
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div :class="sectionClass">
+                                        <div class="mb-4 flex items-center gap-2">
+                                            <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-100 text-violet-600"
+                                                ><Briefcase class="h-4 w-4"
+                                            /></span>
+                                            <div>
+                                                <h3 class="text-sm font-bold text-slate-800">Situation professionnelle</h3>
+                                                <p class="text-[11px] text-slate-400">Poste, rattachement hiérarchique et statut.</p>
+                                            </div>
+                                        </div>
+                                        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+                                            <div>
+                                                <label :class="labelClass">Poste</label>
+                                                <input v-model="form.poste" type="text" :class="inputClass" placeholder="Ex: Commercial terrain" />
+                                            </div>
+                                            <div>
+                                                <label :class="labelClass">Département</label>
+                                                <input v-model="form.departement" type="text" :class="inputClass" placeholder="Ex: Vente" />
+                                            </div>
+                                            <div>
+                                                <label :class="labelClass">Superviseur</label>
+                                                <input v-model="form.superviseur" type="text" :class="inputClass" placeholder="Nom du responsable" />
+                                            </div>
+                                            <div>
+                                                <label :class="labelClass">Date d'embauche</label>
+                                                <input v-model="form.date_embauche" type="date" :class="inputClass" />
+                                            </div>
+                                            <div>
+                                                <label :class="labelClass">Statut</label>
+                                                <select v-model="form.statut" :class="inputClass">
+                                                    <option v-for="option in statutOptions" :key="option.value" :value="option.value">
+                                                        {{ option.label }}
+                                                    </option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Volet Coordonnées -->
+                        <div v-show="activeFormTab === 'coordonnees'" class="space-y-5">
+                            <div :class="sectionClass">
+                                <div class="mb-4 flex items-center gap-2">
+                                    <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-100 text-teal-600"
+                                        ><MapPin class="h-4 w-4"
+                                    /></span>
                                     <div>
-                                        <label :class="labelClass">Pays</label>
-                                        <input v-model="form.pays" type="text" :class="inputClass" placeholder="Pays" />
+                                        <h3 class="text-sm font-bold text-slate-800">Coordonnées & rattachement</h3>
+                                        <p class="text-[11px] text-slate-400">
+                                            Adresse du commercial et agences de rattachement pour le suivi terrain.
+                                        </p>
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-1 gap-4 xl:grid-cols-3">
+                                    <div class="xl:col-span-2">
+                                        <label :class="labelClass">Adresse complète</label>
+                                        <textarea
+                                            v-model="form.adresse"
+                                            rows="3"
+                                            :class="inputClass"
+                                            placeholder="Quartier, rue, repère..."
+                                        ></textarea>
+                                    </div>
+                                    <div class="space-y-4">
+                                        <div>
+                                            <label :class="labelClass">Pays</label>
+                                            <input v-model="form.pays" type="text" :class="inputClass" placeholder="Pays" />
+                                        </div>
+                                        <div>
+                                            <label :class="labelClass">Ville</label>
+                                            <input v-model="form.ville" type="text" :class="inputClass" placeholder="Ville" />
+                                        </div>
                                     </div>
                                     <div>
                                         <label :class="labelClass">Zone géographique</label>
-                                        <input v-model="form.zone_geographique" type="text" :class="inputClass" placeholder="Zone de travail" />
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Informations commerciales -->
-                        <div class="rounded-2xl border border-emerald-200/80 bg-emerald-50/50 p-5">
-                            <div class="mb-4 flex items-center gap-2">
-                                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600">
-                                    <Percent class="h-4 w-4" />
-                                </span>
-                                <h3 class="text-sm font-bold text-emerald-900">Informations commerciales</h3>
-                            </div>
-                            <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
-                                <div>
-                                    <label class="mb-1.5 block text-xs font-semibold text-emerald-800"> Commission de base (%) </label>
-                                    <input
-                                        v-model="form.commission_base"
-                                        type="number"
-                                        step="0.01"
-                                        min="0"
-                                        max="100"
-                                        :class="[inputClass, 'border-emerald-200 focus:border-emerald-400 focus:ring-emerald-100']"
-                                        placeholder="0"
-                                    />
-                                </div>
-                                <div>
-                                    <label class="mb-1.5 block text-xs font-semibold text-emerald-800"> Commission supplémentaire (%) </label>
-                                    <input
-                                        v-model="form.commission_supplementaire"
-                                        type="number"
-                                        step="0.01"
-                                        min="0"
-                                        max="100"
-                                        :class="[inputClass, 'border-emerald-200 focus:border-emerald-400 focus:ring-emerald-100']"
-                                        placeholder="0"
-                                    />
-                                </div>
-                                <div>
-                                    <label class="mb-1.5 block text-xs font-semibold text-emerald-800"> Objectif mensuel (FCFA) </label>
-                                    <input
-                                        v-model="form.objectif_mensuel"
-                                        type="number"
-                                        step="0.01"
-                                        min="0"
-                                        :class="[inputClass, 'border-emerald-200 focus:border-emerald-400 focus:ring-emerald-100']"
-                                        placeholder="0"
-                                    />
-                                </div>
-                                <div>
-                                    <label class="mb-1.5 block text-xs font-semibold text-emerald-800"> Objectif annuel (FCFA) </label>
-                                    <input
-                                        v-model="form.objectif_annuel"
-                                        type="number"
-                                        step="0.01"
-                                        min="0"
-                                        :class="[inputClass, 'border-emerald-200 focus:border-emerald-400 focus:ring-emerald-100']"
-                                        placeholder="0"
-                                    />
-                                </div>
-                                <div v-if="formMode === 'edition'">
-                                    <label class="mb-1.5 block text-xs font-semibold text-emerald-800"> Chiffre d'affaires actuel (FCFA) </label>
-                                    <input
-                                        v-model="form.chiffre_affaires_actuel"
-                                        type="number"
-                                        step="0.01"
-                                        min="0"
-                                        :class="[inputClass, 'border-emerald-200 focus:border-emerald-400 focus:ring-emerald-100']"
-                                        placeholder="0"
-                                    />
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Informations bancaires -->
-                        <div :class="sectionClass">
-                            <div class="mb-4 flex items-center gap-2">
-                                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-200 text-slate-600">
-                                    <Banknote class="h-4 w-4" />
-                                </span>
-                                <h3 class="text-sm font-bold text-slate-800">Informations bancaires</h3>
-                            </div>
-                            <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-                                <div>
-                                    <label :class="labelClass">Banque</label>
-                                    <input v-model="form.banque" type="text" :class="inputClass" placeholder="Nom de la banque" />
-                                </div>
-                                <div>
-                                    <label :class="labelClass">Numéro de compte</label>
-                                    <input v-model="form.numero_compte" type="text" :class="inputClass" placeholder="Numéro de compte" />
-                                </div>
-                                <div>
-                                    <label :class="labelClass">Code banque</label>
-                                    <input v-model="form.code_banque" type="text" :class="inputClass" placeholder="Code banque" />
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Informations administratives -->
-                        <div :class="sectionClass">
-                            <div class="mb-4 flex items-center gap-2">
-                                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-100 text-amber-600">
-                                    <IdCard class="h-4 w-4" />
-                                </span>
-                                <h3 class="text-sm font-bold text-slate-800">Informations administratives</h3>
-                            </div>
-                            <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
-                                <div>
-                                    <label :class="labelClass">Numéro CNI</label>
-                                    <input v-model="form.numero_cni" type="text" :class="inputClass" placeholder="Numéro CNI" />
-                                </div>
-                                <div>
-                                    <label :class="labelClass">Date de naissance</label>
-                                    <input v-model="form.date_naissance" type="date" :class="inputClass" />
-                                </div>
-                                <div>
-                                    <label :class="labelClass">Lieu de naissance</label>
-                                    <input v-model="form.lieu_naissance" type="text" :class="inputClass" placeholder="Lieu de naissance" />
-                                </div>
-                                <div>
-                                    <label :class="labelClass">Sexe</label>
-                                    <select v-model="form.sexe" :class="inputClass">
-                                        <option value="">Sélectionner</option>
-                                        <option value="M">Masculin</option>
-                                        <option value="F">Féminin</option>
-                                    </select>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Informations supplémentaires -->
-                        <div :class="sectionClass">
-                            <div class="mb-4 flex items-center gap-2">
-                                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-100 text-orange-600">
-                                    <NotebookPen class="h-4 w-4" />
-                                </span>
-                                <h3 class="text-sm font-bold text-slate-800">Informations supplémentaires</h3>
-                            </div>
-                            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                <div>
-                                    <label :class="labelClass">Notes</label>
-                                    <textarea v-model="form.notes" rows="3" :class="inputClass" placeholder="Notes et observations..."></textarea>
-                                </div>
-                                <div>
-                                    <label :class="labelClass">Compétences</label>
-                                    <textarea
-                                        v-model="form.competences"
-                                        rows="3"
-                                        :class="inputClass"
-                                        placeholder="Compétences et spécialités..."
-                                    ></textarea>
-                                </div>
-                                <div>
-                                    <label :class="labelClass">Langues parlées</label>
-                                    <input
-                                        v-model="form.langues_parlees"
-                                        type="text"
-                                        :class="inputClass"
-                                        placeholder="Ex: Français, Anglais, Allemand"
-                                    />
-                                </div>
-                                <div class="space-y-3">
-                                    <label class="flex cursor-pointer items-center gap-3">
                                         <input
-                                            v-model="form.vehicule_personnel"
-                                            type="checkbox"
-                                            class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                            v-model="form.zone_geographique"
+                                            type="text"
+                                            :class="inputClass"
+                                            placeholder="Ex: Douala, Littoral, Zone Nord..."
                                         />
-                                        <span class="text-xs font-semibold text-slate-600"> Véhicule personnel </span>
-                                    </label>
-                                    <div v-if="form.vehicule_personnel">
-                                        <label :class="labelClass">Permis de conduire</label>
-                                        <input v-model="form.permis_conduire" type="text" :class="inputClass" placeholder="Type de permis" />
+                                        <p class="mt-1 text-[11px] text-slate-400">Zone commerciale couverte par le commercial.</p>
+                                    </div>
+                                    <div class="xl:col-span-2">
+                                        <label :class="labelClass">Agence de rattachement</label>
+                                        <select v-model="form.agence_id" :class="inputClass">
+                                            <option value="">Aucune agence rattachée</option>
+                                            <option v-for="agence in agences" :key="agence.uuid || agence.id" :value="agence.id">
+                                                {{ agence.libelle || agence.nom || agence.identifiant || `Agence #${agence.id}` }}
+                                            </option>
+                                        </select>
+                                        <p class="mt-1 text-[11px] text-slate-400">
+                                            {{
+                                                chargementAgences
+                                                    ? 'Chargement des agences...'
+                                                    : "L'agence sélectionnée sera utilisée pour le rattachement opérationnel du commercial."
+                                            }}
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 gap-5 xl:grid-cols-2">
+                                <div :class="sectionClass">
+                                    <div class="mb-4 flex items-center gap-2">
+                                        <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-100 text-rose-600"
+                                            ><Phone class="h-4 w-4"
+                                        /></span>
+                                        <div>
+                                            <h3 class="text-sm font-bold text-slate-800">Contact d'urgence</h3>
+                                            <p class="text-[11px] text-slate-400">Personne à joindre en cas de besoin.</p>
+                                        </div>
+                                    </div>
+                                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                        <div class="sm:col-span-2">
+                                            <label :class="labelClass">Nom du contact</label>
+                                            <input v-model="form.contact_urgence_nom" type="text" :class="inputClass" placeholder="Nom complet" />
+                                        </div>
+                                        <div>
+                                            <label :class="labelClass">Téléphone</label>
+                                            <input v-model="form.contact_urgence_telephone" type="tel" :class="inputClass" placeholder="Téléphone" />
+                                        </div>
+                                        <div>
+                                            <label :class="labelClass">Lien / relation</label>
+                                            <input
+                                                v-model="form.contact_urgence_relation"
+                                                type="text"
+                                                :class="inputClass"
+                                                placeholder="Ex: Conjoint, parent..."
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div :class="sectionClass">
+                                    <div class="mb-4 flex items-center gap-2">
+                                        <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-100 text-amber-600"
+                                            ><IdCard class="h-4 w-4"
+                                        /></span>
+                                        <div>
+                                            <h3 class="text-sm font-bold text-slate-800">Informations administratives</h3>
+                                            <p class="text-[11px] text-slate-400">Éléments utiles au dossier RH du commercial.</p>
+                                        </div>
+                                    </div>
+                                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                        <div>
+                                            <label :class="labelClass">Numéro de compte bancaire</label>
+                                            <input v-model="form.numero_compte" type="text" :class="inputClass" placeholder="Numéro de compte" />
+                                        </div>
+                                        <div>
+                                            <label :class="labelClass">Banque</label>
+                                            <input v-model="form.banque" type="text" :class="inputClass" placeholder="Nom de la banque" />
+                                        </div>
+                                        <div>
+                                            <label :class="labelClass">Code banque / agence</label>
+                                            <input v-model="form.code_banque" type="text" :class="inputClass" placeholder="Code banque" />
+                                        </div>
+                                        <div>
+                                            <label :class="labelClass">Permis de conduire</label>
+                                            <input v-model="form.permis_conduire" type="text" :class="inputClass" placeholder="Catégorie / numéro" />
+                                        </div>
+                                        <div class="sm:col-span-2">
+                                            <label
+                                                class="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-3"
+                                            >
+                                                <input
+                                                    v-model="form.vehicule_personnel"
+                                                    type="checkbox"
+                                                    class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                                />
+                                                <span>
+                                                    <span class="block text-xs font-semibold text-slate-700">Dispose d'un véhicule personnel</span>
+                                                    <span class="block text-[11px] text-slate-400"
+                                                        >Utile pour la planification des tournées et missions.</span
+                                                    >
+                                                </span>
+                                            </label>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Contact d'urgence -->
-                        <div :class="sectionClass">
-                            <div class="mb-4 flex items-center gap-2">
-                                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-100 text-rose-600">
-                                    <Phone class="h-4 w-4" />
-                                </span>
-                                <h3 class="text-sm font-bold text-slate-800">Contact d'urgence</h3>
+                        <!-- Volet Réalisation -->
+                        <div v-show="activeFormTab === 'realisation'" class="space-y-5">
+                            <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+                                <div class="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
+                                    <p class="text-[11px] font-semibold tracking-wide text-emerald-700 uppercase">Commission de base</p>
+                                    <p class="mt-2 text-2xl font-bold text-emerald-700">{{ displayNumber(form.commission_base || 0) }}%</p>
+                                    <p class="mt-1 text-[11px] text-emerald-700/70">Appliquée sur les ventes éligibles.</p>
+                                </div>
+                                <div class="rounded-2xl border border-sky-200 bg-sky-50/70 p-4">
+                                    <p class="text-[11px] font-semibold tracking-wide text-sky-700 uppercase">Commission supplémentaire</p>
+                                    <p class="mt-2 text-2xl font-bold text-sky-700">{{ displayNumber(form.commission_supplementaire || 0) }}%</p>
+                                    <p class="mt-1 text-[11px] text-sky-700/70">Prime ou bonus selon performance.</p>
+                                </div>
+                                <div class="rounded-2xl border border-violet-200 bg-violet-50/70 p-4">
+                                    <p class="text-[11px] font-semibold tracking-wide text-violet-700 uppercase">Objectif mensuel</p>
+                                    <p class="mt-2 text-xl font-bold text-violet-700">{{ formatMontant(form.objectif_mensuel || 0) }}</p>
+                                    <p class="mt-1 text-[11px] text-violet-700/70">Cible à atteindre sur le mois.</p>
+                                </div>
+                                <div class="rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
+                                    <p class="text-[11px] font-semibold tracking-wide text-amber-700 uppercase">Objectif annuel</p>
+                                    <p class="mt-2 text-xl font-bold text-amber-700">{{ formatMontant(form.objectif_annuel || 0) }}</p>
+                                    <p class="mt-1 text-[11px] text-amber-700/70">Projection annuelle de vente.</p>
+                                </div>
                             </div>
-                            <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-                                <div>
-                                    <label :class="labelClass">Nom du contact</label>
-                                    <input
-                                        v-model="form.contact_urgence_nom"
-                                        type="text"
-                                        :class="inputClass"
-                                        placeholder="Nom du contact d'urgence"
-                                    />
+
+                            <div class="rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-5">
+                                <div class="mb-4 flex items-center gap-2">
+                                    <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600"
+                                        ><Percent class="h-4 w-4"
+                                    /></span>
+                                    <div>
+                                        <h3 class="text-sm font-bold text-emerald-950">Commissions & objectifs</h3>
+                                        <p class="text-[11px] text-emerald-700/70">
+                                            Définissez les règles de rémunération variable et les objectifs commerciaux.
+                                        </p>
+                                    </div>
                                 </div>
-                                <div>
-                                    <label :class="labelClass">Téléphone</label>
-                                    <input
-                                        v-model="form.contact_urgence_telephone"
-                                        type="tel"
-                                        :class="inputClass"
-                                        placeholder="Téléphone d'urgence"
-                                    />
+                                <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+                                    <div>
+                                        <label class="mb-1.5 block text-xs font-semibold text-emerald-900">Commission de base (%)</label>
+                                        <input
+                                            v-model="form.commission_base"
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            max="100"
+                                            :class="[inputClass, 'border-emerald-200 focus:border-emerald-400 focus:ring-emerald-100']"
+                                            placeholder="0"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label class="mb-1.5 block text-xs font-semibold text-emerald-900">Commission supplémentaire (%)</label>
+                                        <input
+                                            v-model="form.commission_supplementaire"
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            max="100"
+                                            :class="[inputClass, 'border-emerald-200 focus:border-emerald-400 focus:ring-emerald-100']"
+                                            placeholder="0"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label class="mb-1.5 block text-xs font-semibold text-emerald-900">Objectif mensuel (FCFA)</label>
+                                        <input
+                                            v-model="form.objectif_mensuel"
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            :class="[inputClass, 'border-emerald-200 focus:border-emerald-400 focus:ring-emerald-100']"
+                                            placeholder="0"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label class="mb-1.5 block text-xs font-semibold text-emerald-900">Objectif annuel (FCFA)</label>
+                                        <input
+                                            v-model="form.objectif_annuel"
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            :class="[inputClass, 'border-emerald-200 focus:border-emerald-400 focus:ring-emerald-100']"
+                                            placeholder="0"
+                                        />
+                                    </div>
+                                    <div v-if="formMode === 'edition'">
+                                        <label class="mb-1.5 block text-xs font-semibold text-emerald-900">Chiffre d'affaires actuel (FCFA)</label>
+                                        <input
+                                            v-model="form.chiffre_affaires_actuel"
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            :class="[inputClass, 'border-emerald-200 focus:border-emerald-400 focus:ring-emerald-100']"
+                                            placeholder="0"
+                                        />
+                                    </div>
                                 </div>
-                                <div>
-                                    <label :class="labelClass">Relation</label>
-                                    <input
-                                        v-model="form.contact_urgence_relation"
-                                        type="text"
-                                        :class="inputClass"
-                                        placeholder="Ex: Époux, Parent, Ami"
-                                    />
+                            </div>
+
+                            <div :class="sectionClass">
+                                <div class="mb-4 flex items-center gap-2">
+                                    <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-100 text-orange-600"
+                                        ><NotebookPen class="h-4 w-4"
+                                    /></span>
+                                    <div>
+                                        <h3 class="text-sm font-bold text-slate-800">Notes & compétences</h3>
+                                        <p class="text-[11px] text-slate-400">Informations utiles pour le pilotage commercial.</p>
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-1 gap-4 xl:grid-cols-3">
+                                    <div>
+                                        <label :class="labelClass">Compétences / spécialités</label>
+                                        <textarea
+                                            v-model="form.competences"
+                                            rows="4"
+                                            :class="inputClass"
+                                            placeholder="Prospection, négociation, grands comptes..."
+                                        ></textarea>
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Langues parlées</label>
+                                        <textarea
+                                            v-model="form.langues_parlees"
+                                            rows="4"
+                                            :class="inputClass"
+                                            placeholder="Français, Anglais..."
+                                        ></textarea>
+                                    </div>
+                                    <div>
+                                        <label :class="labelClass">Notes internes</label>
+                                        <textarea
+                                            v-model="form.notes"
+                                            rows="4"
+                                            :class="inputClass"
+                                            placeholder="Observations, disponibilités, remarques..."
+                                        ></textarea>
+                                    </div>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Boutons d'action -->
-                        <div class="flex flex-col-reverse justify-end gap-3 border-t border-slate-200 pt-5 sm:flex-row">
-                            <button
-                                type="button"
-                                @click="fermerModal"
-                                class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
-                            >
-                                <X class="h-4 w-4" />
-                                Annuler
-                            </button>
-                            <button
-                                type="submit"
-                                class="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-indigo-700"
-                            >
-                                <Save class="h-4 w-4" />
-                                {{ formMode === 'add' ? 'Enregistrer' : 'Mettre à jour' }}
-                            </button>
+                        <!-- Volet Paramètres -->
+                        <div v-show="activeFormTab === 'parametre'" class="space-y-5">
+                            <div class="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
+                                <div :class="sectionClass">
+                                    <div class="mb-4 flex items-center gap-2">
+                                        <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-200 text-slate-700"
+                                            ><KeyRound class="h-4 w-4"
+                                        /></span>
+                                        <div>
+                                            <h3 class="text-sm font-bold text-slate-800">Identifiants de connexion</h3>
+                                            <p class="text-[11px] text-slate-400">Paramètres du compte utilisateur lié à ce commercial.</p>
+                                        </div>
+                                    </div>
+
+                                    <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                        <div class="md:col-span-2">
+                                            <label :class="labelClass">Email de connexion</label>
+                                            <input
+                                                :value="form.email"
+                                                type="email"
+                                                readonly
+                                                :class="[inputClass, 'cursor-not-allowed bg-slate-50 text-slate-600']"
+                                                placeholder="Renseigné dans l'onglet Identification"
+                                            />
+                                            <p class="mt-1 text-[11px] text-slate-400">
+                                                L'email de connexion est synchronisé avec l'email professionnel du commercial.
+                                            </p>
+                                        </div>
+                                        <div>
+                                            <label :class="labelClass">Nouveau mot de passe</label>
+                                            <div class="relative">
+                                                <input
+                                                    v-model="form.mot_de_passe"
+                                                    :type="afficherMotDePasse ? 'text' : 'password'"
+                                                    :class="[inputClass, 'pr-20']"
+                                                    placeholder="Laisser vide pour ne pas modifier"
+                                                    autocomplete="new-password"
+                                                />
+                                                <button
+                                                    type="button"
+                                                    class="absolute top-1/2 right-2 -translate-y-1/2 rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+                                                    @click="afficherMotDePasse = !afficherMotDePasse"
+                                                >
+                                                    {{ afficherMotDePasse ? 'Masquer' : 'Afficher' }}
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <label :class="labelClass">Confirmer le mot de passe</label>
+                                            <input
+                                                v-model="form.mot_de_passe_confirmation"
+                                                :type="afficherMotDePasse ? 'text' : 'password'"
+                                                :class="inputClass"
+                                                placeholder="Confirmer le nouveau mot de passe"
+                                                autocomplete="new-password"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div class="mt-4 rounded-xl border border-indigo-100 bg-indigo-50/70 px-4 py-3 text-xs text-indigo-800">
+                                        <p class="font-semibold">Comment ça fonctionne</p>
+                                        <p class="mt-1 leading-relaxed">
+                                            {{
+                                                formMode === 'add'
+                                                    ? "À l'enregistrement, un compte utilisateur est créé automatiquement pour ce commercial. Vous pouvez définir un mot de passe initial ici, sinon le système en générera un."
+                                                    : 'Laissez les champs mot de passe vides pour conserver les identifiants actuels. Renseignez un nouveau mot de passe uniquement si vous souhaitez le modifier.'
+                                            }}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div class="space-y-5">
+                                    <div class="rounded-2xl border border-slate-200 bg-white p-5">
+                                        <p class="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">État du compte</p>
+                                        <div class="mt-3 flex items-center gap-3">
+                                            <span
+                                                class="flex h-10 w-10 items-center justify-center rounded-xl"
+                                                :class="formMode === 'edition' ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'"
+                                            >
+                                                <CircleCheck class="h-5 w-5" />
+                                            </span>
+                                            <div>
+                                                <p class="text-sm font-semibold text-slate-800">
+                                                    {{ formMode === 'edition' ? 'Compte commercial lié' : 'Compte à créer' }}
+                                                </p>
+                                                <p class="text-xs text-slate-500">
+                                                    {{
+                                                        formMode === 'edition'
+                                                            ? 'Le compte sera synchronisé lors de la mise à jour.'
+                                                            : 'Le compte sera créé automatiquement après enregistrement.'
+                                                    }}
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <div class="mt-4 space-y-2 border-t border-slate-100 pt-4 text-xs">
+                                            <div class="flex items-center justify-between gap-3">
+                                                <span class="text-slate-500">Rôle</span>
+                                                <span class="font-semibold text-slate-700">Commercial</span>
+                                            </div>
+                                            <div class="flex items-center justify-between gap-3">
+                                                <span class="text-slate-500">Identifiant</span>
+                                                <span class="font-mono font-semibold text-slate-700">{{ form.email || '—' }}</span>
+                                            </div>
+                                            <div class="flex items-center justify-between gap-3">
+                                                <span class="text-slate-500">Accès</span>
+                                                <span
+                                                    class="font-semibold"
+                                                    :class="form.statut === 'actif' ? 'text-emerald-600' : 'text-amber-600'"
+                                                    >{{ form.statut === 'actif' ? 'Actif' : 'Selon statut' }}</span
+                                                >
+                                            </div>
+                                        </div>
+                                        <button
+                                            v-if="formMode === 'edition' && selectedCommercial"
+                                            type="button"
+                                            class="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-700 transition hover:bg-amber-100"
+                                            @click="ouvrirModalMotDePasse(selectedCommercial)"
+                                        >
+                                            <KeyRound class="h-4 w-4" />
+                                            Ouvrir le gestionnaire de mot de passe
+                                        </button>
+                                    </div>
+
+                                    <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-5">
+                                        <p class="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">Conseils sécurité</p>
+                                        <ul class="mt-3 space-y-2 text-xs text-slate-600">
+                                            <li class="flex gap-2">
+                                                <span class="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500"></span>Utilisez un mot de passe
+                                                d'au moins 6 caractères.
+                                            </li>
+                                            <li class="flex gap-2">
+                                                <span class="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500"></span>Changez le mot de passe lors
+                                                du départ ou changement de poste.
+                                            </li>
+                                            <li class="flex gap-2">
+                                                <span class="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500"></span>Désactivez le statut du
+                                                commercial pour bloquer son usage métier.
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-col-reverse gap-3 border-t border-slate-200 pt-5 sm:flex-row sm:items-center sm:justify-between">
+                            <p class="text-[11px] text-slate-400">
+                                <span class="font-semibold text-rose-500">*</span> Champs obligatoires. Les modifications sont enregistrées dans la
+                                fiche commercial.
+                            </p>
+                            <div class="flex flex-col-reverse gap-3 sm:flex-row">
+                                <button
+                                    type="button"
+                                    @click="fermerModal"
+                                    class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+                                >
+                                    <X class="h-4 w-4" />
+                                    Annuler
+                                </button>
+                                <button
+                                    type="submit"
+                                    class="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-indigo-700"
+                                >
+                                    <Save class="h-4 w-4" />
+                                    {{ formMode === 'add' ? 'Enregistrer le commercial' : 'Mettre à jour la fiche' }}
+                                </button>
+                            </div>
                         </div>
                     </form>
                 </div>
@@ -1200,6 +1529,7 @@
     </div>
 </template>
 
+<!-- eslint-disable vue/block-lang -->
 <script setup>
 import axiosInstance from '@/lib/axios';
 import { displayNumber, trimDecimalZeros } from '@/lib/numberDisplay';
@@ -1258,6 +1588,7 @@ const commissionsData = ref(null);
 // Gestion des mots de passe
 const showPasswordModal = ref(false);
 const currentUserForPassword = ref(null);
+const formErrors = ref([]);
 
 // Recherche, filtres et tri
 const filtres = reactive({
@@ -1320,6 +1651,18 @@ const commercialActionsOuvert = computed(() => {
 });
 
 // Formulaire
+const activeFormTab = ref('identification');
+const agences = ref([]);
+const chargementAgences = ref(false);
+const afficherMotDePasse = ref(false);
+
+const voletsFormulaire = [
+    { id: 'identification', label: 'Identification', description: 'Identité et contacts', icon: UserRound },
+    { id: 'coordonnees', label: 'Coordonnées', description: 'Adresse et rattachement', icon: MapPin },
+    { id: 'realisation', label: 'Réalisation', description: 'Commissions et objectifs', icon: TrendingUp },
+    { id: 'parametre', label: 'Paramètres', description: 'Accès et connexion', icon: KeyRound },
+];
+
 const form = ref({
     code: '',
     nom: '',
@@ -1337,6 +1680,8 @@ const form = ref({
     ville: '',
     pays: 'Cameroun',
     zone_geographique: '',
+    agence_id: '',
+    agence_uuid: '',
     commission_base: 0,
     commission_supplementaire: 0,
     objectif_mensuel: 0,
@@ -1357,6 +1702,8 @@ const form = ref({
     contact_urgence_nom: '',
     contact_urgence_telephone: '',
     contact_urgence_relation: '',
+    mot_de_passe: '',
+    mot_de_passe_confirmation: '',
 });
 
 const nouveauFormulaire = () => ({
@@ -1376,6 +1723,8 @@ const nouveauFormulaire = () => ({
     ville: '',
     pays: 'Cameroun',
     zone_geographique: '',
+    agence_id: '',
+    agence_uuid: '',
     commission_base: 0,
     commission_supplementaire: 0,
     objectif_mensuel: 0,
@@ -1396,6 +1745,8 @@ const nouveauFormulaire = () => ({
     contact_urgence_nom: '',
     contact_urgence_telephone: '',
     contact_urgence_relation: '',
+    mot_de_passe: '',
+    mot_de_passe_confirmation: '',
 });
 
 // Computed
@@ -1682,6 +2033,23 @@ const chargerPerformances = async () => {
 };
 
 // Chargement des commerciaux
+const chargerAgences = async () => {
+    if (chargementAgences.value || agences.value.length > 0) {
+        return;
+    }
+
+    chargementAgences.value = true;
+    try {
+        const response = await axiosInstance.get('/agences');
+        agences.value = Array.isArray(response.data) ? response.data : response.data?.data || [];
+    } catch (error) {
+        console.error('Erreur lors du chargement des agences:', error);
+        agences.value = [];
+    } finally {
+        chargementAgences.value = false;
+    }
+};
+
 const chargerCommerciaux = async () => {
     isLoading.value = true;
     try {
@@ -1703,14 +2071,25 @@ const chargerCommerciaux = async () => {
     }
 };
 
-// Ouverture du formulaire
 const ouvrirFormulaire = (mode, commercial = null) => {
     formMode.value = mode;
     selectedCommercial.value = commercial;
+    activeFormTab.value = 'identification';
+    afficherMotDePasse.value = false;
+    formErrors.value = [];
 
     if (mode === 'edition' && commercial) {
-        form.value = { ...commercial };
+        form.value = {
+            ...nouveauFormulaire(),
+            ...commercial,
+            agence_id: commercial.agence_id ?? commercial.agence?.id ?? '',
+            agence_uuid: commercial.agence_uuid ?? commercial.agence?.uuid ?? '',
+            mot_de_passe: '',
+            mot_de_passe_confirmation: '',
+        };
         delete form.value.performance;
+        delete form.value.user;
+        delete form.value.agence;
 
         if (commercial.performance) {
             form.value.chiffre_affaires_actuel = commercial.performance.ca_total;
@@ -1721,6 +2100,7 @@ const ouvrirFormulaire = (mode, commercial = null) => {
     }
 
     showModal.value = true;
+    chargerAgences();
 };
 
 // Génération automatique du code commercial
@@ -1737,60 +2117,72 @@ const genererCodeCommercial = async () => {
     }
 };
 
-// Fermeture du modal
 const fermerModal = () => {
     showModal.value = false;
     selectedCommercial.value = null;
+    formErrors.value = [];
 };
 
-// Validation du formulaire
 const validerFormulaire = () => {
     const erreurs = [];
 
-    if (!form.value.nom || form.value.nom.trim() === '') {
-        erreurs.push('Le nom du commercial est obligatoire');
+    if (!form.value.nom || String(form.value.nom).trim() === '') {
+        erreurs.push('Le nom du commercial est obligatoire.');
+        activeFormTab.value = 'identification';
     }
 
-    if (!form.value.email || form.value.email.trim() === '') {
-        erreurs.push("L'email du commercial est obligatoire");
-    }
-
-    if (form.value.email && form.value.email.trim() !== '') {
+    if (!form.value.email || String(form.value.email).trim() === '') {
+        erreurs.push("L'email du commercial est obligatoire.");
+        if (!erreurs.some((e) => e.includes('nom'))) activeFormTab.value = 'identification';
+    } else {
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (!emailRegex.test(form.value.email)) {
-            erreurs.push("L'email doit être au format valide (ex: email@exemple.com)");
+        if (!emailRegex.test(String(form.value.email))) {
+            erreurs.push("L'email doit être au format valide (ex: email@exemple.com).");
+            activeFormTab.value = 'identification';
         }
     }
 
-    if (form.value.commission_base && (form.value.commission_base < 0 || form.value.commission_base > 100)) {
-        erreurs.push('La commission de base doit être comprise entre 0 et 100%');
+    if (form.value.commission_base !== '' && (Number(form.value.commission_base) < 0 || Number(form.value.commission_base) > 100)) {
+        erreurs.push('La commission de base doit être comprise entre 0 et 100 %.');
+        activeFormTab.value = 'realisation';
     }
 
-    if (form.value.commission_supplementaire && (form.value.commission_supplementaire < 0 || form.value.commission_supplementaire > 100)) {
-        erreurs.push('La commission supplémentaire doit être comprise entre 0 et 100%');
+    if (
+        form.value.commission_supplementaire !== '' &&
+        (Number(form.value.commission_supplementaire) < 0 || Number(form.value.commission_supplementaire) > 100)
+    ) {
+        erreurs.push('La commission supplémentaire doit être comprise entre 0 et 100 %.');
+        activeFormTab.value = 'realisation';
     }
 
-    if (form.value.objectif_mensuel && form.value.objectif_mensuel < 0) {
-        erreurs.push("L'objectif mensuel ne peut pas être négatif");
+    if (form.value.objectif_mensuel !== '' && Number(form.value.objectif_mensuel) < 0) {
+        erreurs.push("L'objectif mensuel ne peut pas être négatif.");
+        activeFormTab.value = 'realisation';
     }
 
-    if (form.value.objectif_annuel && form.value.objectif_annuel < 0) {
-        erreurs.push("L'objectif annuel ne peut pas être négatif");
+    if (form.value.objectif_annuel !== '' && Number(form.value.objectif_annuel) < 0) {
+        erreurs.push("L'objectif annuel ne peut pas être négatif.");
+        activeFormTab.value = 'realisation';
     }
 
-    if (form.value.chiffre_affaires_actuel && form.value.chiffre_affaires_actuel < 0) {
-        erreurs.push("Le chiffre d'affaires ne peut pas être négatif");
+    if (form.value.mot_de_passe && String(form.value.mot_de_passe).length < 6) {
+        erreurs.push('Le mot de passe doit contenir au moins 6 caractères.');
+        activeFormTab.value = 'parametre';
+    }
+
+    if (form.value.mot_de_passe && form.value.mot_de_passe !== form.value.mot_de_passe_confirmation) {
+        erreurs.push('La confirmation du mot de passe ne correspond pas.');
+        activeFormTab.value = 'parametre';
     }
 
     return erreurs;
 };
 
-// Enregistrement
 const enregistrer = async () => {
     try {
         const erreurs = validerFormulaire();
+        formErrors.value = erreurs;
         if (erreurs.length > 0) {
-            alert('Erreurs de validation:\n' + erreurs.join('\n'));
             return;
         }
 
@@ -1804,6 +2196,11 @@ const enregistrer = async () => {
             vehicule_personnel: Boolean(form.value.vehicule_personnel),
         };
 
+        if (!donnees.mot_de_passe) {
+            delete donnees.mot_de_passe;
+            delete donnees.mot_de_passe_confirmation;
+        }
+
         if (formMode.value === 'add') {
             await axiosInstance.post('/commerciaux', donnees);
         } else if (formMode.value === 'edition') {
@@ -1811,14 +2208,11 @@ const enregistrer = async () => {
         }
 
         fermerModal();
-        chargerCommerciaux();
+        await chargerCommerciaux();
     } catch (error) {
-        console.error('Erreur lors de la sauvegarde:', error);
-        if (error.response && error.response.data && error.response.data.message) {
-            alert('Erreur: ' + error.response.data.message);
-        } else {
-            alert('Erreur lors de la sauvegarde du commercial.');
-        }
+        console.error("Erreur lors de l'enregistrement:", error);
+        const message = error.response?.data?.message || error.message || "Erreur lors de l'enregistrement.";
+        formErrors.value = [message];
     }
 };
 

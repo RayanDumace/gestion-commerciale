@@ -32,264 +32,374 @@
             </div>
         </Transition>
 
-        <!-- En-tête avec statistiques -->
-        <div class="rounded-lg bg-white p-6 shadow">
-            <div class="mb-6 flex items-center justify-between">
-                <div>
-                    <h1 class="text-3xl font-bold text-gray-900">Gestion des Agences ERP</h1>
-                    <p class="mt-2 text-gray-600">Gestion complète des agences, succursales et entrepôts</p>
-                </div>
-                <div class="flex space-x-3">
-                    <button
-                        @click="
-                            initForm();
-                            showAdd = true;
-                        "
-                        class="flex items-center rounded-lg bg-green-600 px-6 py-3 text-white shadow-lg transition hover:bg-green-700"
-                    >
-                        <span class="mr-2">➕</span> Nouvelle Agence
-                    </button>
-                    <div class="relative">
-                        <button
-                            @click="showExportMenu = !showExportMenu"
-                            class="flex items-center rounded-lg bg-orange-500 px-6 py-3 text-white shadow-lg transition hover:bg-orange-600"
-                        >
-                            <span class="mr-2">📄</span> Exporter
-                        </button>
-                        <div v-if="showExportMenu" class="absolute right-0 z-50 mt-2 min-w-48 rounded-lg border bg-white shadow-lg">
-                            <div class="border-b p-2">
-                                <h4 class="font-semibold text-gray-700">Format d'export</h4>
+        <!-- En-tête -->
+        <div class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+            <div class="relative border-b border-slate-100 bg-gradient-to-r from-slate-50 via-white to-blue-50/40 px-5 py-5 sm:px-6">
+                <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                    <div class="flex items-start gap-4">
+                        <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-lg shadow-blue-600/20">
+                            <Building2 class="h-6 w-6" />
+                        </div>
+                        <div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h1 class="text-2xl font-bold tracking-tight text-slate-900">Gestion des agences</h1>
+                                <span class="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 ring-1 ring-blue-100">
+                                    {{ pagination?.total ?? agences.length }} agence{{ (pagination?.total ?? agences.length) > 1 ? 's' : '' }}
+                                </span>
                             </div>
-                            <ul>
-                                <li @click="exportData('pdf')" class="flex cursor-pointer items-center px-4 py-3 hover:bg-orange-50">
-                                    <span class="mr-2">📋</span> PDF Complet
-                                </li>
-                                <li @click="exportData('csv')" class="flex cursor-pointer items-center px-4 py-3 hover:bg-orange-50">
-                                    <span class="mr-2">📊</span> CSV Données
-                                </li>
-                                <li @click="exportData('txt')" class="flex cursor-pointer items-center px-4 py-3 hover:bg-orange-50">
-                                    <span class="mr-2">📝</span> TXT Simple
-                                </li>
-                            </ul>
+                            <p class="mt-1 text-sm text-slate-500">Gérez vos agences, succursales et entrepôts depuis un espace unique.</p>
                         </div>
                     </div>
-                </div>
-            </div>
 
-            <!-- Statistiques globales -->
-            <div class="mb-6 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
-                <div class="rounded-lg border border-blue-200 bg-blue-50 p-4">
-                    <div class="flex items-center">
-                        <div class="rounded-lg bg-blue-500 p-2">
-                            <span class="text-xl text-white">🏢</span>
-                        </div>
-                        <div class="ml-4">
-                            <p class="text-sm font-medium text-blue-600">Total Agences</p>
-                            <p class="text-2xl font-bold text-blue-900">{{ statistiques.total_agences || 0 }}</p>
-                        </div>
-                    </div>
-                </div>
-                <div class="rounded-lg border border-green-200 bg-green-50 p-4">
-                    <div class="flex items-center">
-                        <div class="rounded-lg bg-green-500 p-2">
-                            <span class="text-xl text-white">💰</span>
-                        </div>
-                        <div class="ml-4">
-                            <p class="text-sm font-medium text-green-600">CA Total</p>
-                            <p class="text-2xl font-bold text-green-900">{{ formatCurrency(statistiques.chiffre_affaires_total || 0) }}</p>
-                        </div>
-                    </div>
-                </div>
-                <div class="rounded-lg border border-purple-200 bg-purple-50 p-4">
-                    <div class="flex items-center">
-                        <div class="rounded-lg bg-purple-500 p-2">
-                            <span class="text-xl text-white">👥</span>
-                        </div>
-                        <div class="ml-4">
-                            <p class="text-sm font-medium text-purple-600">Vendeurs</p>
-                            <p class="text-2xl font-bold text-purple-900">{{ statistiques.total_vendeurs || 0 }}</p>
-                        </div>
-                    </div>
-                </div>
-                <div class="rounded-lg border border-red-200 bg-red-50 p-4">
-                    <div class="flex items-center">
-                        <div class="rounded-lg bg-red-500 p-2">
-                            <span class="text-xl text-white">⚠️</span>
-                        </div>
-                        <div class="ml-4">
-                            <p class="text-sm font-medium text-red-600">Alertes</p>
-                            <p class="text-2xl font-bold text-red-900">{{ statistiques.alertes_total || 0 }}</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Filtres avancés -->
-            <div class="rounded-lg bg-gray-50 p-4">
-                <h3 class="mb-4 text-lg font-semibold text-gray-800">🔍 Filtres de recherche dynamiques</h3>
-                <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
-                    <div>
-                        <label class="mb-1 block text-sm font-medium text-gray-700">Recherche globale</label>
-                        <div class="relative">
-                            <input
-                                v-model="filtres.search"
-                                placeholder="Identifiant, libellé, ville, responsable..."
-                                class="w-full rounded-md border border-gray-300 p-2 pr-8 focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
-                            />
-                            <div class="absolute inset-y-0 right-0 flex items-center pr-3">
-                                <span v-if="filtres.search" class="text-sm text-green-500">⚡</span>
-                                <span v-else class="text-sm text-gray-400">🔍</span>
-                            </div>
-                            <!-- Suggestions de recherche globale -->
-                            <div
-                                v-if="suggestionsSearch.length > 0 && filtres.search"
-                                class="absolute z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-md border border-gray-300 bg-white shadow-lg"
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="relative" data-export-menu>
+                            <button
+                                type="button"
+                                @click.stop="showExportMenu = !showExportMenu"
+                                class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50"
+                            >
+                                <Download class="h-4 w-4 text-slate-500" />
+                                Exporter
+                                <ChevronDown class="h-4 w-4 text-slate-400 transition" :class="showExportMenu ? 'rotate-180' : ''" />
+                            </button>
+                            <Transition
+                                enter-active-class="transition duration-150 ease-out"
+                                enter-from-class="translate-y-1 opacity-0"
+                                enter-to-class="translate-y-0 opacity-100"
+                                leave-active-class="transition duration-100 ease-in"
+                                leave-from-class="translate-y-0 opacity-100"
+                                leave-to-class="translate-y-1 opacity-0"
                             >
                                 <div
+                                    v-if="showExportMenu"
+                                    class="absolute right-0 z-30 mt-2 w-52 overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-200/60"
+                                >
+                                    <p class="px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Format d'export</p>
+                                    <button type="button" @click="exportData('pdf')" class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-slate-700 transition hover:bg-slate-50">
+                                        <span class="flex h-7 w-7 items-center justify-center rounded-md bg-rose-50 text-rose-600">PDF</span>
+                                        PDF complet
+                                    </button>
+                                    <button type="button" @click="exportData('csv')" class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-slate-700 transition hover:bg-slate-50">
+                                        <span class="flex h-7 w-7 items-center justify-center rounded-md bg-emerald-50 text-emerald-600">CSV</span>
+                                        Données CSV
+                                    </button>
+                                    <button type="button" @click="exportData('txt')" class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-slate-700 transition hover:bg-slate-50">
+                                        <span class="flex h-7 w-7 items-center justify-center rounded-md bg-slate-100 text-slate-600">TXT</span>
+                                        Texte simple
+                                    </button>
+                                </div>
+                            </Transition>
+                        </div>
+
+                        <button
+                            type="button"
+                            @click="initForm(); showAdd = true;"
+                            class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700 hover:shadow-md hover:shadow-blue-600/25"
+                        >
+                            <Plus class="h-4 w-4" />
+                            Nouvelle agence
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Statistiques -->
+            <div class="grid grid-cols-1 gap-3 px-5 py-4 sm:grid-cols-3 sm:px-6">
+                <div class="group flex items-center gap-4 rounded-xl border border-slate-100 bg-slate-50/60 p-4 transition hover:border-blue-100 hover:bg-blue-50/40">
+                    <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-600">
+                        <Building2 class="h-5 w-5" />
+                    </div>
+                    <div class="min-w-0">
+                        <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Total agences</p>
+                        <p class="mt-0.5 text-2xl font-bold text-slate-900">{{ statistiques.total_agences || 0 }}</p>
+                    </div>
+                </div>
+                <div class="group flex items-center gap-4 rounded-xl border border-slate-100 bg-slate-50/60 p-4 transition hover:border-violet-100 hover:bg-violet-50/40">
+                    <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-600">
+                        <Users class="h-5 w-5" />
+                    </div>
+                    <div class="min-w-0">
+                        <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Vendeurs</p>
+                        <p class="mt-0.5 text-2xl font-bold text-slate-900">{{ statistiques.total_vendeurs || 0 }}</p>
+                    </div>
+                </div>
+                <div class="group flex items-center gap-4 rounded-xl border border-slate-100 bg-slate-50/60 p-4 transition hover:border-amber-100 hover:bg-amber-50/40">
+                    <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-600">
+                        <AlertTriangle class="h-5 w-5" />
+                    </div>
+                    <div class="min-w-0">
+                        <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Alertes stock</p>
+                        <p class="mt-0.5 text-2xl font-bold text-slate-900">{{ statistiques.alertes_total || 0 }}</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filtres -->
+            <div class="border-t border-slate-100 px-5 py-4 sm:px-6">
+                <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="flex items-center gap-2">
+                        <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+                            <SlidersHorizontal class="h-4 w-4" />
+                        </div>
+                        <div>
+                            <h3 class="text-sm font-semibold text-slate-800">Filtres</h3>
+                            <p class="text-xs text-slate-500">Affinez la liste en temps réel</p>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        @click="resetFiltres"
+                        class="inline-flex items-center gap-2 self-start rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                    >
+                        <RefreshCw class="h-4 w-4" />
+                        Réinitialiser
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+                    <div class="xl:col-span-1">
+                        <label class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Recherche</label>
+                        <div class="relative">
+                            <Search class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                            <input
+                                v-model="filtres.search"
+                                placeholder="Identifiant, nom, ville, responsable..."
+                                class="w-full rounded-xl border border-slate-200 bg-white py-2.5 pr-3 pl-9 text-sm text-slate-800 placeholder:text-slate-400 transition focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10 focus:outline-none"
+                            />
+                            <div
+                                v-if="suggestionsSearch.length > 0 && filtres.search"
+                                class="absolute z-30 mt-2 max-h-64 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xl shadow-slate-200/50"
+                            >
+                                <button
+                                    type="button"
                                     v-for="suggestion in suggestionsSearch"
                                     :key="suggestion.value"
                                     @click="selectSearchSuggestion(suggestion)"
-                                    class="cursor-pointer px-3 py-2 text-sm hover:bg-blue-50"
+                                    class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition hover:bg-blue-50"
                                 >
-                                    <div class="flex items-center">
-                                        <span class="mr-2 text-gray-500">{{ suggestion.type }}</span>
-                                        <span v-html="highlightMatch(suggestion.label, filtres.search)"></span>
-                                    </div>
-                                </div>
+                                    <span class="inline-flex shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-slate-500">{{ suggestion.type }}</span>
+                                    <span class="truncate text-slate-700" v-html="highlightMatch(suggestion.label, filtres.search)"></span>
+                                </button>
                             </div>
                         </div>
                     </div>
+
                     <div>
-                        <label class="mb-1 block text-sm font-medium text-gray-700">Type d'agence</label>
+                        <label class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Type</label>
                         <select
                             v-model="filtres.type"
-                            class="w-full rounded-md border border-gray-300 p-2 focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+                            class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 transition focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10 focus:outline-none"
                         >
                             <option value="">Tous les types</option>
                             <option value="entrepot">Entrepôt</option>
-                            <option value="depot_principale">Dépôt Principal</option>
+                            <option value="depot_principale">Dépôt principal</option>
                             <option value="agence">Agence</option>
                             <option value="bureau">Bureau</option>
                             <option value="direction">Direction</option>
                         </select>
                     </div>
+
                     <div>
-                        <label class="mb-1 block text-sm font-medium text-gray-700">Statut</label>
+                        <label class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Statut</label>
                         <select
                             v-model="filtres.statut"
-                            class="w-full rounded-md border border-gray-300 p-2 focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+                            class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 transition focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10 focus:outline-none"
                         >
                             <option value="">Tous les statuts</option>
                             <option value="active">Active</option>
                             <option value="inactive">Inactive</option>
-                            <option v-if="isSuperAdmin" value="en_construction">En Construction</option>
+                            <option v-if="isSuperAdmin" value="en_construction">En construction</option>
                             <option value="fermee">Fermée</option>
                         </select>
                     </div>
+
                     <div>
-                        <label class="mb-1 block text-sm font-medium text-gray-700">Région/Ville</label>
+                        <label class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Ville / région</label>
                         <div class="relative">
+                            <MapPin class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
                             <input
                                 v-model="filtres.region"
-                                placeholder="Rechercher région ou ville..."
-                                class="w-full rounded-md border border-gray-300 p-2 focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+                                placeholder="Rechercher une ville ou région..."
+                                class="w-full rounded-xl border border-slate-200 bg-white py-2.5 pr-3 pl-9 text-sm text-slate-800 placeholder:text-slate-400 transition focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10 focus:outline-none"
                             />
                             <div
                                 v-if="suggestionsRegions.length > 0 && filtres.region"
-                                class="absolute z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-md border border-gray-300 bg-white shadow-lg"
+                                class="absolute z-30 mt-2 max-h-64 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xl shadow-slate-200/50"
                             >
-                                <div
+                                <button
+                                    type="button"
                                     v-for="suggestion in suggestionsRegions"
                                     :key="suggestion.value"
                                     @click="selectRegion(suggestion)"
-                                    class="cursor-pointer px-3 py-2 text-sm hover:bg-blue-50"
+                                    class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition hover:bg-blue-50"
                                 >
-                                    <div class="flex items-center">
-                                        <span class="mr-2 text-gray-500">{{ suggestion.type }}</span>
-                                        <span v-html="highlightMatch(suggestion.label, filtres.region)"></span>
-                                    </div>
-                                </div>
+                                    <span class="inline-flex shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-slate-500">{{ suggestion.type }}</span>
+                                    <span class="truncate text-slate-700" v-html="highlightMatch(suggestion.label, filtres.region)"></span>
+                                </button>
                             </div>
                         </div>
                     </div>
-                </div>
-                <div class="mt-4 flex justify-end space-x-3">
-                    <button @click="resetFiltres" class="rounded-md border border-gray-300 px-4 py-2 text-gray-600 hover:bg-gray-50">
-                        🔄 Réinitialiser
-                    </button>
-                    <div class="flex items-center text-sm text-gray-500"><span class="mr-2">⚡</span> Recherche automatique activée</div>
                 </div>
             </div>
         </div>
 
         <!-- Tableau des agences -->
-        <div class="overflow-hidden rounded-lg bg-white shadow">
+        <div class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+            <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4 sm:px-6">
+                <div>
+                    <h2 class="text-sm font-semibold text-slate-900">Liste des agences</h2>
+                    <p class="mt-0.5 text-xs text-slate-500">Consultez et gérez les informations de chaque agence.</p>
+                </div>
+            </div>
+
             <div class="overflow-x-auto">
-                <table class="w-full">
-                    <thead class="bg-gray-50">
+                <table class="min-w-full divide-y divide-slate-100">
+                    <thead class="bg-slate-50/80">
                         <tr>
-                            <th class="px-4 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">
-                                <button @click="tri('identifiant')" class="flex items-center hover:text-gray-700">
+                            <th class="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                                <button type="button" @click="tri('identifiant')" class="inline-flex items-center gap-1.5 transition hover:text-slate-800">
                                     Identifiant
-                                    <span v-if="triActif === 'identifiant'" class="ml-1">{{ triOrdre === 'asc' ? '↑' : '↓' }}</span>
+                                    <span v-if="triActif === 'identifiant'" class="text-blue-600">{{ triOrdre === 'asc' ? '↑' : '↓' }}</span>
                                 </button>
                             </th>
-                            <th class="px-4 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">
-                                <button @click="tri('libelle')" class="flex items-center hover:text-gray-700">
-                                    Libellé
-                                    <span v-if="triActif === 'libelle'" class="ml-1">{{ triOrdre === 'asc' ? '↑' : '↓' }}</span>
+                            <th class="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                                <button type="button" @click="tri('libelle')" class="inline-flex items-center gap-1.5 transition hover:text-slate-800">
+                                    Agence
+                                    <span v-if="triActif === 'libelle'" class="text-blue-600">{{ triOrdre === 'asc' ? '↑' : '↓' }}</span>
                                 </button>
                             </th>
-                            <th class="px-4 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Type</th>
-                            <th class="px-4 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Statut</th>
-                            <th class="px-4 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Ville/Région</th>
-                            <th class="px-4 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Contact</th>
-                            <th class="px-4 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Statistiques</th>
-                            <th class="px-4 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Actions</th>
+                            <th class="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Type</th>
+                            <th class="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Statut</th>
+                            <th class="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Localisation</th>
+                            <th class="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Contact</th>
+                            <th class="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Activité</th>
+                            <th class="px-5 py-3.5 text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500">Actions</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-gray-200 bg-white">
-                        <tr v-for="agence in agences" :key="agence.id" class="hover:bg-gray-50">
-                            <td class="px-4 py-4 whitespace-nowrap">
-                                <div class="text-sm font-medium text-gray-900">{{ agence.identifiant }}</div>
-                                <div class="text-sm text-gray-500">{{ agence.depot }}</div>
+                    <tbody class="divide-y divide-slate-100 bg-white">
+                        <tr v-if="agences.length === 0">
+                            <td colspan="8" class="px-6 py-14 text-center">
+                                <div class="mx-auto flex max-w-sm flex-col items-center">
+                                    <div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+                                        <Building2 class="h-7 w-7" />
+                                    </div>
+                                    <p class="mt-4 text-sm font-semibold text-slate-800">Aucune agence trouvée</p>
+                                    <p class="mt-1 text-sm text-slate-500">Essayez d'ajuster vos filtres ou créez une nouvelle agence.</p>
+                                </div>
                             </td>
-                            <td class="px-4 py-4">
-                                <div class="text-sm font-medium text-gray-900">{{ agence.libelle }}</div>
-                                <div class="text-sm text-gray-500">{{ agence.responsable }}</div>
+                        </tr>
+                        <tr
+                            v-for="agence in agences"
+                            :key="agence.id"
+                            class="group transition-colors hover:bg-slate-50/70"
+                        >
+                            <td class="px-5 py-4 align-middle">
+                                <div class="flex items-center gap-3">
+                                    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-xs font-bold text-blue-700 ring-1 ring-blue-100">
+                                        {{ (agence.libelle || 'A').charAt(0).toUpperCase() }}
+                                    </div>
+                                    <div class="min-w-0">
+                                        <p class="truncate text-sm font-semibold text-slate-900">{{ agence.identifiant }}</p>
+                                        <p class="truncate text-xs text-slate-500">{{ agence.depot || '—' }}</p>
+                                    </div>
+                                </div>
                             </td>
-                            <td class="px-4 py-4 whitespace-nowrap">
-                                <span :class="getTypeBadgeClass(agence.type_agence)" class="rounded-full px-2 py-1 text-xs font-medium">
+                            <td class="px-5 py-4 align-middle">
+                                <p class="max-w-[220px] truncate text-sm font-medium text-slate-900">{{ agence.libelle }}</p>
+                                <p class="mt-0.5 max-w-[220px] truncate text-xs text-slate-500">{{ agence.responsable || 'Responsable non défini' }}</p>
+                            </td>
+                            <td class="px-5 py-4 align-middle whitespace-nowrap">
+                                <span :class="getTypeBadgeClass(agence.type_agence)" class="inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ring-inset ring-black/5">
                                     {{ getTypeLabel(agence.type_agence) }}
                                 </span>
                             </td>
-                            <td class="px-4 py-4 whitespace-nowrap">
-                                <span :class="getStatutBadgeClass(agence.statut)" class="rounded-full px-2 py-1 text-xs font-medium">
+                            <td class="px-5 py-4 align-middle whitespace-nowrap">
+                                <span :class="getStatutBadgeClass(agence.statut)" class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ring-inset ring-black/5">
+                                    <span class="h-1.5 w-1.5 rounded-full" :class="agence.statut === 'active' ? 'bg-emerald-500' : agence.statut === 'inactive' ? 'bg-rose-500' : agence.statut === 'en_construction' ? 'bg-amber-500' : 'bg-slate-400'"></span>
                                     {{ getStatutLabel(agence.statut) }}
                                 </span>
                             </td>
-                            <td class="px-4 py-4">
-                                <div class="text-sm text-gray-900">{{ agence.ville?.nom || agence.ville }}</div>
-                                <div class="text-sm text-gray-500">{{ agence.region }}</div>
-                            </td>
-                            <td class="px-4 py-4">
-                                <div class="text-sm text-gray-900">{{ agence.tel_1 }}</div>
-                                <div class="text-sm text-gray-500">{{ agence.email }}</div>
-                            </td>
-                            <td class="px-4 py-4">
-                                <div class="text-sm">
-                                    <div class="flex items-center space-x-2">
-                                        <span class="text-green-600">👥 {{ agence.nombre_vendeurs || 0 }}</span>
-                                        <span class="text-blue-600">📦 {{ formatNumber(agence.stock_total || 0) }}</span>
+                            <td class="px-5 py-4 align-middle">
+                                <div class="flex items-start gap-2">
+                                    <MapPin class="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                                    <div class="min-w-0">
+                                        <p class="truncate text-sm text-slate-800">{{ agence.ville?.nom || agence.ville || '—' }}</p>
+                                        <p class="truncate text-xs text-slate-500">{{ agence.region || '—' }}</p>
                                     </div>
-                                    <div class="mt-1 text-xs text-gray-500">💰 {{ formatCurrency(agence.chiffre_affaires_mensuel || 0) }}</div>
                                 </div>
                             </td>
-                            <td class="px-4 py-4 text-sm font-medium whitespace-nowrap">
-                                <div class="flex space-x-2">
-                                    <button @click="voirDetails(agence)" class="text-blue-600 hover:text-blue-900">👁️ Voir</button>
-                                    <button @click="editAgence(agence)" class="text-green-600 hover:text-green-900">✏️ Modifier</button>
-                                    <button @click="confirmDelete(agence)" class="text-red-600 hover:text-red-900">🗑️ Supprimer</button>
+                            <td class="px-5 py-4 align-middle">
+                                <div class="space-y-1">
+                                    <div v-if="agence.tel_1" class="flex items-center gap-2 text-sm text-slate-700">
+                                        <Phone class="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                                        <span class="truncate">{{ agence.tel_1 }}</span>
+                                    </div>
+                                    <div v-if="agence.email" class="flex items-center gap-2 text-xs text-slate-500">
+                                        <Mail class="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                                        <span class="max-w-[180px] truncate">{{ agence.email }}</span>
+                                    </div>
+                                    <span v-if="!agence.tel_1 && !agence.email" class="text-sm text-slate-400">—</span>
+                                </div>
+                            </td>
+                            <td class="px-5 py-4 align-middle">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">
+                                        <Users class="h-3.5 w-3.5 text-slate-500" />
+                                        {{ agence.nombre_vendeurs || 0 }}
+                                    </span>
+                                    <span class="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">
+                                        <span class="text-slate-500">Stock</span>
+                                        {{ formatNumber(agence.stock_total || 0) }}
+                                    </span>
+                                </div>
+                            </td>
+                            <td class="px-5 py-4 text-right align-middle">
+                                <div class="relative inline-flex justify-end" data-action-menu>
+                                    <button
+                                        type="button"
+                                        @click.stop="toggleActionMenu(agence.id, $event)"
+                                        class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-transparent text-slate-500 transition hover:border-slate-200 hover:bg-white hover:text-slate-800 hover:shadow-sm"
+                                        :class="actionMenuId === agence.id ? 'border-slate-200 bg-white text-slate-800 shadow-sm' : ''"
+                                        aria-label="Actions"
+                                    >
+                                        <MoreHorizontal class="h-5 w-5" />
+                                    </button>
+
+                                    <Teleport to="body">
+                                        <div
+                                            v-if="actionMenuId === agence.id"
+                                            data-action-menu
+                                            :style="actionMenuStyle"
+                                            class="fixed z-[9999] w-44 overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-200/70"
+                                            @click.stop
+                                        >
+                                            <button
+                                                type="button"
+                                                @click="voirDetails(agence); closeActionMenus()"
+                                                class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-slate-700 transition hover:bg-slate-50"
+                                            >
+                                                <Eye class="h-4 w-4 text-slate-500" />
+                                                Voir les détails
+                                            </button>
+                                            <button
+                                                type="button"
+                                                @click="editAgence(agence); closeActionMenus()"
+                                                class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-slate-700 transition hover:bg-slate-50"
+                                            >
+                                                <Pencil class="h-4 w-4 text-blue-600" />
+                                                Modifier
+                                            </button>
+                                            <div class="my-1 h-px bg-slate-100"></div>
+                                            <button
+                                                type="button"
+                                                @click="confirmDelete(agence); closeActionMenus()"
+                                                class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-rose-600 transition hover:bg-rose-50"
+                                            >
+                                                <Trash2 class="h-4 w-4" />
+                                                Supprimer
+                                            </button>
+                                        </div>
+                                    </Teleport>
                                 </div>
                             </td>
                         </tr>
@@ -298,64 +408,45 @@
             </div>
 
             <!-- Pagination -->
-            <div v-if="pagination" class="border-t border-gray-200 bg-white px-4 py-3 sm:px-6">
-                <div class="flex items-center justify-between">
-                    <div class="flex flex-1 justify-between sm:hidden">
+            <div v-if="pagination" class="border-t border-slate-100 bg-slate-50/40 px-5 py-4 sm:px-6">
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <p class="text-sm text-slate-600">
+                        Affichage de <span class="font-semibold text-slate-900">{{ pagination.from }}</span> à
+                        <span class="font-semibold text-slate-900">{{ pagination.to }}</span> sur
+                        <span class="font-semibold text-slate-900">{{ pagination.total }}</span> résultats
+                    </p>
+                    <nav class="inline-flex items-center gap-1 self-start rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
                         <button
+                            type="button"
                             @click="pagePrecedente"
                             :disabled="pagination.current_page === 1"
-                            class="relative inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                            class="inline-flex h-9 items-center rounded-lg px-3 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
                         >
                             Précédent
                         </button>
                         <button
+                            v-for="page in pagesVisibles"
+                            :key="page"
+                            type="button"
+                            @click="allerPage(page)"
+                            :class="
+                                page === pagination.current_page
+                                    ? 'bg-blue-600 text-white shadow-sm'
+                                    : 'text-slate-600 hover:bg-slate-50'
+                            "
+                            class="inline-flex h-9 min-w-9 items-center justify-center rounded-lg px-3 text-sm font-semibold transition"
+                        >
+                            {{ page }}
+                        </button>
+                        <button
+                            type="button"
                             @click="pageSuivante"
                             :disabled="pagination.current_page === pagination.last_page"
-                            class="relative ml-3 inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                            class="inline-flex h-9 items-center rounded-lg px-3 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
                         >
                             Suivant
                         </button>
-                    </div>
-                    <div class="hidden sm:flex sm:flex-1 sm:items-center sm:justify-between">
-                        <div>
-                            <p class="text-sm text-gray-700">
-                                Affichage de <span class="font-medium">{{ pagination.from }}</span> à
-                                <span class="font-medium">{{ pagination.to }}</span> sur
-                                <span class="font-medium">{{ pagination.total }}</span> résultats
-                            </p>
-                        </div>
-                        <div>
-                            <nav class="relative z-0 inline-flex -space-x-px rounded-md shadow-sm">
-                                <button
-                                    @click="pagePrecedente"
-                                    :disabled="pagination.current_page === 1"
-                                    class="relative inline-flex items-center rounded-l-md border border-gray-300 bg-white px-2 py-2 text-sm font-medium text-gray-500 hover:bg-gray-50"
-                                >
-                                    ←
-                                </button>
-                                <button
-                                    v-for="page in pagesVisibles"
-                                    :key="page"
-                                    @click="allerPage(page)"
-                                    :class="
-                                        page === pagination.current_page
-                                            ? 'border-blue-500 bg-blue-50 text-blue-600'
-                                            : 'border-gray-300 bg-white text-gray-500 hover:bg-gray-50'
-                                    "
-                                    class="relative inline-flex items-center border px-4 py-2 text-sm font-medium"
-                                >
-                                    {{ page }}
-                                </button>
-                                <button
-                                    @click="pageSuivante"
-                                    :disabled="pagination.current_page === pagination.last_page"
-                                    class="relative inline-flex items-center rounded-r-md border border-gray-300 bg-white px-2 py-2 text-sm font-medium text-gray-500 hover:bg-gray-50"
-                                >
-                                    →
-                                </button>
-                            </nav>
-                        </div>
-                    </div>
+                    </nav>
                 </div>
             </div>
         </div>
@@ -394,26 +485,20 @@
                     </div>
 
                     <!-- Statistiques -->
-                    <div class="rounded-lg bg-purple-50 p-4">
-                        <h4 class="mb-3 font-semibold text-purple-900">📈 Statistiques</h4>
-                        <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
-                            <div class="text-center">
-                                <div class="text-2xl font-bold text-purple-600">{{ agenceSelectionnee.nombre_vendeurs || 0 }}</div>
-                                <div class="text-sm text-purple-800">Vendeurs</div>
+                    <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                        <h4 class="mb-3 text-sm font-semibold text-slate-900">Aperçu opérationnel</h4>
+                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                            <div class="rounded-lg bg-white p-4 text-center ring-1 ring-slate-100">
+                                <div class="text-2xl font-bold text-slate-900">{{ agenceSelectionnee.nombre_vendeurs || 0 }}</div>
+                                <div class="mt-1 text-xs font-medium uppercase tracking-wide text-slate-500">Vendeurs</div>
                             </div>
-                            <div class="text-center">
-                                <div class="text-2xl font-bold text-purple-600">{{ formatNumber(agenceSelectionnee.stock_total || 0) }}</div>
-                                <div class="text-sm text-purple-800">Stock Total</div>
+                            <div class="rounded-lg bg-white p-4 text-center ring-1 ring-slate-100">
+                                <div class="text-2xl font-bold text-slate-900">{{ formatNumber(agenceSelectionnee.stock_total || 0) }}</div>
+                                <div class="mt-1 text-xs font-medium uppercase tracking-wide text-slate-500">Stock total</div>
                             </div>
-                            <div class="text-center">
-                                <div class="text-2xl font-bold text-purple-600">
-                                    {{ formatCurrency(agenceSelectionnee.chiffre_affaires_mensuel || 0) }}
-                                </div>
-                                <div class="text-sm text-purple-800">CA Mensuel</div>
-                            </div>
-                            <div class="text-center">
-                                <div class="text-2xl font-bold text-purple-600">{{ agenceSelectionnee.nombre_articles || 0 }}</div>
-                                <div class="text-sm text-purple-800">Articles</div>
+                            <div class="rounded-lg bg-white p-4 text-center ring-1 ring-slate-100">
+                                <div class="text-2xl font-bold text-slate-900">{{ agenceSelectionnee.nombre_articles || 0 }}</div>
+                                <div class="mt-1 text-xs font-medium uppercase tracking-wide text-slate-500">Articles</div>
                             </div>
                         </div>
                     </div>
@@ -433,93 +518,106 @@
         </div>
 
         <!-- Formulaire ajout/modification -->
-        <div v-if="showAdd || editedAgence" class="bg-opacity-50 fixed inset-0 z-50 flex items-center justify-center bg-black">
-            <div class="max-h-[95vh] w-[95vw] max-w-7xl overflow-y-auto rounded-lg bg-white p-6 shadow-xl">
-                <div class="mb-6 flex items-center justify-between">
-                    <h3 class="text-2xl font-bold text-gray-900">{{ editedAgence ? '✏️ Modifier' : '➕ Ajouter' }} une Agence</h3>
-                    <button @click="closeForm" class="text-2xl text-gray-400 hover:text-gray-600">×</button>
+        <div v-if="showAdd || editedAgence" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[2px]">
+            <div class="flex max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-slate-900/20">
+                <div class="flex items-start justify-between gap-4 border-b border-slate-100 bg-gradient-to-r from-slate-50 to-white px-6 py-5">
+                    <div class="flex items-start gap-4">
+                        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm shadow-blue-600/20">
+                            <Building2 class="h-5 w-5" />
+                        </div>
+                        <div>
+                            <h3 class="text-xl font-bold tracking-tight text-slate-900">
+                                {{ editedAgence ? 'Modifier l’agence' : 'Nouvelle agence' }}
+                            </h3>
+                            <p class="mt-1 text-sm text-slate-500">
+                                {{ editedAgence ? 'Mettez à jour les informations de cette agence.' : 'Renseignez les informations nécessaires pour créer une agence.' }}
+                            </p>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        @click="closeForm"
+                        class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                        aria-label="Fermer"
+                    >
+                        <X class="h-5 w-5" />
+                    </button>
                 </div>
 
-                <!-- Légende des champs obligatoires -->
-                <div class="mb-6 rounded-lg border border-red-200 bg-red-50 p-3">
-                    <p class="text-sm text-red-700"><span class="font-bold text-red-500">*</span> Champs obligatoires</p>
-                </div>
-
-                <form @submit.prevent="saveAgence" class="space-y-6">
-                    <!-- Onglets -->
-                    <div class="border-b border-gray-200">
-                        <nav class="-mb-px flex space-x-8">
+                <form @submit.prevent="saveAgence" class="flex min-h-0 flex-1 flex-col">
+                    <div class="border-b border-slate-100 px-6 pt-4">
+                        <div class="flex flex-wrap gap-2">
                             <button
                                 type="button"
                                 @click="ongletActif = 'general'"
-                                :class="
-                                    ongletActif === 'general'
-                                        ? 'border-blue-500 text-blue-600'
-                                        : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'
-                                "
-                                class="border-b-2 px-1 py-2 text-sm font-medium whitespace-nowrap"
+                                :class="ongletActif === 'general' ? 'border-blue-200 bg-blue-50 text-blue-700' : 'border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900'"
+                                class="inline-flex items-center gap-2 rounded-t-xl border border-b-0 px-4 py-2.5 text-sm font-medium transition"
                             >
-                                🏢 Informations Générales
+                                <Building2 class="h-4 w-4" />
+                                Informations générales
                             </button>
                             <button
                                 type="button"
                                 @click="ongletActif = 'contact'"
-                                :class="
-                                    ongletActif === 'contact'
-                                        ? 'border-blue-500 text-blue-600'
-                                        : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'
-                                "
-                                class="border-b-2 px-1 py-2 text-sm font-medium whitespace-nowrap"
+                                :class="ongletActif === 'contact' ? 'border-blue-200 bg-blue-50 text-blue-700' : 'border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900'"
+                                class="inline-flex items-center gap-2 rounded-t-xl border border-b-0 px-4 py-2.5 text-sm font-medium transition"
                             >
-                                📞 Contact & Communication
+                                <Phone class="h-4 w-4" />
+                                Contact
                             </button>
                             <button
                                 type="button"
                                 @click="ongletActif = 'financier'"
-                                :class="
-                                    ongletActif === 'financier'
-                                        ? 'border-blue-500 text-blue-600'
-                                        : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'
-                                "
-                                class="border-b-2 px-1 py-2 text-sm font-medium whitespace-nowrap"
+                                :class="ongletActif === 'financier' ? 'border-blue-200 bg-blue-50 text-blue-700' : 'border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900'"
+                                class="inline-flex items-center gap-2 rounded-t-xl border border-b-0 px-4 py-2.5 text-sm font-medium transition"
                             >
-                                💰 Informations Financières
+                                <span class="text-sm">💰</span>
+                                Finance
                             </button>
                             <button
                                 type="button"
                                 @click="ongletActif = 'operationnel'"
-                                :class="
-                                    ongletActif === 'operationnel'
-                                        ? 'border-blue-500 text-blue-600'
-                                        : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'
-                                "
-                                class="border-b-2 px-1 py-2 text-sm font-medium whitespace-nowrap"
+                                :class="ongletActif === 'operationnel' ? 'border-blue-200 bg-blue-50 text-blue-700' : 'border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900'"
+                                class="inline-flex items-center gap-2 rounded-t-xl border border-b-0 px-4 py-2.5 text-sm font-medium transition"
                             >
-                                ⚙️ Opérationnel
+                                <SlidersHorizontal class="h-4 w-4" />
+                                Opérationnel
                             </button>
                             <button
                                 type="button"
                                 @click="ongletActif = 'securite'"
-                                :class="
-                                    ongletActif === 'securite'
-                                        ? 'border-blue-500 text-blue-600'
-                                        : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'
-                                "
-                                class="border-b-2 px-1 py-2 text-sm font-medium whitespace-nowrap"
+                                :class="ongletActif === 'securite' ? 'border-blue-200 bg-blue-50 text-blue-700' : 'border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900'"
+                                class="inline-flex items-center gap-2 rounded-t-xl border border-b-0 px-4 py-2.5 text-sm font-medium transition"
                             >
-                                🔒 Sécurité & Maintenance
+                                <AlertTriangle class="h-4 w-4" />
+                                Sécurité & maintenance
                             </button>
-                        </nav>
+                        </div>
                     </div>
+
+                    <div class="min-h-0 flex-1 overflow-y-auto px-6 py-6">
+                        <div class="mb-5 flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3">
+                            <p class="text-sm text-amber-800">
+                                Les champs marqués d’un <span class="font-semibold text-rose-600">*</span> sont obligatoires.
+                            </p>
+                            <span class="hidden rounded-full bg-white px-2.5 py-1 text-xs font-medium text-amber-700 ring-1 ring-amber-200 sm:inline-flex">
+                                {{ editedAgence ? 'Modification' : 'Création' }}
+                            </span>
+                        </div>
 
                     <!-- Onglet Informations Générales -->
                     <div v-if="ongletActif === 'general'" class="space-y-6">
                         <!-- Section Identité de l'agence -->
-                        <div class="rounded-lg border border-blue-200 bg-blue-50 p-6">
-                            <h4 class="mb-4 flex items-center text-lg font-semibold text-blue-900">
-                                <span class="mr-2">🏢</span>
-                                Identité de l'Agence
-                            </h4>
+                        <div class="rounded-xl border border-slate-200 bg-slate-50/50 p-6">
+                            <div class="mb-5 flex items-center gap-3">
+                                <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-100 text-blue-700">
+                                    <Building2 class="h-4 w-4" />
+                                </div>
+                                <div>
+                                    <h4 class="text-base font-semibold text-slate-900">Identité de l’agence</h4>
+                                    <p class="text-sm text-slate-500">Informations principales d’identification.</p>
+                                </div>
+                            </div>
                             <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
                                 <div>
                                     <label class="mb-1 block text-sm font-medium text-gray-700">
@@ -1099,12 +1197,21 @@
                         </div>
                     </div>
 
-                    <div class="mt-6 flex justify-end space-x-3">
-                        <button @click="closeForm" type="button" class="rounded-md bg-gray-400 px-4 py-2 text-white transition hover:bg-gray-500">
+                    </div>
+
+                    <div class="flex items-center justify-end gap-3 border-t border-slate-100 bg-slate-50/70 px-6 py-4">
+                        <button
+                            type="button"
+                            @click="closeForm"
+                            class="inline-flex items-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                        >
                             Annuler
                         </button>
-                        <button type="submit" class="rounded-md bg-green-600 px-4 py-2 text-white transition hover:bg-green-700">
-                            {{ editedAgence ? 'Mettre à jour' : 'Enregistrer' }}
+                        <button
+                            type="submit"
+                            class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700"
+                        >
+                            {{ editedAgence ? 'Enregistrer les modifications' : 'Créer l’agence' }}
                         </button>
                     </div>
                 </form>
@@ -1120,7 +1227,26 @@ import axiosInstance from '@/lib/axios';
 import { displayNumber } from '@/lib/numberDisplay';
 import { getDownloadUrl } from '@/utils/url';
 import { usePage } from '@inertiajs/vue3';
-import { computed, onMounted, ref, watch } from 'vue';
+import {
+    AlertTriangle,
+    Building2,
+    ChevronDown,
+    Download,
+    Eye,
+    Mail,
+    MapPin,
+    MoreHorizontal,
+    Pencil,
+    Phone,
+    Plus,
+    RefreshCw,
+    Search,
+    SlidersHorizontal,
+    Trash2,
+    Users,
+    X,
+} from 'lucide-vue-next';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
 // Permissions
 const page = usePage();
@@ -1140,6 +1266,8 @@ const villes = ref([]);
 const showAdd = ref(false);
 const showDetails = ref(false);
 const showExportMenu = ref(false);
+const actionMenuId = ref<number | string | null>(null);
+const actionMenuStyle = ref<Record<string, string>>({});
 const editedAgence = ref(null);
 const agenceSelectionnee = ref(null);
 const ongletActif = ref('general');
@@ -2011,19 +2139,69 @@ useDataRefresh(['agences', 'villes'], async () => {
     await Promise.all([fetchAgences(), fetchStatistiques(), fetchRegions(), fetchVilles()]);
 });
 
+function toggleActionMenu(id: number | string, event?: MouseEvent) {
+    if (actionMenuId.value === id) {
+        actionMenuId.value = null;
+        return;
+    }
+
+    const target = event?.currentTarget as HTMLElement | null;
+    if (target) {
+        const rect = target.getBoundingClientRect();
+        const menuWidth = 176;
+        const spaceBelow = window.innerHeight - rect.bottom;
+        const openUp = spaceBelow < 180;
+        const top = openUp ? rect.top - 8 : rect.bottom + 8;
+        const left = Math.min(Math.max(8, rect.right - menuWidth), window.innerWidth - menuWidth - 8);
+        actionMenuStyle.value = {
+            position: 'fixed',
+            top: `${top}px`,
+            left: `${left}px`,
+            width: `${menuWidth}px`,
+            transform: openUp ? 'translateY(-100%)' : 'translateY(0)',
+        };
+    }
+
+    actionMenuId.value = id;
+}
+
+function closeActionMenus() {
+    actionMenuId.value = null;
+    showExportMenu.value = false;
+}
+
+function handleDocumentClick(e: MouseEvent) {
+    const target = e.target as HTMLElement | null;
+    if (!target?.closest('[data-action-menu]')) {
+        actionMenuId.value = null;
+    }
+    if (!target?.closest('[data-export-menu]')) {
+        showExportMenu.value = false;
+    }
+    if (!target?.closest('.relative')) {
+        suggestionsRegions.value = [];
+        suggestionsSearch.value = [];
+    }
+}
+
+function handleWindowScroll() {
+    actionMenuId.value = null;
+}
+
 onMounted(() => {
     fetchAgences();
     fetchStatistiques();
     fetchRegions();
     fetchVilles();
+    document.addEventListener('click', handleDocumentClick);
+    window.addEventListener('scroll', handleWindowScroll, true);
+    window.addEventListener('resize', handleWindowScroll);
+});
 
-    // Fermer les suggestions quand on clique ailleurs
-    document.addEventListener('click', (e) => {
-        if (!e.target.closest('.relative')) {
-            suggestionsRegions.value = [];
-            suggestionsSearch.value = [];
-        }
-    });
+onUnmounted(() => {
+    document.removeEventListener('click', handleDocumentClick);
+    window.removeEventListener('scroll', handleWindowScroll, true);
+    window.removeEventListener('resize', handleWindowScroll);
 });
 </script>
 

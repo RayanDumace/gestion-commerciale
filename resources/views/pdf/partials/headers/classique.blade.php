@@ -1,46 +1,6 @@
 {{-- En-tête classique - version compacte et professionnelle --}}
 
-@php
-    $entreprise = $entreprise ?? \App\Models\ParametreSociete::first();
-
-    if (isset($document)) {
-        if (isset($document->date_facture)) {
-            $dateDoc = is_string($document->date_facture) ? \Carbon\Carbon::parse($document->date_facture) : $document->date_facture;
-        } elseif (isset($document->date_avoir)) {
-            $dateDoc = is_string($document->date_avoir) ? \Carbon\Carbon::parse($document->date_avoir) : $document->date_avoir;
-        } elseif (isset($document->date_bon_commande)) {
-            $dateDoc = is_string($document->date_bon_commande) ? \Carbon\Carbon::parse($document->date_bon_commande) : $document->date_bon_commande;
-        } else {
-            $dateDoc = \Carbon\Carbon::now();
-        }
-    } else {
-        $dateDoc = \Carbon\Carbon::now();
-    }
-
-    $codeDocument = isset($document) && isset($document->code_facture) ? $document->code_facture :
-        (isset($document) && isset($document->code_avoir) ? $document->code_avoir :
-        (isset($document) && isset($document->code_bon_commande) ? $document->code_bon_commande :
-        (isset($document_code) ? $document_code : ($code_document ?? 'N/A'))));
-
-    $statutDocument = isset($document) && isset($document->statut) ? strtoupper($document->statut) : null;
-
-    $logoPath = null;
-    foreach ([
-        public_path('images/logo/logo-entreprise.jpg'),
-        public_path('images/logo/logo-entreprise.png'),
-        public_path('storage/logo/logo_entreprise.png'),
-        public_path('images/logo/logo.png'),
-    ] as $candidate) {
-        if (file_exists($candidate)) {
-            $logoPath = $candidate;
-            break;
-        }
-    }
-
-    $telephones = $entreprise
-        ? implode(' / ', array_filter([$entreprise->tel_1, $entreprise->tel_2]))
-        : '';
-@endphp
+@php require resource_path('views/pdf/partials/headers/_data.php'); @endphp
 
 <div style="width: 100%; margin: 4px 0 7px; box-sizing: border-box; font-family: DejaVu Sans, sans-serif;">
     <div style="border-top: 4px solid #111111; border-right: 1px solid #d4d4d4; border-bottom: 1px solid #d4d4d4; border-left: 1px solid #d4d4d4; background-color: #ffffff; border-radius: 7px 7px 0 0; overflow: hidden;">

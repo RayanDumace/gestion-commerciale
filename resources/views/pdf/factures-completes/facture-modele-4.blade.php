@@ -169,10 +169,12 @@
     <table style="width: 100%; max-width: 100%;" cellpadding="3" cellspacing="0">
         <tr>
             <td style="width: 20%; background: transparent; border: none; padding: 0.1cm">
-                @if(file_exists(public_path('images/logo/logo-entreprise.jpg')))
-                    <img src="{{ public_path('images/logo/logo-entreprise.jpg') }}" alt="Logo" style="width: 100%; max-width: 150px; height: auto;" />
-                @elseif(file_exists(public_path('images/logo/logo-entreprise.png')))
-                    <img src="{{ public_path('images/logo/logo-entreprise.png') }}" alt="Logo" style="width: 100%; max-width: 150px; height: auto;" />
+                @php
+                    $entreprise = $entreprise ?? \App\Models\ParametreSociete::getConfigured();
+                    $logoPath = $entreprise && method_exists($entreprise, 'resolveLogoFilePath') ? $entreprise->resolveLogoFilePath() : null;
+                @endphp
+                @if($logoPath)
+                    <img src="{{ $logoPath }}" alt="Logo" style="width: 100%; max-width: 150px; height: auto;" />
                 @endif
             </td>
             <td style="width: 30%; background: transparent; border: none; padding: 0.1cm">

@@ -159,15 +159,15 @@
                 <table cellpadding="0" cellspacing="0" style="border-collapse: collapse; width: 100%;">
                     <tr>
                         <td style="vertical-align: middle; padding-right: 12px; width: 110px;">
+                            @php
+                                $entreprise = $entreprise ?? \App\Models\ParametreSociete::getConfigured();
+                                $logoPath = $entreprise && method_exists($entreprise, 'resolveLogoFilePath')
+                                    ? $entreprise->resolveLogoFilePath()
+                                    : null;
+                            @endphp
                             <div style="width: 110px; height: 110px; border-radius: 16px; display: inline-block; background: #0b6efd; color: #ffffff; font-weight: 700; font-size: 20px; text-align: center; line-height: 110px; box-shadow: 0 8px 24px rgba(11,110,253,0.2), 0 2px 8px rgba(11,110,253,0.1); overflow: hidden; border: 2px solid rgba(255,255,255,0.2);">
-                                @if(file_exists(public_path('images/logo/logo-entreprise.jpg')))
-                                    <img src="{{ public_path('images/logo/logo-entreprise.jpg') }}" alt="Logo" style="width: 100%; height: 100%; object-fit: contain; display: block; padding: 8px;">
-                                @elseif(file_exists(public_path('images/logo/logo-entreprise.png')))
-                                    <img src="{{ public_path('images/logo/logo-entreprise.png') }}" alt="Logo" style="width: 100%; height: 100%; object-fit: contain; display: block; padding: 8px;">
-                                @elseif(file_exists(public_path('storage/logo/logo_entreprise.png')))
-                                    <img src="{{ public_path('storage/logo/logo_entreprise.png') }}" alt="Logo" style="width: 100%; height: 100%; object-fit: contain; display: block; padding: 8px;">
-                                @elseif(file_exists(public_path('images/logo/logo.png')))
-                                    <img src="{{ public_path('images/logo/logo.png') }}" alt="Logo" style="width: 100%; height: 100%; object-fit: contain; display: block; padding: 8px;">
+                                @if($logoPath)
+                                    <img src="{{ $logoPath }}" alt="Logo" style="width: 100%; height: 100%; object-fit: contain; display: block; padding: 8px;">
                                 @else
                                     LOGO
                                 @endif

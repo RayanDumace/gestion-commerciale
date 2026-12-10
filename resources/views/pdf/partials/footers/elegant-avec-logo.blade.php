@@ -2,24 +2,15 @@
 
 @php
     $entreprise = $entreprise ?? \App\Models\ParametreSociete::first();
+    $logoPath = $entreprise && method_exists($entreprise, 'resolveLogoFilePath')
+        ? $entreprise->resolveLogoFilePath()
+        : null;
 @endphp
 
 <div style="background: #f8fafc; border-top: 3px solid #6366f1; margin-top: 30px; padding: 18px 15px;">
     <table cellpadding="0" cellspacing="0" style="width: 100%; border-collapse: collapse;">
         <tr>
             <td style="width: 20%; vertical-align: middle;">
-                @php
-                    $logoPath = null;
-                    if(file_exists(public_path('images/logo/logo-entreprise.jpg'))) {
-                        $logoPath = public_path('images/logo/logo-entreprise.jpg');
-                    } elseif(file_exists(public_path('images/logo/logo-entreprise.png'))) {
-                        $logoPath = public_path('images/logo/logo-entreprise.png');
-                    } elseif(file_exists(public_path('storage/logo/logo_entreprise.png'))) {
-                        $logoPath = public_path('storage/logo/logo_entreprise.png');
-                    } elseif(file_exists(public_path('images/logo/logo.png'))) {
-                        $logoPath = public_path('images/logo/logo.png');
-                    }
-                @endphp
                 @if($logoPath)
                     <img src="{{ $logoPath }}" alt="Logo" style="max-height: 50px; max-width: 120px; display: block;">
                 @endif

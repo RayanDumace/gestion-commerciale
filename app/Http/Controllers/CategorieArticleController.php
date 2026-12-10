@@ -160,8 +160,9 @@ class CategorieArticleController extends Controller
             'code' => 'required|unique:categorie_articles,code',
             'libelle' => 'required|string|max:255',
             'description' => 'nullable|string',
-            'type_element' => 'required|in:matiere_premiere,marchandise,produit_fini,emballage,service,autre',
+            'type_element' => 'required|in:matiere_premiere,marchandise,produit_fini,emballage,service,autre,fourniture,immobilisation',
             'conditionnement' => 'nullable|string|max:255',
+            'compte_comptable' => 'nullable|string|max:50',
             'actif' => 'boolean',
             // Nouveaux champs ERP
             'categorie_parente_id' => 'nullable|exists:categorie_articles,id',
@@ -170,11 +171,25 @@ class CategorieArticleController extends Controller
             'responsable_id' => 'nullable|exists:users,id',
 
             'responsable_uuid' => 'nullable|exists:users,uuid',
+            'responsable_nom' => 'nullable|string|max:150',
+            'responsable_contact' => 'nullable|string|max:150',
             'niveau_hierarchique' => 'nullable|integer|min:1|max:10',
             'seuil_alerte' => 'nullable|numeric|min:0',
             'stock_maximum' => 'nullable|numeric|min:0',
             'conditions_stockage' => 'nullable|string|max:50',
             'duree_conservation' => 'nullable|integer|min:0',
+            'perissable' => 'boolean',
+            'methode_valorisation' => 'nullable|string|in:CMUP,FIFO,LIFO,FEFO,PEPS,DEPS,CUMP,PRMP',
+            'gestion_lot' => 'boolean',
+            'prefixe_lot' => 'nullable|string|max:50',
+            'section_analytique' => 'nullable|string|max:100',
+            'code_analytique' => 'nullable|string|max:50',
+            'remises_autorisees' => 'nullable|array',
+            'remises_autorisees.*.motif_remise_id' => 'nullable',
+            'remises_autorisees.*.taux_remise_id' => 'nullable',
+            'remises_autorisees.*.libelle' => 'nullable|string|max:100',
+            'remises_autorisees.*.type' => 'nullable|string|in:pourcentage,montant',
+            'remises_autorisees.*.valeur' => 'nullable|numeric|min:0',
             'tags' => 'nullable|string|max:500',
             'notes_internes' => 'nullable|string',
             'synchronisation_erp' => 'boolean',
@@ -185,11 +200,17 @@ class CategorieArticleController extends Controller
             'responsable' => 'users',
         ]);
 
+        // Ne garder que les colonnes existantes (compatibilité si migration non exécutée).
+        $colonnes = \Illuminate\Support\Facades\Schema::getColumnListing('categorie_articles');
+        $data = array_intersect_key($data, array_flip($colonnes));
+
         // Valeurs par défaut pour les nouveaux champs
         $data['niveau_hierarchique'] = $data['niveau_hierarchique'] ?? 1;
         $data['seuil_alerte'] = $data['seuil_alerte'] ?? 0;
         $data['stock_maximum'] = $data['stock_maximum'] ?? 0;
         $data['duree_conservation'] = $data['duree_conservation'] ?? 0;
+        $data['perissable'] = $data['perissable'] ?? false;
+        $data['gestion_lot'] = $data['gestion_lot'] ?? false;
         $data['synchronisation_erp'] = $data['synchronisation_erp'] ?? false;
 
         // Enregistrer qui a créé l'élément
@@ -208,8 +229,9 @@ class CategorieArticleController extends Controller
             'code' => 'required|unique:categorie_articles,code,'.$categorie->id,
             'libelle' => 'required|string|max:255',
             'description' => 'nullable|string',
-            'type_element' => 'required|in:matiere_premiere,marchandise,produit_fini,emballage,service,autre',
+            'type_element' => 'required|in:matiere_premiere,marchandise,produit_fini,emballage,service,autre,fourniture,immobilisation',
             'conditionnement' => 'nullable|string|max:255',
+            'compte_comptable' => 'nullable|string|max:50',
             'actif' => 'boolean',
             // Nouveaux champs ERP
             'categorie_parente_id' => 'nullable|exists:categorie_articles,id',
@@ -218,11 +240,25 @@ class CategorieArticleController extends Controller
             'responsable_id' => 'nullable|exists:users,id',
 
             'responsable_uuid' => 'nullable|exists:users,uuid',
+            'responsable_nom' => 'nullable|string|max:150',
+            'responsable_contact' => 'nullable|string|max:150',
             'niveau_hierarchique' => 'nullable|integer|min:1|max:10',
             'seuil_alerte' => 'nullable|numeric|min:0',
             'stock_maximum' => 'nullable|numeric|min:0',
             'conditions_stockage' => 'nullable|string|max:50',
             'duree_conservation' => 'nullable|integer|min:0',
+            'perissable' => 'boolean',
+            'methode_valorisation' => 'nullable|string|in:CMUP,FIFO,LIFO,FEFO,PEPS,DEPS,CUMP,PRMP',
+            'gestion_lot' => 'boolean',
+            'prefixe_lot' => 'nullable|string|max:50',
+            'section_analytique' => 'nullable|string|max:100',
+            'code_analytique' => 'nullable|string|max:50',
+            'remises_autorisees' => 'nullable|array',
+            'remises_autorisees.*.motif_remise_id' => 'nullable',
+            'remises_autorisees.*.taux_remise_id' => 'nullable',
+            'remises_autorisees.*.libelle' => 'nullable|string|max:100',
+            'remises_autorisees.*.type' => 'nullable|string|in:pourcentage,montant',
+            'remises_autorisees.*.valeur' => 'nullable|numeric|min:0',
             'tags' => 'nullable|string|max:500',
             'notes_internes' => 'nullable|string',
             'synchronisation_erp' => 'boolean',
@@ -233,11 +269,17 @@ class CategorieArticleController extends Controller
             'responsable' => 'users',
         ]);
 
+        // Ne garder que les colonnes existantes (compatibilité si migration non exécutée).
+        $colonnes = \Illuminate\Support\Facades\Schema::getColumnListing('categorie_articles');
+        $data = array_intersect_key($data, array_flip($colonnes));
+
         // Valeurs par défaut pour les nouveaux champs
         $data['niveau_hierarchique'] = $data['niveau_hierarchique'] ?? 1;
         $data['seuil_alerte'] = $data['seuil_alerte'] ?? 0;
         $data['stock_maximum'] = $data['stock_maximum'] ?? 0;
         $data['duree_conservation'] = $data['duree_conservation'] ?? 0;
+        $data['perissable'] = $data['perissable'] ?? false;
+        $data['gestion_lot'] = $data['gestion_lot'] ?? false;
         $data['synchronisation_erp'] = $data['synchronisation_erp'] ?? false;
 
         // Enregistrer qui a modifié l'élément

@@ -1,43 +1,5 @@
 {{-- En-tête moderne - composition contemporaine, compacte et complète --}}
-@php
-    $entreprise = $entreprise ?? \App\Models\ParametreSociete::first();
-    if (isset($document)) {
-        if (isset($document->date_facture)) {
-            $dateDoc = is_string($document->date_facture) ? \Carbon\Carbon::parse($document->date_facture) : $document->date_facture;
-        } elseif (isset($document->date_avoir)) {
-            $dateDoc = is_string($document->date_avoir) ? \Carbon\Carbon::parse($document->date_avoir) : $document->date_avoir;
-        } elseif (isset($document->date_bon_commande)) {
-            $dateDoc = is_string($document->date_bon_commande) ? \Carbon\Carbon::parse($document->date_bon_commande) : $document->date_bon_commande;
-        } else {
-            $dateDoc = \Carbon\Carbon::now();
-        }
-    } else {
-        $dateDoc = \Carbon\Carbon::now();
-    }
-
-    $codeDocument = isset($document) && isset($document->code_facture) ? $document->code_facture :
-        (isset($document) && isset($document->code_avoir) ? $document->code_avoir :
-        (isset($document) && isset($document->code_bon_commande) ? $document->code_bon_commande :
-        (isset($document_code) ? $document_code : ($code_document ?? 'N/A'))));
-    $statutDocument = isset($document) && isset($document->statut) ? strtoupper($document->statut) : null;
-
-    $logoPath = null;
-    foreach ([
-        public_path('images/logo/logo-entreprise.jpg'),
-        public_path('images/logo/logo-entreprise.png'),
-        public_path('storage/logo/logo_entreprise.png'),
-        public_path('images/logo/logo.png'),
-    ] as $candidate) {
-        if (file_exists($candidate)) {
-            $logoPath = $candidate;
-            break;
-        }
-    }
-
-    $telephones = $entreprise ? implode(' / ', array_filter([$entreprise->tel_1, $entreprise->tel_2])) : '';
-    $hasLegalInformation = $entreprise && ($entreprise->siret || $entreprise->num_contribuable || $entreprise->centre_rattachement);
-    $hasContactInformation = $entreprise && ($entreprise->adresse || $entreprise->bp || $telephones || $entreprise->fax || $entreprise->email || $entreprise->site_web);
-@endphp
+@php require resource_path('views/pdf/partials/headers/_data.php'); @endphp
 
 <div style="width: 100%; margin: 3px 0 11px; box-sizing: border-box; font-family: DejaVu Sans, sans-serif;">
     {{-- Composition principale asymétrique --}}

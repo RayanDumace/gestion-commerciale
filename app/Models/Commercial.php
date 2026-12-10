@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use App\Traits\FiltersByAgency;
 use App\Traits\Loggable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -10,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class Commercial extends Model
 {
-    use FiltersByAgency, HasFactory, HasSyncUuid, Loggable;
+    use FiltersByAgency, HasFactory, HasSyncUuid, Loggable, SyncsUuidForeignKeys;
 
     protected $table = 'commerciaux';
 
@@ -31,6 +32,8 @@ class Commercial extends Model
         'ville',
         'pays',
         'zone_geographique',
+        'agence_id',
+        'agence_uuid',
         'commission_base',
         'commission_supplementaire',
         'objectif_mensuel',
@@ -192,6 +195,14 @@ class Commercial extends Model
         return $this->hasMany(Client::class, 'commercial', 'nom');
     }
 
+    public function agence()
+    {
+        $foreignKey = \Illuminate\Support\Facades\Schema::hasColumn($this->getTable(), 'agence_uuid') ? 'agence_uuid' : 'agence_id';
+        $ownerKey = $foreignKey === 'agence_uuid' ? 'uuid' : 'id';
+
+        return $this->belongsTo(Agence::class, $foreignKey, $ownerKey);
+    }
+
     /**
      * Relation morphOne vers User (authentification)
      */
@@ -251,5 +262,12 @@ class Commercial extends Model
     public function peutVendre()
     {
         return $this->statut === 'actif' || $this->statut === 'en_conge';
+    }
+
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'agence_id' => ['uuid' => 'agence_uuid', 'table' => 'agences'],
+        ];
     }
 }

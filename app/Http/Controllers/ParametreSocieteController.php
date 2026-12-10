@@ -449,8 +449,8 @@ class ParametreSocieteController extends Controller
             return;
         }
 
-        $source = public_path($societe->logo_path);
-        if (! File::exists($source)) {
+        $source = $this->resolveStoredLogoSource($societe->logo_path);
+        if (! $source) {
             return;
         }
 
@@ -474,12 +474,38 @@ class ParametreSocieteController extends Controller
                 }
             }
 
-            $extension = pathinfo($source, PATHINFO_EXTENSION) ?: 'png';
+            $extension = strtolower(pathinfo($source, PATHINFO_EXTENSION) ?: 'png');
+            if ($extension === 'jpeg') {
+                $extension = 'jpg';
+            }
+
             File::copy($source, $logoDirectory.'/logo-entreprise.'.$extension);
         } catch (\Throwable $e) {
             // Le logo principal est déjà enregistré; la copie legacy ne doit pas bloquer la mise à jour.
             \Log::warning('Sync logo legacy ignorée: '.$e->getMessage(), ['directory' => $logoDirectory]);
         }
+    }
+
+    private function resolveStoredLogoSource(string $logoPath): ?string
+    {
+        $logoPath = ltrim($logoPath, '/');
+        $basename = basename($logoPath);
+
+        $candidates = [
+            storage_path('app/public/company-logos/'.$basename),
+            storage_path('app/public/company-logo/'.$basename),
+            storage_path('app/public/'.$logoPath),
+            public_path($logoPath),
+            public_path('images/logo/'.$basename),
+        ];
+
+        foreach ($candidates as $candidate) {
+            if (is_file($candidate)) {
+                return $candidate;
+            }
+        }
+
+        return null;
     }
 
     private function previewFacture(): object

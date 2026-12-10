@@ -2,20 +2,17 @@
 
 @php
     $entreprise = $entreprise ?? \App\Models\ParametreSociete::first();
+    $logoPath = $entreprise && method_exists($entreprise, 'resolveLogoFilePath')
+        ? $entreprise->resolveLogoFilePath()
+        : null;
 @endphp
 
 <div style="border-top: 2px solid #e5e7eb; margin-top: 30px; padding: 15px 10px;">
     <table cellpadding="0" cellspacing="0" style="width: 100%; border-collapse: collapse;">
         <tr>
             <td style="width: 20%; vertical-align: middle;">
-                @if(file_exists(public_path('images/logo/logo-entreprise.jpg')))
-                    <img src="{{ public_path('images/logo/logo-entreprise.jpg') }}" alt="Logo" style="max-height: 40px; max-width: 100px; display: block;">
-                @elseif(file_exists(public_path('images/logo/logo-entreprise.png')))
-                    <img src="{{ public_path('images/logo/logo-entreprise.png') }}" alt="Logo" style="max-height: 40px; max-width: 100px; display: block;">
-                @elseif(file_exists(public_path('storage/logo/logo_entreprise.png')))
-                    <img src="{{ public_path('storage/logo/logo_entreprise.png') }}" alt="Logo" style="max-height: 40px; max-width: 100px; display: block;">
-                @elseif(file_exists(public_path('images/logo/logo.png')))
-                    <img src="{{ public_path('images/logo/logo.png') }}" alt="Logo" style="max-height: 40px; max-width: 100px; display: block;">
+                @if($logoPath)
+                    <img src="{{ $logoPath }}" alt="Logo" style="max-height: 40px; max-width: 100px; display: block;">
                 @endif
             </td>
             <td style="width: 60%; text-align: center; vertical-align: middle;">

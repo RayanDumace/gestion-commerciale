@@ -5,11 +5,14 @@ namespace App\Http\Controllers;
 use App\Http\Requests\PerformancePeriodeRequest;
 use App\Models\Commercial;
 use App\Models\ParametreSociete;
+use App\Models\User;
 use App\Services\PerformanceVentesService;
+use App\Services\UuidForeignKeyResolver;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Hash;
 
 class CommerciauxController extends Controller
 {
@@ -19,10 +22,15 @@ class CommerciauxController extends Controller
 
     public function index(Request $request)
     {
-        $query = Commercial::query();
+        $relations = ['user:id,name,email,authenticatable_type,authenticatable_uuid'];
+        if (\Illuminate\Support\Facades\Schema::hasColumn('commerciaux', 'agence_id') || \Illuminate\Support\Facades\Schema::hasColumn('commerciaux', 'agence_uuid')) {
+            $relations[] = 'agence:id,uuid,libelle,identifiant';
+        }
+
+        $query = Commercial::query()->with($relations);
 
         if ($request->boolean('compact')) {
-            $query->select([
+            $select = [
                 'id',
                 'uuid',
                 'code',
@@ -39,19 +47,25 @@ class CommerciauxController extends Controller
                 'chiffre_affaires_actuel',
                 'commission_base',
                 'commission_supplementaire',
-            ]);
+            ];
+
+            foreach (['agence_id', 'agence_uuid'] as $column) {
+                if (\Illuminate\Support\Facades\Schema::hasColumn('commerciaux', $column)) {
+                    $select[] = $column;
+                }
+            }
+
+            $query->select($select);
         }
 
         // Si le paramètre all=true est passé, retourner tous les commerciaux sans filtre d'agence
         // Utile pour les formulaires où on veut sélectionner n'importe quel commercial
         if ($request->get('all') === 'true' || $request->get('all') === true) {
-            // Pas de filtre, retourner tous les commerciaux
             $commerciaux = $query->orderBy('nom')->orderBy('prenom')->get();
 
             return response()->json($commerciaux);
         }
 
-        // Sinon, appliquer le filtre par agence selon le rôle
         $commerciaux = $query->filterByAgency()
             ->orderBy('nom')
             ->orderBy('prenom')
@@ -89,6 +103,8 @@ class CommerciauxController extends Controller
             'ville' => 'nullable|string|max:100',
             'pays' => 'nullable|string|max:100',
             'zone_geographique' => 'nullable|string|max:100',
+            'agence_id' => 'nullable',
+            'agence_uuid' => 'nullable|string',
             'commission_base' => 'nullable|numeric|min:0|max:100',
             'commission_supplementaire' => 'nullable|numeric|min:0|max:100',
             'objectif_mensuel' => 'nullable|numeric|min:0',
@@ -109,22 +125,15 @@ class CommerciauxController extends Controller
             'contact_urgence_nom' => 'nullable|string|max:255',
             'contact_urgence_telephone' => 'nullable|string|max:20',
             'contact_urgence_relation' => 'nullable|string|max:100',
+            'mot_de_passe' => 'nullable|string|min:6',
         ]);
 
-        // Préparation des données avec valeurs par défaut
-        $data = $request->all();
+        $data = $this->donneesCommercial($request);
+        $commercial = Commercial::create($data);
 
-        // Valeurs par défaut pour les champs numériques
-        $data['commission_base'] = $data['commission_base'] ?? 0;
-        $data['commission_supplementaire'] = $data['commission_supplementaire'] ?? 0;
-        $data['objectif_mensuel'] = $data['objectif_mensuel'] ?? 0;
-        $data['objectif_annuel'] = $data['objectif_annuel'] ?? 0;
-        $data['chiffre_affaires_actuel'] = $data['chiffre_affaires_actuel'] ?? 0;
-        $data['vehicule_personnel'] = $data['vehicule_personnel'] ?? false;
-        $data['statut'] = $data['statut'] ?? 'actif';
-        $data['pays'] = $data['pays'] ?? 'Cameroun';
+        $this->synchroniserMotDePasse($commercial, $request->input('mot_de_passe'));
 
-        return Commercial::create($data);
+        return $commercial->load(['agence:id,uuid,libelle,identifiant', 'user:id,name,email,authenticatable_type,authenticatable_uuid']);
     }
 
     public function update(Request $request, Commercial $commercial)
@@ -146,6 +155,8 @@ class CommerciauxController extends Controller
             'ville' => 'nullable|string|max:100',
             'pays' => 'nullable|string|max:100',
             'zone_geographique' => 'nullable|string|max:100',
+            'agence_id' => 'nullable',
+            'agence_uuid' => 'nullable|string',
             'commission_base' => 'nullable|numeric|min:0|max:100',
             'commission_supplementaire' => 'nullable|numeric|min:0|max:100',
             'objectif_mensuel' => 'nullable|numeric|min:0',
@@ -166,24 +177,14 @@ class CommerciauxController extends Controller
             'contact_urgence_nom' => 'nullable|string|max:255',
             'contact_urgence_telephone' => 'nullable|string|max:20',
             'contact_urgence_relation' => 'nullable|string|max:100',
+            'mot_de_passe' => 'nullable|string|min:6',
         ]);
 
-        // Préparation des données avec valeurs par défaut
-        $data = $request->all();
+        $commercial->update($this->donneesCommercial($request));
 
-        // Valeurs par défaut pour les champs numériques
-        $data['commission_base'] = $data['commission_base'] ?? 0;
-        $data['commission_supplementaire'] = $data['commission_supplementaire'] ?? 0;
-        $data['objectif_mensuel'] = $data['objectif_mensuel'] ?? 0;
-        $data['objectif_annuel'] = $data['objectif_annuel'] ?? 0;
-        $data['chiffre_affaires_actuel'] = $data['chiffre_affaires_actuel'] ?? 0;
-        $data['vehicule_personnel'] = $data['vehicule_personnel'] ?? false;
-        $data['statut'] = $data['statut'] ?? 'actif';
-        $data['pays'] = $data['pays'] ?? 'Cameroun';
+        $this->synchroniserMotDePasse($commercial, $request->input('mot_de_passe'));
 
-        $commercial->update($data);
-
-        return $commercial;
+        return $commercial->load(['agence:id,uuid,libelle,identifiant', 'user:id,name,email,authenticatable_type,authenticatable_uuid']);
     }
 
     public function destroy(Commercial $commercial)
@@ -191,6 +192,100 @@ class CommerciauxController extends Controller
         $commercial->delete();
 
         return response()->json(['message' => 'Commercial supprimé avec succès.']);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function donneesCommercial(Request $request): array
+    {
+        $data = $request->except(['mot_de_passe', 'mot_de_passe_confirmation']);
+
+        $data['commission_base'] = $data['commission_base'] ?? 0;
+        $data['commission_supplementaire'] = $data['commission_supplementaire'] ?? 0;
+        $data['objectif_mensuel'] = $data['objectif_mensuel'] ?? 0;
+        $data['objectif_annuel'] = $data['objectif_annuel'] ?? 0;
+        $data['chiffre_affaires_actuel'] = $data['chiffre_affaires_actuel'] ?? 0;
+        $data['vehicule_personnel'] = $request->boolean('vehicule_personnel');
+        $data['statut'] = $data['statut'] ?? 'actif';
+        $data['pays'] = $data['pays'] ?? 'Cameroun';
+
+        $hasAgenceId = \Illuminate\Support\Facades\Schema::hasColumn('commerciaux', 'agence_id');
+        $hasAgenceUuid = \Illuminate\Support\Facades\Schema::hasColumn('commerciaux', 'agence_uuid');
+        $agence = $request->input('agence_id');
+
+        if (is_string($agence) && UuidForeignKeyResolver::isUuid($agence)) {
+            if ($hasAgenceUuid) {
+                $data['agence_uuid'] = $agence;
+            }
+            if ($hasAgenceId) {
+                $data['agence_id'] = UuidForeignKeyResolver::idForUuid('agences', $agence);
+            }
+        } elseif (filled($agence)) {
+            if ($hasAgenceId) {
+                $data['agence_id'] = $agence;
+            }
+            if ($hasAgenceUuid) {
+                $data['agence_uuid'] = UuidForeignKeyResolver::uuidForId('agences', $agence);
+            }
+        } elseif ($request->filled('agence_uuid')) {
+            if ($hasAgenceUuid) {
+                $data['agence_uuid'] = $request->input('agence_uuid');
+            }
+            if ($hasAgenceId) {
+                $data['agence_id'] = UuidForeignKeyResolver::idForUuid('agences', $request->input('agence_uuid'));
+            }
+        } else {
+            if ($hasAgenceId) {
+                $data['agence_id'] = null;
+            }
+            if ($hasAgenceUuid) {
+                $data['agence_uuid'] = null;
+            }
+        }
+
+        if (! $hasAgenceId) {
+            unset($data['agence_id']);
+        }
+        if (! $hasAgenceUuid) {
+            unset($data['agence_uuid']);
+        }
+
+        return $data;
+    }
+
+    private function synchroniserMotDePasse(Commercial $commercial, ?string $motDePasse): void
+    {
+        if (! filled($motDePasse)) {
+            return;
+        }
+
+        $user = $commercial->user;
+
+        if (! $user) {
+            $email = $commercial->email;
+            if (! $email) {
+                return;
+            }
+
+            $user = User::query()->where('email', $email)->first();
+            if (! $user) {
+                $user = User::create(array_merge([
+                    'name' => $commercial->nom_complet,
+                    'email' => $email,
+                    'password' => Hash::make($motDePasse),
+                ], User::authenticatableAttributes(Commercial::class, $commercial->id)));
+
+                return;
+            }
+
+            $user->fill(User::authenticatableAttributes(Commercial::class, $commercial->id));
+        }
+
+        $user->name = $commercial->nom_complet;
+        $user->email = $commercial->email ?: $user->email;
+        $user->password = Hash::make($motDePasse);
+        $user->save();
     }
 
     public function export($format)

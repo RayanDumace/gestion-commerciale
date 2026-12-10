@@ -20,17 +20,21 @@ $codeDocument = isset($document) && isset($document->code_facture) ? $document->
     (isset($document_code) ? $document_code : ($code_document ?? 'N/A'))));
 $statutDocument = isset($document) && isset($document->statut) ? strtoupper($document->statut) : null;
 $telephones = $entreprise ? implode(' / ', array_filter([$entreprise->tel_1, $entreprise->tel_2])) : '';
-$logoPath = null;
+$logoPath = $entreprise && method_exists($entreprise, 'resolveLogoFilePath')
+    ? $entreprise->resolveLogoFilePath()
+    : null;
 
-foreach ([
-    public_path('images/logo/logo-entreprise.jpg'),
-    public_path('images/logo/logo-entreprise.png'),
-    public_path('storage/logo/logo_entreprise.png'),
-    public_path('images/logo/logo.png'),
-] as $candidate) {
-    if (file_exists($candidate)) {
-        $logoPath = $candidate;
-        break;
+if (! $logoPath) {
+    foreach ([
+        public_path('images/logo/logo-entreprise.jpg'),
+        public_path('images/logo/logo-entreprise.png'),
+        public_path('storage/logo/logo_entreprise.png'),
+        public_path('images/logo/logo.png'),
+    ] as $candidate) {
+        if (file_exists($candidate)) {
+            $logoPath = $candidate;
+            break;
+        }
     }
 }
 

@@ -177,14 +177,12 @@
     {{-- Header entreprise avec logo --}}
     <div class="entreprise-header">
         <div class="header-logo">
-            @if(file_exists(public_path('images/logo/logo-entreprise.jpg')))
-                <img src="{{ public_path('images/logo/logo-entreprise.jpg') }}" alt="Logo" />
-            @elseif(file_exists(public_path('images/logo/logo-entreprise.png')))
-                <img src="{{ public_path('images/logo/logo-entreprise.png') }}" alt="Logo" />
-            @elseif(file_exists(public_path('storage/logo/logo_entreprise.png')))
-                <img src="{{ public_path('storage/logo/logo_entreprise.png') }}" alt="Logo" />
-            @elseif(file_exists(public_path('images/logo/logo.png')))
-                <img src="{{ public_path('images/logo/logo.png') }}" alt="Logo" />
+            @php
+                $entreprise = $entreprise ?? \App\Models\ParametreSociete::getConfigured();
+                $logoPath = $entreprise && method_exists($entreprise, 'resolveLogoFilePath') ? $entreprise->resolveLogoFilePath() : null;
+            @endphp
+            @if($logoPath)
+                <img src="{{ $logoPath }}" alt="Logo" / />
             @endif
         </div>
         <p class="entreprise-nom">{{ $entreprise->nom ?? '[Le nom de l\'association]' }}</p>

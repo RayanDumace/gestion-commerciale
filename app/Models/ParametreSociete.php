@@ -152,6 +152,41 @@ class ParametreSociete extends Model
     }
 
     /**
+     * Résout le logo configuré en chemin fichier local utilisable par DomPDF.
+     */
+    public function resolveLogoFilePath(): ?string
+    {
+        $candidates = [];
+
+        if (is_string($this->logo_path) && $this->logo_path !== '') {
+            $logoPath = ltrim($this->logo_path, '/');
+            $basename = basename($logoPath);
+
+            $candidates[] = storage_path('app/public/company-logos/'.$basename);
+            $candidates[] = storage_path('app/public/company-logo/'.$basename);
+            $candidates[] = storage_path('app/public/'.$logoPath);
+            $candidates[] = public_path($logoPath);
+            $candidates[] = public_path('images/logo/'.$basename);
+        }
+
+        $candidates = array_merge($candidates, [
+            public_path('images/logo/logo-entreprise.jpg'),
+            public_path('images/logo/logo-entreprise.png'),
+            public_path('images/logo/logo-entreprise.jpeg'),
+            public_path('storage/logo/logo_entreprise.png'),
+            public_path('images/logo/logo.png'),
+        ]);
+
+        foreach (array_unique($candidates) as $candidate) {
+            if (is_string($candidate) && $candidate !== '' && is_file($candidate)) {
+                return $candidate;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Déterminer si l'utilisateur peut voir la liste des personnes connectées
      * à partir des rôles autorisés sur cette société.
      */

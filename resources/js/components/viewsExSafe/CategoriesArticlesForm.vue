@@ -154,7 +154,7 @@
         </section>
 
         <!-- Filtres -->
-        <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <section class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm shadow-slate-200/40">
             <header class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3.5 sm:px-5">
                 <div class="flex items-center gap-2.5">
                     <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100">
@@ -238,7 +238,7 @@
         </section>
 
         <!-- Liste des familles -->
-        <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <section class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm shadow-slate-200/40">
             <header class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3.5 sm:px-5">
                 <div>
                     <h2 class="text-sm font-bold text-slate-900">Familles enregistrées</h2>
@@ -401,243 +401,547 @@
         <!-- Modales -->
         <Teleport to="body">
             <!-- Ajout / modification -->
-            <div
-                v-if="showModal"
-                class="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
-                @click.self="fermerModal"
-            >
-                <div class="flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-                    <header class="flex items-start justify-between gap-4 bg-gradient-to-r from-emerald-600 to-teal-600 px-6 py-5 text-white">
-                        <div>
-                            <p class="text-[11px] font-bold tracking-wider text-emerald-100 uppercase">Catalogue</p>
-                            <h3 class="mt-1 text-xl font-black">{{ isEditing ? 'Modifier la famille' : 'Nouvelle famille' }}</h3>
-                            <p class="mt-1 text-xs text-emerald-100">
-                                {{ isEditing ? 'Mettez à jour les informations de la famille.' : 'Créez une nouvelle famille d’articles.' }}
-                            </p>
+            <Transition name="drawer-fade">
+                <div
+                    v-if="showModal"
+                    class="fixed inset-0 z-[9999] overflow-y-auto bg-slate-950/45 p-3 backdrop-blur-[2px] sm:p-6"
+                    @click.self="fermerModal"
+                >
+                    <Transition name="drawer-slide" appear>
+                        <div
+                            v-if="showModal"
+                            class="mx-auto mt-8 mb-6 flex w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-2xl shadow-slate-900/20 sm:mt-10 sm:mb-8"
+                        >
+                            <header class="relative overflow-hidden border-b border-emerald-800/20 bg-gradient-to-r from-emerald-700 via-emerald-700 to-teal-600 px-6 py-6 text-white sm:px-7">
+                                <div class="pointer-events-none absolute -top-10 right-10 h-32 w-32 rounded-full bg-white/10 blur-2xl"></div>
+                                <div class="pointer-events-none absolute -bottom-12 left-20 h-32 w-32 rounded-full bg-teal-200/10 blur-2xl"></div>
+                                <div class="relative flex items-start justify-between gap-4">
+                                    <div class="flex min-w-0 items-start gap-4">
+                                        <div class="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/12 ring-1 ring-white/20 sm:flex">
+                                            <FolderTree class="h-6 w-6" />
+                                        </div>
+                                        <div class="min-w-0">
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <span class="inline-flex items-center rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase ring-1 ring-white/15">
+                                                    Catalogue
+                                                </span>
+                                                <span class="inline-flex items-center rounded-full bg-emerald-950/20 px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase ring-1 ring-white/10">
+                                                    {{ isEditing ? 'Modification' : 'Nouvelle famille' }}
+                                                </span>
+                                            </div>
+                                            <h3 class="mt-3 text-2xl font-black tracking-tight sm:text-[28px]">{{ isEditing ? 'Modifier la famille' : 'Créer une famille d’articles' }}</h3>
+                                            <p class="mt-1.5 max-w-2xl text-sm leading-relaxed text-emerald-50/85">
+                                                Structurez l’identité, les paramètres de valorisation, l’analytique et les règles de gestion.
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white ring-1 ring-white/10 transition hover:bg-white/20"
+                                        aria-label="Fermer"
+                                        @click="fermerModal"
+                                    >
+                                        <X class="h-5 w-5" />
+                                    </button>
+                                </div>
+                            </header>
+
+                            <div class="bg-slate-100/70 p-4 sm:p-5">
+                                <div class="-mx-4 -mt-4 mb-4 border-b border-slate-200/80 bg-white/95 px-4 py-3 sm:-mx-5 sm:-mt-5 sm:px-5">
+                                    <div class="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                                        <button type="button" class="inline-flex shrink-0 items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100" @click="document.getElementById('sec-identification')?.scrollIntoView({behavior:'smooth',block:'start'})"><span class="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-[10px] font-bold text-white">1</span>Identification</button>
+                                        <button type="button" class="inline-flex shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-sky-200 hover:bg-sky-50 hover:text-sky-800" @click="document.getElementById('sec-parametres')?.scrollIntoView({behavior:'smooth',block:'start'})"><span class="flex h-5 w-5 items-center justify-center rounded-full bg-sky-100 text-[10px] font-bold text-sky-700">2</span>Paramètres</button>
+                                        <button type="button" class="inline-flex shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-violet-200 hover:bg-violet-50 hover:text-violet-800" @click="document.getElementById('sec-analytique')?.scrollIntoView({behavior:'smooth',block:'start'})"><span class="flex h-5 w-5 items-center justify-center rounded-full bg-violet-100 text-[10px] font-bold text-violet-700">3</span>Analytique</button>
+                                        <button type="button" class="inline-flex shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-amber-200 hover:bg-amber-50 hover:text-amber-800" @click="document.getElementById('sec-remises')?.scrollIntoView({behavior:'smooth',block:'start'})"><span class="flex h-5 w-5 items-center justify-center rounded-full bg-amber-100 text-[10px] font-bold text-amber-700">4</span>Remises</button>
+                                        <button type="button" class="inline-flex shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-800" @click="document.getElementById('sec-lots')?.scrollIntoView({behavior:'smooth',block:'start'})"><span class="flex h-5 w-5 items-center justify-center rounded-full bg-teal-100 text-[10px] font-bold text-teal-700">5</span>Lots</button>
+                                        <button type="button" class="inline-flex shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-100 hover:text-slate-800" @click="document.getElementById('sec-organisation')?.scrollIntoView({behavior:'smooth',block:'start'})"><span class="flex h-5 w-5 items-center justify-center rounded-full bg-slate-100 text-[10px] font-bold text-slate-700">6</span>Organisation</button>
+                                    </div>
+                                </div>
+                                <form id="formulaire-famille" class="space-y-4" @submit.prevent="sauvegarderCategorie">
+                                    <!-- Volet 1 : Identification -->
+                                    <section id="sec-identification" class="scroll-mt-24 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm shadow-slate-200/40">
+                                        <div class="border-b border-slate-100 bg-slate-50/50 px-5 py-4">
+                                            <div class="flex items-center gap-3">
+                                                <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100">
+                                                    <FolderTree class="h-4 w-4" />
+                                                </div>
+                                                <div>
+                                                    <p class="text-[11px] font-bold tracking-wider text-emerald-700 uppercase">Volet 1</p>
+                                                    <h4 class="text-sm font-bold text-slate-900">Identification</h4>
+                                                    <p class="text-xs text-slate-500">Code, libellé, type d’élément et conditionnement.</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="space-y-4 p-5">
+                                            <div class="grid gap-4 sm:grid-cols-2">
+                                                <div>
+                                                    <div class="mb-1.5 flex items-center justify-between gap-2">
+                                                        <label class="block text-[11px] font-bold tracking-wider text-slate-500 uppercase">Code <span class="text-rose-500">*</span></label>
+                                                        <button type="button" class="text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 hover:underline" @click="regenererCode">
+                                                            Générer automatiquement
+                                                        </button>
+                                                    </div>
+                                                    <input
+                                                        v-model="form.code"
+                                                        type="text"
+                                                        required
+                                                        :class="[inputClass, 'font-mono uppercase', codeDejaUtilise ? '!border-amber-300 !bg-amber-50/40 focus:!border-amber-400 focus:!ring-amber-100' : '']"
+                                                        placeholder="Ex : MCH-PAMP"
+                                                        @input="onCodeManualInput"
+                                                    />
+                                                    <p v-if="!codeDejaUtilise" class="mt-1.5 text-[11px] text-slate-400">
+                                                        Code court généré depuis le type + libellé (modifiable, unique).
+                                                    </p>
+                                                    <div v-else class="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5">
+                                                        <p class="text-[11px] font-semibold text-amber-800">Ce code existe déjà.</p>
+                                                        <p class="mt-0.5 text-[11px] text-amber-700">Vous pouvez valider l’incrémentation proposée ou saisir un autre code.</p>
+                                                        <div class="mt-2 flex flex-wrap items-center gap-2">
+                                                            <button
+                                                                type="button"
+                                                                class="inline-flex items-center rounded-lg bg-amber-600 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-amber-700"
+                                                                @click="incrementerCode"
+                                                            >
+                                                                Utiliser {{ suggestionCodeIncremente }}
+                                                            </button>
+                                                            <span class="text-[11px] text-amber-700">ou modifiez le code manuellement.</span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div>
+                                                    <label :class="labelClass">Libellé <span class="text-rose-500">*</span></label>
+                                                    <AutoSuggestInput
+                                                        v-model="form.libelle"
+                                                        :suggestions="suggestionsLibelles"
+                                                        placeholder="Ex : Matières premières"
+                                                        required
+                                                        @suggestion-selected="onSuggestionSelected"
+                                                    />
+                                                </div>
+                                            </div>
+
+                                            <div class="grid gap-4 sm:grid-cols-2">
+                                                <div>
+                                                    <label :class="labelClass">Type d’élément <span class="text-rose-500">*</span></label>
+                                                    <select v-model="form.type_element" required :class="inputClass" @change="onTypeElementChange">
+                                                        <option value="">Sélectionner un type</option>
+                                                        <option v-for="type in typesElementsOptions" :key="type.type_element" :value="type.type_element">
+                                                            {{ type.libelle }}
+                                                        </option>
+                                                    </select>
+                                                    <p class="mt-1.5 text-[11px] text-slate-400">Le type détermine le compte général proposé par défaut.</p>
+                                                </div>
+                                                <div>
+                                                    <label :class="labelClass">Conditionnement</label>
+                                                    <select v-model="form.conditionnement_id" :class="inputClass">
+                                                        <option value="">Aucun conditionnement</option>
+                                                        <option v-for="conditionnement in conditionnements" :key="conditionnement.id" :value="conditionnement.id">
+                                                            {{ conditionnement.conditionnement }} — {{ conditionnement.libelle }} × {{ displayNumber(conditionnement.multiplicateur) }}
+                                                        </option>
+                                                    </select>
+                                                </div>
+                                            </div>
+
+                                            <div>
+                                                <label :class="labelClass">Description</label>
+                                                <textarea
+                                                    v-model="form.description"
+                                                    rows="3"
+                                                    :class="inputClass"
+                                                    placeholder="Description de la famille, usage, particularités…"
+                                                ></textarea>
+                                            </div>
+                                        </div>
+                                    </section>
+
+                                    <!-- Volet 2 : Paramètres -->
+                                    <section id="sec-parametres" class="scroll-mt-24 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm shadow-slate-200/40">
+                                        <div class="border-b border-slate-100 bg-slate-50/50 px-5 py-4">
+                                            <div class="flex items-center gap-3">
+                                                <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 text-sky-700 ring-1 ring-sky-100">
+                                                    <SlidersHorizontal class="h-4 w-4" />
+                                                </div>
+                                                <div>
+                                                    <p class="text-[11px] font-bold tracking-wider text-sky-700 uppercase">Volet 2</p>
+                                                    <h4 class="text-sm font-bold text-slate-900">Paramètres</h4>
+                                                    <p class="text-xs text-slate-500">Péremption, valorisation, compte général et règles de stock.</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="space-y-5 p-5">
+                                            <div class="grid gap-4 sm:grid-cols-2">
+                                                <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+                                                    <label class="flex cursor-pointer items-start gap-3">
+                                                        <input
+                                                            v-model="form.perissable"
+                                                            type="checkbox"
+                                                            class="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                                                        />
+                                                        <div>
+                                                            <span class="block text-sm font-semibold text-slate-800">Article périssable</span>
+                                                            <span class="mt-1 block text-xs leading-relaxed text-slate-500">Active le suivi de la durée de conservation / péremption.</span>
+                                                        </div>
+                                                    </label>
+                                                    <div class="mt-4">
+                                                        <label :class="labelClass">Période de péremption (jours)</label>
+                                                        <input
+                                                            v-model="form.duree_conservation"
+                                                            type="number"
+                                                            min="0"
+                                                            :disabled="!form.perissable"
+                                                            :class="[inputClass, !form.perissable ? 'cursor-not-allowed bg-slate-100 text-slate-400' : '']"
+                                                            placeholder="Ex : 180"
+                                                        />
+                                                    </div>
+                                                </div>
+
+                                                <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+                                                    <label :class="labelClass">Méthode de valorisation</label>
+                                                    <select v-model="form.methode_valorisation" :class="inputClass">
+                                                        <option v-for="methode in methodesValorisation" :key="methode.value" :value="methode.value">
+                                                            {{ methode.label }}
+                                                        </option>
+                                                    </select>
+                                                    <p class="mt-2 text-[11px] leading-relaxed text-slate-500">
+                                                        {{ methodesValorisation.find((m) => m.value === form.methode_valorisation)?.description || 'Choisissez la méthode utilisée pour valoriser les sorties de stock.' }}
+                                                    </p>
+                                                </div>
+                                            </div>
+
+                                            <div class="grid gap-4 sm:grid-cols-2">
+                                                <div class="relative">
+                                                    <label :class="labelClass">N° compte général</label>
+                                                    <div class="relative">
+                                                        <input
+                                                            v-model="form.compte_comptable"
+                                                            type="text"
+                                                            :class="[inputClass, 'pr-10 font-mono']"
+                                                            placeholder="Rechercher ou saisir un compte…"
+                                                            @focus="showComptesSuggestions = true"
+                                                            @blur="setTimeout(() => (showComptesSuggestions = false), 150)"
+                                                        />
+                                                        <Search class="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                                                    </div>
+                                                    <div
+                                                        v-if="showComptesSuggestions && comptesSuggeres.length"
+                                                        class="absolute z-20 mt-1 max-h-52 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xl"
+                                                    >
+                                                        <button
+                                                            v-for="compte in comptesSuggeres"
+                                                            :key="compte.type + '-' + compte.code"
+                                                            type="button"
+                                                            class="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm transition hover:bg-emerald-50"
+                                                            @mousedown.prevent="selectionnerCompte(compte.code)"
+                                                        >
+                                                            <span>
+                                                                <span class="font-mono font-semibold text-slate-800">{{ compte.code }}</span>
+                                                                <span class="ml-2 text-slate-500">{{ compte.libelle }}</span>
+                                                            </span>
+                                                            <span class="text-[10px] font-semibold uppercase text-slate-400">{{ compte.type }}</span>
+                                                        </button>
+                                                    </div>
+                                                    <p class="mt-1.5 text-[11px] text-slate-400">
+                                                        Défaut selon le type : <span class="font-mono font-semibold text-slate-600">{{ compteParDefautPourType(form.type_element) || '—' }}</span>.
+                                                        <button type="button" class="font-semibold text-emerald-700 hover:underline" @click="form.compte_comptable = compteParDefautPourType(form.type_element)">
+                                                            Réappliquer
+                                                        </button>
+                                                    </p>
+                                                </div>
+                                                <div>
+                                                    <label :class="labelClass">Conditions de stockage</label>
+                                                    <select v-model="form.conditions_stockage" :class="inputClass">
+                                                        <option value="">Aucune condition spéciale</option>
+                                                        <option value="temperature_controlee">Température contrôlée</option>
+                                                        <option value="refrigeration">Réfrigération</option>
+                                                        <option value="congelation">Congélation</option>
+                                                        <option value="secheresse">Sécheresse</option>
+                                                        <option value="humidite_controlee">Humidité contrôlée</option>
+                                                        <option value="obscurite">Obscurité</option>
+                                                        <option value="ventilation">Ventilation</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+
+                                            <div class="grid gap-4 sm:grid-cols-2">
+                                                <div>
+                                                    <label :class="labelClass">Seuil d’alerte</label>
+                                                    <input v-model="form.seuil_alerte" type="number" min="0" :class="inputClass" placeholder="0" />
+                                                </div>
+                                                <div>
+                                                    <label :class="labelClass">Stock maximum</label>
+                                                    <input v-model="form.stock_maximum" type="number" min="0" :class="inputClass" placeholder="0" />
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </section>
+
+                                    <!-- Volet 3 : Analytique -->
+                                    <section id="sec-analytique" class="scroll-mt-24 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm shadow-slate-200/40">
+                                        <div class="border-b border-slate-100 bg-slate-50/50 px-5 py-4">
+                                            <div class="flex items-center gap-3">
+                                                <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-50 text-violet-700 ring-1 ring-violet-100">
+                                                    <Layers3 class="h-4 w-4" />
+                                                </div>
+                                                <div>
+                                                    <p class="text-[11px] font-bold tracking-wider text-violet-700 uppercase">Volet 3</p>
+                                                    <h4 class="text-sm font-bold text-slate-900">Section analytique</h4>
+                                                    <p class="text-xs text-slate-500">Axe d’analyse pour le suivi comptable/gestion (centre, activité, projet…).</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="grid gap-4 p-5 sm:grid-cols-2">
+                                            <div>
+                                                <label :class="labelClass">Code analytique</label>
+                                                <input
+                                                    v-model="form.code_analytique"
+                                                    type="text"
+                                                    :class="[inputClass, 'font-mono uppercase']"
+                                                    placeholder="Ex : AXE-VENTES / 90-001"
+                                                />
+                                                <p class="mt-1.5 text-[11px] text-slate-400">Code de l’axe ou de la section analytique associée.</p>
+                                            </div>
+                                            <div>
+                                                <label :class="labelClass">Section / libellé analytique</label>
+                                                <input
+                                                    v-model="form.section_analytique"
+                                                    type="text"
+                                                    :class="inputClass"
+                                                    placeholder="Ex : Activité commerciale, Agence Douala…"
+                                                />
+                                            </div>
+                                            <div class="sm:col-span-2 rounded-xl border border-violet-100 bg-violet-50/50 px-4 py-3 text-xs leading-relaxed text-violet-800">
+                                                L’analytique permet de ventiler les charges/produits de cette famille par centre de coût, activité ou projet (utile pour le contrôle de gestion). Laissez vide si non utilisé.
+                                            </div>
+                                        </div>
+                                    </section>
+
+                                    <!-- Volet 4 : Remises -->
+                                    <section id="sec-remises" class="scroll-mt-24 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm shadow-slate-200/40">
+                                        <div class="flex items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/50 px-5 py-4">
+                                            <div class="flex items-center gap-3">
+                                                <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-700 ring-1 ring-amber-100">
+                                                    <BadgePercent class="h-4 w-4" />
+                                                </div>
+                                                <div>
+                                                    <p class="text-[11px] font-bold tracking-wider text-amber-700 uppercase">Volet 4</p>
+                                                    <h4 class="text-sm font-bold text-slate-900">Remises applicables</h4>
+                                                    <p class="text-xs text-slate-500">Définissez zéro, une ou plusieurs remises autorisées pour cette famille.</p>
+                                                </div>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                class="inline-flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 transition hover:bg-amber-100"
+                                                @click="ajouterRemise"
+                                            >
+                                                <Plus class="h-3.5 w-3.5" />
+                                                Ajouter
+                                            </button>
+                                        </div>
+                                        <div class="p-5">
+                                            <div v-if="!form.remises_autorisees.length" class="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center">
+                                                <p class="text-sm font-medium text-slate-700">Aucune remise configurée</p>
+                                                <p class="mt-1 text-xs text-slate-500">Ajoutez une remise si cette famille autorise des réductions (commerciale, promotion, volume…).</p>
+                                            </div>
+                                            <div v-else class="space-y-3">
+                                                <div
+                                                    v-for="(remise, index) in form.remises_autorisees"
+                                                    :key="index"
+                                                    class="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3 sm:grid-cols-[1.2fr_1fr_0.7fr_0.7fr_auto] sm:items-end"
+                                                >
+                                                    <div>
+                                                        <label :class="labelClass">Taux de remise</label>
+                                                        <select v-model="remise.taux_remise_id" :class="inputClass" @change="onTauxRemiseChange(remise)">
+                                                            <option value="">Sélectionner un taux</option>
+                                                            <option v-for="taux in tauxRemises" :key="taux.id" :value="taux.id">
+                                                                {{ taux.code ? taux.code + ' — ' : '' }}{{ taux.libelle }}{{ taux.taux_remise ? ' (' + taux.taux_remise + (taux.type_remise === 'montant_fixe' ? ' FCFA' : '%') + ')' : '' }}
+                                                            </option>
+                                                        </select>
+                                                    </div>
+                                                    <div>
+                                                        <label :class="labelClass">Libellé</label>
+                                                        <input v-model="remise.libelle" type="text" :class="inputClass" placeholder="Libellé de la remise" />
+                                                    </div>
+                                                    <div>
+                                                        <label :class="labelClass">Mode</label>
+                                                        <select v-model="remise.type" :class="inputClass">
+                                                            <option value="pourcentage">%</option>
+                                                            <option value="montant">Montant</option>
+                                                        </select>
+                                                    </div>
+                                                    <div>
+                                                        <label :class="labelClass">Valeur</label>
+                                                        <input v-model="remise.valeur" type="number" min="0" step="0.01" :class="inputClass" placeholder="0" />
+                                                    </div>
+                                                    <button
+                                                        type="button"
+                                                        class="inline-flex h-10 items-center justify-center rounded-xl border border-rose-200 bg-white px-3 text-rose-600 transition hover:bg-rose-50"
+                                                        title="Supprimer la remise"
+                                                        @click="supprimerRemise(index)"
+                                                    >
+                                                        <Trash2 class="h-4 w-4" />
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </section>
+
+                                    <!-- Volet 5 : Lots -->
+                                    <section id="sec-lots" class="scroll-mt-24 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm shadow-slate-200/40">
+                                        <div class="border-b border-slate-100 bg-slate-50/50 px-5 py-4">
+                                            <div class="flex items-center gap-3">
+                                                <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-teal-700 ring-1 ring-teal-100">
+                                                    <Boxes class="h-4 w-4" />
+                                                </div>
+                                                <div>
+                                                    <p class="text-[11px] font-bold tracking-wider text-teal-700 uppercase">Volet 5</p>
+                                                    <h4 class="text-sm font-bold text-slate-900">Gestion des lots</h4>
+                                                    <p class="text-xs text-slate-500">Activez la traçabilité par lot pour les articles de cette famille.</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="space-y-4 p-5">
+                                            <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+                                                <input
+                                                    v-model="form.gestion_lot"
+                                                    type="checkbox"
+                                                    :disabled="form.type_element === 'service'"
+                                                    class="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 disabled:cursor-not-allowed"
+                                                />
+                                                <div>
+                                                    <span class="block text-sm font-semibold text-slate-800">Gérer cette famille en lots</span>
+                                                    <span class="mt-1 block text-xs leading-relaxed text-slate-500">
+                                                        Permet de suivre les entrées/sorties par numéro de lot (utile pour la traçabilité, la péremption et les rappels).
+                                                    </span>
+                                                    <span v-if="form.type_element === 'service'" class="mt-2 block text-xs font-medium text-amber-700">Non applicable aux services.</span>
+                                                </div>
+                                            </label>
+
+                                            <div class="grid gap-4 sm:grid-cols-2">
+                                                <div>
+                                                    <label :class="labelClass">Préfixe de lot</label>
+                                                    <input
+                                                        v-model="form.prefixe_lot"
+                                                        type="text"
+                                                        :disabled="!form.gestion_lot"
+                                                        :class="[inputClass, 'font-mono uppercase', !form.gestion_lot ? 'cursor-not-allowed bg-slate-100 text-slate-400' : '']"
+                                                        placeholder="Ex : LOT-MP"
+                                                    />
+                                                    <p class="mt-1.5 text-[11px] text-slate-400">Préfixe utilisé lors de la génération des numéros de lot.</p>
+                                                </div>
+                                                <div class="rounded-xl border border-teal-100 bg-teal-50/50 px-4 py-3 text-xs leading-relaxed text-teal-800">
+                                                    <p class="font-semibold">Logique lot (quand activée)</p>
+                                                    <ul class="mt-1.5 list-inside list-disc space-y-1">
+                                                        <li>Numéro de lot obligatoire à l’entrée en stock.</li>
+                                                        <li>Traçabilité par lot en entrée/sortie/inventaire.</li>
+                                                        <li>FEFO recommandé si la famille est périssable.</li>
+                                                    </ul>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </section>
+
+                                    <!-- Volet 6 : Organisation & système -->
+                                    <section id="sec-organisation" class="scroll-mt-24 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm shadow-slate-200/40">
+                                        <div class="border-b border-slate-100 bg-slate-50/50 px-5 py-4">
+                                            <div class="flex items-center gap-3">
+                                                <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-700 ring-1 ring-slate-200">
+                                                    <ShieldCheck class="h-4 w-4" />
+                                                </div>
+                                                <div>
+                                                    <p class="text-[11px] font-bold tracking-wider text-slate-600 uppercase">Volet 6</p>
+                                                    <h4 class="text-sm font-bold text-slate-900">Organisation & système</h4>
+                                                    <p class="text-xs text-slate-500">Hiérarchie, responsable, tags et activation.</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="space-y-4 p-5">
+                                            <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                                                <div>
+                                                    <label :class="labelClass">Famille parente</label>
+                                                    <select v-model="form.categorie_parente_id" :class="inputClass">
+                                                        <option value="">Aucune famille parente</option>
+                                                        <option v-for="cat in categoriesDisponibles" :key="cat.id" :value="cat.id">
+                                                            {{ cat.code }} — {{ cat.libelle }}
+                                                        </option>
+                                                    </select>
+                                                </div>
+                                                <div>
+                                                    <label :class="labelClass">Responsable</label>
+                                                    <input
+                                                        v-model="form.responsable_nom"
+                                                        type="text"
+                                                        :class="inputClass"
+                                                        placeholder="Nom du responsable"
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label :class="labelClass">Coordonnées responsable</label>
+                                                    <input
+                                                        v-model="form.responsable_contact"
+                                                        type="text"
+                                                        :class="inputClass"
+                                                        placeholder="Téléphone / email"
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label :class="labelClass">Niveau hiérarchique</label>
+                                                    <input v-model="form.niveau_hierarchique" type="number" min="1" max="10" :class="inputClass" placeholder="1" />
+                                                </div>
+                                            </div>
+
+                                            <div class="grid gap-4 sm:grid-cols-2">
+                                                <div>
+                                                    <label :class="labelClass">Tags / mots-clés</label>
+                                                    <input v-model="form.tags" type="text" :class="inputClass" placeholder="tag1, tag2, tag3…" />
+                                                </div>
+                                                <div>
+                                                    <label :class="labelClass">Notes internes</label>
+                                                    <textarea v-model="form.notes_internes" rows="3" :class="inputClass" placeholder="Notes pour l’équipe…"></textarea>
+                                                </div>
+                                            </div>
+
+                                            <div class="flex flex-wrap gap-5 rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3">
+                                                <label class="flex cursor-pointer items-center gap-2.5">
+                                                    <input v-model="form.actif" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+                                                    <span class="text-sm font-semibold text-slate-700">Famille active</span>
+                                                </label>
+                                                <label class="flex cursor-pointer items-center gap-2.5">
+                                                    <input v-model="form.synchronisation_erp" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+                                                    <span class="text-sm font-semibold text-slate-700">Synchronisation ERP</span>
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </section>
+                                </form>
+                            </div>
+
+                            <footer class="flex items-center justify-between gap-3 border-t border-slate-200 bg-white px-5 py-4 sm:px-6">
+                                <p class="hidden text-xs text-slate-500 sm:block">
+                                    <span class="font-semibold text-rose-500">*</span> Champs obligatoires
+                                </p>
+                                <div class="flex w-full items-center justify-end gap-2 sm:w-auto">
+                                    <button
+                                        type="button"
+                                        class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+                                        @click="fermerModal"
+                                    >
+                                        Annuler
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        form="formulaire-famille"
+                                        :disabled="sauvegardeEnCours"
+                                        class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                    >
+                                        <RefreshCw v-if="sauvegardeEnCours" class="h-4 w-4 animate-spin" />
+                                        <CheckCircle2 v-else class="h-4 w-4" />
+                                        {{ sauvegardeEnCours ? 'Enregistrement…' : isEditing ? 'Enregistrer les modifications' : 'Créer la famille' }}
+                                    </button>
+                                </div>
+                            </footer>
                         </div>
-                        <button
-                            type="button"
-                            class="flex h-9 w-9 items-center justify-center rounded-lg bg-white/15 transition hover:bg-white/25"
-                            aria-label="Fermer"
-                            @click="fermerModal"
-                        >
-                            <X class="h-5 w-5" />
-                        </button>
-                    </header>
-
-                    <div class="flex-1 overflow-y-auto bg-slate-50/70 p-4 sm:p-5">
-                        <form id="formulaire-famille" class="space-y-4" @submit.prevent="sauvegarderCategorie">
-                            <FormSection title="Informations de base" description="Identification et libellé de la famille." :step="1" tone="emerald">
-                                <template #icon><FolderTree class="h-4 w-4" /></template>
-                                <div class="grid gap-4 sm:grid-cols-2">
-                                    <div>
-                                        <label :class="labelClass">Code <span class="text-rose-500">*</span></label>
-                                        <input
-                                            v-model="form.code"
-                                            type="text"
-                                            required
-                                            :class="[inputClass, 'font-mono uppercase']"
-                                            placeholder="Ex : HTPR0001"
-                                            @input="onCodeChange"
-                                        />
-                                        <p class="mt-1.5 text-[11px] text-slate-400">Saisissez le code complet (ex : HTPR0001, FSTO0001).</p>
-                                    </div>
-                                    <div>
-                                        <label :class="labelClass">Libellé <span class="text-rose-500">*</span></label>
-                                        <AutoSuggestInput
-                                            v-model="form.libelle"
-                                            :suggestions="suggestionsLibelles"
-                                            placeholder="Ex : Matières premières"
-                                            required
-                                            @suggestion-selected="onSuggestionSelected"
-                                        />
-                                    </div>
-                                </div>
-                                <div class="mt-4">
-                                    <label :class="labelClass">Description</label>
-                                    <textarea
-                                        v-model="form.description"
-                                        rows="3"
-                                        :class="inputClass"
-                                        placeholder="Description détaillée de la famille…"
-                                    ></textarea>
-                                </div>
-                            </FormSection>
-
-                            <FormSection
-                                title="Configuration produit"
-                                description="Type d’élément et conditionnement par défaut."
-                                :step="2"
-                                tone="sky"
-                            >
-                                <template #icon><Package class="h-4 w-4" /></template>
-                                <div class="grid gap-4 sm:grid-cols-2">
-                                    <div>
-                                        <label :class="labelClass">Type d’élément <span class="text-rose-500">*</span></label>
-                                        <select v-model="form.type_element" required :class="inputClass" @change="updateCompteComptable">
-                                            <option value="">Sélectionner un type</option>
-                                            <option value="marchandise">Marchandise</option>
-                                            <option value="matiere_premiere">Matière première</option>
-                                            <option value="produit_fini">Produit fini</option>
-                                            <option value="emballage">Emballage</option>
-                                            <option value="service">Service / Transport</option>
-                                            <option value="autre">Autre</option>
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <label :class="labelClass">Conditionnement</label>
-                                        <select v-model="form.conditionnement_id" :class="inputClass">
-                                            <option value="">Sélectionner un conditionnement</option>
-                                            <option v-for="conditionnement in conditionnements" :key="conditionnement.id" :value="conditionnement.id">
-                                                {{ conditionnement.conditionnement }} — {{ conditionnement.libelle }} ×
-                                                {{ displayNumber(conditionnement.multiplicateur) }}
-                                            </option>
-                                        </select>
-                                    </div>
-                                </div>
-                            </FormSection>
-
-                            <FormSection title="Hiérarchie & responsable" description="Rattachement et suivi de la famille." :step="3" tone="purple">
-                                <template #icon><UsersRound class="h-4 w-4" /></template>
-                                <div class="grid gap-4 sm:grid-cols-3">
-                                    <div>
-                                        <label :class="labelClass">Famille parente</label>
-                                        <select v-model="form.categorie_parente_id" :class="inputClass">
-                                            <option value="">Aucune famille parente</option>
-                                            <option v-for="cat in categoriesDisponibles" :key="cat.id" :value="cat.id">
-                                                {{ cat.code }} — {{ cat.libelle }}
-                                            </option>
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <label :class="labelClass">Responsable</label>
-                                        <input
-                                            v-if="!isEditing"
-                                            type="text"
-                                            :value="currentUser?.name || 'Non disponible'"
-                                            disabled
-                                            :class="[inputClass, 'cursor-not-allowed bg-slate-100 font-semibold text-slate-500']"
-                                        />
-                                        <select v-else v-model="form.responsable_id" :class="inputClass">
-                                            <option value="">Aucun responsable</option>
-                                            <option v-for="user in utilisateurs" :key="user.id" :value="user.id">{{ user.name }}</option>
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <label :class="labelClass">Niveau hiérarchique</label>
-                                        <input
-                                            v-model="form.niveau_hierarchique"
-                                            type="number"
-                                            min="1"
-                                            max="10"
-                                            :class="inputClass"
-                                            placeholder="1"
-                                        />
-                                    </div>
-                                </div>
-                            </FormSection>
-
-                            <FormSection
-                                title="Règles de stock"
-                                description="Seuils, conservation et conditions particulières."
-                                :step="4"
-                                tone="amber"
-                            >
-                                <template #icon><Warehouse class="h-4 w-4" /></template>
-                                <div class="grid gap-4 sm:grid-cols-2">
-                                    <div>
-                                        <label :class="labelClass">Seuil d’alerte</label>
-                                        <input v-model="form.seuil_alerte" type="number" min="0" :class="inputClass" placeholder="0" />
-                                    </div>
-                                    <div>
-                                        <label :class="labelClass">Stock maximum</label>
-                                        <input v-model="form.stock_maximum" type="number" min="0" :class="inputClass" placeholder="0" />
-                                    </div>
-                                    <div>
-                                        <label :class="labelClass">Conditions de stockage</label>
-                                        <select v-model="form.conditions_stockage" :class="inputClass">
-                                            <option value="">Aucune condition spéciale</option>
-                                            <option value="temperature_controlee">Température contrôlée</option>
-                                            <option value="refrigeration">Réfrigération</option>
-                                            <option value="congelation">Congélation</option>
-                                            <option value="secheresse">Sécheresse</option>
-                                            <option value="humidite_controlee">Humidité contrôlée</option>
-                                            <option value="obscurite">Obscurité</option>
-                                            <option value="ventilation">Ventilation</option>
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <label :class="labelClass">Durée de conservation (jours)</label>
-                                        <input v-model="form.duree_conservation" type="number" min="0" :class="inputClass" placeholder="0" />
-                                    </div>
-                                </div>
-                            </FormSection>
-
-                            <FormSection title="Informations complémentaires" description="Tags et notes internes." :step="5" tone="indigo">
-                                <template #icon><ClipboardList class="h-4 w-4" /></template>
-                                <div class="grid gap-4 sm:grid-cols-2">
-                                    <div>
-                                        <label :class="labelClass">Tags / mots-clés</label>
-                                        <input v-model="form.tags" type="text" :class="inputClass" placeholder="tag1, tag2, tag3…" />
-                                        <p class="mt-1.5 text-[11px] text-slate-400">Séparez les tags par des virgules.</p>
-                                    </div>
-                                    <div>
-                                        <label :class="labelClass">Notes internes</label>
-                                        <textarea
-                                            v-model="form.notes_internes"
-                                            rows="3"
-                                            :class="inputClass"
-                                            placeholder="Notes pour l’équipe…"
-                                        ></textarea>
-                                    </div>
-                                </div>
-                            </FormSection>
-
-                            <FormSection title="Paramètres système" description="Disponibilité et synchronisation." :step="6" tone="slate">
-                                <template #icon><ShieldCheck class="h-4 w-4" /></template>
-                                <div class="flex flex-wrap gap-6">
-                                    <label class="flex cursor-pointer items-center gap-2.5">
-                                        <input
-                                            v-model="form.actif"
-                                            type="checkbox"
-                                            class="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
-                                        />
-                                        <span class="text-xs font-semibold text-slate-700">Famille active</span>
-                                    </label>
-                                    <label class="flex cursor-pointer items-center gap-2.5">
-                                        <input
-                                            v-model="form.synchronisation_erp"
-                                            type="checkbox"
-                                            class="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
-                                        />
-                                        <span class="text-xs font-semibold text-slate-700">Synchronisation ERP</span>
-                                    </label>
-                                </div>
-                            </FormSection>
-                        </form>
-                    </div>
-
-                    <footer class="flex items-center justify-end gap-2 border-t border-slate-200 bg-white px-5 py-3.5">
-                        <button
-                            type="button"
-                            class="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-600 transition hover:bg-slate-50"
-                            @click="fermerModal"
-                        >
-                            Annuler
-                        </button>
-                        <button
-                            type="submit"
-                            form="formulaire-famille"
-                            :disabled="sauvegardeEnCours"
-                            class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                            <RefreshCw v-if="sauvegardeEnCours" class="h-3.5 w-3.5 animate-spin" />
-                            <CheckCircle2 v-else class="h-3.5 w-3.5" />
-                            {{ sauvegardeEnCours ? 'Sauvegarde…' : isEditing ? 'Modifier' : 'Créer la famille' }}
-                        </button>
-                    </footer>
+                    </Transition>
                 </div>
-            </div>
+            </Transition>
 
             <!-- Confirmation de suppression -->
             <div
@@ -914,6 +1218,7 @@ import {
     Search,
     ShieldCheck,
     SlidersHorizontal,
+    BadgePercent,
     Sparkles,
     Trash2,
     TriangleAlert,
@@ -1014,18 +1319,53 @@ const form = ref({
     type_element: '',
     conditionnement: '',
     conditionnement_id: '',
+    compte_comptable: '',
     actif: true,
     categorie_parente_id: '',
     responsable_id: '',
+    responsable_nom: '',
+    responsable_contact: '',
     niveau_hierarchique: 1,
     seuil_alerte: 0,
     stock_maximum: 0,
     conditions_stockage: '',
     duree_conservation: 0,
+    perissable: false,
+    methode_valorisation: 'CMUP',
+    gestion_lot: false,
+    prefixe_lot: '',
+    section_analytique: '',
+    code_analytique: '',
+    remises_autorisees: [],
     tags: '',
     notes_internes: '',
     synchronisation_erp: false,
 });
+
+const codeManuel = ref(false);
+const tauxRemises = ref([]);
+const comptesRecherche = ref('');
+const showComptesSuggestions = ref(false);
+
+const typesElementsOptions = ref([
+    { type_element: 'marchandise', libelle: 'Marchandise', compte_defaut: '37110000' },
+    { type_element: 'matiere_premiere', libelle: 'Matière première', compte_defaut: '31110000' },
+    { type_element: 'produit_fini', libelle: 'Produit fini', compte_defaut: '35510000' },
+    { type_element: 'emballage', libelle: 'Emballage', compte_defaut: '32610000' },
+    { type_element: 'fourniture', libelle: 'Fourniture', compte_defaut: '32110000' },
+    { type_element: 'immobilisation', libelle: 'Immobilisation', compte_defaut: '24100000' },
+    { type_element: 'service', libelle: 'Service', compte_defaut: '70610000' },
+    { type_element: 'autre', libelle: 'Autre', compte_defaut: '' },
+]);
+
+const methodesValorisation = [
+    { value: 'CMUP', label: 'CMUP (Coût moyen unitaire pondéré)', description: 'Moyenne pondérée après chaque entrée.' },
+    { value: 'CUMP', label: 'CUMP (Coût unitaire moyen pondéré)', description: 'Moyenne calculée sur la période.' },
+    { value: 'FIFO', label: 'FIFO / PEPS (Premier entré, premier sorti)', description: 'Les plus anciens lots sortent en premier.' },
+    { value: 'LIFO', label: 'LIFO / DEPS (Dernier entré, premier sorti)', description: 'Les lots les plus récents sortent en premier.' },
+    { value: 'FEFO', label: 'FEFO (Premier périmé, premier sorti)', description: 'Priorité aux dates de péremption les plus proches.' },
+    { value: 'PRMP', label: 'PRMP (Prix de revient moyen pondéré)', description: 'Valorisation au prix de revient moyen.' },
+];
 
 const paginationMeta = computed(() => ({
     current_page: pagination.currentPage,
@@ -1144,10 +1484,88 @@ const chargerConditionnements = async () => {
     }
 };
 
+const chargerTypesElements = async () => {
+    try {
+        const response = await axiosInstance.get('/categories/types-elements');
+        if (Array.isArray(response.data) && response.data.length > 0) {
+            const fallback = new Map(typesElementsOptions.value.map((item) => [item.type_element, item]));
+            typesElementsOptions.value = response.data.map((item) => ({
+                type_element: item.type_element,
+                libelle: item.libelle || fallback.get(item.type_element)?.libelle || item.type_element,
+                compte_defaut: item.compte_defaut || fallback.get(item.type_element)?.compte_defaut || '',
+            }));
+        }
+    } catch (error) {
+        console.error('Erreur lors du chargement des types d\'éléments:', error);
+    }
+};
+
+const chargerTauxRemises = async () => {
+    try {
+        const response = await axiosInstance.get('/taux-remises/actifs');
+        const data = Array.isArray(response.data) ? response.data : response.data?.data;
+        tauxRemises.value = Array.isArray(data) ? data : [];
+    } catch (error) {
+        console.error('Erreur lors du chargement des taux de remise:', error);
+        tauxRemises.value = [];
+    }
+};
+
+const compteParDefautPourType = (type) => {
+    const found = typesElementsOptions.value.find((item) => item.type_element === type);
+    return found?.compte_defaut || '';
+};
+
+const updateCompteComptable = () => {
+    const defaut = compteParDefautPourType(form.value.type_element);
+    if (!form.value.compte_comptable || form.value.compte_comptable === compteParDefautPourType.__last) {
+        form.value.compte_comptable = defaut;
+    } else if (!isEditing.value) {
+        form.value.compte_comptable = defaut;
+    } else if (!form.value.compte_comptable) {
+        form.value.compte_comptable = defaut;
+    }
+    updateCompteComptable.__last = defaut;
+};
+
+const onTypeElementChange = () => {
+    const defaut = compteParDefautPourType(form.value.type_element);
+    // Pré-remplit le compte si vide ou s'il correspond encore à l'ancien défaut.
+    const anciensDefauts = typesElementsOptions.value.map((item) => item.compte_defaut).filter(Boolean);
+    if (!form.value.compte_comptable || anciensDefauts.includes(form.value.compte_comptable)) {
+        form.value.compte_comptable = defaut;
+    }
+    if (form.value.type_element === 'service') {
+        form.value.gestion_lot = false;
+    }
+    appliquerCodeAuto();
+};
+
+const ajouterRemise = () => {
+    form.value.remises_autorisees.push({ taux_remise_id: '', libelle: '', type: 'pourcentage', valeur: 0 });
+};
+
+const onTauxRemiseChange = (remise) => {
+    const taux = tauxRemises.value.find((m) => String(m.id) === String(remise.taux_remise_id));
+    if (taux) {
+        remise.libelle = taux.libelle || remise.libelle;
+        remise.type = taux.type_remise === 'montant_fixe' ? 'montant' : 'pourcentage';
+        remise.valeur = Number(taux.taux_remise ?? remise.valeur ?? 0);
+    }
+};
+
+const supprimerRemise = (index) => {
+    form.value.remises_autorisees.splice(index, 1);
+};
+
 let referentielsFormulaireCharges = false;
 let referentielsFormulairePromise;
-const chargerReferentielsFormulaire = async () => {
-    if (referentielsFormulaireCharges) {
+const chargerReferentielsFormulaire = async (force = false) => {
+    if (referentielsFormulaireCharges && !force) {
+        // S'assurer qu'on a bien la liste des codes pour la vérification d'unicité.
+        if (!categoriesDisponibles.value?.length) {
+            chargerCategoriesDisponibles();
+        }
         return;
     }
 
@@ -1155,7 +1573,7 @@ const chargerReferentielsFormulaire = async () => {
         return referentielsFormulairePromise;
     }
 
-    referentielsFormulairePromise = Promise.all([chargerCategoriesDisponibles(), chargerUtilisateurs()])
+    referentielsFormulairePromise = Promise.all([chargerCategoriesDisponibles(), chargerUtilisateurs(), chargerTypesElements(), chargerTauxRemises()])
         .then(() => {
             referentielsFormulaireCharges = true;
         })
@@ -1166,14 +1584,150 @@ const chargerReferentielsFormulaire = async () => {
     return referentielsFormulairePromise;
 };
 
+const normaliserCodePart = (value, max = 6) => {
+    return String(value || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toUpperCase()
+        .replace(/[^A-Z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '')
+        .slice(0, max);
+};
+
+const abreviationType = (type) => {
+    const map = {
+        marchandise: 'MCH',
+        matiere_premiere: 'MPR',
+        produit_fini: 'PFN',
+        emballage: 'EMB',
+        fourniture: 'FRN',
+        immobilisation: 'IMO',
+        service: 'SRV',
+        autre: 'AUT',
+    };
+    return map[type] || normaliserCodePart(type, 3) || 'CAT';
+};
+
+const codeBaseCategorie = () => {
+    const prefixType = abreviationType(form.value.type_element);
+    const mots = String(form.value.libelle || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toUpperCase()
+        .replace(/[^A-Z0-9\s]/g, ' ')
+        .split(/\s+/)
+        .filter(Boolean)
+        .filter((m) => m.length > 1);
+    const libellePart = (mots[0] || 'FAM').slice(0, 4);
+    return prefixType && libellePart ? `${prefixType}-${libellePart}` : (libellePart || prefixType || 'FAM');
+};
+
+const codeExiste = (code) => {
+    const c = String(code || '').toUpperCase().trim();
+    if (!c) return false;
+    const listes = [...(categoriesDisponibles.value || []), ...(categories.value || [])];
+    return listes.some((cat) => {
+        if (isEditing.value && String(cat.id) === String(form.value.id)) return false;
+        return String(cat.code || '').toUpperCase().trim() === c;
+    });
+};
+
+const genererCodeCategorie = (forcerIncrement = false) => {
+    const base = codeBaseCategorie();
+    const existants = new Set(
+        (categoriesDisponibles.value || [])
+            .filter((cat) => !(isEditing.value && cat.id === form.value.id))
+            .map((c) => String(c.code || '').toUpperCase())
+    );
+    const codeActuel = String(form.value.code || '').toUpperCase();
+
+    let candidat = base;
+    if (!forcerIncrement && (!existants.has(candidat) || candidat === codeActuel)) {
+        return candidat;
+    }
+    if (forcerIncrement && !existants.has(candidat) && candidat !== codeActuel) {
+        return candidat;
+    }
+
+    let i = 2;
+    while (existants.has(`${base}-${String(i).padStart(2, '0')}`.toUpperCase())) {
+        i += 1;
+    }
+    return `${base}-${String(i).padStart(2, '0')}`;
+};
+
+const comptesSuggeres = computed(() => {
+    const q = String(form.value.compte_comptable || comptesRecherche.value || '').toLowerCase().trim();
+    const base = typesElementsOptions.value
+        .filter((t) => t.compte_defaut)
+        .map((t) => ({
+            code: t.compte_defaut,
+            libelle: t.libelle,
+            type: t.type_element,
+        }));
+    const uniques = [];
+    const seen = new Set();
+    for (const item of base) {
+        const key = item.code;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        uniques.push(item);
+    }
+    if (!q) return uniques;
+    return uniques.filter((item) => item.code.toLowerCase().includes(q) || item.libelle.toLowerCase().includes(q) || item.type.toLowerCase().includes(q));
+});
+
+const selectionnerCompte = (code) => {
+    form.value.compte_comptable = code;
+    showComptesSuggestions.value = false;
+};
+
+const appliquerCodeAuto = () => {
+    if (isEditing.value || codeManuel.value) return;
+    if (!form.value.type_element && !form.value.libelle) return;
+    form.value.code = genererCodeCategorie(false);
+};
+
+const onCodeManualInput = () => {
+    codeManuel.value = true;
+    form.value.code = String(form.value.code || '')
+        .toUpperCase()
+        .replace(/\s+/g, '-')
+        .replace(/[^A-Z0-9-]/g, '');
+};
+
+const regenererCode = () => {
+    codeManuel.value = false;
+    form.value.code = genererCodeCategorie(false);
+};
+
+const incrementerCode = () => {
+    form.value.code = genererCodeCategorie(true);
+    codeManuel.value = true;
+};
+
+const codeDejaUtilise = computed(() => codeExiste(form.value.code));
+const suggestionCodeIncremente = computed(() => genererCodeCategorie(true));
+
+const scrollToSection = (id) => {
+    const el = document.getElementById(id);
+    if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+};
+
 const ouvrirModalAjout = () => {
     isEditing.value = false;
     reinitialiserForm();
     if (currentUser.value?.id) {
         form.value.responsable_id = currentUser.value.id;
+        form.value.responsable_nom = currentUser.value.name || '';
+        form.value.responsable_contact = currentUser.value.email || currentUser.value.telephone || '';
     }
+    codeManuel.value = false;
     showModal.value = true;
     chargerReferentielsFormulaire();
+    chargerCategoriesDisponibles();
 };
 
 const editerCategorie = (categorie) => {
@@ -1235,21 +1789,33 @@ const editerCategorie = (categorie) => {
         type_element: getValue(categorie.type_element),
         conditionnement: conditionnementLibelle,
         conditionnement_id: conditionnementId,
+        compte_comptable: getValue(categorie.compte_comptable),
         actif: getBooleanValue(categorie.actif, true),
         categorie_parente_id: categorieParenteId,
         responsable_id: responsableId,
+        responsable_nom: getValue(categorie.responsable_nom, categorie.responsable?.name || ''),
+        responsable_contact: getValue(categorie.responsable_contact, categorie.responsable?.email || ''),
         niveau_hierarchique: getNumericValue(categorie.niveau_hierarchique, 1),
         seuil_alerte: getNumericValue(categorie.seuil_alerte, 0),
         stock_maximum: getNumericValue(categorie.stock_maximum, 0),
         conditions_stockage: getValue(categorie.conditions_stockage),
         duree_conservation: getNumericValue(categorie.duree_conservation, 0),
+        perissable: getBooleanValue(categorie.perissable, false),
+        methode_valorisation: getValue(categorie.methode_valorisation, 'CMUP'),
+        gestion_lot: getBooleanValue(categorie.gestion_lot, false),
+        prefixe_lot: getValue(categorie.prefixe_lot),
+        section_analytique: getValue(categorie.section_analytique),
+        code_analytique: getValue(categorie.code_analytique),
+        remises_autorisees: Array.isArray(categorie.remises_autorisees) ? categorie.remises_autorisees : [],
         tags: getValue(categorie.tags),
         notes_internes: getValue(categorie.notes_internes),
         synchronisation_erp: getBooleanValue(categorie.synchronisation_erp, false),
     };
 
+    codeManuel.value = true;
     showModal.value = true;
     chargerReferentielsFormulaire();
+    chargerCategoriesDisponibles();
 };
 
 const fermerModal = () => {
@@ -1287,18 +1853,30 @@ const reinitialiserForm = () => {
         type_element: '',
         conditionnement: '',
         conditionnement_id: '',
+        compte_comptable: '',
         actif: true,
         categorie_parente_id: '',
         responsable_id: '',
+        responsable_nom: '',
+        responsable_contact: '',
         niveau_hierarchique: 1,
         seuil_alerte: 0,
         stock_maximum: 0,
         conditions_stockage: '',
         duree_conservation: 0,
+        perissable: false,
+        methode_valorisation: 'CMUP',
+        gestion_lot: false,
+        prefixe_lot: '',
+        section_analytique: '',
+        code_analytique: '',
+        remises_autorisees: [],
         tags: '',
         notes_internes: '',
         synchronisation_erp: false,
     };
+    codeManuel.value = false;
+    comptesRecherche.value = '';
 };
 
 const sauvegarderCategorie = async () => {
@@ -1319,6 +1897,12 @@ const sauvegarderCategorie = async () => {
         if (champsManquants.length > 0) {
             window.$toast?.error?.(`Champs obligatoires manquants : ${champsManquants.join(', ')}`);
             alert(`Veuillez remplir les champs obligatoires suivants :\n${champsManquants.join('\n')}`);
+            return;
+        }
+
+        if (codeDejaUtilise.value) {
+            window.$toast?.error?.('Ce code de famille existe déjà. Utilisez le code incrémenté ou choisissez un autre code.');
+            alert('Ce code de famille existe déjà.\n\nCliquez sur "Utiliser ' + suggestionCodeIncremente.value + '" ou saisissez un code différent.');
             return;
         }
 
@@ -1574,6 +2158,15 @@ useDataRefresh(['categories-articles', 'articles', 'conditionnements', 'utilisat
     await Promise.all([chargerCategories(), chargerReferentielsFormulaire()]);
 });
 
+watch(
+    () => [form.value.libelle, form.value.type_element],
+    () => {
+        if (showModal.value && !isEditing.value && !codeManuel.value) {
+            appliquerCodeAuto();
+        }
+    },
+);
+
 onMounted(() => {
     chargerCategories();
     chargerConditionnements();
@@ -1623,5 +2216,24 @@ summary::-webkit-details-marker {
     .modal-details-print button {
         display: none;
     }
+}
+
+<style>
+.drawer-fade-enter-active,
+.drawer-fade-leave-active {
+    transition: opacity 0.22s ease;
+}
+.drawer-fade-enter-from,
+.drawer-fade-leave-to {
+    opacity: 0;
+}
+.drawer-slide-enter-active,
+.drawer-slide-leave-active {
+    transition: transform 0.24s ease, opacity 0.24s ease;
+}
+.drawer-slide-enter-from,
+.drawer-slide-leave-to {
+    transform: translateY(10px) scale(0.985);
+    opacity: 0;
 }
 </style>
