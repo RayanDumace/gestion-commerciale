@@ -271,12 +271,14 @@ class LivraisonCreationService
                 'article_id' => $article->id,
                 'quantite' => $quantite,
                 'type_unite' => $typeUnite,
-                'conditionnement' => $ligne['conditionnement'] ?? ($typeUnite === 'pack'
-                    ? ($ligneBordereau?->conditionnement ?? $conditionnement['libelle'])
-                    : 'Pièce'),
-                'multiplicateur' => $ligne['multiplicateur'] ?? ($typeUnite === 'pack'
-                    ? ($ligneBordereau?->multiplicateur ?? $conditionnement['multiplicateur'])
-                    : 1),
+                'conditionnement' => $ligne['conditionnement']
+                    ?? $ligneBordereau?->conditionnement
+                    ?? ($typeUnite === 'pack'
+                        ? $conditionnement['libelle']
+                        : ($conditionnement['sousConditionnement']['libelle'] ?? 'Pièce')),
+                'multiplicateur' => $ligne['multiplicateur']
+                    ?? $ligneBordereau?->multiplicateur
+                    ?? ($typeUnite === 'pack' ? $conditionnement['multiplicateur'] : 1),
                 'statut' => 'en_preparation',
                 'remarques' => $this->remarquesLigne($ligne, $quantite),
             ]);

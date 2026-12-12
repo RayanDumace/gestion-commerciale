@@ -200,11 +200,10 @@
             <thead>
                 <tr>
                     <th style="width: 5%;">#</th>
-                    <th style="width: 38%;">Article</th>
-                    <th class="text-center" style="width: 10%;">Qté</th>
-                    <th class="text-right" style="width: 17%;">Prix HT</th>
-                    <th class="text-right" style="width: 10%;">TVA %</th>
-                    <th class="text-right" style="width: 20%;">Total TTC</th>
+                    <th style="width: 45%;">Article</th>
+                    <th class="text-center" style="width: 12%;">Qté</th>
+                    <th class="text-right" style="width: 18%;">Prix unitaire</th>
+                    <th class="text-right" style="width: 20%;">Total</th>
                 </tr>
             </thead>
             <tbody>
@@ -215,7 +214,10 @@
                     $prixPour = \App\Support\DocumentUnitFormatter::type($ligne);
                     $multiplicateur = \App\Support\DocumentUnitFormatter::multiplicateur($ligne);
                     $quantitePieces = ($prixPour === 'pack' && $multiplicateur > 1) ? ($quantite * $multiplicateur) : null;
-                    $uniteAffichage = \App\Support\DocumentUnitFormatter::unitePourQuantite($ligne, (float) $quantite);
+                    $totalLigneTtc = (float) ($ligne->total_ligne_ttc ?? 0);
+                    $prixUnitaireTtc = (float) $quantite > 0 ? $totalLigneTtc / (float) $quantite : 0;
+                    $uniteAffichage = trim((string) ($ligne->unite ?? ''))
+                        ?: \App\Support\DocumentUnitFormatter::unitePourQuantite($ligne, (float) $quantite);
                 @endphp
                 <tr>
                     <td class="text-center">{{ $index++ }}</td>
@@ -233,13 +235,12 @@
                             </div>
                         @endif
                     </td>
-                    <td class="text-right">{{ number_format($ligne->prix_vente_ht ?? 0, 0, ',', ' ') }} FCFA</td>
-                    <td class="text-right">{{ \App\Support\NumberDisplay::format($ligne->taux_tva ?? 0, 2, ',', ' ') }}%</td>
-                    <td class="text-right" style="font-weight: bold;">{{ number_format($ligne->total_ligne_ttc ?? 0, 0, ',', ' ') }} FCFA</td>
+                    <td class="text-right">{{ number_format($prixUnitaireTtc, 0, ',', ' ') }} FCFA</td>
+                    <td class="text-right" style="font-weight: bold;">{{ number_format($totalLigneTtc, 0, ',', ' ') }} FCFA</td>
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="6" class="text-center" style="padding: 15px; color: #6b7280;">Aucun article</td>
+                    <td colspan="5" class="text-center" style="padding: 15px; color: #6b7280;">Aucun article</td>
                 </tr>
                 @endforelse
             </tbody>

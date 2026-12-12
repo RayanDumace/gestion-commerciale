@@ -135,7 +135,7 @@
                         </div>
                     @endif
                 </td>
-                <td style="padding: 5px; border: 1px solid #000; font-size: 7px;">{{ $conditionnementLibelle }}</td>
+                <td style="padding: 5px; border: 1px solid #000; font-size: 7px;">{{ $uniteAffichage }}</td>
             </tr>
             @php $index++; @endphp
             @empty

@@ -38,6 +38,7 @@ class Article extends Model
         'stock_max',
         'stock_actuel',
         'prix_achat',
+        'charges_achat',
         'prix_grossiste',
         'prix_detailant',
         'prix_relationnel',
@@ -45,6 +46,7 @@ class Article extends Model
         'prix_supermarche',
         'prix_caviste',
         'prix_special',
+        'prix_libelles',
         'actif',
         'remise',
         // Nouveaux champs pour MP et marchandises
@@ -113,12 +115,14 @@ class Article extends Model
         'stock_min' => 'decimal:2',
         'stock_max' => 'decimal:2',
         'prix_achat' => 'decimal:2',
+        'charges_achat' => 'decimal:2',
         'prix_grossiste' => 'decimal:2',
         'prix_detailant' => 'decimal:2',
         'prix_relationnel' => 'decimal:2',
         'prix_passager' => 'decimal:2',
         'prix_supermarche' => 'decimal:2',
         'prix_caviste' => 'decimal:2',
+        'prix_libelles' => 'array',
         'actif' => 'boolean',
         'remise' => 'decimal:2',
         // Nouveaux champs
@@ -267,6 +271,7 @@ class Article extends Model
     public function getSousConditionnementMultiplicateurAttribute(): ?float
     {
         $sous = app(ConditionnementResolver::class)->forArticle($this)['sous_conditionnement'] ?? null;
+
         return $sous ? (float) $sous['multiplicateur'] : null;
     }
 

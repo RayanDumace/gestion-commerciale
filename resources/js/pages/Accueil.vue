@@ -1524,11 +1524,7 @@ const originalMenuItems: MenuItemType[] = [
                         children: ['Facture vente direct', 'Facture avoir', 'Créer Proforma', 'B. commande'],
                     },
                     {
-                        label: 'Action',
-                        children: ['Action Facture', 'Action Proforma', 'Action Avoir', 'Action Bon de commande'],
-                    },
-                    {
-                        label: 'Afficher',
+                        label: 'Suivi & actions',
                         children: ['Afficher Facture', 'Afficher Proforma', 'Afficher Avoir', 'Afficher Bon de commande'],
                     },
                 ],

@@ -2218,7 +2218,6 @@ summary::-webkit-details-marker {
     }
 }
 
-<style>
 .drawer-fade-enter-active,
 .drawer-fade-leave-active {
     transition: opacity 0.22s ease;

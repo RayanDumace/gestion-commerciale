@@ -115,20 +115,25 @@
             <thead>
             <tr>
                 <th class="text-center" style="width: 5%;">#</th>
-                <th style="width: 40%;">Article</th>
-                <th class="text-center" style="width: 12%;">Quantité</th>
-                <th class="text-right" style="width: 18%;">Prix HT</th>
-                <th class="text-right" style="width: 10%;">TVA %</th>
-                <th class="text-right" style="width: 15%;">Total TTC</th>
+                <th style="width: 43%;">Article</th>
+                <th class="text-center" style="width: 17%;">Quantité</th>
+                <th class="text-right" style="width: 17%;">Prix unitaire</th>
+                <th class="text-right" style="width: 18%;">Total</th>
             </tr>
             </thead>
             <tbody>
             @forelse(($document->lignes ?? []) as $ligne)
                 @php
-                    $tva = $ligne->tva ?? $document->tva ?? 0;
-                    $prixHT = $ligne->prix_vente_ht ?? 0;
-                    $quantite = $ligne->quantite ?? 0;
-                    $ligneTTC = $ligne->montant_ttc ?? $ligne->total_ligne_ttc ?? ($quantite * $prixHT * (1 + ($tva / 100)));
+                    $tva = (float) ($ligne->tva ?? $document->tva ?? 0);
+                    $precompte = (float) ($document->precompte ?? 0);
+                    $prixHT = (float) ($ligne->prix_vente_ht ?? 0);
+                    $quantite = (float) ($ligne->quantite ?? 0);
+                    $totalHT = (float) ($ligne->total_ligne_ht ?? ($quantite * $prixHT));
+                    $ligneTTC = (float) ($ligne->montant_ttc ?? $ligne->total_ligne_ttc ?? 0);
+                    if ($ligneTTC <= 0) {
+                        $ligneTTC = $totalHT * (1 + (($tva + $precompte) / 100));
+                    }
+                    $prixUnitaireTTC = $quantite > 0 ? $ligneTTC / $quantite : 0;
                 @endphp
                 <tr>
                     <td class="text-center">{{ $index++ }}</td>
@@ -157,13 +162,12 @@
                             </div>
                         @endif
                     </td>
-                    <td class="text-right">{{ number_format($prixHT, 0, ',', ' ') }} FCFA</td>
-                    <td class="text-right">{{ \App\Support\NumberDisplay::format($tva, 2, ',', ' ') }}%</td>
+                    <td class="text-right">{{ number_format($prixUnitaireTTC, 0, ',', ' ') }} FCFA</td>
                     <td class="text-right">{{ number_format($ligneTTC, 0, ',', ' ') }} FCFA</td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="6" class="text-center">Aucun article enregistré</td>
+                    <td colspan="5" class="text-center">Aucun article enregistré</td>
                 </tr>
             @endforelse
             </tbody>

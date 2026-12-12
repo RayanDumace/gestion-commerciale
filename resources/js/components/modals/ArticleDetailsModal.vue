@@ -66,15 +66,35 @@
                             </h4>
                             <dl class="mt-3 grid gap-2.5 text-xs sm:grid-cols-2">
                                 <div class="rounded-xl bg-slate-50 p-2.5">
-                                    <dt class="text-[10px] font-semibold text-slate-400 uppercase">Achat</dt>
+                                    <dt class="text-[10px] font-semibold text-slate-400 uppercase">
+                                        {{ article.prix_libelles?.prix_achat || 'Achat' }}
+                                    </dt>
                                     <dd class="mt-0.5 font-mono font-bold text-emerald-700">{{ formatPrix(article.prix_achat) }} FCFA</dd>
                                 </div>
                                 <div class="rounded-xl bg-slate-50 p-2.5">
-                                    <dt class="text-[10px] font-semibold text-slate-400 uppercase">Grossiste</dt>
+                                    <dt class="text-[10px] font-semibold text-slate-400 uppercase">
+                                        {{ article.prix_libelles?.charges_achat || 'Charges d’achat' }}
+                                    </dt>
+                                    <dd class="mt-0.5 font-mono font-bold text-emerald-700">{{ formatPrix(article.charges_achat) }} FCFA</dd>
+                                </div>
+                                <div class="rounded-xl bg-slate-50 p-2.5">
+                                    <dt class="text-[10px] font-semibold text-slate-400 uppercase">
+                                        {{ article.prix_libelles?.cout_achat || 'Coût d’achat' }}
+                                    </dt>
+                                    <dd class="mt-0.5 font-mono font-bold text-emerald-700">
+                                        {{ formatPrix(Number(article.prix_achat || 0) + Number(article.charges_achat || 0)) }} FCFA
+                                    </dd>
+                                </div>
+                                <div class="rounded-xl bg-slate-50 p-2.5">
+                                    <dt class="text-[10px] font-semibold text-slate-400 uppercase">
+                                        {{ article.prix_libelles?.prix_grossiste || 'Grossiste' }}
+                                    </dt>
                                     <dd class="mt-0.5 font-mono font-bold text-sky-700">{{ formatPrix(article.prix_grossiste) }} FCFA</dd>
                                 </div>
                                 <div class="rounded-xl bg-slate-50 p-2.5">
-                                    <dt class="text-[10px] font-semibold text-slate-400 uppercase">Détaillant</dt>
+                                    <dt class="text-[10px] font-semibold text-slate-400 uppercase">
+                                        {{ article.prix_libelles?.prix_detailant || 'Détaillant' }}
+                                    </dt>
                                     <dd class="mt-0.5 font-mono font-bold text-violet-700">{{ formatPrix(article.prix_detailant) }} FCFA</dd>
                                 </div>
                                 <div class="rounded-xl bg-slate-50 p-2.5">
@@ -82,23 +102,33 @@
                                     <dd class="mt-0.5 font-bold text-slate-800">{{ displayNumber(article.remise) }}%</dd>
                                 </div>
                                 <div v-if="article.prix_relationnel > 0" class="rounded-xl bg-slate-50 p-2.5">
-                                    <dt class="text-[10px] font-semibold text-slate-400 uppercase">Relationnel</dt>
+                                    <dt class="text-[10px] font-semibold text-slate-400 uppercase">
+                                        {{ article.prix_libelles?.prix_relationnel || 'Relationnel' }}
+                                    </dt>
                                     <dd class="mt-0.5 font-mono font-bold text-slate-800">{{ formatPrix(article.prix_relationnel) }} FCFA</dd>
                                 </div>
                                 <div v-if="article.prix_passager > 0" class="rounded-xl bg-slate-50 p-2.5">
-                                    <dt class="text-[10px] font-semibold text-slate-400 uppercase">Passager</dt>
+                                    <dt class="text-[10px] font-semibold text-slate-400 uppercase">
+                                        {{ article.prix_libelles?.prix_passager || 'Passager' }}
+                                    </dt>
                                     <dd class="mt-0.5 font-mono font-bold text-slate-800">{{ formatPrix(article.prix_passager) }} FCFA</dd>
                                 </div>
                                 <div v-if="article.prix_supermarche > 0" class="rounded-xl bg-slate-50 p-2.5">
-                                    <dt class="text-[10px] font-semibold text-slate-400 uppercase">Supermarché</dt>
+                                    <dt class="text-[10px] font-semibold text-slate-400 uppercase">
+                                        {{ article.prix_libelles?.prix_supermarche || 'Supermarché' }}
+                                    </dt>
                                     <dd class="mt-0.5 font-mono font-bold text-slate-800">{{ formatPrix(article.prix_supermarche) }} FCFA</dd>
                                 </div>
                                 <div v-if="article.prix_caviste > 0" class="rounded-xl bg-slate-50 p-2.5">
-                                    <dt class="text-[10px] font-semibold text-slate-400 uppercase">Caviste</dt>
+                                    <dt class="text-[10px] font-semibold text-slate-400 uppercase">
+                                        {{ article.prix_libelles?.prix_caviste || 'Caviste' }}
+                                    </dt>
                                     <dd class="mt-0.5 font-mono font-bold text-slate-800">{{ formatPrix(article.prix_caviste) }} FCFA</dd>
                                 </div>
                                 <div v-if="article.prix_special > 0" class="rounded-xl bg-slate-50 p-2.5">
-                                    <dt class="text-[10px] font-semibold text-slate-400 uppercase">Spécial</dt>
+                                    <dt class="text-[10px] font-semibold text-slate-400 uppercase">
+                                        {{ article.prix_libelles?.prix_special || 'Spécial' }}
+                                    </dt>
                                     <dd class="mt-0.5 font-mono font-bold text-slate-800">{{ formatPrix(article.prix_special) }} FCFA</dd>
                                 </div>
                             </dl>

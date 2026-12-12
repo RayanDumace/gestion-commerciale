@@ -116,37 +116,28 @@
             </div>
         </div>
 
-        @php
-            $afficherTVA = ($bonCommande->tva ?? 0) > 0;
-            $afficherPrecompte = ($bonCommande->precompte ?? 0) > 0;
-        @endphp
-
         <div class="section-title">Articles commandés</div>
 
         <table class="table">
             <thead>
             <tr>
-                <th style="width: {{ $afficherTVA || $afficherPrecompte ? '32%' : '40%' }};">Article</th>
-                <th class="text-center" style="width: 15%;">Quantité</th>
-                <th class="text-right" style="width: {{ $afficherTVA || $afficherPrecompte ? '15%' : '20%' }};">Prix HT</th>
-                @if($afficherTVA)
-                    <th class="text-right" style="width: 10%;">TVA %</th>
-                @endif
-                @if($afficherPrecompte)
-                    <th class="text-right" style="width: 10%;">Précompte %</th>
-                @endif
-                <th class="text-right" style="width: {{ $afficherTVA || $afficherPrecompte ? '18%' : '25%' }};">Total TTC</th>
+                <th style="width: 40%;">Article</th>
+                <th class="text-center" style="width: 20%;">Quantité</th>
+                <th class="text-right" style="width: 20%;">Prix unitaire</th>
+                <th class="text-right" style="width: 20%;">Total</th>
             </tr>
             </thead>
             <tbody>
             @forelse(($bonCommande->lignes ?? []) as $ligne)
                 @php
-                    $quantite = $ligne->quantite ?? 0;
-                    $prixHT = $ligne->prix_vente_ht ?? 0;
-                    $tauxTVA = $bonCommande->tva ?? 0;
-                    $tauxPrecompte = $bonCommande->precompte ?? 0;
-                    $totalHT = $quantite * $prixHT;
-                    $totalTTC = $totalHT * (1 + (($tauxTVA + $tauxPrecompte) / 100));
+                    $quantite = (float) ($ligne->quantite ?? 0);
+                    $prixHT = (float) ($ligne->prix_vente_ht ?? 0);
+                    $tauxTVA = (float) ($bonCommande->tva ?? 0);
+                    $tauxPrecompte = (float) ($bonCommande->precompte ?? 0);
+                    $totalHT = (float) ($ligne->total_ligne_ht ?? ($quantite * $prixHT));
+                    $totalTTCStocke = (float) ($ligne->total_ligne_ttc ?? 0);
+                    $totalTTC = $totalTTCStocke > 0 ? $totalTTCStocke : $totalHT * (1 + (($tauxTVA + $tauxPrecompte) / 100));
+                    $prixUnitaireTTC = $quantite > 0 ? $totalTTC / $quantite : 0;
                 @endphp
                 <tr>
                     <td>
@@ -166,18 +157,12 @@
                             <br><span style="font-size: 8px; color: #6b7280;">{{ \App\Support\DocumentUnitFormatter::conversion($ligne, (float) $quantite) }}</span>
                         @endif
                     </td>
-                    <td class="text-right">{{ number_format($prixHT, 0, ',', ' ') }} FCFA</td>
-                    @if($afficherTVA)
-                        <td class="text-right">{{ \App\Support\NumberDisplay::format($tauxTVA, 2, ',', ' ') }}%</td>
-                    @endif
-                    @if($afficherPrecompte)
-                        <td class="text-right">{{ \App\Support\NumberDisplay::format($tauxPrecompte, 2, ',', ' ') }}%</td>
-                    @endif
+                    <td class="text-right">{{ number_format($prixUnitaireTTC, 0, ',', ' ') }} FCFA</td>
                     <td class="text-right">{{ number_format($totalTTC, 0, ',', ' ') }} FCFA</td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="{{ 4 + ($afficherTVA ? 1 : 0) + ($afficherPrecompte ? 1 : 0) }}" class="text-center">
+                    <td colspan="4" class="text-center">
                         Aucun article enregistré
                     </td>
                 </tr>

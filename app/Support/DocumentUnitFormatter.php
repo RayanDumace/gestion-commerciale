@@ -21,13 +21,13 @@ class DocumentUnitFormatter
     public static function conditionnement(mixed $ligne): string
     {
         return trim((string) self::premiereValeur($ligne, [
-            'conditionnement_nom',
-            'article.categorie.conditionnement',
-            'categorie.conditionnement',
-            'article.conditionnement_nom',
-            'article.conditionnement',
             'conditionnement',
             'pivot.conditionnement',
+            'conditionnement_nom',
+            'article.conditionnement_nom',
+            'article.conditionnement',
+            'article.categorie.conditionnement',
+            'categorie.conditionnement',
             'unite',
         ]));
     }
@@ -59,6 +59,47 @@ class DocumentUnitFormatter
     public static function unitePourQuantite(mixed $ligne, float $quantite): string
     {
         if (self::type($ligne) === 'piece') {
+            $candidats = [
+                'unite',
+                'conditionnement',
+                'pivot.conditionnement',
+                'sous_conditionnement_libelle',
+                'sous_conditionnement_nom',
+                'article.sous_conditionnement_libelle',
+                'article.sous_conditionnement_nom',
+                'pivot.sous_conditionnement_libelle',
+                'pivot.sous_conditionnement_nom',
+            ];
+
+            $packConditionnement = mb_strtolower(trim((string) self::premiereValeur($ligne, [
+                'article.conditionnement',
+                'article.conditionnement_nom',
+                'article.categorie.conditionnement',
+                'categorie.conditionnement',
+            ])));
+
+            foreach ($candidats as $cle) {
+                $libelle = trim((string) self::premiereValeur($ligne, [$cle]));
+                if ($libelle === '') {
+                    continue;
+                }
+
+                $normalise = mb_strtolower($libelle);
+                if (in_array($normalise, ['pièce', 'piece', 'pièces', 'pieces'], true)) {
+                    return $quantite > 1 ? 'Pièces' : 'Pièce';
+                }
+
+                if ($packConditionnement !== '' && $normalise === $packConditionnement) {
+                    continue;
+                }
+
+                if (preg_match('/[\/\\\\]|\d/u', $libelle) === 1) {
+                    continue;
+                }
+
+                return $libelle;
+            }
+
             return $quantite > 1 ? 'Pièces' : 'Pièce';
         }
 

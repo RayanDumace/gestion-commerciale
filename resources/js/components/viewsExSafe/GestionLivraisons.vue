@@ -177,444 +177,446 @@
                         </div>
                     </div>
                     <button
-                        @click="afficherFormulaireBordereau ? fermerFormulaireBordereau() : ouvrirModalBordereau()"
-                        :class="[
-                            'inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold shadow-sm transition-colors',
-                            afficherFormulaireBordereau
-                                ? 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                                : 'bg-blue-600 text-white hover:bg-blue-700',
-                        ]"
+                        @click="ouvrirModalBordereau()"
+                        class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700"
                     >
-                        <span class="text-base leading-none">{{ afficherFormulaireBordereau ? '✕' : '＋' }}</span>
-                        <span>{{ afficherFormulaireBordereau ? 'Fermer' : 'Nouveau bordereau' }}</span>
+                        <span class="text-base leading-none">＋</span>
+                        <span>Nouveau bordereau</span>
                     </button>
                 </div>
 
-                <!-- Formulaire de création de bordereau -->
-                <div v-if="afficherFormulaireBordereau" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                    <div
-                        class="sticky top-0 z-20 flex flex-col gap-3 border-b border-slate-100 bg-white/95 px-5 py-4 backdrop-blur sm:flex-row sm:items-center sm:justify-between"
-                    >
-                        <div class="flex items-start gap-3">
-                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 ring-1 ring-blue-100">
-                                📋
-                            </span>
-                            <div>
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <h3 class="text-base font-semibold text-slate-900">Nouveau bordereau</h3>
-                                    <span class="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700 ring-1 ring-amber-100">
-                                        Brouillon
-                                    </span>
-                                </div>
-                                <p class="mt-0.5 text-xs text-slate-500">
-                                    Sélectionnez un document de référence, puis composez les articles à livrer.
-                                </p>
-                            </div>
-                        </div>
-                        <button
-                            type="button"
-                            @click="fermerFormulaireBordereau"
-                            class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
-                            title="Fermer le formulaire"
+                <!-- Modal de création de bordereau -->
+                <div v-if="afficherFormulaireBordereau" class="fixed inset-0 z-[70] overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:p-6">
+                    <div class="mx-auto my-4 w-full max-w-6xl rounded-3xl bg-white shadow-2xl ring-1 ring-slate-900/5 sm:my-8">
+                        <div
+                            class="sticky top-0 z-20 flex flex-col gap-3 rounded-t-3xl border-b border-slate-100 bg-white/95 px-5 py-4 backdrop-blur sm:flex-row sm:items-center sm:justify-between sm:px-6"
                         >
-                            <span class="text-base leading-none">✕</span>
-                            Fermer
-                        </button>
-                    </div>
-
-                    <form @submit.prevent="creerBordereau" class="space-y-6 p-5">
-                        <!-- Informations de base -->
-                        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-                            <div class="mb-4 flex items-center gap-2">
-                                <span class="flex h-6 w-6 items-center justify-center rounded-full bg-blue-600 text-[11px] font-bold text-white"
-                                    >1</span
-                                >
-                                <h4 class="text-sm font-semibold text-slate-900">Informations générales</h4>
-                            </div>
-                            <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+                            <div class="flex items-start gap-3">
+                                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-lg text-white shadow-sm">
+                                    📋
+                                </span>
                                 <div>
-                                    <label class="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
-                                        Date bordereau <span class="text-rose-500">*</span>
-                                    </label>
-                                    <input type="date" v-model="formBordereau.date_bordereau" class="input" required />
-                                </div>
-                                <div>
-                                    <label class="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
-                                        Document de référence <span class="text-rose-500">*</span>
-                                    </label>
-                                    <div class="relative">
-                                        <input
-                                            type="text"
-                                            v-model="rechercheFacture"
-                                            @input="rechercherFactures"
-                                            @blur="fermerSuggestions"
-                                            class="input pr-10"
-                                            placeholder="Rechercher un document…"
-                                            autocomplete="off"
-                                            required
-                                        />
-
-                                        <!-- Suggestions de documents -->
-                                        <div
-                                            v-if="afficherSuggestions && suggestionsFactures.length > 0"
-                                            class="absolute z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg"
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <h3 class="text-lg font-bold text-slate-900">Nouveau bordereau</h3>
+                                        <span
+                                            class="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 ring-1 ring-amber-100"
                                         >
-                                            <div
-                                                v-for="doc in suggestionsFactures"
-                                                :key="doc.id"
-                                                @mousedown="
-                                                    doc.type_document === 'bon_commande' &&
-                                                    (doc.statut === 'en_attente' || doc.statut === 'brouillon')
-                                                        ? null
-                                                        : selectionnerFacture(doc)
-                                                "
-                                                :class="[
-                                                    'border-b border-slate-100 px-4 py-2 last:border-b-0',
-                                                    doc.type_document === 'bon_commande' &&
-                                                    (doc.statut === 'en_attente' || doc.statut === 'brouillon')
-                                                        ? 'cursor-not-allowed opacity-70'
-                                                        : 'cursor-pointer hover:bg-slate-50',
-                                                    doc.bordereau_existant
-                                                        ? 'bg-rose-50'
-                                                        : doc.type_document === 'bon_commande' &&
-                                                            (doc.statut === 'en_attente' || doc.statut === 'brouillon')
-                                                          ? 'bg-slate-50'
-                                                          : 'bg-white',
-                                                ]"
-                                            >
-                                                <div class="flex items-center gap-2">
-                                                    <span
-                                                        :class="[
-                                                            'font-medium',
-                                                            doc.bordereau_existant
-                                                                ? 'text-rose-700'
-                                                                : doc.type_document === 'bon_commande' &&
-                                                                    (doc.statut === 'en_attente' || doc.statut === 'brouillon')
-                                                                  ? 'text-slate-700'
-                                                                  : 'text-blue-700',
-                                                        ]"
-                                                        >{{ doc.code_facture }}</span
-                                                    >
-                                                    <span
-                                                        v-if="doc.type_document === 'facture_vente_directe'"
-                                                        class="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200 ring-inset"
-                                                        >FVD</span
-                                                    >
-                                                    <span
-                                                        v-else-if="doc.type_document === 'facture'"
-                                                        class="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 ring-1 ring-blue-200 ring-inset"
-                                                        >FA</span
-                                                    >
-                                                    <span
-                                                        v-else-if="doc.type_document === 'bon_commande'"
-                                                        :class="[
-                                                            'rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset',
-                                                            doc.statut === 'en_attente' || doc.statut === 'brouillon'
-                                                                ? 'bg-slate-100 text-slate-600 ring-slate-200'
-                                                                : 'bg-violet-50 text-violet-700 ring-violet-200',
-                                                        ]"
-                                                        >BC</span
-                                                    >
-                                                    <span
-                                                        v-if="doc.bordereau_existant"
-                                                        class="rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200 ring-inset"
-                                                    >
-                                                        Bon existant
-                                                    </span>
-                                                    <span
-                                                        v-else-if="
-                                                            doc.type_document === 'bon_commande' &&
-                                                            (doc.statut === 'en_attente' || doc.statut === 'brouillon')
-                                                        "
-                                                        class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 ring-1 ring-slate-200 ring-inset"
-                                                    >
-                                                        {{ doc.statut === 'brouillon' ? 'Brouillon' : 'En attente' }} — à confirmer
-                                                    </span>
-                                                </div>
-                                                <div
-                                                    :class="[
-                                                        'text-sm',
-                                                        doc.bordereau_existant
-                                                            ? 'text-rose-500'
-                                                            : doc.type_document === 'bon_commande' &&
-                                                                (doc.statut === 'en_attente' || doc.statut === 'brouillon')
-                                                              ? 'text-slate-600'
-                                                              : 'text-slate-500',
-                                                    ]"
-                                                >
-                                                    Client : {{ doc.client?.nom || doc.acheteur }}
-                                                </div>
-                                                <div
-                                                    :class="[
-                                                        'text-sm',
-                                                        doc.bordereau_existant
-                                                            ? 'text-rose-600'
-                                                            : doc.type_document === 'bon_commande' &&
-                                                                (doc.statut === 'en_attente' || doc.statut === 'brouillon')
-                                                              ? 'text-slate-600'
-                                                              : 'text-slate-600',
-                                                    ]"
-                                                >
-                                                    {{ formaterPrix(doc.total_ttc || doc.montant_ttc) }} FCFA
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <!-- Message si aucun résultat -->
-                                        <div
-                                            v-if="afficherSuggestions && rechercheFacture.length >= 1 && suggestionsFactures.length === 0"
-                                            class="absolute z-50 mt-1 w-full rounded-xl border border-slate-200 bg-white p-4 shadow-lg"
-                                        >
-                                            <p class="text-center text-sm text-slate-500">Aucun document trouvé</p>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div>
-                                    <label class="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Client</label>
-                                    <input type="text" v-model="formBordereau.client_nom" class="input bg-slate-100" readonly />
-                                </div>
-                                <div>
-                                    <label class="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Agence</label>
-                                    <input type="text" v-model="formBordereau.agence_nom" class="input bg-slate-100" readonly />
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Informations de livraison -->
-                        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-                            <div class="mb-4 flex items-center gap-2">
-                                <span class="flex h-6 w-6 items-center justify-center rounded-full bg-blue-600 text-[11px] font-bold text-white"
-                                    >2</span
-                                >
-                                <h4 class="text-sm font-semibold text-slate-900">Informations de livraison</h4>
-                            </div>
-                            <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-                                <div>
-                                    <label class="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase"
-                                        >Numéro bordereau</label
-                                    >
-                                    <input type="text" v-model="formBordereau.numero_bordereau" class="input bg-slate-100" readonly />
-                                </div>
-                                <div>
-                                    <label class="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
-                                        Adresse de livraison <span class="text-rose-500">*</span>
-                                    </label>
-                                    <input
-                                        type="text"
-                                        v-model="formBordereau.adresse_livraison"
-                                        class="input"
-                                        placeholder="Adresse complète…"
-                                        required
-                                    />
-                                </div>
-                                <div>
-                                    <label class="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
-                                        Contact livraison <span class="font-normal text-slate-400 normal-case">(optionnel)</span>
-                                    </label>
-                                    <input type="text" v-model="formBordereau.contact_livraison" class="input" placeholder="Nom et téléphone…" />
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Articles du bordereau -->
-                        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white">
-                            <div class="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                                <div class="flex items-center gap-2">
-                                    <span class="flex h-6 w-6 items-center justify-center rounded-full bg-blue-600 text-[11px] font-bold text-white"
-                                        >3</span
-                                    >
-                                    <h4 class="text-sm font-semibold text-slate-900">Articles du bordereau <span class="text-rose-500">*</span></h4>
-                                </div>
-                                <button
-                                    type="button"
-                                    @click="ajouterLigne"
-                                    class="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-blue-700"
-                                >
-                                    ＋ Ajouter un article
-                                </button>
-                            </div>
-
-                            <div v-if="formBordereau.lignes.length === 0" class="px-4 py-10 text-center">
-                                <p class="text-sm font-medium text-slate-600">Aucun article ajouté</p>
-                                <p class="mt-1 text-xs text-slate-500">Sélectionnez un document de référence ou ajoutez une ligne manuellement.</p>
-                            </div>
-
-                            <div
-                                v-for="(ligne, index) in formBordereau.lignes"
-                                :key="index"
-                                class="grid grid-cols-1 items-end gap-4 border-b border-slate-100 px-4 py-4 transition-colors last:border-b-0 hover:bg-slate-50/70 md:grid-cols-12"
-                            >
-                                <!-- Recherche d'article -->
-                                <div class="relative md:col-span-7">
-                                    <label class="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Article</label>
-                                    <input
-                                        v-model="ligne.designation"
-                                        @input="chercherArticles(ligne.designation, ligne)"
-                                        @blur="masquerSuggestions(ligne)"
-                                        @focus="chercherArticles(ligne.designation, ligne)"
-                                        placeholder="Nom de l'article"
-                                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-100 focus:outline-none"
-                                    />
-                                    <ul
-                                        v-if="ligne.suggestions?.length"
-                                        class="absolute z-10 mt-1 max-h-48 w-full overflow-auto rounded-xl border border-slate-200 bg-white text-sm shadow-lg"
-                                    >
-                                        <li
-                                            v-for="s in ligne.suggestions"
-                                            :key="s.id"
-                                            @click="choisirArticle(index, s)"
-                                            :class="['cursor-pointer px-3 py-2', s.stock > 0 ? 'hover:bg-slate-50' : 'opacity-60 hover:bg-rose-50']"
-                                        >
-                                            <div class="flex items-center justify-between gap-3">
-                                                <span class="text-slate-700">{{ s.designation }}</span>
-                                                <span :class="['text-xs', s.stock > 0 ? 'text-slate-500' : 'font-semibold text-rose-600']">
-                                                    Stock : {{ displayNumber(s.stock || 0) }}
-                                                    <span v-if="s.stock <= 0" class="ml-1">(rupture)</span>
-                                                </span>
-                                            </div>
-                                        </li>
-                                    </ul>
-                                </div>
-
-                                <div class="md:col-span-4">
-                                    <label class="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase"
-                                        >Quantité à livrer</label
-                                    >
-                                    <div class="flex items-center gap-2">
-                                        <input
-                                            v-model.number="ligne.quantite"
-                                            type="number"
-                                            min="1"
-                                            :max="ligne.stock_disponible || 1"
-                                            :class="[
-                                                'w-full flex-1 rounded-lg border px-3 py-2 text-sm shadow-sm focus:ring-2 focus:ring-blue-100 focus:outline-none',
-                                                ligne.quantite > (ligne.stock_disponible || 0)
-                                                    ? 'border-rose-400 bg-rose-50'
-                                                    : 'border-slate-300 focus:border-blue-500',
-                                            ]"
-                                            @input="
-                                                calculerMontantLigne(ligne);
-                                                calculerTotaux();
-                                            "
-                                        />
-                                        <span class="rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold whitespace-nowrap text-slate-700">
-                                            {{ (ligne.type_unite || 'pack') === 'pack' ? ligne.conditionnement || 'Pack' : 'Pièce' }}
+                                            Brouillon
                                         </span>
                                     </div>
-                                    <div v-if="ligne.stock_disponible !== undefined" class="mt-1 text-[11px]">
-                                        <span :class="ligne.quantite > ligne.stock_disponible ? 'font-semibold text-rose-600' : 'text-slate-500'">
-                                            Stock : {{ displayNumber(ligne.stock_disponible) }}
-                                            {{
-                                                (ligne.type_unite || 'pack') === 'pack'
-                                                    ? conditionnementArticle(ligne.article || ligne).conditionnement
-                                                    : 'pièce(s)'
-                                            }}
-                                        </span>
-                                    </div>
-                                </div>
-                                <div class="flex items-center justify-center md:col-span-1">
-                                    <button
-                                        type="button"
-                                        @click="supprimerLigne(index)"
-                                        class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-rose-600 transition-colors hover:bg-rose-50"
-                                        title="Supprimer la ligne"
-                                    >
-                                        🗑️
-                                    </button>
+                                    <p class="mt-0.5 text-sm text-slate-500">
+                                        Sélectionnez un document de référence, puis composez les articles à livrer.
+                                    </p>
                                 </div>
                             </div>
-                        </div>
-
-                        <!-- Total du bordereau -->
-                        <div class="rounded-xl border border-blue-200 bg-blue-50/70 p-4">
-                            <div class="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-                                <div>
-                                    <p class="text-[11px] font-semibold tracking-wide text-blue-700 uppercase">Total articles à livrer</p>
-                                    <p class="mt-1 text-2xl font-bold text-blue-900 tabular-nums">{{ formaterTotalArticles() }}</p>
-                                </div>
-                                <div
-                                    v-if="(formBordereau.total_packs || 0) > 0 && (formBordereau.total_pieces || 0) > 0"
-                                    class="text-xs text-slate-600"
-                                >
-                                    Détail : {{ (formBordereau.total_packs || 0).toFixed(0) }} pack{{
-                                        (formBordereau.total_packs || 0) > 1 ? 's' : ''
-                                    }}
-                                    et {{ (formBordereau.total_pieces || 0).toFixed(0) }} pièce{{ (formBordereau.total_pieces || 0) > 1 ? 's' : '' }}
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Informations logistiques -->
-                        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-                            <div class="mb-4 flex items-center gap-2">
-                                <span class="flex h-6 w-6 items-center justify-center rounded-full bg-blue-600 text-[11px] font-bold text-white"
-                                    >4</span
-                                >
-                                <h4 class="text-sm font-semibold text-slate-900">Logistique</h4>
-                            </div>
-                            <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-                                <div>
-                                    <label class="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
-                                        Transporteur <span class="font-normal text-slate-400 normal-case">(optionnel)</span>
-                                    </label>
-                                    <select v-model="formBordereau.transporteur_id" class="input">
-                                        <option value="">Sélectionner un transporteur</option>
-                                        <option v-for="transporteur in transporteurs" :key="transporteur.id" :value="transporteur.id">
-                                            {{ transporteur.nom }}
-                                        </option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label class="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
-                                        Date de livraison prévue <span class="font-normal text-slate-400 normal-case">(optionnel)</span>
-                                    </label>
-                                    <input type="date" v-model="formBordereau.date_livraison_prevue" class="input" />
-                                </div>
-                                <div>
-                                    <label class="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
-                                        Heure de livraison <span class="font-normal text-slate-400 normal-case">(optionnel)</span>
-                                    </label>
-                                    <input type="time" v-model="formBordereau.heure_livraison" class="input" />
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Observations -->
-                        <div class="rounded-xl border border-amber-200 bg-amber-50/70 p-4">
-                            <label class="mb-2 block text-[11px] font-semibold tracking-wide text-amber-700 uppercase">Observations</label>
-                            <textarea
-                                v-model="formBordereau.observations"
-                                class="input"
-                                rows="3"
-                                placeholder="Instructions spéciales, accès, horaires…"
-                            ></textarea>
-                        </div>
-
-                        <!-- Boutons d'action -->
-                        <div class="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-end">
                             <button
                                 type="button"
                                 @click="fermerFormulaireBordereau"
-                                class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                                class="inline-flex h-10 w-10 shrink-0 items-center justify-center self-start rounded-xl border border-slate-200 bg-white text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-700"
+                                title="Fermer"
+                                aria-label="Fermer"
                             >
-                                <span class="text-base leading-none">✕</span>
-                                Fermer
-                            </button>
-                            <button
-                                type="button"
-                                @click="previsualiserBordereau"
-                                class="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-700 transition-colors hover:bg-emerald-100"
-                            >
-                                Prévisualiser
-                            </button>
-                            <button
-                                type="submit"
-                                class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700"
-                            >
-                                Créer le bordereau
+                                ✕
                             </button>
                         </div>
-                    </form>
+
+                        <form @submit.prevent="creerBordereau" class="space-y-6 p-5 sm:p-6">
+                            <!-- Informations de base -->
+                            <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                                <div class="mb-4 flex items-center gap-2">
+                                    <span class="flex h-6 w-6 items-center justify-center rounded-full bg-blue-600 text-[11px] font-bold text-white"
+                                        >1</span
+                                    >
+                                    <h4 class="text-sm font-semibold text-slate-900">Informations générales</h4>
+                                </div>
+                                <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+                                    <div>
+                                        <label class="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                                            Date bordereau <span class="text-rose-500">*</span>
+                                        </label>
+                                        <input type="date" v-model="formBordereau.date_bordereau" class="input" required />
+                                    </div>
+                                    <div>
+                                        <label class="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                                            Document de référence <span class="text-rose-500">*</span>
+                                        </label>
+                                        <div class="relative">
+                                            <input
+                                                type="text"
+                                                v-model="rechercheFacture"
+                                                @input="rechercherFactures"
+                                                @blur="fermerSuggestions"
+                                                class="input pr-10"
+                                                placeholder="Rechercher un document…"
+                                                autocomplete="off"
+                                                required
+                                            />
+
+                                            <!-- Suggestions de documents -->
+                                            <div
+                                                v-if="afficherSuggestions && suggestionsFactures.length > 0"
+                                                class="absolute z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg"
+                                            >
+                                                <div
+                                                    v-for="doc in suggestionsFactures"
+                                                    :key="doc.id"
+                                                    @mousedown="
+                                                        doc.type_document === 'bon_commande' &&
+                                                        (doc.statut === 'en_attente' || doc.statut === 'brouillon')
+                                                            ? null
+                                                            : selectionnerFacture(doc)
+                                                    "
+                                                    :class="[
+                                                        'border-b border-slate-100 px-4 py-2 last:border-b-0',
+                                                        doc.type_document === 'bon_commande' &&
+                                                        (doc.statut === 'en_attente' || doc.statut === 'brouillon')
+                                                            ? 'cursor-not-allowed opacity-70'
+                                                            : 'cursor-pointer hover:bg-slate-50',
+                                                        doc.bordereau_existant
+                                                            ? 'bg-rose-50'
+                                                            : doc.type_document === 'bon_commande' &&
+                                                                (doc.statut === 'en_attente' || doc.statut === 'brouillon')
+                                                              ? 'bg-slate-50'
+                                                              : 'bg-white',
+                                                    ]"
+                                                >
+                                                    <div class="flex items-center gap-2">
+                                                        <span
+                                                            :class="[
+                                                                'font-medium',
+                                                                doc.bordereau_existant
+                                                                    ? 'text-rose-700'
+                                                                    : doc.type_document === 'bon_commande' &&
+                                                                        (doc.statut === 'en_attente' || doc.statut === 'brouillon')
+                                                                      ? 'text-slate-700'
+                                                                      : 'text-blue-700',
+                                                            ]"
+                                                            >{{ doc.code_facture }}</span
+                                                        >
+                                                        <span
+                                                            v-if="doc.type_document === 'facture_vente_directe'"
+                                                            class="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200 ring-inset"
+                                                            >FVD</span
+                                                        >
+                                                        <span
+                                                            v-else-if="doc.type_document === 'facture'"
+                                                            class="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 ring-1 ring-blue-200 ring-inset"
+                                                            >FA</span
+                                                        >
+                                                        <span
+                                                            v-else-if="doc.type_document === 'bon_commande'"
+                                                            :class="[
+                                                                'rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset',
+                                                                doc.statut === 'en_attente' || doc.statut === 'brouillon'
+                                                                    ? 'bg-slate-100 text-slate-600 ring-slate-200'
+                                                                    : 'bg-violet-50 text-violet-700 ring-violet-200',
+                                                            ]"
+                                                            >BC</span
+                                                        >
+                                                        <span
+                                                            v-if="doc.bordereau_existant"
+                                                            class="rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200 ring-inset"
+                                                        >
+                                                            Bon existant
+                                                        </span>
+                                                        <span
+                                                            v-else-if="
+                                                                doc.type_document === 'bon_commande' &&
+                                                                (doc.statut === 'en_attente' || doc.statut === 'brouillon')
+                                                            "
+                                                            class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 ring-1 ring-slate-200 ring-inset"
+                                                        >
+                                                            {{ doc.statut === 'brouillon' ? 'Brouillon' : 'En attente' }} — à confirmer
+                                                        </span>
+                                                    </div>
+                                                    <div
+                                                        :class="[
+                                                            'text-sm',
+                                                            doc.bordereau_existant
+                                                                ? 'text-rose-500'
+                                                                : doc.type_document === 'bon_commande' &&
+                                                                    (doc.statut === 'en_attente' || doc.statut === 'brouillon')
+                                                                  ? 'text-slate-600'
+                                                                  : 'text-slate-500',
+                                                        ]"
+                                                    >
+                                                        Client : {{ doc.client?.nom || doc.acheteur }}
+                                                    </div>
+                                                    <div
+                                                        :class="[
+                                                            'text-sm',
+                                                            doc.bordereau_existant
+                                                                ? 'text-rose-600'
+                                                                : doc.type_document === 'bon_commande' &&
+                                                                    (doc.statut === 'en_attente' || doc.statut === 'brouillon')
+                                                                  ? 'text-slate-600'
+                                                                  : 'text-slate-600',
+                                                        ]"
+                                                    >
+                                                        {{ formaterPrix(doc.total_ttc || doc.montant_ttc) }} FCFA
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <!-- Message si aucun résultat -->
+                                            <div
+                                                v-if="afficherSuggestions && rechercheFacture.length >= 1 && suggestionsFactures.length === 0"
+                                                class="absolute z-50 mt-1 w-full rounded-xl border border-slate-200 bg-white p-4 shadow-lg"
+                                            >
+                                                <p class="text-center text-sm text-slate-500">Aucun document trouvé</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label class="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Client</label>
+                                        <input type="text" v-model="formBordereau.client_nom" class="input bg-slate-100" readonly />
+                                    </div>
+                                    <div>
+                                        <label class="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Agence</label>
+                                        <input type="text" v-model="formBordereau.agence_nom" class="input bg-slate-100" readonly />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Informations de livraison -->
+                            <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                                <div class="mb-4 flex items-center gap-2">
+                                    <span class="flex h-6 w-6 items-center justify-center rounded-full bg-blue-600 text-[11px] font-bold text-white"
+                                        >2</span
+                                    >
+                                    <h4 class="text-sm font-semibold text-slate-900">Informations de livraison</h4>
+                                </div>
+                                <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                                    <div>
+                                        <label class="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase"
+                                            >Numéro bordereau</label
+                                        >
+                                        <input type="text" v-model="formBordereau.numero_bordereau" class="input bg-slate-100" readonly />
+                                    </div>
+                                    <div>
+                                        <label class="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                                            Adresse de livraison <span class="text-rose-500">*</span>
+                                        </label>
+                                        <input
+                                            type="text"
+                                            v-model="formBordereau.adresse_livraison"
+                                            class="input"
+                                            placeholder="Adresse complète…"
+                                            required
+                                        />
+                                    </div>
+                                    <div>
+                                        <label class="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                                            Contact livraison <span class="font-normal text-slate-400 normal-case">(optionnel)</span>
+                                        </label>
+                                        <input type="text" v-model="formBordereau.contact_livraison" class="input" placeholder="Nom et téléphone…" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Articles du bordereau -->
+                            <div class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                                <div class="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                                    <div class="flex items-center gap-2">
+                                        <span
+                                            class="flex h-6 w-6 items-center justify-center rounded-full bg-blue-600 text-[11px] font-bold text-white"
+                                            >3</span
+                                        >
+                                        <h4 class="text-sm font-semibold text-slate-900">
+                                            Articles du bordereau <span class="text-rose-500">*</span>
+                                        </h4>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        @click="ajouterLigne"
+                                        class="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-blue-700"
+                                    >
+                                        ＋ Ajouter un article
+                                    </button>
+                                </div>
+
+                                <div v-if="formBordereau.lignes.length === 0" class="px-4 py-10 text-center">
+                                    <p class="text-sm font-medium text-slate-600">Aucun article ajouté</p>
+                                    <p class="mt-1 text-xs text-slate-500">
+                                        Sélectionnez un document de référence ou ajoutez une ligne manuellement.
+                                    </p>
+                                </div>
+
+                                <div
+                                    v-for="(ligne, index) in formBordereau.lignes"
+                                    :key="index"
+                                    class="grid grid-cols-1 items-end gap-4 border-b border-slate-100 px-4 py-4 transition-colors last:border-b-0 hover:bg-slate-50/70 md:grid-cols-12"
+                                >
+                                    <!-- Recherche d'article -->
+                                    <div class="relative md:col-span-7">
+                                        <label class="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Article</label>
+                                        <input
+                                            v-model="ligne.designation"
+                                            @input="chercherArticles(ligne.designation, ligne)"
+                                            @blur="masquerSuggestions(ligne)"
+                                            @focus="chercherArticles(ligne.designation, ligne)"
+                                            placeholder="Nom de l'article"
+                                            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-100 focus:outline-none"
+                                        />
+                                        <ul
+                                            v-if="ligne.suggestions?.length"
+                                            class="absolute z-10 mt-1 max-h-48 w-full overflow-auto rounded-xl border border-slate-200 bg-white text-sm shadow-lg"
+                                        >
+                                            <li
+                                                v-for="s in ligne.suggestions"
+                                                :key="s.id"
+                                                @click="choisirArticle(index, s)"
+                                                :class="[
+                                                    'cursor-pointer px-3 py-2',
+                                                    s.stock > 0 ? 'hover:bg-slate-50' : 'opacity-60 hover:bg-rose-50',
+                                                ]"
+                                            >
+                                                <div class="flex items-center justify-between gap-3">
+                                                    <span class="text-slate-700">{{ s.designation }}</span>
+                                                    <span :class="['text-xs', s.stock > 0 ? 'text-slate-500' : 'font-semibold text-rose-600']">
+                                                        Stock : {{ displayNumber(s.stock || 0) }}
+                                                        <span v-if="s.stock <= 0" class="ml-1">(rupture)</span>
+                                                    </span>
+                                                </div>
+                                            </li>
+                                        </ul>
+                                    </div>
+
+                                    <div class="md:col-span-4">
+                                        <label class="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase"
+                                            >Quantité à livrer</label
+                                        >
+                                        <div class="flex items-center gap-2">
+                                            <input
+                                                v-model.number="ligne.quantite"
+                                                type="number"
+                                                min="1"
+                                                :max="nombreStock(ligne.stock_disponible) ?? 1"
+                                                :class="[
+                                                    'w-full flex-1 rounded-lg border px-3 py-2 text-sm shadow-sm focus:ring-2 focus:ring-blue-100 focus:outline-none',
+                                                    quantiteDepasseStock(ligne)
+                                                        ? 'border-rose-400 bg-rose-50'
+                                                        : 'border-slate-300 focus:border-blue-500',
+                                                ]"
+                                                @input="
+                                                    calculerMontantLigne(ligne);
+                                                    calculerTotaux();
+                                                "
+                                            />
+                                            <span class="rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold whitespace-nowrap text-slate-700">
+                                                {{ libelleUniteLigne(ligne) }}
+                                            </span>
+                                        </div>
+                                        <div v-if="ligne.stock_disponible !== undefined" class="mt-1 text-[11px]">
+                                            <span :class="quantiteDepasseStock(ligne) ? 'font-semibold text-rose-600' : 'text-slate-500'">
+                                                Stock : {{ libelleStockConditionne(ligne) }}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center justify-center md:col-span-1">
+                                        <button
+                                            type="button"
+                                            @click="supprimerLigne(index)"
+                                            class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-rose-600 transition-colors hover:bg-rose-50"
+                                            title="Supprimer la ligne"
+                                        >
+                                            🗑️
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Total du bordereau -->
+                            <div class="rounded-xl border border-blue-200 bg-blue-50/70 p-4">
+                                <div class="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+                                    <div>
+                                        <p class="text-[11px] font-semibold tracking-wide text-blue-700 uppercase">Total articles à livrer</p>
+                                        <p class="mt-1 text-2xl font-bold text-blue-900 tabular-nums">{{ formaterTotalArticles() }}</p>
+                                    </div>
+                                    <div
+                                        v-if="(formBordereau.total_packs || 0) > 0 && (formBordereau.total_pieces || 0) > 0"
+                                        class="text-xs text-slate-600"
+                                    >
+                                        Détail : {{ (formBordereau.total_packs || 0).toFixed(0) }}
+                                        {{ libelleUnitePack(formBordereau.lignes || []) }}
+                                        et {{ (formBordereau.total_pieces || 0).toFixed(0) }}
+                                        {{ libelleUniteBase(formBordereau.lignes || []) }}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Informations logistiques -->
+                            <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                                <div class="mb-4 flex items-center gap-2">
+                                    <span class="flex h-6 w-6 items-center justify-center rounded-full bg-blue-600 text-[11px] font-bold text-white"
+                                        >4</span
+                                    >
+                                    <h4 class="text-sm font-semibold text-slate-900">Logistique</h4>
+                                </div>
+                                <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                                    <div>
+                                        <label class="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                                            Transporteur <span class="font-normal text-slate-400 normal-case">(optionnel)</span>
+                                        </label>
+                                        <select v-model="formBordereau.transporteur_id" class="input">
+                                            <option value="">Sélectionner un transporteur</option>
+                                            <option v-for="transporteur in transporteurs" :key="transporteur.id" :value="transporteur.id">
+                                                {{ transporteur.nom }}
+                                            </option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                                            Date de livraison prévue <span class="font-normal text-slate-400 normal-case">(optionnel)</span>
+                                        </label>
+                                        <input type="date" v-model="formBordereau.date_livraison_prevue" class="input" />
+                                    </div>
+                                    <div>
+                                        <label class="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                                            Heure de livraison <span class="font-normal text-slate-400 normal-case">(optionnel)</span>
+                                        </label>
+                                        <input type="time" v-model="formBordereau.heure_livraison" class="input" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Observations -->
+                            <div class="rounded-xl border border-amber-200 bg-amber-50/70 p-4">
+                                <label class="mb-2 block text-[11px] font-semibold tracking-wide text-amber-700 uppercase">Observations</label>
+                                <textarea
+                                    v-model="formBordereau.observations"
+                                    class="input"
+                                    rows="3"
+                                    placeholder="Instructions spéciales, accès, horaires…"
+                                ></textarea>
+                            </div>
+
+                            <!-- Boutons d'action -->
+                            <div class="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-end">
+                                <button
+                                    type="button"
+                                    @click="fermerFormulaireBordereau"
+                                    class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                                >
+                                    <span class="text-base leading-none">✕</span>
+                                    Fermer
+                                </button>
+                                <button
+                                    type="button"
+                                    @click="previsualiserBordereau"
+                                    class="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-700 transition-colors hover:bg-emerald-100"
+                                >
+                                    Prévisualiser
+                                </button>
+                                <button
+                                    type="submit"
+                                    class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700"
+                                >
+                                    Créer le bordereau
+                                </button>
+                            </div>
+                        </form>
+                    </div>
                 </div>
 
                 <!-- Liste des bordereaux -->
@@ -996,50 +998,49 @@
                         </div>
                     </div>
                     <button
-                        @click="afficherFormulaireLivraison ? fermerFormulaireLivraison() : ouvrirModalLivraison()"
-                        :class="[
-                            'inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold shadow-sm transition-colors',
-                            afficherFormulaireLivraison
-                                ? 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                                : 'bg-blue-600 text-white hover:bg-blue-700',
-                        ]"
+                        @click="ouvrirModalLivraison()"
+                        class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700"
                     >
-                        <span class="text-base leading-none">{{ afficherFormulaireLivraison ? '✕' : '＋' }}</span>
-                        <span>{{ afficherFormulaireLivraison ? 'Fermer' : 'Nouvelle livraison' }}</span>
+                        <span class="text-base leading-none">＋</span>
+                        <span>Nouvelle livraison</span>
                     </button>
                 </div>
 
-                <!-- Formulaire de création de livraison -->
-                <div v-if="afficherFormulaireLivraison" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                    <div
-                        class="sticky top-0 z-20 flex flex-col gap-3 border-b border-slate-100 bg-white/95 px-5 py-4 backdrop-blur sm:flex-row sm:items-center sm:justify-between"
-                    >
-                        <div class="flex items-start gap-3">
-                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 ring-1 ring-blue-100">
-                                📦
-                            </span>
-                            <div>
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <h3 class="text-base font-semibold text-slate-900">Nouvelle livraison</h3>
-                                    <span class="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700 ring-1 ring-amber-100">
-                                        Brouillon
-                                    </span>
-                                </div>
-                                <p class="mt-0.5 text-xs text-slate-500">Sélectionnez un bordereau validé, puis ajustez les quantités à livrer.</p>
-                            </div>
-                        </div>
-                        <button
-                            type="button"
-                            @click="fermerFormulaireLivraison"
-                            class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
-                            title="Fermer le formulaire"
+                <!-- Modal de création de livraison -->
+                <div
+                    v-if="afficherFormulaireLivraison"
+                    class="fixed inset-0 z-[70] overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:p-6"
+                >
+                    <div class="mx-auto my-4 w-full max-w-6xl rounded-3xl bg-white shadow-2xl ring-1 ring-slate-900/5 sm:my-8">
+                        <div
+                            class="sticky top-0 z-20 flex flex-col gap-3 rounded-t-3xl border-b border-slate-100 bg-white/95 px-5 py-4 backdrop-blur sm:flex-row sm:items-center sm:justify-between sm:px-6"
                         >
-                            <span class="text-base leading-none">✕</span>
-                            Fermer
-                        </button>
-                    </div>
+                            <div class="flex items-start gap-3">
+                                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-lg text-white shadow-sm">
+                                    🚚
+                                </span>
+                                <div>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <h3 class="text-lg font-bold text-slate-900">Nouvelle livraison</h3>
+                                        <span class="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 ring-1 ring-amber-100">
+                                            Brouillon
+                                        </span>
+                                    </div>
+                                    <p class="mt-0.5 text-sm text-slate-500">Sélectionnez un bordereau validé, puis ajustez les quantités à livrer.</p>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                @click="fermerFormulaireLivraison"
+                                class="inline-flex h-10 w-10 shrink-0 items-center justify-center self-start rounded-xl border border-slate-200 bg-white text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-700"
+                                title="Fermer"
+                                aria-label="Fermer"
+                            >
+                                ✕
+                            </button>
+                        </div>
 
-                    <form @submit.prevent="demanderConfirmationCreationLivraison" class="space-y-6 p-5">
+                        <form @submit.prevent="demanderConfirmationCreationLivraison" class="space-y-6 p-5 sm:p-6">
                         <!-- Sélection du bordereau avec recherche intelligente -->
                         <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
                             <div class="mb-4 flex items-center gap-2">
@@ -1397,6 +1398,7 @@
                             </button>
                         </div>
                     </form>
+                    </div>
                 </div>
 
                 <!-- Liste des livraisons -->
@@ -2240,7 +2242,7 @@
         <!-- Modal Confirmation Démarrage Tournée -->
         <div
             v-if="modalDemarrageTournee"
-            class="fixed inset-0 z-[95] flex h-full w-full items-start justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:items-center sm:p-6"
+            class="fixed inset-0 z-[95] flex h-full w-full items-start justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:p-6"
             @click.self="fermerDemarrageTournee"
         >
             <div class="mx-auto my-4 w-full max-w-lg overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-slate-900/5">
@@ -2339,7 +2341,7 @@
         <!-- Modal Annulation Tournée -->
         <div
             v-if="modalAnnulationTournee"
-            class="fixed inset-0 z-[95] flex h-full w-full items-start justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:items-center sm:p-6"
+            class="fixed inset-0 z-[95] flex h-full w-full items-start justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:p-6"
             @click.self="fermerAnnulationTournee"
         >
             <div class="mx-auto my-4 w-full max-w-lg overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-slate-900/5">
@@ -2909,20 +2911,20 @@
                                                 >
                                                     <td class="px-4 py-2.5">
                                                         <div class="text-sm font-medium text-slate-900">
-                                                            {{ ligne.article?.designation || 'Article non trouvé' }}
+                                                            {{ ligne.article?.nom || ligne.article?.designation || ligne.designation || ligne.article_nom || 'Article non trouvé' }}
                                                         </div>
                                                         <div class="text-xs text-slate-500">
-                                                            {{ ligne.article?.code_article || 'N/A' }}
+                                                            {{ ligne.article?.code || ligne.article?.code_article || ligne.code_article || ligne.article_code || 'N/A' }}
                                                         </div>
                                                     </td>
                                                     <td class="px-4 py-2.5 text-center text-sm whitespace-nowrap text-slate-700">
                                                         {{
                                                             formaterQuantiteArticleLivraison(
                                                                 ligne.quantite,
-                                                                ligne.type_unite,
-                                                                ligne.conditionnement,
-                                                                ligne.article?.conditionnement_multiplicateur || ligne.multiplicateur,
-                                                                ligne.article?.conditionnement_libelle,
+                                                                ligne.type_unite || ligne.article?.type_unite,
+                                                                ligne.conditionnement || ligne.article?.conditionnement_nom || ligne.article?.conditionnement || ligne.article?.conditionnement_libelle,
+                                                                ligne.article?.conditionnement_multiplicateur || ligne.conditionnement_multiplicateur || ligne.multiplicateur,
+                                                                ligne.conditionnement_libelle || ligne.conditionnement || ligne.article?.conditionnement_libelle || ligne.article?.conditionnement_nom || ligne.article?.conditionnement,
                                                             )
                                                         }}
                                                     </td>
@@ -2930,10 +2932,10 @@
                                                         {{
                                                             formaterQuantiteArticleLivraison(
                                                                 ligne.quantite_livree || ligne.quantite,
-                                                                ligne.type_unite,
-                                                                ligne.conditionnement,
-                                                                ligne.article?.conditionnement_multiplicateur || ligne.multiplicateur,
-                                                                ligne.article?.conditionnement_libelle,
+                                                                ligne.type_unite || ligne.article?.type_unite,
+                                                                ligne.conditionnement || ligne.article?.conditionnement_nom || ligne.article?.conditionnement || ligne.article?.conditionnement_libelle,
+                                                                ligne.article?.conditionnement_multiplicateur || ligne.conditionnement_multiplicateur || ligne.multiplicateur,
+                                                                ligne.conditionnement_libelle || ligne.conditionnement || ligne.article?.conditionnement_libelle || ligne.article?.conditionnement_nom || ligne.article?.conditionnement,
                                                             )
                                                         }}
                                                     </td>
@@ -3150,7 +3152,7 @@
         <!-- Modal Point de Tournée -->
         <div
             v-if="modalPointTournee"
-            class="fixed inset-0 z-[70] flex h-full w-full items-start justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:items-center sm:p-6"
+            class="fixed inset-0 z-[70] flex h-full w-full items-start justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:p-6"
             @click.self="fermerModalPointTournee"
         >
             <div class="mx-auto my-4 w-full max-w-2xl overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-slate-900/5">
@@ -3520,7 +3522,7 @@
         <!-- Modal Confirmation Création Tournée -->
         <div
             v-if="modalConfirmationTournee"
-            class="fixed inset-0 z-[80] flex h-full w-full items-start justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:items-center sm:p-6"
+            class="fixed inset-0 z-[80] flex h-full w-full items-start justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:p-6"
             @click.self="fermerConfirmationTournee"
         >
             <div class="mx-auto my-4 w-full max-w-3xl overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-slate-900/5 sm:my-8">
@@ -3670,7 +3672,7 @@
         <!-- Modal Confirmation Création Livraison -->
         <div
             v-if="modalConfirmationCreationLivraison"
-            class="fixed inset-0 z-[60] flex h-full w-full items-start justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:items-center sm:p-6"
+            class="fixed inset-0 z-[80] flex h-full w-full items-start justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:p-6"
         >
             <div class="mx-auto my-4 w-full max-w-2xl overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-slate-900/5">
                 <!-- En-tête -->
@@ -3786,6 +3788,7 @@
                                     <tr>
                                         <th class="px-4 py-2.5 font-semibold">Article</th>
                                         <th class="px-4 py-2.5 text-center font-semibold">Qté</th>
+                                        <th class="px-4 py-2.5 text-center font-semibold">Conditionnement</th>
                                         <th class="px-4 py-2.5 text-right font-semibold">P.U. TTC</th>
                                         <th class="px-4 py-2.5 text-right font-semibold">Montant TTC</th>
                                     </tr>
@@ -3796,8 +3799,15 @@
                                             <div class="text-sm font-medium text-slate-900">{{ article.designation || 'Article non trouvé' }}</div>
                                             <div class="text-xs text-slate-500">{{ article.code_article || 'N/A' }}</div>
                                         </td>
-                                        <td class="px-4 py-2.5 text-center text-sm font-semibold whitespace-nowrap text-slate-900">
-                                            {{ displayNumber(article.quantite_livree || 0) }}
+                                        <td class="px-4 py-2.5 text-center whitespace-nowrap">
+                                            <span class="inline-flex min-w-[2.5rem] items-center justify-center rounded-full bg-blue-50 px-2.5 py-1 text-sm font-semibold text-blue-700 ring-1 ring-blue-100">
+                                                {{ displayNumber(article.quantite_livree || 0) }}
+                                            </span>
+                                        </td>
+                                        <td class="px-4 py-2.5 text-center text-sm text-slate-600">
+                                            <span class="inline-flex rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">
+                                                {{ article.conditionnement || (article.type_unite === 'piece' ? 'Pièce' : 'Pack') }}
+                                            </span>
                                         </td>
                                         <td class="px-4 py-2.5 text-right text-sm whitespace-nowrap text-slate-700">
                                             {{ formaterPrix(article.prix_unitaire_ttc) }} FCFA
@@ -3807,7 +3817,7 @@
                                         </td>
                                     </tr>
                                     <tr v-if="formLivraison.articles.length === 0">
-                                        <td colspan="4" class="px-4 py-6 text-center text-sm text-slate-500">Aucun article à livrer.</td>
+                                        <td colspan="5" class="px-4 py-6 text-center text-sm text-slate-500">Aucun article à livrer.</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -3851,7 +3861,7 @@
         <!-- Modal Annulation Livraison -->
         <div
             v-if="modalAnnulationLivraison"
-            class="fixed inset-0 z-[60] flex h-full w-full items-start justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:items-center sm:p-6"
+            class="fixed inset-0 z-[60] flex h-full w-full items-start justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:p-6"
         >
             <div class="mx-auto my-4 w-full max-w-lg overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-slate-900/5">
                 <!-- En-tête -->
@@ -3977,7 +3987,7 @@
         <!-- Modal Détails Livraison -->
         <div
             v-if="modalDetailsLivraison"
-            class="fixed inset-0 z-[60] flex h-full w-full items-start justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:items-center sm:p-6"
+            class="fixed inset-0 z-[60] flex h-full w-full items-start justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:p-6"
         >
             <div class="mx-auto my-4 w-full max-w-5xl overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-slate-900/5">
                 <!-- En-tête -->
@@ -4307,18 +4317,18 @@
                                         >
                                             <td class="px-5 py-3">
                                                 <div class="text-sm font-medium text-slate-900">
-                                                    {{ ligne.article?.designation || ligne.article?.nom || 'Article #' + ligne.article_id }}
+                                                    {{ ligne.article?.nom || ligne.article?.designation || ligne.designation || ligne.article_nom || 'Article #' + ligne.article_id }}
                                                 </div>
-                                                <div class="text-xs text-slate-500">{{ ligne.article?.code_article || 'N/A' }}</div>
+                                                <div class="text-xs text-slate-500">{{ ligne.article?.code || ligne.article?.code_article || ligne.code_article || ligne.article_code || 'N/A' }}</div>
                                             </td>
                                             <td class="px-4 py-3 text-center text-sm whitespace-nowrap text-slate-600">
                                                 {{
                                                     formaterQuantiteArticleLivraison(
                                                         ligne.quantite,
-                                                        ligne.type_unite,
-                                                        ligne.conditionnement,
-                                                        ligne.article?.conditionnement_multiplicateur || ligne.multiplicateur,
-                                                        ligne.article?.conditionnement_libelle,
+                                                        ligne.type_unite || ligne.article?.type_unite,
+                                                        ligne.conditionnement || ligne.article?.conditionnement_nom || ligne.article?.conditionnement || ligne.article?.conditionnement_libelle,
+                                                        ligne.article?.conditionnement_multiplicateur || ligne.conditionnement_multiplicateur || ligne.multiplicateur,
+                                                        ligne.conditionnement_libelle || ligne.conditionnement || ligne.article?.conditionnement_libelle || ligne.article?.conditionnement_nom || ligne.article?.conditionnement,
                                                     )
                                                 }}
                                             </td>
@@ -4326,10 +4336,10 @@
                                                 {{
                                                     formaterQuantiteArticleLivraison(
                                                         ligne.quantite_livree ?? ligne.quantite,
-                                                        ligne.type_unite,
-                                                        ligne.conditionnement,
-                                                        ligne.article?.conditionnement_multiplicateur || ligne.multiplicateur,
-                                                        ligne.article?.conditionnement_libelle,
+                                                        ligne.type_unite || ligne.article?.type_unite,
+                                                        ligne.conditionnement || ligne.article?.conditionnement_nom || ligne.article?.conditionnement || ligne.article?.conditionnement_libelle,
+                                                        ligne.article?.conditionnement_multiplicateur || ligne.conditionnement_multiplicateur || ligne.multiplicateur,
+                                                        ligne.conditionnement_libelle || ligne.conditionnement || ligne.article?.conditionnement_libelle || ligne.article?.conditionnement_nom || ligne.article?.conditionnement,
                                                     )
                                                 }}
                                             </td>
@@ -4524,46 +4534,110 @@
         </div>
 
         <!-- Modal Détails Bordereau -->
-        <div v-if="modalDetailsBordereau" class="bg-opacity-50 fixed inset-0 z-50 h-full w-full overflow-y-auto bg-gray-600">
-            <div class="relative top-20 mx-auto w-11/12 max-w-4xl rounded-md border bg-white p-5 shadow-lg">
-                <div class="mt-3">
-                    <!-- En-tête du modal -->
-                    <div class="mb-6 flex items-center justify-between">
-                        <h3 class="text-2xl font-bold text-blue-700">📋 Détails du Bordereau</h3>
-                        <button @click="fermerModalDetails" class="text-2xl text-gray-400 hover:text-gray-600">✕</button>
-                    </div>
+        <div
+            v-if="modalDetailsBordereau"
+            class="fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:p-6"
+        >
+            <div class="mx-auto my-4 w-full max-w-5xl overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-slate-900/5 sm:my-8">
+                <!-- En-tête -->
+                <div class="relative overflow-hidden bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-900 px-5 py-5 text-white sm:px-6">
+                    <div class="pointer-events-none absolute -top-16 -right-10 h-48 w-48 rounded-full bg-blue-400/20 blur-3xl"></div>
+                    <div class="pointer-events-none absolute -bottom-20 left-12 h-40 w-40 rounded-full bg-indigo-400/20 blur-3xl"></div>
 
-                    <!-- Contenu du modal -->
-                    <div v-if="bordereauSelectionne" class="space-y-6">
-                        <SalesDocumentFilledFields :document="bordereauSelectionne" />
-                        <!-- Informations générales -->
-                        <div class="rounded-lg bg-gray-50 p-4">
-                            <h4 class="mb-4 text-lg font-semibold text-gray-800">📋 Informations Générales</h4>
-                            <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-600">Numéro Bordereau</label>
-                                    <p class="text-lg font-semibold text-blue-600">{{ bordereauSelectionne.numero_bordereau }}</p>
-                                </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-600">Date</label>
-                                    <p class="text-lg">{{ formaterDate(bordereauSelectionne.date_bordereau) }}</p>
-                                </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-600">Statut</label>
-                                    <span :class="getStatutClass(bordereauSelectionne.statut)" class="rounded-full px-3 py-1 text-sm font-medium">
+                    <div class="relative flex items-start justify-between gap-4">
+                        <div class="flex min-w-0 items-start gap-4">
+                            <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-2xl ring-1 ring-white/20 backdrop-blur">
+                                📋
+                            </span>
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h3 class="text-lg font-bold tracking-tight sm:text-xl">Détails du bordereau</h3>
+                                    <span
+                                        v-if="bordereauSelectionne?.statut"
+                                        :class="getStatutClass(bordereauSelectionne.statut)"
+                                        class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold tracking-wide uppercase"
+                                    >
                                         {{ bordereauSelectionne.statut }}
+                                    </span>
+                                </div>
+                                <p class="mt-1 text-sm text-slate-300">Consultez les informations, les articles et le statut de ce bordereau.</p>
+                                <div class="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                                    <span class="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1 font-mono font-semibold text-white ring-1 ring-white/15">
+                                        {{ bordereauSelectionne?.numero_bordereau || '—' }}
+                                    </span>
+                                    <span class="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1 font-medium text-slate-200 ring-1 ring-white/10">
+                                        📅 {{ formaterDate(bordereauSelectionne?.date_bordereau) || 'Date non définie' }}
                                     </span>
                                 </div>
                             </div>
                         </div>
+                        <button
+                            @click="fermerModalDetails"
+                            class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white/80 ring-1 ring-white/15 transition hover:bg-white/20 hover:text-white"
+                            title="Fermer"
+                            aria-label="Fermer"
+                        >
+                            ✕
+                        </button>
+                    </div>
+                </div>
 
-                        <!-- Informations client -->
-                        <div class="rounded-lg bg-gray-50 p-4">
-                            <h4 class="mb-4 text-lg font-semibold text-gray-800">👤 Informations Client</h4>
-                            <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-600">Client</label>
-                                    <p class="text-lg font-semibold text-blue-600">
+                <div v-if="bordereauSelectionne" class="space-y-5 p-5 sm:p-6">
+                    <SalesDocumentFilledFields :document="bordereauSelectionne" />
+
+                    <!-- Résumé -->
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                        <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+                            <p class="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Client</p>
+                            <p class="mt-1.5 text-sm font-semibold text-slate-900">
+                                {{
+                                    bordereauSelectionne.client && typeof bordereauSelectionne.client === 'object'
+                                        ? bordereauSelectionne.client.nom
+                                        : typeof bordereauSelectionne.client === 'string'
+                                          ? bordereauSelectionne.client
+                                          : 'Client comptoir'
+                                }}
+                            </p>
+                            <p class="mt-0.5 text-xs text-slate-500">
+                                {{
+                                    bordereauSelectionne.client && typeof bordereauSelectionne.client === 'object'
+                                        ? bordereauSelectionne.client.code || 'Code non renseigné'
+                                        : bordereauSelectionne.client_code || 'Code non renseigné'
+                                }}
+                            </p>
+                        </div>
+                        <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+                            <p class="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Document de référence</p>
+                            <p class="mt-1.5 text-sm font-semibold text-slate-900">
+                                <span v-if="bordereauSelectionne.bon_commande">Bon de commande · {{ bordereauSelectionne.bon_commande.code_bon_commande }}</span>
+                                <span v-else-if="bordereauSelectionne.facture">Facture · {{ bordereauSelectionne.facture.code_facture }}</span>
+                                <span v-else-if="bordereauSelectionne.facture_normale">Facture · {{ bordereauSelectionne.facture_normale.code_facture }}</span>
+                                <span v-else class="font-medium text-slate-500">N/A</span>
+                            </p>
+                        </div>
+                        <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+                            <p class="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Livraison prévue</p>
+                            <p class="mt-1.5 text-sm font-semibold text-slate-900">{{ formaterDate(bordereauSelectionne.date_livraison_prevue) || '—' }}</p>
+                            <p class="mt-0.5 text-xs text-slate-500">{{ formaterHeure(bordereauSelectionne.heure_livraison) || 'Heure non définie' }}</p>
+                        </div>
+                        <div class="rounded-2xl border border-blue-200 bg-blue-50/60 p-4">
+                            <p class="text-[11px] font-semibold tracking-wide text-blue-700 uppercase">Total à livrer</p>
+                            <p class="mt-1.5 text-xl font-bold text-blue-700">{{ formaterTotalBordereauSelectionne(bordereauSelectionne) }}</p>
+                            <p class="mt-0.5 text-xs text-blue-600/80">{{ (bordereauSelectionne.articles || []).length }} article{{ (bordereauSelectionne.articles || []).length > 1 ? 's' : '' }}</p>
+                        </div>
+                    </div>
+
+                    <!-- Client / Logistique -->
+                    <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                            <div class="mb-4 flex items-center gap-2">
+                                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100">👤</span>
+                                <h4 class="text-sm font-semibold text-slate-900">Informations client</h4>
+                            </div>
+                            <dl class="space-y-3">
+                                <div class="flex items-start justify-between gap-4">
+                                    <dt class="text-sm text-slate-500">Client</dt>
+                                    <dd class="text-right text-sm font-medium text-slate-900">
                                         {{
                                             bordereauSelectionne.client && typeof bordereauSelectionne.client === 'object'
                                                 ? bordereauSelectionne.client.nom
@@ -4571,380 +4645,679 @@
                                                   ? bordereauSelectionne.client
                                                   : 'Client comptoir'
                                         }}
-                                    </p>
+                                    </dd>
                                 </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-600">Code Client</label>
-                                    <p class="text-lg">
+                                <div class="flex items-start justify-between gap-4">
+                                    <dt class="text-sm text-slate-500">Code client</dt>
+                                    <dd class="text-right text-sm font-medium text-slate-900">
                                         {{
                                             bordereauSelectionne.client && typeof bordereauSelectionne.client === 'object'
-                                                ? bordereauSelectionne.client.code
+                                                ? bordereauSelectionne.client.code || 'N/A'
                                                 : bordereauSelectionne.client_code || 'N/A'
                                         }}
-                                    </p>
+                                    </dd>
                                 </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-600">Type</label>
-                                    <p class="text-lg">
+                                <div class="flex items-start justify-between gap-4">
+                                    <dt class="text-sm text-slate-500">Type</dt>
+                                    <dd class="text-right text-sm font-medium text-slate-900">
                                         {{
                                             bordereauSelectionne.client && typeof bordereauSelectionne.client === 'object'
-                                                ? bordereauSelectionne.client.type
+                                                ? bordereauSelectionne.client.type || '—'
                                                 : 'Comptoir'
                                         }}
-                                    </p>
+                                    </dd>
                                 </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-600">Adresse</label>
-                                    <p class="text-lg">
-                                        {{
-                                            bordereauSelectionne.client && typeof bordereauSelectionne.client === 'object'
-                                                ? bordereauSelectionne.client.adresse || 'Non spécifiée'
-                                                : bordereauSelectionne.adresse_livraison || 'Non spécifiée'
-                                        }}
-                                    </p>
-                                </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-600">Téléphone</label>
-                                    <p class="text-lg">
+                                <div class="flex items-start justify-between gap-4">
+                                    <dt class="text-sm text-slate-500">Téléphone</dt>
+                                    <dd class="text-right text-sm font-medium text-slate-900">
                                         {{
                                             bordereauSelectionne.client && typeof bordereauSelectionne.client === 'object'
                                                 ? bordereauSelectionne.client.telephone || 'Non spécifié'
                                                 : bordereauSelectionne.contact_livraison || 'Non spécifié'
                                         }}
-                                    </p>
+                                    </dd>
                                 </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-600">Document de référence</label>
-                                    <p class="text-lg">
-                                        <span v-if="bordereauSelectionne.bon_commande">
-                                            Bon de Commande: {{ bordereauSelectionne.bon_commande.code_bon_commande }}
-                                        </span>
-                                        <span v-else-if="bordereauSelectionne.facture">
-                                            Facture: {{ bordereauSelectionne.facture.code_facture }}
-                                        </span>
-                                        <span v-else-if="bordereauSelectionne.facture_normale">
-                                            Facture: {{ bordereauSelectionne.facture_normale.code_facture }}
-                                        </span>
-                                        <span v-else>N/A</span>
-                                    </p>
+                                <div class="flex items-start justify-between gap-4">
+                                    <dt class="text-sm text-slate-500">Adresse</dt>
+                                    <dd class="max-w-[70%] text-right text-sm font-medium text-slate-900">
+                                        {{
+                                            bordereauSelectionne.client && typeof bordereauSelectionne.client === 'object'
+                                                ? bordereauSelectionne.client.adresse || 'Non spécifiée'
+                                                : bordereauSelectionne.adresse_livraison || 'Non spécifiée'
+                                        }}
+                                    </dd>
                                 </div>
-                            </div>
+                            </dl>
                         </div>
 
-                        <!-- Articles -->
-                        <div class="rounded-lg bg-gray-50 p-4">
-                            <h4 class="mb-4 text-lg font-semibold text-gray-800">📦 Articles à Livrer</h4>
-                            <div class="overflow-x-auto">
-                                <table class="min-w-full divide-y divide-gray-200">
-                                    <thead class="bg-gray-100">
-                                        <tr>
-                                            <th class="w-16 px-4 py-2 text-center text-xs font-medium text-gray-500 uppercase">#</th>
-                                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Article</th>
-                                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Code</th>
-                                            <th class="px-4 py-2 text-center text-xs font-medium text-gray-500 uppercase">Quantité</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody class="divide-y divide-gray-200 bg-white">
-                                        <tr v-for="(ligne, index) in bordereauSelectionne.articles" :key="ligne.id" class="hover:bg-gray-50">
-                                            <td class="px-4 py-3 text-center text-sm font-bold text-gray-600">
-                                                {{ index + 1 }}
-                                            </td>
-                                            <td class="px-4 py-3 text-sm font-medium text-gray-900">
-                                                {{ ligne.article?.nom || ligne.designation || 'Article non trouvé' }}
-                                            </td>
-                                            <td class="px-4 py-3 text-sm text-gray-500">
+                        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                            <div class="mb-4 flex items-center gap-2">
+                                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-600 ring-1 ring-blue-100">🚚</span>
+                                <h4 class="text-sm font-semibold text-slate-900">Informations logistiques</h4>
+                            </div>
+                            <dl class="space-y-3">
+                                <div class="flex items-start justify-between gap-4">
+                                    <dt class="text-sm text-slate-500">Adresse de livraison</dt>
+                                    <dd class="max-w-[70%] text-right text-sm font-medium text-slate-900">{{ bordereauSelectionne.adresse_livraison || 'Non spécifiée' }}</dd>
+                                </div>
+                                <div class="flex items-start justify-between gap-4">
+                                    <dt class="text-sm text-slate-500">Contact livraison</dt>
+                                    <dd class="text-right text-sm font-medium text-slate-900">{{ bordereauSelectionne.contact_livraison || 'Non spécifié' }}</dd>
+                                </div>
+                                <div class="flex items-start justify-between gap-4">
+                                    <dt class="text-sm text-slate-500">Transporteur</dt>
+                                    <dd class="text-right text-sm font-medium text-slate-900">{{ bordereauSelectionne.transporteur?.nom || bordereauSelectionne.transporteur || 'Non spécifié' }}</dd>
+                                </div>
+                                <div class="flex items-start justify-between gap-4">
+                                    <dt class="text-sm text-slate-500">Date prévue</dt>
+                                    <dd class="text-right text-sm font-medium text-slate-900">{{ formaterDate(bordereauSelectionne.date_livraison_prevue) || '—' }}</dd>
+                                </div>
+                                <div class="flex items-start justify-between gap-4">
+                                    <dt class="text-sm text-slate-500">Heure</dt>
+                                    <dd class="text-right text-sm font-medium text-slate-900">{{ formaterHeure(bordereauSelectionne.heure_livraison) || 'Non spécifiée' }}</dd>
+                                </div>
+                            </dl>
+                        </div>
+                    </div>
+
+                    <!-- Articles -->
+                    <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                        <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+                            <div class="flex items-center gap-2">
+                                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600">📦</span>
+                                <div>
+                                    <h4 class="text-sm font-semibold text-slate-900">Articles à livrer</h4>
+                                    <p class="text-xs text-slate-500">{{ (bordereauSelectionne.articles || []).length }} article{{ (bordereauSelectionne.articles || []).length > 1 ? 's' : '' }}</p>
+                                </div>
+                            </div>
+                            <span class="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 ring-1 ring-blue-100">
+                                Total : {{ formaterTotalBordereauSelectionne(bordereauSelectionne) }}
+                            </span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-slate-100">
+                                <thead class="bg-slate-50">
+                                    <tr>
+                                        <th class="w-16 px-5 py-3 text-center text-[11px] font-semibold tracking-wide text-slate-500 uppercase">#</th>
+                                        <th class="px-5 py-3 text-left text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Article</th>
+                                        <th class="px-5 py-3 text-left text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Code</th>
+                                        <th class="px-5 py-3 text-center text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Quantité</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 bg-white">
+                                    <tr v-for="(ligne, index) in bordereauSelectionne.articles" :key="ligne.id" class="transition-colors hover:bg-slate-50/70">
+                                        <td class="px-5 py-3.5 text-center text-sm font-medium text-slate-400">{{ index + 1 }}</td>
+                                        <td class="px-5 py-3.5 text-sm font-medium text-slate-900">{{ ligne.article?.nom || ligne.designation || 'Article non trouvé' }}</td>
+                                        <td class="px-5 py-3.5">
+                                            <span class="inline-flex rounded-md bg-slate-100 px-2 py-1 font-mono text-xs text-slate-600">
                                                 {{ ligne.article?.code || ligne.code_article || 'N/A' }}
-                                            </td>
-                                            <td class="px-4 py-3 text-center">
-                                                <div class="flex flex-col items-center gap-1">
-                                                    <span
-                                                        class="inline-flex items-center justify-center rounded-full px-4 py-1 text-sm font-bold"
-                                                        :class="
-                                                            (ligne.type_unite || 'pack') === 'pack'
-                                                                ? 'bg-blue-100 text-blue-800'
-                                                                : 'bg-green-100 text-green-800'
-                                                        "
-                                                    >
-                                                        {{ formaterQuantiteLigne(ligne) }}
-                                                    </span>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    </tbody>
-                                </table>
+                                            </span>
+                                        </td>
+                                        <td class="px-5 py-3.5 text-center">
+                                            <span
+                                                class="inline-flex min-w-[3rem] items-center justify-center rounded-full px-3 py-1 text-sm font-semibold ring-1"
+                                                :class="
+                                                    (ligne.type_unite || 'pack') === 'pack'
+                                                        ? 'bg-blue-50 text-blue-700 ring-blue-100'
+                                                        : 'bg-emerald-50 text-emerald-700 ring-emerald-100'
+                                                "
+                                            >
+                                                {{ formaterQuantiteLigne(ligne) }}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                    <tr v-if="!(bordereauSelectionne.articles || []).length">
+                                        <td colspan="4" class="px-5 py-10 text-center text-sm text-slate-500">Aucun article.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Observations / Total -->
+                    <div class="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_320px]">
+                        <div class="rounded-2xl border border-amber-200/80 bg-amber-50/60 p-5">
+                            <div class="mb-2 flex items-center gap-2">
+                                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-100 text-amber-700">📝</span>
+                                <h4 class="text-sm font-semibold text-slate-900">Observations</h4>
                             </div>
+                            <p class="text-sm leading-relaxed whitespace-pre-line text-slate-700">
+                                {{ bordereauSelectionne.observations || 'Aucune observation renseignée.' }}
+                            </p>
                         </div>
 
-                        <!-- Total -->
-                        <div class="rounded-lg border-2 border-blue-200 bg-gradient-to-r from-blue-50 to-blue-100 p-6">
-                            <div class="flex items-center justify-between">
-                                <div class="flex items-center gap-3">
-                                    <span class="text-3xl">📦</span>
-                                    <label class="text-xl font-semibold text-gray-700">Total Articles à Livrer</label>
-                                </div>
-                                <div class="flex flex-col items-end gap-1">
-                                    <p class="text-2xl font-bold text-blue-600">
-                                        {{ formaterTotalBordereauSelectionne(bordereauSelectionne) }}
-                                    </p>
-                                </div>
-                            </div>
+                        <div class="rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-600 to-indigo-700 p-5 text-white shadow-sm">
+                            <p class="text-[11px] font-semibold tracking-wide text-blue-100 uppercase">Total à livrer</p>
+                            <p class="mt-2 text-3xl font-bold tracking-tight">{{ formaterTotalBordereauSelectionne(bordereauSelectionne) }}</p>
+                            <p class="mt-2 text-sm text-blue-100/90">Quantité totale des articles du bordereau.</p>
                         </div>
+                    </div>
+                </div>
 
-                        <!-- Informations logistiques -->
-                        <div class="rounded-lg bg-gray-50 p-4">
-                            <h4 class="mb-4 text-lg font-semibold text-gray-800">🚚 Informations Logistiques</h4>
-                            <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-600">📍 Adresse de livraison</label>
-                                    <p class="text-lg font-semibold">
-                                        {{ bordereauSelectionne.adresse_livraison || 'Non spécifiée' }}
-                                    </p>
-                                </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-600">📞 Contact livraison</label>
-                                    <p class="text-lg font-semibold">
-                                        {{ bordereauSelectionne.contact_livraison || 'Non spécifié' }}
-                                    </p>
-                                </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-600">🚛 Transporteur</label>
-                                    <p class="text-lg font-semibold">
-                                        {{ bordereauSelectionne.transporteur?.nom || bordereauSelectionne.transporteur || 'Non spécifié' }}
-                                    </p>
-                                </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-600">📅 Date de livraison prévue</label>
-                                    <p class="text-lg font-semibold text-blue-600">{{ formaterDate(bordereauSelectionne.date_livraison_prevue) }}</p>
-                                </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-600">⏰ Heure de livraison</label>
-                                    <p class="text-lg">{{ formaterHeure(bordereauSelectionne.heure_livraison) || 'Non spécifiée' }}</p>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Observations -->
-                        <div v-if="bordereauSelectionne.observations" class="rounded-lg bg-gray-50 p-4">
-                            <h4 class="mb-4 text-lg font-semibold text-gray-800">📝 Observations</h4>
-                            <p class="text-gray-700">{{ bordereauSelectionne.observations }}</p>
-                        </div>
-
-                        <!-- Actions -->
-                        <div class="flex justify-end space-x-3 border-t pt-4">
-                            <button @click="fermerModalDetails" class="rounded bg-gray-500 px-4 py-2 text-white transition hover:bg-gray-600">
-                                ❌ Fermer
-                            </button>
-                            <button
-                                @click="imprimerBordereau(bordereauSelectionne)"
-                                class="rounded bg-blue-600 px-4 py-2 text-white transition hover:bg-blue-700"
-                            >
-                                🖨️ Imprimer
-                            </button>
-                            <button
-                                v-if="bordereauSelectionne.statut === 'brouillon' || bordereauSelectionne.statut === 'en_attente'"
-                                @click="validerBordereau(bordereauSelectionne)"
-                                class="rounded bg-emerald-600 px-4 py-2 text-white transition hover:bg-emerald-700"
-                            >
-                                ✅ Valider
-                            </button>
-                            <button
-                                v-if="bordereauSelectionne.statut === 'brouillon' || bordereauSelectionne.statut === 'en_attente'"
-                                @click="annulerBordereau(bordereauSelectionne)"
-                                class="rounded bg-red-600 px-4 py-2 text-white transition hover:bg-red-700"
-                            >
-                                🚫 Annuler
-                            </button>
-                            <button
-                                v-if="bordereauSelectionne.statut === 'valide'"
-                                @click="creerLivraisonDepuisBordereau(bordereauSelectionne)"
-                                class="rounded bg-purple-600 px-4 py-2 text-white transition hover:bg-purple-700"
-                            >
-                                🚚 Créer livraison
-                            </button>
-                        </div>
+                <!-- Actions -->
+                <div class="flex flex-col-reverse gap-3 border-t border-slate-200/80 bg-slate-50/80 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+                    <button
+                        @click="fermerModalDetails"
+                        class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                    >
+                        Fermer
+                    </button>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <button
+                            @click="imprimerBordereau(bordereauSelectionne)"
+                            class="inline-flex items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-700 transition-colors hover:bg-blue-100"
+                        >
+                            <span>🖨️</span>
+                            Imprimer
+                        </button>
+                        <button
+                            v-if="bordereauSelectionne?.statut === 'brouillon' || bordereauSelectionne?.statut === 'en_attente'"
+                            @click="validerBordereau(bordereauSelectionne)"
+                            class="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-emerald-700"
+                        >
+                            <span>✅</span>
+                            Valider
+                        </button>
+                        <button
+                            v-if="bordereauSelectionne?.statut === 'brouillon' || bordereauSelectionne?.statut === 'en_attente'"
+                            @click="annulerBordereau(bordereauSelectionne)"
+                            class="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-rose-700"
+                        >
+                            <span>🚫</span>
+                            Annuler
+                        </button>
+                        <button
+                            v-if="bordereauSelectionne?.statut === 'valide'"
+                            @click="creerLivraisonDepuisBordereau(bordereauSelectionne)"
+                            class="inline-flex items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-violet-700"
+                        >
+                            <span>🚚</span>
+                            Créer la livraison
+                        </button>
                     </div>
                 </div>
             </div>
         </div>
 
         <!-- Modal Prévisualisation Bordereau -->
-        <div v-if="modalPrevisualisation" class="bg-opacity-50 fixed inset-0 z-50 h-full w-full overflow-y-auto bg-gray-600">
-            <div class="relative top-20 mx-auto w-11/12 max-w-4xl rounded-md border bg-white p-5 shadow-lg">
-                <div class="mt-3">
-                    <!-- En-tête du modal -->
-                    <div class="mb-6 flex items-center justify-between border-b pb-4">
-                        <h3 class="text-2xl font-bold text-blue-700">👁️ Prévisualisation du Bordereau</h3>
-                        <button @click="fermerPrevisualisation" class="text-2xl text-gray-400 hover:text-gray-600">✕</button>
+        <div v-if="modalPrevisualisation" class="fixed inset-0 z-[80] overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:p-6">
+            <div class="mx-auto my-4 w-full max-w-5xl overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-slate-900/5 sm:my-8">
+                <!-- En-tête -->
+                <div class="relative overflow-hidden bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-900 px-5 py-5 text-white sm:px-6">
+                    <div class="pointer-events-none absolute -top-16 -right-10 h-48 w-48 rounded-full bg-blue-400/20 blur-3xl"></div>
+                    <div class="pointer-events-none absolute -bottom-20 left-12 h-40 w-40 rounded-full bg-indigo-400/20 blur-3xl"></div>
+
+                    <div class="relative flex items-start justify-between gap-4">
+                        <div class="flex min-w-0 items-start gap-4">
+                            <span
+                                class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-2xl ring-1 ring-white/20 backdrop-blur"
+                            >
+                                👁️
+                            </span>
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h3 class="text-lg font-bold tracking-tight sm:text-xl">Prévisualisation du bordereau</h3>
+                                    <span
+                                        class="rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-amber-100 uppercase ring-1 ring-amber-300/30"
+                                    >
+                                        Brouillon
+                                    </span>
+                                </div>
+                                <p class="mt-1 text-sm text-slate-300">Vérifiez les informations avant de créer le bordereau de livraison.</p>
+                                <div class="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                                    <span
+                                        class="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1 font-mono font-semibold text-white ring-1 ring-white/15"
+                                    >
+                                        {{ formBordereau.numero_bordereau || 'N° non généré' }}
+                                    </span>
+                                    <span
+                                        class="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1 font-medium text-slate-200 ring-1 ring-white/10"
+                                    >
+                                        📅 {{ formaterDate(formBordereau.date_bordereau) || 'Date non définie' }}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                        <button
+                            @click="fermerPrevisualisation"
+                            class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white/80 ring-1 ring-white/15 transition hover:bg-white/20 hover:text-white"
+                            title="Fermer"
+                            aria-label="Fermer"
+                        >
+                            ✕
+                        </button>
+                    </div>
+                </div>
+
+                <div class="space-y-5 p-5 sm:p-6">
+                    <!-- Résumé rapide -->
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                        <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+                            <p class="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Client</p>
+                            <p class="mt-1.5 text-sm font-semibold text-slate-900">{{ formBordereau.client_nom || '—' }}</p>
+                            <p class="mt-0.5 text-xs text-slate-500">{{ formBordereau.agence_nom || 'Agence non renseignée' }}</p>
+                        </div>
+                        <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+                            <p class="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Document source</p>
+                            <div class="mt-1.5">
+                                <span
+                                    v-if="formBordereau.type_document === 'facture_vente_directe'"
+                                    class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200"
+                                >
+                                    🟢 Facture vente directe
+                                </span>
+                                <span
+                                    v-else-if="formBordereau.type_document === 'bon_commande'"
+                                    class="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 ring-1 ring-blue-200"
+                                >
+                                    🔵 Bon de commande
+                                </span>
+                                <span
+                                    v-else-if="formBordereau.type_document === 'facture_normale'"
+                                    class="inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-700 ring-1 ring-violet-200"
+                                >
+                                    🟣 Facture normale
+                                </span>
+                                <span v-else class="text-sm font-medium text-slate-500">—</span>
+                            </div>
+                        </div>
+                        <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+                            <p class="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Livraison prévue</p>
+                            <p class="mt-1.5 text-sm font-semibold text-slate-900">{{ formaterDate(formBordereau.date_livraison_prevue) || '—' }}</p>
+                            <p class="mt-0.5 text-xs text-slate-500">
+                                {{ formBordereau.heure_livraison ? `À ${formBordereau.heure_livraison}` : 'Heure non définie' }}
+                            </p>
+                        </div>
+                        <div class="rounded-2xl border border-blue-200 bg-blue-50/60 p-4">
+                            <p class="text-[11px] font-semibold tracking-wide text-blue-700 uppercase">Articles à livrer</p>
+                            <p class="mt-1.5 text-xl font-bold text-blue-700">{{ formaterTotalArticles() || '0' }}</p>
+                            <p class="mt-0.5 text-xs text-blue-600/80">
+                                {{ formBordereau.lignes.length }} ligne{{ formBordereau.lignes.length > 1 ? 's' : '' }}
+                            </p>
+                        </div>
                     </div>
 
-                    <!-- Contenu de la prévisualisation -->
-                    <div class="space-y-6">
-                        <!-- Informations générales -->
-                        <div class="rounded-lg border border-blue-200 bg-blue-50 p-4">
-                            <h4 class="mb-4 text-lg font-semibold text-blue-800">📋 Informations Générales</h4>
-                            <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-600">Numéro Bordereau</label>
-                                    <p class="text-lg font-semibold text-blue-600">{{ formBordereau.numero_bordereau }}</p>
-                                </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-600">Date Bordereau</label>
-                                    <p class="text-lg">{{ formaterDate(formBordereau.date_bordereau) }}</p>
-                                </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-600">Statut</label>
-                                    <span class="rounded-full bg-gray-100 px-3 py-1 text-sm font-medium text-gray-800"> Brouillon </span>
-                                </div>
-                                <div v-if="formBordereau.type_document">
-                                    <label class="block text-sm font-medium text-gray-600">Type Document</label>
-                                    <span
-                                        v-if="formBordereau.type_document === 'facture_vente_directe'"
-                                        class="inline-flex items-center gap-1 rounded-full bg-green-100 px-3 py-1 text-sm font-bold text-green-700"
-                                    >
-                                        <span>🟢</span> Facture Vente Directe
-                                    </span>
-                                    <span
-                                        v-else-if="formBordereau.type_document === 'bon_commande'"
-                                        class="inline-flex items-center gap-1 rounded-full bg-blue-100 px-3 py-1 text-sm font-bold text-blue-700"
-                                    >
-                                        <span>🔵</span> Bon de Commande
-                                    </span>
-                                    <span
-                                        v-else-if="formBordereau.type_document === 'facture_normale'"
-                                        class="inline-flex items-center gap-1 rounded-full bg-purple-100 px-3 py-1 text-sm font-bold text-purple-700"
-                                    >
-                                        <span>🟣</span> Facture Normale
-                                    </span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Informations client et agence -->
-                        <div class="rounded-lg border border-green-200 bg-green-50 p-4">
-                            <h4 class="mb-4 text-lg font-semibold text-green-800">👤 Client et Agence</h4>
-                            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-600">Client</label>
-                                    <p class="text-lg font-semibold text-green-700">{{ formBordereau.client_nom }}</p>
-                                </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-600">Agence</label>
-                                    <p class="text-lg font-semibold text-green-700">{{ formBordereau.agence_nom }}</p>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Informations de livraison -->
-                        <div class="rounded-lg border border-purple-200 bg-purple-50 p-4">
-                            <h4 class="mb-4 text-lg font-semibold text-purple-800">📦 Informations de Livraison</h4>
-                            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-600">Adresse de livraison</label>
-                                    <p class="text-lg">{{ formBordereau.adresse_livraison }}</p>
-                                </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-600">Contact</label>
-                                    <p class="text-lg">{{ formBordereau.contact_livraison }}</p>
-                                </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-600">Date de livraison prévue</label>
-                                    <p class="text-lg font-semibold text-purple-600">
-                                        {{ formaterDate(formBordereau.date_livraison_prevue) }}
-                                        <span v-if="formBordereau.heure_livraison" class="text-sm"> à {{ formBordereau.heure_livraison }} </span>
-                                    </p>
-                                </div>
-                                <div v-if="formBordereau.transporteur_id">
-                                    <label class="block text-sm font-medium text-gray-600">Transporteur</label>
-                                    <p class="text-lg">
-                                        {{ transporteurs.find((t) => t.id === formBordereau.transporteur_id)?.nom || 'N/A' }}
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Articles -->
-                        <div class="rounded-lg border border-gray-200 bg-gray-50 p-4">
-                            <h4 class="mb-4 text-lg font-semibold text-gray-800">📦 Articles à Livrer ({{ formBordereau.lignes.length }})</h4>
-                            <div class="overflow-x-auto">
-                                <table class="min-w-full divide-y divide-gray-200">
-                                    <thead class="bg-gray-100">
-                                        <tr>
-                                            <th class="w-16 px-4 py-2 text-center text-xs font-medium text-gray-500 uppercase">#</th>
-                                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Article</th>
-                                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Code</th>
-                                            <th class="px-4 py-2 text-center text-xs font-medium text-gray-500 uppercase">Quantité</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody class="divide-y divide-gray-200 bg-white">
-                                        <tr v-for="(ligne, index) in formBordereau.lignes" :key="index" class="hover:bg-gray-50">
-                                            <td class="px-4 py-3 text-center text-sm font-bold text-gray-600">
-                                                {{ index + 1 }}
-                                            </td>
-                                            <td class="px-4 py-3 text-sm font-medium text-gray-900">
-                                                {{ ligne.designation }}
-                                            </td>
-                                            <td class="px-4 py-3 text-sm text-gray-500">
-                                                {{ ligne.code_article }}
-                                            </td>
-                                            <td class="px-4 py-3 text-center">
-                                                <span
-                                                    class="inline-flex items-center justify-center rounded-full bg-blue-100 px-4 py-1 text-sm font-bold text-blue-800"
-                                                >
-                                                    {{ Number(ligne.quantite).toFixed(0) }}
-                                                </span>
-                                            </td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-
-                        <!-- Total -->
-                        <div class="rounded-lg border-2 border-blue-200 bg-gradient-to-r from-blue-50 to-blue-100 p-6">
-                            <div class="flex items-center justify-between">
-                                <div class="flex items-center gap-3">
-                                    <span class="text-3xl">📦</span>
-                                    <label class="text-xl font-semibold text-gray-700">Total Articles à Livrer</label>
-                                </div>
-                                <div class="flex flex-col items-end gap-1">
-                                    <p class="text-2xl font-bold text-blue-600">
-                                        {{ formaterTotalArticles() }}
-                                    </p>
-                                    <p
-                                        v-if="(formBordereau.total_packs || 0) > 0 && (formBordereau.total_pieces || 0) > 0"
-                                        class="text-sm text-gray-500"
-                                    >
-                                        {{ (formBordereau.total_packs || 0).toFixed(0) }} pack{{ (formBordereau.total_packs || 0) > 1 ? 's' : '' }} +
-                                        {{ (formBordereau.total_pieces || 0).toFixed(0) }} pièce{{ (formBordereau.total_pieces || 0) > 1 ? 's' : '' }}
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Observations -->
-                        <div v-if="formBordereau.observations" class="rounded-lg border border-yellow-200 bg-yellow-50 p-4">
-                            <h4 class="mb-2 text-lg font-semibold text-yellow-800">📝 Observations</h4>
-                            <p class="text-gray-700">{{ formBordereau.observations }}</p>
-                        </div>
-
-                        <!-- Actions -->
-                        <div class="flex justify-between border-t pt-4">
-                            <div class="text-sm text-gray-500">💡 Vous pouvez imprimer ce bordereau après sa création</div>
-                            <div class="flex space-x-3">
-                                <button @click="fermerPrevisualisation" class="rounded bg-gray-500 px-6 py-2 text-white transition hover:bg-gray-600">
-                                    ❌ Fermer
-                                </button>
-                                <button
-                                    @click="
-                                        fermerPrevisualisation();
-                                        creerBordereau();
-                                    "
-                                    class="rounded bg-blue-600 px-6 py-2 text-white shadow-lg transition hover:bg-blue-700"
+                    <!-- Détails -->
+                    <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                            <div class="mb-4 flex items-center gap-2">
+                                <span
+                                    class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100"
+                                    >👤</span
                                 >
-                                    💾 Confirmer et Créer
-                                </button>
+                                <h4 class="text-sm font-semibold text-slate-900">Destinataire</h4>
                             </div>
+                            <dl class="space-y-3">
+                                <div class="flex items-start justify-between gap-4">
+                                    <dt class="text-sm text-slate-500">Client</dt>
+                                    <dd class="text-right text-sm font-medium text-slate-900">{{ formBordereau.client_nom || '—' }}</dd>
+                                </div>
+                                <div class="flex items-start justify-between gap-4">
+                                    <dt class="text-sm text-slate-500">Agence</dt>
+                                    <dd class="text-right text-sm font-medium text-slate-900">{{ formBordereau.agence_nom || '—' }}</dd>
+                                </div>
+                                <div class="flex items-start justify-between gap-4">
+                                    <dt class="text-sm text-slate-500">Contact</dt>
+                                    <dd class="text-right text-sm font-medium text-slate-900">{{ formBordereau.contact_livraison || '—' }}</dd>
+                                </div>
+                            </dl>
                         </div>
+
+                        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                            <div class="mb-4 flex items-center gap-2">
+                                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-600 ring-1 ring-blue-100"
+                                    >🚚</span
+                                >
+                                <h4 class="text-sm font-semibold text-slate-900">Livraison</h4>
+                            </div>
+                            <dl class="space-y-3">
+                                <div class="flex items-start justify-between gap-4">
+                                    <dt class="text-sm text-slate-500">Adresse</dt>
+                                    <dd class="max-w-[70%] text-right text-sm font-medium text-slate-900">
+                                        {{ formBordereau.adresse_livraison || '—' }}
+                                    </dd>
+                                </div>
+                                <div class="flex items-start justify-between gap-4">
+                                    <dt class="text-sm text-slate-500">Date prévue</dt>
+                                    <dd class="text-right text-sm font-medium text-slate-900">
+                                        {{ formaterDate(formBordereau.date_livraison_prevue) || '—' }}
+                                        <span v-if="formBordereau.heure_livraison" class="text-slate-500">
+                                            · {{ formBordereau.heure_livraison }}</span
+                                        >
+                                    </dd>
+                                </div>
+                                <div class="flex items-start justify-between gap-4">
+                                    <dt class="text-sm text-slate-500">Transporteur</dt>
+                                    <dd class="text-right text-sm font-medium text-slate-900">
+                                        {{ transporteurs.find((t) => t.id === formBordereau.transporteur_id)?.nom || 'Non assigné' }}
+                                    </dd>
+                                </div>
+                            </dl>
+                        </div>
+                    </div>
+
+                    <!-- Articles -->
+                    <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                        <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+                            <div class="flex items-center gap-2">
+                                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600">📦</span>
+                                <div>
+                                    <h4 class="text-sm font-semibold text-slate-900">Articles à livrer</h4>
+                                    <p class="text-xs text-slate-500">
+                                        {{ formBordereau.lignes.length }} article{{ formBordereau.lignes.length > 1 ? 's' : '' }} sélectionné{{
+                                            formBordereau.lignes.length > 1 ? 's' : ''
+                                        }}
+                                    </p>
+                                </div>
+                            </div>
+                            <span class="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 ring-1 ring-blue-100">
+                                Total : {{ formaterTotalArticles() || '0' }}
+                            </span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-slate-100">
+                                <thead class="bg-slate-50">
+                                    <tr>
+                                        <th class="w-16 px-5 py-3 text-center text-[11px] font-semibold tracking-wide text-slate-500 uppercase">#</th>
+                                        <th class="px-5 py-3 text-left text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Article</th>
+                                        <th class="px-5 py-3 text-left text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Code</th>
+                                        <th class="px-5 py-3 text-center text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                                            Quantité
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 bg-white">
+                                    <tr v-for="(ligne, index) in formBordereau.lignes" :key="index" class="transition-colors hover:bg-slate-50/70">
+                                        <td class="px-5 py-3.5 text-center text-sm font-medium text-slate-400">
+                                            {{ index + 1 }}
+                                        </td>
+                                        <td class="px-5 py-3.5 text-sm font-medium text-slate-900">
+                                            {{ ligne.designation }}
+                                        </td>
+                                        <td class="px-5 py-3.5">
+                                            <span class="inline-flex rounded-md bg-slate-100 px-2 py-1 font-mono text-xs text-slate-600">
+                                                {{ ligne.code_article || '—' }}
+                                            </span>
+                                        </td>
+                                        <td class="px-5 py-3.5 text-center">
+                                            <span
+                                                class="inline-flex min-w-[3rem] items-center justify-center gap-1 rounded-full bg-blue-50 px-3 py-1 text-sm font-semibold text-blue-700 ring-1 ring-blue-100"
+                                            >
+                                                {{ Number(ligne.quantite).toFixed(0) }}
+                                                <span class="font-medium text-blue-600/80">{{ libelleUniteLigne(ligne) }}</span>
+                                            </span>
+                                        </td>
+                                    </tr>
+                                    <tr v-if="formBordereau.lignes.length === 0">
+                                        <td colspan="4" class="px-5 py-10 text-center text-sm text-slate-500">Aucun article sélectionné.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Total / Observations -->
+                    <div class="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_320px]">
+                        <div class="rounded-2xl border border-amber-200/80 bg-amber-50/60 p-5">
+                            <div class="mb-2 flex items-center gap-2">
+                                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-100 text-amber-700">📝</span>
+                                <h4 class="text-sm font-semibold text-slate-900">Observations</h4>
+                            </div>
+                            <p class="text-sm leading-relaxed whitespace-pre-line text-slate-700">
+                                {{ formBordereau.observations || 'Aucune observation renseignée.' }}
+                            </p>
+                        </div>
+
+                        <div class="rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-600 to-indigo-700 p-5 text-white shadow-sm">
+                            <p class="text-[11px] font-semibold tracking-wide text-blue-100 uppercase">Total à livrer</p>
+                            <p class="mt-2 text-3xl font-bold tracking-tight">{{ formaterTotalArticles() || '0' }}</p>
+                            <p
+                                v-if="(formBordereau.total_packs || 0) > 0 && (formBordereau.total_pieces || 0) > 0"
+                                class="mt-2 text-sm text-blue-100"
+                            >
+                                {{ (formBordereau.total_packs || 0).toFixed(0) }} pack{{ (formBordereau.total_packs || 0) > 1 ? 's' : '' }} +
+                                {{ (formBordereau.total_pieces || 0).toFixed(0) }} pièce{{ (formBordereau.total_pieces || 0) > 1 ? 's' : '' }}
+                            </p>
+                            <p v-else class="mt-2 text-sm text-blue-100/90">Quantité totale des articles sélectionnés.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Actions -->
+                <div
+                    class="flex flex-col-reverse gap-3 border-t border-slate-200/80 bg-slate-50/80 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6"
+                >
+                    <p class="text-xs text-slate-500">💡 Vous pourrez imprimer ce bordereau après sa création.</p>
+                    <div class="flex flex-col-reverse gap-3 sm:flex-row sm:items-center">
+                        <button
+                            @click="fermerPrevisualisation"
+                            class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                        >
+                            Fermer
+                        </button>
+                        <button
+                            @click="
+                                fermerPrevisualisation();
+                                creerBordereau();
+                            "
+                            class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700"
+                        >
+                            <span>💾</span>
+                            Confirmer et créer
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal succès création bordereau -->
+        <div
+            v-if="modalSuccesBordereau"
+            class="fixed inset-0 z-[85] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
+        >
+            <div class="w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-slate-900/5">
+                <div class="relative overflow-hidden bg-gradient-to-br from-emerald-600 via-emerald-600 to-teal-700 px-6 py-6 text-white">
+                    <div class="pointer-events-none absolute -top-10 -right-8 h-32 w-32 rounded-full bg-white/10 blur-2xl"></div>
+                    <div class="relative flex items-start gap-4">
+                        <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-2xl ring-1 ring-white/20">
+                            ✅
+                        </span>
+                        <div class="min-w-0">
+                            <p class="text-[11px] font-semibold tracking-wide text-emerald-100 uppercase">Création réussie</p>
+                            <h3 class="mt-1 text-xl font-bold tracking-tight">Bordereau créé</h3>
+                            <p class="mt-1 text-sm text-emerald-50/90">Le bordereau de livraison a été enregistré avec succès.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-6">
+                    <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+                        <p class="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Numéro du bordereau</p>
+                        <p class="mt-1.5 font-mono text-lg font-bold text-slate-900">
+                            {{ bordereauCree?.numero_bordereau || '—' }}
+                        </p>
+                    </div>
+
+                    <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                        <button
+                            type="button"
+                            @click="fermerModalSuccesBordereau"
+                            class="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                        >
+                            Fermer
+                        </button>
+                        <button
+                            type="button"
+                            @click="imprimerBordereauCree"
+                            class="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-emerald-700"
+                        >
+                            <span>🖨️</span>
+                            Imprimer le bordereau
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal confirmation d'action -->
+        <div
+            v-if="modalConfirmationAction.visible"
+            class="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
+        >
+            <div class="w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-slate-900/5">
+                <div
+                    class="relative overflow-hidden px-6 py-5 text-white"
+                    :class="{
+                        'bg-gradient-to-br from-emerald-600 to-teal-700': modalConfirmationAction.variante === 'success',
+                        'bg-gradient-to-br from-rose-600 to-red-700': modalConfirmationAction.variante === 'danger',
+                        'bg-gradient-to-br from-blue-600 to-indigo-700': modalConfirmationAction.variante === 'primary',
+                    }"
+                >
+                    <div class="pointer-events-none absolute -top-10 -right-8 h-32 w-32 rounded-full bg-white/10 blur-2xl"></div>
+                    <div class="relative flex items-start gap-4">
+                        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-xl ring-1 ring-white/20">
+                            {{ modalConfirmationAction.variante === 'danger' ? '⚠️' : modalConfirmationAction.variante === 'success' ? '✅' : '❓' }}
+                        </span>
+                        <div class="min-w-0">
+                            <p class="text-[11px] font-semibold tracking-wide uppercase opacity-90">Confirmation</p>
+                            <h3 class="mt-1 text-lg font-bold tracking-tight">{{ modalConfirmationAction.titre }}</h3>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-6">
+                    <p class="text-sm leading-relaxed text-slate-700">{{ modalConfirmationAction.message }}</p>
+                    <p v-if="modalConfirmationAction.details" class="mt-3 text-sm text-slate-500">{{ modalConfirmationAction.details }}</p>
+
+                    <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                        <button
+                            type="button"
+                            @click="fermerConfirmationAction"
+                            class="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                        >
+                            Annuler
+                        </button>
+                        <button
+                            type="button"
+                            @click="executerConfirmationAction"
+                            class="inline-flex items-center justify-center rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors"
+                            :class="{
+                                'bg-emerald-600 hover:bg-emerald-700': modalConfirmationAction.variante === 'success',
+                                'bg-rose-600 hover:bg-rose-700': modalConfirmationAction.variante === 'danger',
+                                'bg-blue-600 hover:bg-blue-700': modalConfirmationAction.variante === 'primary',
+                            }"
+                        >
+                            {{ modalConfirmationAction.libelleConfirmer }}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal annulation bordereau -->
+        <div
+            v-if="modalAnnulationBordereau"
+            class="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
+        >
+            <div class="w-full max-w-lg overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-slate-900/5">
+                <div class="relative overflow-hidden bg-gradient-to-br from-rose-600 to-red-700 px-6 py-5 text-white">
+                    <div class="pointer-events-none absolute -top-10 -right-8 h-32 w-32 rounded-full bg-white/10 blur-2xl"></div>
+                    <div class="relative flex items-start gap-4">
+                        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-xl ring-1 ring-white/20">🚫</span>
+                        <div class="min-w-0">
+                            <p class="text-[11px] font-semibold tracking-wide uppercase text-rose-100">Confirmation requise</p>
+                            <h3 class="mt-1 text-lg font-bold tracking-tight">Annuler le bordereau</h3>
+                            <p class="mt-1 text-sm text-rose-50/90">
+                                Cette action annulera le bordereau <span class="font-semibold">{{ bordereauAAnnuler?.numero_bordereau }}</span>.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-6">
+                    <label class="mb-2 block text-sm font-medium text-slate-700">
+                        Motif d'annulation <span class="text-rose-500">*</span>
+                    </label>
+                    <textarea
+                        v-model="motifAnnulationBordereau"
+                        rows="4"
+                        class="input"
+                        placeholder="Indiquez le motif d'annulation..."
+                    ></textarea>
+                    <p class="mt-2 text-xs text-slate-500">Le motif est obligatoire pour confirmer l'annulation.</p>
+
+                    <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                        <button
+                            type="button"
+                            @click="fermerModalAnnulationBordereau"
+                            class="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                        >
+                            Retour
+                        </button>
+                        <button
+                            type="button"
+                            @click="confirmerAnnulationBordereau"
+                            class="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-rose-700"
+                        >
+                            Confirmer l'annulation
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal message (succès / erreur / avertissement) -->
+        <div
+            v-if="modalMessage.visible"
+            class="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
+        >
+            <div class="w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-slate-900/5">
+                <div
+                    class="relative overflow-hidden px-6 py-5 text-white"
+                    :class="{
+                        'bg-gradient-to-br from-emerald-600 to-teal-700': modalMessage.type === 'success',
+                        'bg-gradient-to-br from-rose-600 to-red-700': modalMessage.type === 'error',
+                        'bg-gradient-to-br from-amber-500 to-orange-600': modalMessage.type === 'warning',
+                        'bg-gradient-to-br from-blue-600 to-indigo-700': modalMessage.type === 'info',
+                    }"
+                >
+                    <div class="pointer-events-none absolute -top-10 -right-8 h-32 w-32 rounded-full bg-white/10 blur-2xl"></div>
+                    <div class="relative flex items-start gap-4">
+                        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-xl ring-1 ring-white/20">
+                            {{ modalMessage.type === 'success' ? '✅' : modalMessage.type === 'error' ? '❌' : modalMessage.type === 'warning' ? '⚠️' : 'ℹ️' }}
+                        </span>
+                        <div class="min-w-0">
+                            <p class="text-[11px] font-semibold tracking-wide uppercase opacity-90">
+                                {{ modalMessage.type === 'success' ? 'Succès' : modalMessage.type === 'error' ? 'Erreur' : modalMessage.type === 'warning' ? 'Attention' : 'Information' }}
+                            </p>
+                            <h3 class="mt-1 text-lg font-bold tracking-tight">{{ modalMessage.titre }}</h3>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-6">
+                    <p class="text-sm leading-relaxed text-slate-700">{{ modalMessage.message }}</p>
+                    <div
+                        v-if="modalMessage.details"
+                        class="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm whitespace-pre-line text-slate-600"
+                    >
+                        {{ modalMessage.details }}
+                    </div>
+
+                    <div class="mt-6 flex justify-end">
+                        <button
+                            type="button"
+                            @click="fermerMessage"
+                            class="inline-flex items-center justify-center rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors"
+                            :class="{
+                                'bg-emerald-600 hover:bg-emerald-700': modalMessage.type === 'success',
+                                'bg-rose-600 hover:bg-rose-700': modalMessage.type === 'error',
+                                'bg-amber-500 hover:bg-amber-600': modalMessage.type === 'warning',
+                                'bg-blue-600 hover:bg-blue-700': modalMessage.type === 'info',
+                            }"
+                        >
+                            Compris
+                        </button>
                     </div>
                 </div>
             </div>
@@ -5228,6 +5601,55 @@ const enregistrementAnnulationLivraison = ref(false);
 
 // Modal prévisualisation bordereau
 const modalPrevisualisation = ref(false);
+const modalSuccesBordereau = ref(false);
+const bordereauCree = ref(null);
+
+const modalMessage = ref({
+    visible: false,
+    type: 'info',
+    titre: '',
+    message: '',
+    details: '',
+});
+
+const afficherMessage = (type, titre, message, details = '') => {
+    modalMessage.value = { visible: true, type, titre, message, details };
+
+    const toast = window.$toast;
+    if (toast && typeof toast[type] === 'function') {
+        toast[type](message);
+    }
+};
+
+const fermerMessage = () => {
+    modalMessage.value = { ...modalMessage.value, visible: false };
+};
+
+const modalConfirmationAction = ref({
+    visible: false,
+    titre: '',
+    message: '',
+    details: '',
+    libelleConfirmer: 'Confirmer',
+    variante: 'primary',
+    action: null,
+});
+
+const ouvrirConfirmationAction = ({ titre, message, details = '', libelleConfirmer = 'Confirmer', variante = 'primary', action }) => {
+    modalConfirmationAction.value = { visible: true, titre, message, details, libelleConfirmer, variante, action };
+};
+
+const fermerConfirmationAction = () => {
+    modalConfirmationAction.value = { ...modalConfirmationAction.value, visible: false, action: null };
+};
+
+const executerConfirmationAction = async () => {
+    const action = modalConfirmationAction.value.action;
+    fermerConfirmationAction();
+    if (typeof action === 'function') {
+        await action();
+    }
+};
 
 // Variables pour l'impression avec commentaire - Bordereaux
 const showCommentaireBordereauModal = ref(false);
@@ -5532,7 +5954,7 @@ const selectionnerBordereau = async (bordereau) => {
         afficherSuggestionsBordereau.value = false;
     } catch (error) {
         console.error('Erreur sélection bordereau:', error);
-        alert('Erreur lors de la sélection du bordereau');
+        afficherMessage('error', 'Sélection impossible', 'Erreur lors de la sélection du bordereau.');
     }
 };
 
@@ -5549,8 +5971,11 @@ const selectionnerFacture = async (document) => {
     // Vérifier si c'est un bon de commande en attente ou en brouillon
     if (document.type_document === 'bon_commande' && (document.statut === 'en_attente' || document.statut === 'brouillon')) {
         const statutLibelle = document.statut === 'brouillon' ? 'en brouillon' : 'en attente';
-        alert(
-            `⚠️ Ce bon de commande (${document.code_facture}) est ${statutLibelle}. Veuillez d'abord le confirmer avant de créer un bordereau de livraison.`,
+        afficherMessage(
+            'warning',
+            'Bon de commande non confirmé',
+            `Ce bon de commande (${document.code_facture}) est ${statutLibelle}.`,
+            "Veuillez d'abord le confirmer avant de créer un bordereau de livraison.",
         );
         return;
     }
@@ -5572,7 +5997,7 @@ const selectionnerFacture = async (document) => {
                 console.error('❌ Erreur lors du chargement de la facture:', error.response?.status);
                 // Si l'endpoint ne fonctionne pas, utiliser les données déjà disponibles
                 if (error.response?.status === 404) {
-                    alert(`La facture ${document.code_facture} n'a pas pu être chargée. Elle pourrait ne pas exister dans la base de données.`);
+                    afficherMessage('error', 'Document introuvable', `La facture ${document.code_facture} n'a pas pu être chargée. Elle pourrait ne pas exister dans la base de données.`);
                     return;
                 }
                 throw error;
@@ -5585,7 +6010,7 @@ const selectionnerFacture = async (document) => {
 
         if (!documentComplet) {
             console.error('❌ Document non chargé');
-            alert('Erreur : Impossible de charger le document sélectionné');
+            afficherMessage('error', 'Chargement impossible', 'Impossible de charger le document sélectionné.');
             return;
         }
 
@@ -5737,15 +6162,41 @@ const selectionnerFacture = async (document) => {
                     montantTTC = parseFloat(montantHT) + parseFloat(montantTVA) + parseFloat(montantPrecompte);
                 }
 
+                const conditionnement = conditionnementArticle(ligne.article || ligne);
+                const typeUnite = ligne.type_unite || 'pack';
+                const conditionnementLigne =
+                    typeUnite === 'piece'
+                        ? (ligne.conditionnement || ligne.unite || ligne.sous_conditionnement_libelle || conditionnement.sousConditionnement?.libelle || 'Pièce')
+                        : (ligne.conditionnement || ligne.article?.conditionnement_nom || ligne.article?.conditionnement || conditionnement.conditionnement || null);
+
                 return {
                     article_id: ligne.article_id,
                     article_uuid: ligne.article_uuid ?? null,
                     designation: ligne.nom || ligne.article?.nom || ligne.article?.designation || 'Article',
                     code_article: ligne.article?.code || ligne.article?.code_article || '',
                     quantite: ligne.quantite,
-                    type_unite: ligne.type_unite || 'pack', // Copier le type d'unité
-                    conditionnement: ligne.conditionnement || ligne.article?.conditionnement_libelle || ligne.article?.conditionnement || null,
-                    conditionnement_multiplicateur: ligne.multiplicateur || ligne.article?.conditionnement_multiplicateur || 1,
+                    type_unite: typeUnite, // Copier le type d'unité
+                    unite: ligne.unite || '',
+                    conditionnement: conditionnementLigne,
+                    conditionnement_libelle: ligne.article?.conditionnement_libelle || conditionnement.libelle || conditionnementLigne || null,
+                    conditionnement_multiplicateur:
+                        ligne.multiplicateur || ligne.article?.conditionnement_multiplicateur || conditionnement.multiplicateur || 1,
+                    sous_conditionnement_nom:
+                        ligne.sous_conditionnement_nom ||
+                        ligne.article?.sous_conditionnement_nom ||
+                        conditionnement.sousConditionnement?.conditionnement ||
+                        '',
+                    sous_conditionnement_libelle:
+                        ligne.sous_conditionnement_libelle ||
+                        ligne.article?.sous_conditionnement_libelle ||
+                        conditionnement.sousConditionnement?.libelle ||
+                        '',
+                    sous_conditionnement_multiplicateur:
+                        ligne.sous_conditionnement_multiplicateur ??
+                        ligne.article?.sous_conditionnement_multiplicateur ??
+                        conditionnement.sousConditionnement?.multiplicateur ??
+                        null,
+                    article: ligne.article || null,
                     prix_unitaire: ligne.prix_vente_ht || ligne.prix_unitaire || 0,
                     taux_tva: tauxTVALigne,
                     stock_disponible: 0, // Sera mis à jour après
@@ -5791,7 +6242,7 @@ const selectionnerFacture = async (document) => {
         suggestionsFactures.value = [];
     } catch (error) {
         console.error('Erreur lors de la sélection du document:', error);
-        alert('Erreur lors du chargement des détails du document');
+        afficherMessage('error', 'Chargement impossible', 'Erreur lors du chargement des détails du document.');
     }
 };
 
@@ -5837,6 +6288,11 @@ const ajouterLigne = () => {
         quantite: 1,
         type_unite: 'pack', // Par défaut pack
         conditionnement: null,
+        conditionnement_libelle: null,
+        conditionnement_multiplicateur: 1,
+        sous_conditionnement_nom: '',
+        sous_conditionnement_libelle: '',
+        sous_conditionnement_multiplicateur: null,
         prix_unitaire: 0,
         taux_tva: 0,
         stock_disponible: 0,
@@ -5877,7 +6333,7 @@ const masquerSuggestions = (ligne) => {
 
 const choisirArticle = (index, article) => {
     if (article.stock <= 0) {
-        alert(`Impossible de sélectionner "${article.designation}" : Article en rupture de stock`);
+        afficherMessage('warning', 'Article indisponible', `Impossible de sélectionner « ${article.designation} » : article en rupture de stock.`);
         return;
     }
 
@@ -5892,6 +6348,10 @@ const choisirArticle = (index, article) => {
     ligne.conditionnement = conditionnement.conditionnement;
     ligne.conditionnement_libelle = conditionnement.libelle;
     ligne.conditionnement_multiplicateur = conditionnement.multiplicateur;
+    ligne.sous_conditionnement_nom = conditionnement.sousConditionnement?.conditionnement || article?.sous_conditionnement_nom || '';
+    ligne.sous_conditionnement_libelle = conditionnement.sousConditionnement?.libelle || article?.sous_conditionnement_libelle || '';
+    ligne.sous_conditionnement_multiplicateur =
+        conditionnement.sousConditionnement?.multiplicateur ?? article?.sous_conditionnement_multiplicateur ?? null;
     ligne.type_unite = article.type_unite || 'pack'; // Par défaut pack
     ligne.suggestions = [];
 
@@ -6064,16 +6524,96 @@ const calculerTotaux = () => {
     }
 };
 
+const libelleUniteLigne = (ligne) => {
+    const type = ligne?.type_unite || 'pack';
+    const unite = String(ligne?.unite || '').trim();
+    if (unite) return unite;
+
+    const details = conditionnementArticle(ligne?.article || ligne);
+    if (type === 'pack') {
+        return ligne?.conditionnement || details.conditionnement || 'Pack';
+    }
+    return (
+        ligne?.conditionnement ||
+        ligne?.sous_conditionnement_libelle ||
+        ligne?.article?.sous_conditionnement_libelle ||
+        details.sousConditionnement?.libelle ||
+        details.libelle ||
+        'pièce'
+    );
+};
+
+const nombreStock = (valeur) => {
+    const nombre = Number(valeur);
+    return Number.isFinite(nombre) ? nombre : null;
+};
+
+const quantiteDepasseStock = (ligne) => {
+    const stock = nombreStock(ligne?.stock_disponible);
+    const quantite = Number(ligne?.quantite) || 0;
+    return stock !== null && quantite > stock;
+};
+
+const libelleStockConditionne = (ligne) => {
+    const stock = Number(ligne?.stock_disponible) || 0;
+    const type = ligne?.type_unite || 'pack';
+    const details = conditionnementArticle(ligne?.article || ligne);
+    const libelleBase =
+        ligne?.sous_conditionnement_libelle ||
+        ligne?.article?.sous_conditionnement_libelle ||
+        details.sousConditionnement?.libelle ||
+        details.libelle ||
+        'pièce';
+    const libellePack = ligne?.conditionnement || details.conditionnement || 'Pack';
+    const multiplicateur = Number(ligne?.conditionnement_multiplicateur || ligne?.multiplicateur || details.multiplicateur) || 1;
+
+    if (type === 'pack' && multiplicateur > 1) {
+        const packs = Math.floor(stock / multiplicateur);
+        const reste = +(stock - packs * multiplicateur).toFixed(2);
+        const resteLabel = reste > 0 ? ` + ${displayNumber(reste)} ${libelleBase}` : '';
+        return `${displayNumber(packs)} ${libellePack}${resteLabel} (total : ${displayNumber(stock)} ${libelleBase})`;
+    }
+
+    const unite = libelleUniteLigne(ligne);
+    return `${displayNumber(stock)} ${unite}`;
+};
+
+const libelleUnitePack = (lignes = []) => {
+    const libelles = [
+        ...new Set(
+            lignes
+                .filter((l) => (l?.type_unite || 'pack') !== 'piece')
+                .map((l) => libelleUniteLigne(l))
+                .filter(Boolean),
+        ),
+    ];
+    return libelles.length === 1 ? libelles[0] : 'pack';
+};
+
+const libelleUniteBase = (lignes = []) => {
+    const libelles = [
+        ...new Set(
+            lignes
+                .filter((l) => (l?.type_unite || 'pack') === 'piece')
+                .map((l) => libelleUniteLigne(l))
+                .filter(Boolean),
+        ),
+    ];
+    return libelles.length === 1 ? libelles[0] : 'pièce';
+};
+
 const formaterTotalArticles = () => {
     const packs = formBordereau.total_packs || 0;
     const pieces = formBordereau.total_pieces || 0;
+    const libellePack = libelleUnitePack(formBordereau.lignes || []);
+    const libellePiece = libelleUniteBase(formBordereau.lignes || []);
 
     if (packs > 0 && pieces > 0) {
-        return `${packs.toFixed(0)} pack${packs > 1 ? 's' : ''} + ${pieces.toFixed(0)} pièce${pieces > 1 ? 's' : ''}`;
+        return `${packs.toFixed(0)} ${libellePack}${packs > 1 && !libellePack.endsWith('s') ? 's' : ''} + ${pieces.toFixed(0)} ${libellePiece}${pieces > 1 && !libellePiece.endsWith('s') ? 's' : ''}`;
     } else if (packs > 0) {
-        return `${packs.toFixed(0)} pack${packs > 1 ? 's' : ''}`;
+        return `${packs.toFixed(0)} ${libellePack}${packs > 1 && !libellePack.endsWith('s') ? 's' : ''}`;
     } else if (pieces > 0) {
-        return `${pieces.toFixed(0)} pièce${pieces > 1 ? 's' : ''}`;
+        return `${pieces.toFixed(0)} ${libellePiece}${pieces > 1 && !libellePiece.endsWith('s') ? 's' : ''}`;
     } else {
         return '0';
     }
@@ -6105,13 +6645,16 @@ const calculerTotauxBordereauSelectionne = (bordereau) => {
 // Formater le total d'un bordereau sélectionné
 const formaterTotalBordereauSelectionne = (bordereau) => {
     const { totalPacks, totalPieces } = calculerTotauxBordereauSelectionne(bordereau);
+    const lignes = bordereau?.articles || [];
+    const libellePack = libelleUnitePack(lignes);
+    const libellePiece = libelleUniteBase(lignes);
 
     if (totalPacks > 0 && totalPieces > 0) {
-        return `${totalPacks.toFixed(0)} pack${totalPacks > 1 ? 's' : ''} + ${totalPieces.toFixed(0)} pièce${totalPieces > 1 ? 's' : ''}`;
+        return `${totalPacks.toFixed(0)} ${libellePack} + ${totalPieces.toFixed(0)} ${libellePiece}`;
     } else if (totalPacks > 0) {
-        return `${totalPacks.toFixed(0)} pack${totalPacks > 1 ? 's' : ''}`;
+        return `${totalPacks.toFixed(0)} ${libellePack}`;
     } else if (totalPieces > 0) {
-        return `${totalPieces.toFixed(0)} pièce${totalPieces > 1 ? 's' : ''}`;
+        return `${totalPieces.toFixed(0)} ${libellePiece}`;
     } else {
         return '0';
     }
@@ -6125,11 +6668,13 @@ const formaterQuantiteLigne = (ligne) => {
     const details = conditionnementArticle(ligne.article || ligne);
 
     if (typeUnite === 'piece') {
-        return `${quantite.toFixed(0)} pièce${quantite > 1 ? 's' : ''}`;
+        const unite = libelleUniteLigne(ligne);
+        return `${quantite.toFixed(0)} ${unite}`;
     } else {
         // C'est un pack, on peut aussi afficher le nombre de pièces si on a le conditionnement
-        let texte = `${quantite.toFixed(0)} ${details.conditionnement}`;
-        if (details.conditionnement) {
+        const libellePack = ligne.conditionnement || details.conditionnement;
+        let texte = `${quantite.toFixed(0)} ${libellePack}`;
+        if (libellePack) {
             const piecesParPack = details.multiplicateur;
             if (piecesParPack > 1) {
                 texte += ` ${conversionConditionnement(ligne.article || ligne, quantite, piecesParPack)}`;
@@ -6143,12 +6688,13 @@ const formaterQuantiteLigne = (ligne) => {
 const formaterQuantiteArticleLivraison = (quantite, typeUnite, conditionnement, multiplicateur = null, libelle = null) => {
     const qty = parseFloat(quantite || 0);
     const type = typeUnite || 'pack';
+    const details = conditionnementArticle({ conditionnement, conditionnement_libelle: libelle, conditionnement_multiplicateur: multiplicateur });
 
     if (type === 'piece') {
-        return `${qty.toFixed(0)} pièce${qty > 1 ? 's' : ''}`;
+        const unite = details.sousConditionnement?.libelle || details.libelle || 'pièce';
+        return `${qty.toFixed(0)} ${unite}`;
     } else {
         // C'est un pack
-        const details = conditionnementArticle({ conditionnement, conditionnement_libelle: libelle, conditionnement_multiplicateur: multiplicateur });
         let texte = `${qty.toFixed(0)} ${details.conditionnement}`;
         if (conditionnement) {
             const piecesParPack = details.multiplicateur;
@@ -6185,7 +6731,7 @@ const creerBordereau = async () => {
     }
 
     if (erreurs.length > 0) {
-        alert('Erreurs de validation :\n' + erreurs.join('\n'));
+        afficherMessage('warning', 'Validation requise', 'Veuillez corriger les erreurs suivantes avant de continuer.', erreurs.join('\n'));
         return;
     }
 
@@ -6228,15 +6774,17 @@ const creerBordereau = async () => {
         });
 
         const response = await axiosInstance.post('/bordereaux-livraison', donneesNettoyees);
-        alert('Bordereau créé avec succès!');
+        bordereauCree.value = response.data?.data ?? response.data ?? null;
         paginationBordereaux.page = 1;
         await chargerDonnees();
         fermerFormulaireBordereau();
+        notifier('success', 'Bordereau créé avec succès.');
+        modalSuccesBordereau.value = true;
     } catch (error) {
         console.error('Erreur lors de la création:', error);
         const messageErreur =
             error.response?.data?.error || error.response?.data?.message || error.message || 'Erreur lors de la création du bordereau';
-        alert('Erreur lors de la création du bordereau : ' + messageErreur);
+        afficherMessage('error', 'Création impossible', 'Erreur lors de la création du bordereau.', messageErreur);
     }
 };
 
@@ -6255,7 +6803,7 @@ const previsualiserBordereau = () => {
     if (formBordereau.lignes.length === 0) erreurs.push('Aucun article ajouté');
 
     if (erreurs.length > 0) {
-        alert('Erreurs de validation :\n' + erreurs.join('\n'));
+        afficherMessage('warning', 'Validation requise', 'Veuillez corriger les erreurs suivantes avant de continuer.', erreurs.join('\n'));
         return;
     }
 
@@ -6264,6 +6812,17 @@ const previsualiserBordereau = () => {
 
 const fermerPrevisualisation = () => {
     modalPrevisualisation.value = false;
+};
+
+const fermerModalSuccesBordereau = () => {
+    modalSuccesBordereau.value = false;
+    bordereauCree.value = null;
+};
+
+const imprimerBordereauCree = () => {
+    if (bordereauCree.value) {
+        imprimerBordereau(bordereauCree.value);
+    }
 };
 
 // Méthodes pour livraisons
@@ -6379,13 +6938,13 @@ const chargerDetailsBordereau = async () => {
         });
 
         if (error.response?.status === 404) {
-            alert(`❌ Bordereau non trouvé (ID: ${bordereauId}). Il a peut-être été supprimé ou n'existe pas.`);
+            afficherMessage('error', 'Bordereau introuvable', `Bordereau non trouvé (ID : ${bordereauId}). Il a peut-être été supprimé ou n'existe pas.`);
             // Réinitialiser le formulaire de livraison
             formLivraison.bordereau_id = '';
             detailsBordereau.value = null;
             formLivraison.articles = [];
         } else {
-            alert('❌ Erreur lors du chargement des détails du bordereau: ' + (error.response?.data?.message || error.message));
+            afficherMessage('error', 'Chargement impossible', 'Erreur lors du chargement des détails du bordereau.', error.response?.data?.message || error.message);
         }
         throw error; // Re-throw pour que l'appelant puisse gérer l'erreur
     }
@@ -6512,21 +7071,20 @@ const previsualiserLivraison = () => {
         return;
     }
 
-    // Calculer les totaux
     const totalArticles = formLivraison.articles.reduce((sum, article) => sum + article.quantite_livree, 0);
     const totalMontant = formLivraison.articles.reduce((sum, article) => sum + article.montant_ttc, 0);
 
-    const message = `📋 Prévisualisation de la livraison
+    const details = [
+        `Date : ${formLivraison.date_livraison || '—'}`,
+        `Type : ${formLivraison.type_livraison || '—'}`,
+        `Articles : ${totalArticles}`,
+        `Montant total : ${formaterPrix(totalMontant)} FCFA`,
+        '',
+        'Articles à livrer :',
+        ...formLivraison.articles.map((article) => `• ${article.designation} (${article.code_article}) — Qté : ${article.quantite_livree}`),
+    ].join('\n');
 
-📅 Date: ${formLivraison.date_livraison}
-🚚 Type: ${formLivraison.type_livraison}
-📦 Articles: ${totalArticles}
-💰 Montant total: ${formaterPrix(totalMontant)} FCFA
-
-Articles à livrer:
-${formLivraison.articles.map((article) => `• ${article.designation} (${article.code_article}) - Qté: ${article.quantite_livree}`).join('\n')}`;
-
-    alert(message);
+    afficherMessage('info', 'Prévisualisation de la livraison', 'Vérifiez le résumé de la livraison avant de confirmer.', details);
 };
 
 // Méthodes utilitaires
@@ -6660,7 +7218,7 @@ const notifier = (type, message) => {
         toast[type](message);
         return;
     }
-    alert(message);
+    afficherMessage('warning', 'Action impossible', message);
 };
 
 const getStatutPointLabel = (statut) => {
@@ -7191,7 +7749,7 @@ const voirDetails = async (bordereau) => {
         modalDetailsBordereau.value = true;
     } catch (error) {
         console.error('Erreur lors du chargement des détails:', error);
-        alert('Erreur lors du chargement des détails du bordereau');
+        afficherMessage('error', 'Chargement impossible', 'Erreur lors du chargement des détails du bordereau.');
     }
 };
 
@@ -7220,52 +7778,72 @@ const imprimerBordereau = async (bordereau) => {
     showCommentaireBordereauModal.value = true;
 };
 
-const validerBordereau = async (bordereau) => {
-    try {
-        if (!confirm(`Êtes-vous sûr de vouloir valider le bordereau ${bordereau.numero_bordereau} ?`)) {
-            return;
-        }
+const validerBordereau = (bordereau) => {
+    ouvrirConfirmationAction({
+        titre: 'Valider le bordereau',
+        message: `Êtes-vous sûr de vouloir valider le bordereau ${bordereau.numero_bordereau} ?`,
+        details: 'Le bordereau passera au statut validé.',
+        libelleConfirmer: 'Valider le bordereau',
+        variante: 'success',
+        action: async () => {
+            try {
+                await axiosInstance.put(`/bordereaux-livraison/${bordereau.id}/valider`);
+                await chargerDonnees();
+                afficherMessage('success', 'Bordereau validé', 'Bordereau validé avec succès.');
 
-        await axiosInstance.put(`/bordereaux-livraison/${bordereau.id}/valider`);
-        await chargerDonnees();
-        alert('✅ Bordereau validé avec succès!');
-
-        if (modalDetailsBordereau.value) {
-            fermerModalDetails();
-        }
-    } catch (error) {
-        console.error('Erreur lors de la validation:', error);
-        alert('❌ Erreur lors de la validation du bordereau: ' + (error.response?.data?.message || error.message));
-    }
+                if (modalDetailsBordereau.value) {
+                    fermerModalDetails();
+                }
+            } catch (error) {
+                console.error('Erreur lors de la validation:', error);
+                afficherMessage('error', 'Validation impossible', 'Erreur lors de la validation du bordereau.', error.response?.data?.message || error.message);
+            }
+        },
+    });
 };
 
-const annulerBordereau = async (bordereau) => {
+const modalAnnulationBordereau = ref(false);
+const bordereauAAnnuler = ref(null);
+const motifAnnulationBordereau = ref('');
+
+const annulerBordereau = (bordereau) => {
+    bordereauAAnnuler.value = bordereau;
+    motifAnnulationBordereau.value = '';
+    modalAnnulationBordereau.value = true;
+};
+
+const fermerModalAnnulationBordereau = () => {
+    modalAnnulationBordereau.value = false;
+    bordereauAAnnuler.value = null;
+    motifAnnulationBordereau.value = '';
+};
+
+const confirmerAnnulationBordereau = async () => {
+    const bordereau = bordereauAAnnuler.value;
+    const motif = motifAnnulationBordereau.value.trim();
+
+    if (!bordereau) return;
+
+    if (!motif) {
+        afficherMessage('warning', 'Motif requis', "Veuillez indiquer un motif d'annulation.");
+        return;
+    }
+
     try {
-        const motif = prompt(`Motif d'annulation du bordereau ${bordereau.numero_bordereau} :`);
-
-        if (motif === null) {
-            // L'utilisateur a cliqué sur Annuler
-            return;
-        }
-
-        if (!motif.trim()) {
-            alert("⚠️ Veuillez indiquer un motif d'annulation");
-            return;
-        }
-
         await axiosInstance.put(`/bordereaux-livraison/${bordereau.id}/annuler`, {
-            motif: motif,
+            motif,
         });
 
+        fermerModalAnnulationBordereau();
         await chargerDonnees();
-        alert('✅ Bordereau annulé avec succès!');
+        afficherMessage('success', 'Bordereau annulé', 'Bordereau annulé avec succès.');
 
         if (modalDetailsBordereau.value) {
             fermerModalDetails();
         }
     } catch (error) {
         console.error("Erreur lors de l'annulation:", error);
-        alert("❌ Erreur lors de l'annulation du bordereau: " + (error.response?.data?.message || error.message));
+        afficherMessage('error', 'Annulation impossible', "Erreur lors de l'annulation du bordereau.", error.response?.data?.message || error.message);
     }
 };
 
@@ -7273,7 +7851,7 @@ const creerLivraisonDepuisBordereau = async (bordereau) => {
     // Vérifier que le bordereau a un ID valide
     if (!bordereau || !bordereau.id) {
         console.error('❌ Bordereau invalide:', bordereau);
-        alert('❌ Bordereau invalide. Impossible de créer la livraison.');
+        afficherMessage('error', 'Action impossible', 'Bordereau invalide. Impossible de créer la livraison.');
         return;
     }
 
@@ -7384,7 +7962,7 @@ const confirmerEtImprimerLivraison = async () => {
         window.open(getDownloadUrl(`/livraisons/${livraisonAImprimer.value.id}/pdf`), '_blank');
     } catch (error) {
         console.error('Erreur lors de la sauvegarde du commentaire:', error);
-        alert('Erreur lors de la sauvegarde du commentaire');
+        afficherMessage('error', 'Sauvegarde impossible', 'Erreur lors de la sauvegarde du commentaire.');
     }
 };
 
@@ -7401,26 +7979,25 @@ const fermerModalCommentaireLivraison = () => {
     livraisonAImprimer.value = null;
 };
 
-const terminerLivraison = async (livraison) => {
-    try {
-        const confirmation = confirm(
-            `Confirmer la finalisation de la livraison ${livraison.code_livraison} ?\n\n` +
-                `Cette action va marquer tous les articles comme "Livrés".`,
-        );
-
-        if (!confirmation) {
-            return;
-        }
-
-        const response = await axiosInstance.put(`/livraisons/${livraison.id}/terminer`);
-        await chargerDonnees();
-
-        alert(`✅ Livraison terminée avec succès !\n\n` + `📦 Tous les articles sont maintenant marqués comme livrés\n` + `✔️ Statut : Terminée`);
-    } catch (error) {
-        console.error('Erreur lors de la finalisation:', error);
-        const errorMsg = error.response?.data?.error || 'Erreur lors de la finalisation de la livraison';
-        alert(`❌ Erreur !\n\n${errorMsg}`);
-    }
+const terminerLivraison = (livraison) => {
+    ouvrirConfirmationAction({
+        titre: 'Terminer la livraison',
+        message: `Confirmer la finalisation de la livraison ${livraison.code_livraison} ?`,
+        details: 'Cette action va marquer tous les articles comme « Livrés ».',
+        libelleConfirmer: 'Terminer la livraison',
+        variante: 'success',
+        action: async () => {
+            try {
+                await axiosInstance.put(`/livraisons/${livraison.id}/terminer`);
+                await chargerDonnees();
+                afficherMessage('success', 'Livraison terminée', 'Livraison terminée avec succès.', 'Tous les articles sont maintenant marqués comme livrés.\nStatut : Terminée');
+            } catch (error) {
+                console.error('Erreur lors de la finalisation:', error);
+                const errorMsg = error.response?.data?.error || 'Erreur lors de la finalisation de la livraison';
+                afficherMessage('error', 'Erreur', 'Une erreur est survenue.', errorMsg);
+            }
+        },
+    });
 };
 
 const ouvrirModalAnnulationLivraison = (livraison) => {
@@ -8374,7 +8951,7 @@ const confirmerEtImprimerBordereau = async () => {
         imprimerBordereauOriginal(bordereauAImprimer.value);
     } catch (error) {
         console.error('Erreur lors de la sauvegarde du commentaire:', error);
-        alert('Erreur lors de la sauvegarde du commentaire');
+        afficherMessage('error', 'Sauvegarde impossible', 'Erreur lors de la sauvegarde du commentaire.');
     }
 };
 
@@ -8433,7 +9010,7 @@ const imprimerBordereauOriginal = async (bordereau) => {
         }, 2000);
     } catch (error) {
         console.error('Erreur lors de la génération du PDF:', error);
-        alert('❌ Erreur lors de la génération du PDF');
+        afficherMessage('error', 'Génération impossible', 'Erreur lors de la génération du PDF.');
     }
 };
 

@@ -106,7 +106,17 @@ class CategorieArticleController extends Controller
     public function getAll(Request $request): JsonResponse
     {
         $query = CategorieArticle::query()
-            ->select('id', 'code', 'libelle', 'type_element');
+            ->select(
+                'id',
+                'uuid',
+                'code',
+                'libelle',
+                'type_element',
+                'conditionnement',
+                'compte_comptable',
+                'perissable',
+                'duree_conservation',
+            );
 
         if (! $request->boolean('include_inactive')) {
             $query->where('actif', true);

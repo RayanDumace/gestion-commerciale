@@ -424,15 +424,14 @@
                             v-for="facture in factures"
                             :key="facture.id"
                             :class="[
-                                'cursor-pointer border-b transition-colors duration-200',
+                                'border-b transition-colors duration-200',
                                 facture.statut === 'annule' ||
                                 facture.statut === 'annulé' ||
                                 facture.statut === 'annulee' ||
                                 facture.statut === 'annulée'
-                                    ? 'border-red-200 bg-red-50 hover:bg-red-100'
-                                    : 'border-gray-200 hover:bg-gray-50',
+                                    ? 'border-red-200 bg-red-50'
+                                    : 'border-gray-200',
                             ]"
-                            @click="voirFacture(facture)"
                         >
                             <td class="px-6 py-4 whitespace-nowrap">
                                 <div
@@ -799,10 +798,8 @@
                                     <tr>
                                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Article</th>
                                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Quantité</th>
-                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Unité</th>
-                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Prix HT</th>
-                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">TVA %</th>
-                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Total HT</th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Prix unitaire</th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Total</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-gray-200">
@@ -813,9 +810,12 @@
                                                 <span class="font-medium">{{ displayNumber(ligne.quantite) }}</span>
                                                 <span class="ml-1 text-xs text-gray-600">
                                                     {{
-                                                        (ligne.prix_pour || 'pack') === 'pack'
+                                                        ligne.unite ||
+                                                        ((ligne.prix_pour || 'pack') === 'pack'
                                                             ? conditionnementArticle(ligne.article || ligne).conditionnement
-                                                            : `pièce${ligne.quantite > 1 ? 's' : ''}`
+                                                            : conditionnementArticle(ligne.article || ligne).sousConditionnement?.libelle ||
+                                                              conditionnementArticle(ligne.article || ligne).libelle ||
+                                                              (ligne.quantite > 1 ? 'pièces' : 'pièce'))
                                                     }}
                                                 </span>
                                             </div>
@@ -826,11 +826,25 @@
                                                 {{ conversionConditionnement(ligne.article || ligne, ligne.quantite, ligne.multiplicateur) }}
                                             </span>
                                         </td>
-                                        <td class="px-6 py-4 text-sm text-gray-900">{{ ligne.unite }}</td>
-                                        <td class="px-6 py-4 text-sm text-gray-900">{{ formaterPrix(ligne.prix_vente_ht) }} FCFA</td>
-                                        <td class="px-6 py-4 text-sm text-gray-900">{{ ligne.tva }}%</td>
+                                        <td class="px-6 py-4 text-sm text-gray-900">
+                                            {{
+                                                formaterPrix(
+                                                    Number(ligne.montant_ttc || 0) > 0
+                                                        ? Number(ligne.montant_ttc) / Math.max(Number(ligne.quantite || 0), 1)
+                                                        : Number(ligne.prix_vente_ht || 0),
+                                                )
+                                            }}
+                                            FCFA
+                                        </td>
                                         <td class="px-6 py-4 text-sm font-semibold text-gray-900">
-                                            {{ formaterPrix(ligne.quantite * ligne.prix_vente_ht) }} FCFA
+                                            {{
+                                                formaterPrix(
+                                                    Number(ligne.montant_ttc || 0) > 0
+                                                        ? Number(ligne.montant_ttc || 0)
+                                                        : Number(ligne.quantite || 0) * Number(ligne.prix_vente_ht || 0),
+                                                )
+                                            }}
+                                            FCFA
                                         </td>
                                     </tr>
                                 </tbody>
@@ -843,8 +857,22 @@
                         <div class="flex justify-end">
                             <div class="space-y-2 text-right">
                                 <div class="flex items-center gap-4">
-                                    <span class="text-gray-600">Total HT :</span>
-                                    <span class="font-semibold">{{ formaterPrix(selectedFacture.total_ht || 0) }} FCFA</span>
+                                    <span class="text-gray-600">{{
+                                        totauxAffiches.remisePct > 0 || totauxAffiches.escomptePct > 0 ? 'Total brut :' : 'Total HT :'
+                                    }}</span>
+                                    <span class="font-semibold">{{ formaterPrix(totauxAffiches.brut) }} FCFA</span>
+                                </div>
+                                <div v-if="totauxAffiches.remisePct > 0" class="flex items-center gap-4">
+                                    <span class="text-gray-600">Remise ({{ displayNumber(totauxAffiches.remisePct) }}%) :</span>
+                                    <span class="font-semibold text-rose-600">-{{ formaterPrix(totauxAffiches.remiseMontant) }} FCFA</span>
+                                </div>
+                                <div v-if="totauxAffiches.escomptePct > 0" class="flex items-center gap-4">
+                                    <span class="text-gray-600">Escompte ({{ displayNumber(totauxAffiches.escomptePct) }}%) :</span>
+                                    <span class="font-semibold text-amber-600">-{{ formaterPrix(totauxAffiches.escompteMontant) }} FCFA</span>
+                                </div>
+                                <div v-if="totauxAffiches.remisePct > 0 || totauxAffiches.escomptePct > 0" class="flex items-center gap-4">
+                                    <span class="text-gray-600">Total net :</span>
+                                    <span class="font-semibold">{{ formaterPrix(totauxAffiches.net) }} FCFA</span>
                                 </div>
                                 <div class="flex items-center gap-4">
                                     <span class="text-gray-600">Total TVA :</span>
@@ -858,16 +886,24 @@
                                 </div>
                                 <div class="flex items-center gap-4 text-lg">
                                     <span class="font-semibold text-gray-800">Total TTC :</span>
-                                    <span class="font-bold text-green-700">{{ formaterPrix(selectedFacture.total_ttc || 0) }} FCFA</span>
+                                    <span class="font-bold text-green-700"
+                                        >{{ formaterPrix(selectedFacture.total_ttc || selectedFacture.montant_ttc || 0) }} FCFA</span
+                                    >
                                 </div>
-                                <div v-if="selectedFacture.acompte > 0" class="flex items-center gap-4">
+                                <div v-if="Number(selectedFacture.acompte || 0) > 0" class="flex items-center gap-4">
                                     <span class="text-gray-600">Acompte :</span>
                                     <span class="font-semibold text-blue-600">{{ formaterPrix(selectedFacture.acompte) }} FCFA</span>
                                 </div>
-                                <div v-if="selectedFacture.acompte > 0" class="flex items-center gap-4 border-t pt-2 text-lg">
+                                <div v-if="Number(selectedFacture.acompte || 0) > 0" class="flex items-center gap-4 border-t pt-2 text-lg">
                                     <span class="font-semibold text-gray-800">Solde à payer :</span>
                                     <span class="font-bold text-red-700"
-                                        >{{ formaterPrix((selectedFacture.total_ttc || 0) - (selectedFacture.acompte || 0)) }} FCFA</span
+                                        >{{
+                                            formaterPrix(
+                                                Number(selectedFacture.total_ttc || selectedFacture.montant_ttc || 0) -
+                                                    Number(selectedFacture.acompte || 0),
+                                            )
+                                        }}
+                                        FCFA</span
                                     >
                                 </div>
                             </div>
@@ -1362,6 +1398,30 @@ const isCurrentUserVendeur = computed(() => {
 
 const factures = ref([]);
 const selectedFacture = ref(null);
+
+const totauxAffiches = computed(() => {
+    const f = selectedFacture.value;
+    if (!f) return { brut: 0, remisePct: 0, remiseMontant: 0, escomptePct: 0, escompteMontant: 0, net: 0, hasLigneTtc: false };
+    const lignes = Array.isArray(f.lignes) ? f.lignes : [];
+    const hasLigneTtc = lignes.some((l) => Number((l as any)?.montant_ttc || 0) > 0);
+    const brut = hasLigneTtc
+        ? lignes.reduce(
+              (s, l) =>
+                  s +
+                  (Number((l as any)?.montant_ttc || 0) > 0
+                      ? Number((l as any).montant_ttc)
+                      : Number((l as any)?.quantite || 0) * Number((l as any)?.prix_vente_ht || 0)),
+              0,
+          )
+        : Number((f as any).total_ht || 0);
+    const remisePct = Number((f as any).remise || 0);
+    const escomptePct = Number((f as any).escompte || 0);
+    const remiseMontant = (brut * remisePct) / 100;
+    const apresRemise = brut - remiseMontant;
+    const escompteMontant = (apresRemise * escomptePct) / 100;
+    const net = apresRemise - escompteMontant;
+    return { brut, remisePct, remiseMontant, escomptePct, escompteMontant, net, hasLigneTtc };
+});
 
 const canEditFacture = (facture) => ['brouillon', 'en_attente'].includes(facture?.statut);
 

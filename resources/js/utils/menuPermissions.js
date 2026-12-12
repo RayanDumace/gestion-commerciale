@@ -65,10 +65,10 @@ const specialMappings = {
     'Action Bon de commande': ['bon_commande.action'],
 
     // Ventes - Afficher
-    'Afficher Facture': ['facture_vente_direct.view'],
-    'Afficher Proforma': ['proforma.view'],
-    'Afficher Avoir': ['facture_avoir.view'],
-    'Afficher Bon de commande': ['bon_commande.view'],
+    'Afficher Facture': ['facture_vente_direct.view', 'facture_vente_direct.action'],
+    'Afficher Proforma': ['proforma.view', 'proforma.action'],
+    'Afficher Avoir': ['facture_avoir.view', 'facture_avoir.action'],
+    'Afficher Bon de commande': ['bon_commande.view', 'bon_commande.action'],
 
     // Location
     'Créer Location': ['location.create'],

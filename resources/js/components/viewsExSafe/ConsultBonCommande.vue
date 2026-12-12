@@ -30,22 +30,6 @@
                     }}
                 </p>
             </div>
-            <!-- Debug badge (à retirer en production) -->
-            <div
-                v-if="props.title"
-                class="rounded px-2 py-1 text-xs"
-                :class="
-                    isActionMode
-                        ? 'bg-orange-100 text-orange-700'
-                        : isConsultationMode
-                          ? 'bg-blue-100 text-blue-700'
-                          : isCreateMode
-                            ? 'bg-green-100 text-green-700'
-                            : 'bg-gray-100 text-gray-700'
-                "
-            >
-                Mode: {{ isActionMode ? 'Action' : isConsultationMode ? 'Afficher' : isCreateMode ? 'Créer' : 'Standard' }} | Titre: {{ props.title }}
-            </div>
         </div>
 
         <!-- Statistiques - Masquées en mode Créer -->
@@ -263,51 +247,18 @@
                         <tr
                             v-for="bc in bonsCommande"
                             :key="bc.id"
-                            :class="[
-                                'border-b',
-                                estAnnule(bc)
-                                    ? 'border-red-200 bg-red-50 hover:bg-red-100'
-                                    : 'border-gray-100 hover:bg-gray-50',
-                            ]"
+                            :class="['border-b', estAnnule(bc) ? 'border-red-200 bg-red-50 hover:bg-red-100' : 'border-gray-100 hover:bg-gray-50']"
                         >
-                            <td
-                                :class="[
-                                    'px-4 py-3 text-sm',
-                                    estAnnule(bc)
-                                        ? 'text-red-600'
-                                        : 'text-gray-600',
-                                ]"
-                            >
+                            <td :class="['px-4 py-3 text-sm', estAnnule(bc) ? 'text-red-600' : 'text-gray-600']">
                                 {{ formatDate(bc.date_bon_commande || bc.created_at) }}
                             </td>
-                            <td
-                                :class="[
-                                    'px-4 py-3 font-mono text-sm',
-                                    estAnnule(bc)
-                                        ? 'text-red-600'
-                                        : 'text-blue-600',
-                                ]"
-                            >
+                            <td :class="['px-4 py-3 font-mono text-sm', estAnnule(bc) ? 'text-red-600' : 'text-blue-600']">
                                 {{ bc.code_bon_commande }}
                             </td>
-                            <td
-                                :class="[
-                                    'px-4 py-3 text-sm',
-                                    estAnnule(bc)
-                                        ? 'text-red-600'
-                                        : 'text-gray-900',
-                                ]"
-                            >
+                            <td :class="['px-4 py-3 text-sm', estAnnule(bc) ? 'text-red-600' : 'text-gray-900']">
                                 {{ bc.client?.nom || bc.client_detail || 'N/A' }}
                             </td>
-                            <td
-                                :class="[
-                                    'px-4 py-3 text-right text-sm font-semibold',
-                                    estAnnule(bc)
-                                        ? 'text-red-600'
-                                        : 'text-gray-900',
-                                ]"
-                            >
+                            <td :class="['px-4 py-3 text-right text-sm font-semibold', estAnnule(bc) ? 'text-red-600' : 'text-gray-900']">
                                 {{ formatMontant(bc.montant_ttc) }} FCFA
                             </td>
                             <td class="px-4 py-3 text-center">
@@ -370,14 +321,7 @@
                                     </span>
                                 </div>
                             </td>
-                            <td
-                                :class="[
-                                    'px-4 py-3 text-sm',
-                                    estAnnule(bc)
-                                        ? 'text-red-600'
-                                        : 'text-gray-900',
-                                ]"
-                            >
+                            <td :class="['px-4 py-3 text-sm', estAnnule(bc) ? 'text-red-600' : 'text-gray-900']">
                                 {{ bc.cree_par_nom || '-' }}
                             </td>
                             <td class="px-4 py-3 text-center">
@@ -492,159 +436,265 @@
         <Teleport to="body">
             <div
                 v-if="modalDetail"
-                class="bg-opacity-50 fixed inset-0 z-[1200] flex items-center justify-center bg-black p-4"
+                class="fixed inset-0 z-[1200] flex items-center justify-center bg-slate-950/60 p-2 backdrop-blur-md sm:p-4"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="bc-details-title"
+                tabindex="-1"
                 @click.self="modalDetail = false"
+                @keydown.esc="modalDetail = false"
             >
-                <div class="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-lg bg-white p-6 shadow-xl">
-                    <div class="mb-4 flex items-center justify-between border-b pb-3">
-                        <h2 class="text-2xl font-bold text-green-700">Détail du Bon de Commande</h2>
-                        <button @click="modalDetail = false" class="text-2xl text-gray-500 hover:text-gray-700">×</button>
-                    </div>
+                <div class="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-white/30">
+                    <header
+                        class="relative shrink-0 overflow-hidden bg-gradient-to-r from-emerald-700 via-emerald-600 to-teal-500 px-4 py-4 text-white sm:px-6"
+                    >
+                        <div class="pointer-events-none absolute -top-16 -right-10 h-40 w-40 rounded-full bg-white/10 blur-2xl"></div>
+                        <div class="pointer-events-none absolute -bottom-20 left-1/3 h-40 w-40 rounded-full bg-teal-200/20 blur-2xl"></div>
 
-                    <div v-if="bcSelectionne" class="space-y-4">
-                        <SalesDocumentFilledFields :document="bcSelectionne" />
-                        <!-- En-tête -->
-                        <div class="grid grid-cols-2 gap-4 rounded-lg border border-green-200 bg-green-50 p-4">
-                            <div>
-                                <p class="text-sm text-gray-600">Code BC</p>
-                                <p class="font-mono text-lg font-bold text-gray-900">{{ bcSelectionne.code_bon_commande }}</p>
-                            </div>
-                            <div>
-                                <p class="text-sm text-gray-600">Statut</p>
-                                <span :class="getStatutClass(bcSelectionne.statut)" class="inline-block rounded-full px-3 py-1 text-sm font-semibold">
-                                    {{ getStatutLabel(bcSelectionne.statut) }}
+                        <div class="relative flex items-start justify-between gap-3">
+                            <div class="flex min-w-0 items-center gap-3">
+                                <span
+                                    class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25 backdrop-blur"
+                                >
+                                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path
+                                            stroke-linecap="round"
+                                            stroke-linejoin="round"
+                                            stroke-width="2"
+                                            d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                                        />
+                                    </svg>
                                 </span>
+                                <div class="min-w-0">
+                                    <p class="text-[10px] font-bold tracking-[0.18em] text-white/70 uppercase">Détail du bon de commande</p>
+                                    <h2 id="bc-details-title" class="mt-0.5 truncate font-mono text-lg font-bold sm:text-xl">
+                                        {{ bcSelectionne?.code_bon_commande || 'Bon de commande' }}
+                                    </h2>
+                                    <div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                                        <span
+                                            v-if="bcSelectionne?.date_bon_commande"
+                                            class="inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 font-medium text-white/90 ring-1 ring-white/20"
+                                        >
+                                            {{ formatDate(bcSelectionne.date_bon_commande) }}
+                                        </span>
+                                        <span
+                                            v-if="bcSelectionne?.statut"
+                                            class="inline-flex items-center rounded-full bg-white/15 px-2 py-0.5 font-semibold text-white ring-1 ring-white/20"
+                                        >
+                                            {{ getStatutLabel(bcSelectionne.statut) }}
+                                        </span>
+                                        <span
+                                            v-if="bcSelectionne?.reference_externe"
+                                            class="inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 font-mono font-medium text-white/90 ring-1 ring-white/20"
+                                        >
+                                            Réf. {{ bcSelectionne.reference_externe }}
+                                        </span>
+                                    </div>
+                                </div>
                             </div>
-                            <div>
-                                <p class="text-sm text-gray-600">Date</p>
-                                <p class="font-semibold">{{ formatDate(bcSelectionne.date_bon_commande) }}</p>
-                            </div>
-                            <div v-if="bcSelectionne.reference_externe">
-                                <p class="text-sm text-gray-600">Document de référence</p>
-                                <p class="font-mono font-semibold">{{ bcSelectionne.reference_externe }}</p>
-                            </div>
+                            <button
+                                type="button"
+                                @click="modalDetail = false"
+                                aria-label="Fermer"
+                                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white/80 ring-1 ring-white/20 transition hover:bg-white/20 hover:text-white"
+                            >
+                                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
                         </div>
+                    </header>
 
-                        <!-- Informations client -->
-                        <div class="rounded-lg border border-gray-200 bg-gray-50 p-4">
-                            <h3 class="mb-3 font-semibold text-gray-800">👤 Client</h3>
-                            <div class="grid grid-cols-2 gap-4">
-                                <div>
-                                    <p class="text-sm text-gray-600">Nom</p>
-                                    <p class="font-semibold">{{ bcSelectionne.client?.nom || bcSelectionne.client_detail || 'N/A' }}</p>
-                                </div>
-                                <div>
-                                    <p class="text-sm text-gray-600">Acheteur</p>
-                                    <p class="font-semibold">{{ bcSelectionne.acheteur }}</p>
-                                </div>
-                                <div>
-                                    <p class="text-sm text-gray-600">Agence</p>
-                                    <p class="font-semibold">{{ bcSelectionne.agence?.libelle || 'N/A' }}</p>
-                                </div>
-                                <div>
-                                    <p class="text-sm text-gray-600">Mode de paiement</p>
-                                    <p class="font-semibold">
-                                        {{
-                                            typeof bcSelectionne.mode_paiement === 'object'
-                                                ? bcSelectionne.mode_paiement?.libelle
-                                                : bcSelectionne.mode_paiement
-                                        }}
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
+                    <div class="flex-1 space-y-4 overflow-y-auto bg-slate-50/70 px-4 py-5 sm:px-6">
+                        <template v-if="bcSelectionne">
+                            <SalesDocumentFilledFields :document="bcSelectionne" />
 
-                        <!-- Articles -->
-                        <div class="rounded-lg border border-gray-200 bg-white p-4">
-                            <h3 class="mb-3 font-semibold text-gray-800">📦 Articles</h3>
-                            <table class="w-full">
-                                <thead class="border-b">
-                                    <tr>
-                                        <th class="pb-2 text-left text-sm font-semibold text-gray-700">Article</th>
-                                        <th class="pb-2 text-center text-sm font-semibold text-gray-700">Qté</th>
-                                        <th class="pb-2 text-right text-sm font-semibold text-gray-700">Prix HT</th>
-                                        <th v-if="(bcSelectionne.tva || 0) > 0" class="pb-2 text-center text-sm font-semibold text-gray-700">TVA</th>
-                                        <th v-if="(bcSelectionne.precompte || 0) > 0" class="pb-2 text-center text-sm font-semibold text-gray-700">
-                                            Précompte
-                                        </th>
-                                        <th class="pb-2 text-right text-sm font-semibold text-gray-700">Total TTC</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr v-for="ligne in bcSelectionne.lignes" :key="ligne.id" class="border-b last:border-0">
-                                        <td class="py-2 text-sm">{{ ligne.nom }}</td>
-                                        <td class="py-2 text-center text-sm">
-                                            <div>
-                                                <strong>{{ formatQuantite(ligne.quantite) }}</strong>
-                                                <span class="text-gray-600">
-                                                    {{ getUniteAffichage(ligne) }}{{ parseFloat(ligne.quantite) > 1 ? 's' : '' }}
-                                                </span>
-                                            </div>
+                            <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                                <h3 class="mb-3 text-[11px] font-bold tracking-[0.14em] text-slate-500 uppercase">Informations générales</h3>
+                                <dl class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                                    <div class="rounded-lg bg-slate-50 px-3 py-2 ring-1 ring-slate-100">
+                                        <dt class="text-[10px] font-semibold tracking-wide text-slate-500 uppercase">Code BC</dt>
+                                        <dd class="mt-0.5 font-mono text-sm font-semibold text-slate-900">{{ bcSelectionne.code_bon_commande }}</dd>
+                                    </div>
+                                    <div class="rounded-lg bg-slate-50 px-3 py-2 ring-1 ring-slate-100">
+                                        <dt class="text-[10px] font-semibold tracking-wide text-slate-500 uppercase">Date</dt>
+                                        <dd class="mt-0.5 text-sm font-semibold text-slate-900">{{ formatDate(bcSelectionne.date_bon_commande) }}</dd>
+                                    </div>
+                                    <div class="rounded-lg bg-slate-50 px-3 py-2 ring-1 ring-slate-100">
+                                        <dt class="text-[10px] font-semibold tracking-wide text-slate-500 uppercase">Statut</dt>
+                                        <dd class="mt-0.5">
                                             <span
-                                                v-if="getTypeUnite(ligne) === 'pack' && getMultiplicateur(ligne) > 1"
-                                                class="mt-1 block text-xs text-gray-500"
+                                                :class="getStatutClass(bcSelectionne.statut)"
+                                                class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold"
                                             >
-                                                {{ conversionConditionnement(ligne.article || ligne, ligne.quantite, getMultiplicateur(ligne)) }}
+                                                {{ getStatutLabel(bcSelectionne.statut) }}
                                             </span>
-                                        </td>
-                                        <td class="py-2 text-right text-sm">{{ formatMontant(ligne.prix_vente_ht) }}</td>
-                                        <td v-if="(bcSelectionne.tva || 0) > 0" class="py-2 text-center text-sm">{{ bcSelectionne.tva }}%</td>
-                                        <td v-if="(bcSelectionne.precompte || 0) > 0" class="py-2 text-center text-sm">
-                                            {{ displayNumber(bcSelectionne.precompte) }}%
-                                        </td>
-                                        <td class="py-2 text-right text-sm font-semibold">
-                                            {{ formatMontant(calculerTTCLigne(ligne, bcSelectionne)) }}
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
+                                        </dd>
+                                    </div>
+                                    <div v-if="bcSelectionne.reference_externe" class="rounded-lg bg-slate-50 px-3 py-2 ring-1 ring-slate-100">
+                                        <dt class="text-[10px] font-semibold tracking-wide text-slate-500 uppercase">Référence externe</dt>
+                                        <dd class="mt-0.5 font-mono text-sm font-semibold text-slate-900">{{ bcSelectionne.reference_externe }}</dd>
+                                    </div>
+                                </dl>
+                            </section>
 
-                        <!-- Totaux -->
-                        <div class="rounded-lg border-2 border-green-300 bg-green-50 p-4">
-                            <h3 class="mb-3 text-lg font-semibold text-green-800">💰 Totaux</h3>
-                            <div class="grid gap-2 text-sm">
-                                <div class="flex justify-between">
-                                    <span class="text-gray-700">Total HT :</span>
-                                    <span class="font-semibold">{{ formatMontant(bcSelectionne.montant_ht) }} FCFA</span>
-                                </div>
-                                <div class="flex justify-between">
-                                    <span class="text-gray-700">TVA :</span>
-                                    <span class="font-semibold">{{ formatMontant(bcSelectionne.montant_tva) }} FCFA</span>
-                                </div>
-                                <div class="flex justify-between">
-                                    <span class="text-gray-700">Précompte :</span>
-                                    <span class="font-semibold">{{ formatMontant(bcSelectionne.montant_precompte) }} FCFA</span>
-                                </div>
-                                <div class="flex justify-between border-t-2 border-green-400 pt-2">
-                                    <span class="text-lg font-bold text-green-800">Total TTC :</span>
-                                    <span class="text-lg font-bold text-green-800">{{ formatMontant(bcSelectionne.montant_ttc) }} FCFA</span>
-                                </div>
-                            </div>
-                        </div>
+                            <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                                <h3 class="mb-3 text-[11px] font-bold tracking-[0.14em] text-slate-500 uppercase">Client & conditions</h3>
+                                <dl class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                                    <div class="rounded-lg bg-slate-50 px-3 py-2 ring-1 ring-slate-100">
+                                        <dt class="text-[10px] font-semibold tracking-wide text-slate-500 uppercase">Client</dt>
+                                        <dd class="mt-0.5 truncate text-sm font-semibold text-slate-900">
+                                            {{ bcSelectionne.client?.nom || bcSelectionne.client_detail || 'N/A' }}
+                                        </dd>
+                                    </div>
+                                    <div class="rounded-lg bg-slate-50 px-3 py-2 ring-1 ring-slate-100">
+                                        <dt class="text-[10px] font-semibold tracking-wide text-slate-500 uppercase">Acheteur</dt>
+                                        <dd class="mt-0.5 truncate text-sm font-semibold text-slate-900">
+                                            {{ bcSelectionne.acheteur || 'Non spécifié' }}
+                                        </dd>
+                                    </div>
+                                    <div class="rounded-lg bg-slate-50 px-3 py-2 ring-1 ring-slate-100">
+                                        <dt class="text-[10px] font-semibold tracking-wide text-slate-500 uppercase">Agence</dt>
+                                        <dd class="mt-0.5 truncate text-sm font-semibold text-slate-900">
+                                            {{ bcSelectionne.agence?.libelle || 'N/A' }}
+                                        </dd>
+                                    </div>
+                                    <div class="rounded-lg bg-slate-50 px-3 py-2 ring-1 ring-slate-100">
+                                        <dt class="text-[10px] font-semibold tracking-wide text-slate-500 uppercase">Mode de paiement</dt>
+                                        <dd class="mt-0.5 truncate text-sm font-semibold text-slate-900">
+                                            {{
+                                                typeof bcSelectionne.mode_paiement === 'object'
+                                                    ? bcSelectionne.mode_paiement?.libelle
+                                                    : bcSelectionne.mode_paiement || '—'
+                                            }}
+                                        </dd>
+                                    </div>
+                                </dl>
+                            </section>
 
-                        <div v-if="bcSelectionne.commentaire" class="rounded-lg border border-gray-200 bg-gray-50 p-4">
-                            <h3 class="mb-2 font-semibold text-gray-800">💬 Commentaire</h3>
-                            <p class="text-sm text-gray-700">{{ bcSelectionne.commentaire }}</p>
-                        </div>
+                            <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                                <div class="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+                                    <h3 class="text-[11px] font-bold tracking-[0.14em] text-slate-500 uppercase">Articles</h3>
+                                    <span
+                                        class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-100"
+                                    >
+                                        {{ bcSelectionne.lignes?.length || 0 }} ligne(s)
+                                    </span>
+                                </div>
+                                <div class="overflow-x-auto">
+                                    <table class="min-w-full text-sm">
+                                        <thead>
+                                            <tr class="bg-slate-50/80 text-[10px] tracking-[0.08em] text-slate-500 uppercase">
+                                                <th class="px-4 py-2.5 text-left font-semibold">Article</th>
+                                                <th class="px-3 py-2.5 text-center font-semibold">Qté</th>
+                                                <th class="px-4 py-2.5 text-right font-semibold">Prix unitaire</th>
+                                                <th class="px-4 py-2.5 text-right font-semibold">Total</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-slate-100">
+                                            <tr
+                                                v-for="ligne in bcSelectionne.lignes"
+                                                :key="ligne.id"
+                                                class="transition-colors hover:bg-emerald-50/30"
+                                            >
+                                                <td class="px-4 py-3">
+                                                    <p class="text-sm font-semibold text-slate-900">{{ ligne.nom }}</p>
+                                                </td>
+                                                <td class="px-3 py-3 text-center">
+                                                    <p class="text-sm font-semibold whitespace-nowrap text-slate-900">
+                                                        {{ formatQuantite(ligne.quantite) }}
+                                                        <span class="text-xs font-medium text-slate-500">{{ getUniteAffichage(ligne) }}</span>
+                                                    </p>
+                                                    <p
+                                                        v-if="getTypeUnite(ligne) === 'pack' && getMultiplicateur(ligne) > 1"
+                                                        class="mt-0.5 text-[10px] whitespace-nowrap text-slate-400"
+                                                    >
+                                                        {{
+                                                            conversionConditionnement(
+                                                                ligne.article || ligne,
+                                                                ligne.quantite,
+                                                                getMultiplicateur(ligne),
+                                                            )
+                                                        }}
+                                                    </p>
+                                                </td>
+                                                <td class="px-4 py-3 text-right text-sm whitespace-nowrap text-slate-700">
+                                                    {{ formatMontant(prixUnitaireTtcLigne(ligne, bcSelectionne)) }}
+                                                </td>
+                                                <td class="px-4 py-3 text-right text-sm font-bold whitespace-nowrap text-slate-900">
+                                                    {{ formatMontant(totalTtcLigne(ligne, bcSelectionne)) }}
+                                                </td>
+                                            </tr>
+                                            <tr v-if="!bcSelectionne.lignes?.length">
+                                                <td colspan="4" class="px-4 py-8 text-center text-sm text-slate-400">Aucun article</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </section>
+
+                            <section class="sm:ml-auto sm:max-w-md">
+                                <div
+                                    class="rounded-xl border border-emerald-100 bg-gradient-to-br from-emerald-50 via-white to-teal-50 p-4 shadow-sm"
+                                >
+                                    <h3 class="mb-3 text-[11px] font-bold tracking-[0.14em] text-emerald-700 uppercase">Récapitulatif</h3>
+                                    <dl class="space-y-1.5 text-sm">
+                                        <div class="flex items-center justify-between gap-4">
+                                            <dt class="text-slate-500">Total HT</dt>
+                                            <dd class="font-semibold text-slate-900">{{ formatMontant(bcSelectionne.montant_ht) }} FCFA</dd>
+                                        </div>
+                                        <div class="flex items-center justify-between gap-4">
+                                            <dt class="text-slate-500">TVA</dt>
+                                            <dd class="font-semibold text-slate-900">{{ formatMontant(bcSelectionne.montant_tva) }} FCFA</dd>
+                                        </div>
+                                        <div class="flex items-center justify-between gap-4">
+                                            <dt class="text-slate-500">Précompte</dt>
+                                            <dd class="font-semibold text-slate-900">{{ formatMontant(bcSelectionne.montant_precompte) }} FCFA</dd>
+                                        </div>
+                                    </dl>
+                                    <div class="mt-3 flex items-end justify-between gap-3 border-t border-emerald-200 pt-3">
+                                        <span class="text-[11px] font-bold tracking-[0.14em] text-emerald-700 uppercase">Total TTC</span>
+                                        <span class="text-xl font-extrabold text-emerald-700 sm:text-2xl"
+                                            >{{ formatMontant(bcSelectionne.montant_ttc) }} FCFA</span
+                                        >
+                                    </div>
+                                </div>
+                            </section>
+
+                            <section v-if="bcSelectionne.commentaire" class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                                <h3 class="mb-2 text-[11px] font-bold tracking-[0.14em] text-slate-500 uppercase">Commentaire</h3>
+                                <p class="rounded-lg bg-slate-50 p-3 text-sm whitespace-pre-line text-slate-700">{{ bcSelectionne.commentaire }}</p>
+                            </section>
+                        </template>
                     </div>
 
-                    <div class="mt-6 flex flex-col-reverse justify-end gap-2 border-t border-gray-200 pt-4 sm:flex-row">
+                    <footer
+                        class="flex shrink-0 flex-col-reverse items-stretch justify-end gap-2 border-t border-slate-200 bg-white px-4 py-3 sm:flex-row sm:items-center sm:px-6"
+                    >
                         <button
+                            type="button"
                             @click="modalDetail = false"
-                            class="rounded-lg px-4 py-2.5 font-semibold text-gray-700 transition hover:bg-gray-100 focus:ring-2 focus:ring-gray-400 focus:outline-none"
+                            class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
                         >
                             Fermer
                         </button>
                         <button
                             v-if="bcSelectionne"
+                            type="button"
                             @click="exporterPDF(bcSelectionne)"
-                            class="inline-flex items-center justify-center gap-2 rounded-lg bg-green-700 px-5 py-2.5 font-semibold text-white shadow-sm transition hover:bg-green-800 focus:ring-2 focus:ring-green-500 focus:ring-offset-2 focus:outline-none"
+                            class="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700"
                         >
-                            <span aria-hidden="true">🖨️</span>
+                            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="2"
+                                    d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"
+                                />
+                            </svg>
                             Imprimer le PDF
                         </button>
-                    </div>
+                    </footer>
                 </div>
             </div>
         </Teleport>
@@ -1333,7 +1383,6 @@ import { useModeDetection } from '@/composables/useModeDetection';
 import { useOpenWindow } from '@/composables/useOpenWindow';
 import axiosInstance from '@/lib/axios';
 import { conditionnementArticle, conversionConditionnement } from '@/lib/conditionnement';
-import { displayNumber } from '@/lib/numberDisplay';
 import { getDownloadUrl } from '@/utils/url';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { usePermissions } from '../../composables/usePermissions';
@@ -1441,9 +1490,7 @@ const persisterBonsCommandesMasques = () => {
 };
 
 const peutMasquerBC = (bc) =>
-    (estAnnule(bc) || ['brouillon', 'en_attente'].includes(bc?.statut)) &&
-    bc?.statut !== 'en_cours' &&
-    bc?.statut_livraison !== 'en_cours';
+    (estAnnule(bc) || ['brouillon', 'en_attente'].includes(bc?.statut)) && bc?.statut !== 'en_cours' && bc?.statut_livraison !== 'en_cours';
 const modalModification = ref(false);
 const bcEnModification = ref(null);
 const enregistrementModification = ref(false);
@@ -1562,6 +1609,17 @@ const calculerTTCLigne = (ligne, bc) => {
     return isNaN(result) ? 0 : result;
 };
 
+const totalTtcLigne = (ligne, bc) => {
+    const stored = Number(ligne?.total_ligne_ttc);
+    return Number.isFinite(stored) && stored > 0 ? stored : calculerTTCLigne(ligne, bc);
+};
+
+const prixUnitaireTtcLigne = (ligne, bc) => {
+    const quantite = Number(ligne?.quantite) || 0;
+    const total = totalTtcLigne(ligne, bc);
+    return quantite > 0 ? total / quantite : 0;
+};
+
 const formatDate = (date) => {
     if (!date) return 'N/A';
     // Ajouter le fuseau horaire pour éviter le décalage
@@ -1581,14 +1639,20 @@ const getTypeUnite = (ligne) => {
 
 // Obtenir le multiplicateur enregistré sur la ligne.
 const getMultiplicateur = (ligne) => {
-    const typeUnite = getTypeUnite(ligne);
     return parseFloat(ligne.multiplicateur) || 1;
 };
 
 // Obtenir l'unité d'affichage
 const getUniteAffichage = (ligne) => {
+    const unite = String(ligne?.unite || '').trim();
+    if (unite) return unite;
+
     const typeUnite = getTypeUnite(ligne);
-    return typeUnite === 'pack' ? conditionnementArticle(ligne.article || ligne).conditionnement : 'pièce';
+    const conditionnement = conditionnementArticle(ligne.article || ligne);
+
+    return typeUnite === 'pack'
+        ? conditionnement.conditionnement
+        : conditionnement.sousConditionnement?.libelle || conditionnement.libelle || 'pièce';
 };
 
 const getStatutClass = (statut) => {

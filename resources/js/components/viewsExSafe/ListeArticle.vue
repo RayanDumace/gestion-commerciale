@@ -271,43 +271,59 @@
                                         </div>
                                         <div class="mt-3 space-y-2">
                                             <div v-if="article.prix_achat > 0" class="flex items-center justify-between gap-3">
-                                                <span class="text-[11px] font-semibold text-slate-500">Achat</span>
+                                                <span class="text-[11px] font-semibold text-slate-500">{{
+                                                    articlePrixLabel(article, 'prix_achat', 'Achat')
+                                                }}</span>
                                                 <span class="font-mono text-xs font-bold text-emerald-600">{{ formatPrix(article.prix_achat) }}</span>
                                             </div>
                                             <div v-if="article.prix_grossiste > 0" class="flex items-center justify-between gap-3">
-                                                <span class="text-[11px] font-semibold text-slate-500">Grossiste</span>
+                                                <span class="text-[11px] font-semibold text-slate-500">{{
+                                                    articlePrixLabel(article, 'prix_grossiste', 'Grossiste')
+                                                }}</span>
                                                 <span class="font-mono text-xs font-bold text-sky-600">{{ formatPrix(article.prix_grossiste) }}</span>
                                             </div>
                                             <div v-if="article.prix_detailant > 0" class="flex items-center justify-between gap-3">
-                                                <span class="text-[11px] font-semibold text-slate-500">Détaillant</span>
+                                                <span class="text-[11px] font-semibold text-slate-500">{{
+                                                    articlePrixLabel(article, 'prix_detailant', 'Détaillant')
+                                                }}</span>
                                                 <span class="font-mono text-xs font-bold text-violet-600">{{
                                                     formatPrix(article.prix_detailant)
                                                 }}</span>
                                             </div>
                                             <div v-if="article.prix_relationnel > 0" class="flex items-center justify-between gap-3">
-                                                <span class="text-[11px] font-semibold text-slate-500">Relationnel</span>
+                                                <span class="text-[11px] font-semibold text-slate-500">{{
+                                                    articlePrixLabel(article, 'prix_relationnel', 'Relationnel')
+                                                }}</span>
                                                 <span class="font-mono text-xs font-bold text-indigo-600">{{
                                                     formatPrix(article.prix_relationnel)
                                                 }}</span>
                                             </div>
                                             <div v-if="article.prix_passager > 0" class="flex items-center justify-between gap-3">
-                                                <span class="text-[11px] font-semibold text-slate-500">Passager</span>
+                                                <span class="text-[11px] font-semibold text-slate-500">{{
+                                                    articlePrixLabel(article, 'prix_passager', 'Passager')
+                                                }}</span>
                                                 <span class="font-mono text-xs font-bold text-amber-600">{{
                                                     formatPrix(article.prix_passager)
                                                 }}</span>
                                             </div>
                                             <div v-if="article.prix_supermarche > 0" class="flex items-center justify-between gap-3">
-                                                <span class="text-[11px] font-semibold text-slate-500">Supermarché</span>
+                                                <span class="text-[11px] font-semibold text-slate-500">{{
+                                                    articlePrixLabel(article, 'prix_supermarche', 'Supermarché')
+                                                }}</span>
                                                 <span class="font-mono text-xs font-bold text-teal-600">{{
                                                     formatPrix(article.prix_supermarche)
                                                 }}</span>
                                             </div>
                                             <div v-if="article.prix_caviste > 0" class="flex items-center justify-between gap-3">
-                                                <span class="text-[11px] font-semibold text-slate-500">Caviste</span>
+                                                <span class="text-[11px] font-semibold text-slate-500">{{
+                                                    articlePrixLabel(article, 'prix_caviste', 'Caviste')
+                                                }}</span>
                                                 <span class="font-mono text-xs font-bold text-rose-600">{{ formatPrix(article.prix_caviste) }}</span>
                                             </div>
                                             <div v-if="article.prix_special > 0" class="flex items-center justify-between gap-3">
-                                                <span class="text-[11px] font-semibold text-slate-500">Spécial</span>
+                                                <span class="text-[11px] font-semibold text-slate-500">{{
+                                                    articlePrixLabel(article, 'prix_special', 'Spécial')
+                                                }}</span>
                                                 <span class="font-mono text-xs font-bold text-orange-600">{{
                                                     formatPrix(article.prix_special)
                                                 }}</span>
@@ -403,12 +419,14 @@
                 class="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
                 @click.self="closeForm"
             >
-                <div class="flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-                    <header class="flex items-start justify-between gap-4 bg-gradient-to-r from-emerald-600 to-teal-600 px-6 py-5 text-white">
+                <div class="flex max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-slate-200/60">
+                    <header
+                        class="flex items-start justify-between gap-4 bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 px-6 py-5 text-white"
+                    >
                         <div>
-                            <p class="text-[11px] font-bold tracking-wider text-emerald-100 uppercase">Catalogue</p>
+                            <p class="text-[11px] font-bold tracking-wider text-emerald-50 uppercase">Catalogue</p>
                             <h3 class="mt-1 text-xl font-black">{{ editedArticle ? 'Modifier l’article' : 'Nouvel article' }}</h3>
-                            <p class="mt-1 text-xs text-emerald-100">Renseignez les informations et les tarifs de l’article.</p>
+                            <p class="mt-1 text-xs text-emerald-50/85">Renseignez les informations et les tarifs de l’article.</p>
                         </div>
                         <button
                             type="button"
@@ -421,6 +439,15 @@
                     </header>
 
                     <div class="flex-1 overflow-y-auto bg-slate-50/70 p-4 sm:p-5">
+                        <div
+                            v-if="formError"
+                            class="mb-4 flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700"
+                            role="alert"
+                        >
+                            <CircleAlert class="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
+                            <p class="font-medium">{{ formError }}</p>
+                        </div>
+
                         <form id="formulaire-article" class="space-y-4" @submit.prevent="saveArticle">
                             <FormSection title="Catégorie" description="Rattachement de l’article au catalogue." :step="1" tone="purple">
                                 <template #icon><FolderTree class="h-4 w-4" /></template>
@@ -471,15 +498,13 @@
                                     </div>
                                     <div>
                                         <label :class="labelClass">Type d’article <span class="text-rose-500">*</span></label>
-                                        <select v-model="form.type" required :class="inputClass" @change="onTypeChange">
-                                            <option value="">-- Sélectionner le type --</option>
-                                            <option value="marchandise">Marchandise</option>
-                                            <option value="matiere_premiere">Matière première</option>
-                                            <option value="produit_fini">Produit fini</option>
-                                            <option value="emballage">Emballage</option>
-                                            <option value="service">Service</option>
-                                            <option value="autre">Autre</option>
-                                        </select>
+                                        <input
+                                            :value="form.type ? getTypeLabel(form.type) : 'Sélectionnez une catégorie'"
+                                            required
+                                            readonly
+                                            :class="[inputClass, 'cursor-not-allowed bg-sky-50 font-semibold text-sky-800']"
+                                        />
+                                        <p class="mt-1.5 text-[11px] text-slate-400">Hérité automatiquement de la catégorie sélectionnée.</p>
                                     </div>
                                     <div>
                                         <label :class="labelClass">Description</label>
@@ -497,7 +522,7 @@
                                 title="Caractéristiques"
                                 description="Valeurs reprises automatiquement de la famille d’articles."
                                 :step="3"
-                                tone="sky"
+                                tone="blue"
                             >
                                 <template #icon><Layers3 class="h-4 w-4" /></template>
                                 <div class="grid gap-4 sm:grid-cols-2">
@@ -522,17 +547,90 @@
                                             placeholder="Définie par la catégorie"
                                         />
                                     </div>
-                                    <div class="sm:col-span-2">
-                                        <label :class="labelClass">
-                                            Conditionnement <span v-if="conditionnementRequired" class="text-rose-500">*</span>
-                                            <span v-else class="font-normal text-slate-400">(optionnel pour les services)</span>
-                                        </label>
-                                        <select v-model="form.conditionnement" :required="conditionnementRequired" :class="inputClass">
-                                            <option value="">-- Sélectionner un conditionnement --</option>
-                                            <option v-for="cond in conditionnements" :key="cond.id" :value="cond.conditionnement">
-                                                {{ cond.conditionnement }} — {{ cond.libelle }} × {{ displayNumber(cond.multiplicateur) }}
-                                            </option>
-                                        </select>
+                                    <div class="grid gap-4 sm:col-span-2 sm:grid-cols-2">
+                                        <div>
+                                            <label :class="labelClass">
+                                                Conditionnement <span v-if="conditionnementRequired" class="text-rose-500">*</span>
+                                                <span v-else class="font-normal text-slate-400">(optionnel pour les services)</span>
+                                            </label>
+                                            <select v-model="form.conditionnement" :required="conditionnementRequired" :class="inputClass">
+                                                <option value="">-- Sélectionner un conditionnement --</option>
+                                                <option v-for="cond in conditionnements" :key="cond.id" :value="cond.conditionnement">
+                                                    {{ cond.conditionnement }} — {{ cond.libelle }} × {{ displayNumber(cond.multiplicateur) }}
+                                                </option>
+                                            </select>
+                                            <p class="mt-1.5 text-[11px] text-slate-400">
+                                                Valeur reprise depuis la catégorie si elle est renseignée.
+                                            </p>
+                                        </div>
+                                        <div v-if="sousConditionnementSelectionne">
+                                            <label :class="labelClass">Sous-conditionnement</label>
+                                            <input
+                                                :value="
+                                                    sousConditionnementSelectionne.conditionnement ||
+                                                    sousConditionnementSelectionne.nom ||
+                                                    sousConditionnementSelectionne.libelle ||
+                                                    'Sous-conditionnement'
+                                                "
+                                                readonly
+                                                :class="[inputClass, 'cursor-not-allowed bg-slate-50 font-semibold text-slate-700']"
+                                            />
+                                            <p v-if="sousConditionnementSelectionne.multiplicateur" class="mt-1.5 text-[11px] text-slate-400">
+                                                Multiplicateur sous-conditionnement ×
+                                                {{ displayNumber(sousConditionnementSelectionne.multiplicateur) }}
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <div
+                                        v-if="conditionnementSelectionne"
+                                        class="rounded-xl border border-sky-100 bg-sky-50/70 px-3 py-2.5 sm:col-span-2"
+                                    >
+                                        <p class="text-xs font-semibold text-sky-800">
+                                            {{ conditionnementSelectionne.libelle || conditionnementSelectionne.conditionnement }}
+                                        </p>
+                                        <p class="mt-1 text-[11px] text-sky-700">
+                                            Multiplicateur conditionnement × {{ displayNumber(conditionnementSelectionne.multiplicateur || 1) }}
+                                            <span v-if="conditionnementSelectionne.description"> · {{ conditionnementSelectionne.description }}</span>
+                                        </p>
+                                    </div>
+
+                                    <div class="grid gap-4 sm:col-span-2 sm:grid-cols-2">
+                                        <div>
+                                            <label :class="labelClass">Code comptable de la catégorie</label>
+                                            <input
+                                                v-model="form.compte_comptable"
+                                                readonly
+                                                :class="[inputClass, 'cursor-not-allowed bg-slate-50 font-mono font-semibold text-slate-700']"
+                                                placeholder="Renseigné par la catégorie"
+                                            />
+                                        </div>
+                                        <div
+                                            v-if="
+                                                categorieSelectionnee?.perissable ||
+                                                categorieSelectionnee?.duree_conservation ||
+                                                categorieSelectionnee?.peremption ||
+                                                categorieSelectionnee?.date_peremption
+                                            "
+                                            class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5"
+                                        >
+                                            <label :class="labelClass">Péremption / conservation</label>
+                                            <p
+                                                v-if="categorieSelectionnee?.peremption || categorieSelectionnee?.date_peremption"
+                                                class="text-xs font-semibold text-amber-800"
+                                            >
+                                                Péremption : {{ categorieSelectionnee?.peremption || categorieSelectionnee?.date_peremption }}
+                                            </p>
+                                            <p v-else-if="categorieSelectionnee?.duree_conservation" class="text-xs font-semibold text-amber-800">
+                                                Durée de conservation : {{ categorieSelectionnee.duree_conservation }} jour(s)
+                                            </p>
+                                            <p v-else class="text-xs font-semibold text-amber-800">
+                                                Catégorie périssable : contrôler la date de péremption.
+                                            </p>
+                                            <p class="mt-1 text-[11px] text-amber-700">
+                                                La date de péremption du lot se renseigne à l’entrée en stock si le suivi lot est activé.
+                                            </p>
+                                        </div>
                                     </div>
                                 </div>
                             </FormSection>
@@ -603,53 +701,134 @@
 
                             <FormSection
                                 title="Prix et tarification"
-                                description="Grille tarifaire exprimée en FCFA."
+                                description="Coûts d’achat, grille de vente et libellés personnalisables par article (FCFA)."
                                 :step="form.type === 'matiere_premiere' ? 6 : 5"
                                 tone="indigo"
                             >
                                 <template #icon><Tag class="h-4 w-4" /></template>
-                                <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                                    <div>
-                                        <label :class="labelClass">Prix d’achat</label>
-                                        <input v-model.number="form.prix_achat" type="number" step="0.01" :class="inputClass" placeholder="0" />
+                                <div class="space-y-4">
+                                    <div class="rounded-2xl border border-emerald-100 bg-emerald-50/50 p-4">
+                                        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                                            <h4 class="text-xs font-bold tracking-wide text-emerald-900 uppercase">Coûts d’achat</h4>
+                                            <span
+                                                class="rounded-full bg-white px-2.5 py-1 text-[10px] font-semibold text-emerald-700 ring-1 ring-emerald-100"
+                                                >FCFA</span
+                                            >
+                                        </div>
+                                        <div class="grid gap-4 md:grid-cols-3">
+                                            <div class="rounded-xl border border-emerald-100 bg-white p-3">
+                                                <input
+                                                    v-model="form.prix_libelles.prix_achat"
+                                                    type="text"
+                                                    class="mb-2 w-full border-0 bg-transparent p-0 text-[11px] font-bold tracking-wider text-slate-500 uppercase outline-none placeholder:text-slate-400 focus:text-emerald-700"
+                                                    :placeholder="priceLabelDefaults.prix_achat"
+                                                    :aria-label="`Nom affiché pour ${priceLabelDefaults.prix_achat}`"
+                                                />
+                                                <input
+                                                    v-model.number="form.prix_achat"
+                                                    type="number"
+                                                    step="0.01"
+                                                    min="0"
+                                                    :class="inputClass"
+                                                    placeholder="0"
+                                                />
+                                                <p class="mt-1.5 text-[10px] text-slate-400">Prix unitaire d’achat fournisseur.</p>
+                                            </div>
+                                            <div class="rounded-xl border border-emerald-100 bg-white p-3">
+                                                <input
+                                                    v-model="form.prix_libelles.charges_achat"
+                                                    type="text"
+                                                    class="mb-2 w-full border-0 bg-transparent p-0 text-[11px] font-bold tracking-wider text-slate-500 uppercase outline-none placeholder:text-slate-400 focus:text-emerald-700"
+                                                    :placeholder="priceLabelDefaults.charges_achat"
+                                                    :aria-label="`Nom affiché pour ${priceLabelDefaults.charges_achat}`"
+                                                />
+                                                <input
+                                                    v-model.number="form.charges_achat"
+                                                    type="number"
+                                                    step="0.01"
+                                                    min="0"
+                                                    :class="inputClass"
+                                                    placeholder="0"
+                                                />
+                                                <p class="mt-1.5 text-[10px] text-slate-400">Frais, transport, douane, achat interne...</p>
+                                            </div>
+                                            <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+                                                <input
+                                                    v-model="form.prix_libelles.cout_achat"
+                                                    type="text"
+                                                    class="mb-2 w-full border-0 bg-transparent p-0 text-[11px] font-bold tracking-wider text-emerald-700 uppercase outline-none placeholder:text-emerald-500 focus:text-emerald-800"
+                                                    :placeholder="priceLabelDefaults.cout_achat"
+                                                    :aria-label="`Nom affiché pour ${priceLabelDefaults.cout_achat}`"
+                                                />
+                                                <input
+                                                    :value="formatPrix(coutAchat)"
+                                                    readonly
+                                                    :class="[inputClass, 'cursor-not-allowed bg-white font-mono font-bold text-emerald-700']"
+                                                />
+                                                <p class="mt-1.5 text-[10px] text-emerald-700/70">
+                                                    {{ prixLabel('cout_achat') }} = prix d’achat + charges.
+                                                </p>
+                                            </div>
+                                        </div>
                                     </div>
-                                    <div>
-                                        <label :class="labelClass">Prix grossiste</label>
-                                        <input
-                                            v-model.number="form.prix_grossiste"
-                                            type="number"
-                                            step="0.01"
-                                            :class="inputClass"
-                                            placeholder="0"
-                                            @input="calculerTTC"
-                                        />
-                                    </div>
-                                    <div>
-                                        <label :class="labelClass">Prix détaillant</label>
-                                        <input
-                                            v-model.number="form.prix_detailant"
-                                            type="number"
-                                            step="0.01"
-                                            :class="inputClass"
-                                            placeholder="0"
-                                            @input="calculerTTC"
-                                        />
-                                    </div>
-                                    <div>
-                                        <label :class="labelClass">Prix relationnel</label>
-                                        <input v-model.number="form.prix_relationnel" type="number" step="0.01" :class="inputClass" placeholder="0" />
-                                    </div>
-                                    <div>
-                                        <label :class="labelClass">Prix passager</label>
-                                        <input v-model.number="form.prix_passager" type="number" step="0.01" :class="inputClass" placeholder="0" />
-                                    </div>
-                                    <div>
-                                        <label :class="labelClass">Prix supermarché</label>
-                                        <input v-model.number="form.prix_supermarche" type="number" step="0.01" :class="inputClass" placeholder="0" />
-                                    </div>
-                                    <div>
-                                        <label :class="labelClass">Prix caviste</label>
-                                        <input v-model.number="form.prix_caviste" type="number" step="0.01" :class="inputClass" placeholder="0" />
+
+                                    <div class="rounded-2xl border border-indigo-100 bg-indigo-50/40 p-4">
+                                        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                                            <h4 class="text-xs font-bold tracking-wide text-indigo-900 uppercase">Prix de vente & catégories</h4>
+                                            <span class="text-[10px] font-medium text-indigo-600"
+                                                >Les libellés peuvent être renommés pour cet article.</span
+                                            >
+                                        </div>
+                                        <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                                            <div
+                                                v-for="field in salesPriceFields"
+                                                :key="field.key"
+                                                class="rounded-xl border border-slate-200 bg-white p-3 transition hover:border-indigo-300 hover:shadow-sm"
+                                            >
+                                                <div class="mb-3 rounded-lg border border-dashed border-indigo-200 bg-indigo-50/50 p-2">
+                                                    <div class="mb-1.5 flex items-center justify-between gap-2">
+                                                        <label
+                                                            class="flex items-center gap-1.5 text-[10px] font-bold tracking-wider text-indigo-700 uppercase"
+                                                        >
+                                                            <Pencil class="h-3 w-3" />
+                                                            Libellé à renommer
+                                                        </label>
+                                                        <button
+                                                            v-if="form.prix_libelles[field.key] !== priceLabelDefaults[field.key]"
+                                                            type="button"
+                                                            class="text-[10px] font-semibold text-slate-400 transition hover:text-indigo-700"
+                                                            @click="form.prix_libelles[field.key] = priceLabelDefaults[field.key]"
+                                                        >
+                                                            Réinitialiser
+                                                        </button>
+                                                    </div>
+                                                    <input
+                                                        v-model="form.prix_libelles[field.key]"
+                                                        type="text"
+                                                        class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition outline-none placeholder:text-slate-400 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+                                                        :placeholder="priceLabelDefaults[field.key]"
+                                                        :aria-label="`Nom affiché pour ${priceLabelDefaults[field.key]}`"
+                                                    />
+                                                    <p class="mt-1 text-[10px] text-slate-400">
+                                                        Défaut : <span class="font-semibold">{{ priceLabelDefaults[field.key] }}</span>
+                                                    </p>
+                                                </div>
+
+                                                <label class="mb-1.5 block text-[10px] font-bold tracking-wider text-slate-500 uppercase"
+                                                    >Montant (FCFA)</label
+                                                >
+                                                <input
+                                                    v-model.number="form[field.key]"
+                                                    type="number"
+                                                    step="0.01"
+                                                    min="0"
+                                                    :class="inputClass"
+                                                    placeholder="0"
+                                                    @input="calculerTTC"
+                                                />
+                                                <p class="mt-1.5 text-[10px] text-slate-400">{{ field.hint }}</p>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             </FormSection>
@@ -761,6 +940,40 @@
                     </div>
                 </div>
             </div>
+            <!-- Confirmation suppression -->
+            <div
+                v-if="articleToDelete"
+                class="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+                @click.self="articleToDelete = null"
+            >
+                <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+                    <div class="flex items-start gap-3">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
+                            <Trash2 class="h-5 w-5" />
+                        </span>
+                        <div>
+                            <h3 class="text-lg font-black text-slate-900">Supprimer l’article ?</h3>
+                            <p class="mt-1 text-xs leading-relaxed text-slate-500">Cette action retirera définitivement l’article du catalogue.</p>
+                        </div>
+                    </div>
+                    <div class="mt-5 flex justify-end gap-2">
+                        <button
+                            type="button"
+                            class="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-600 transition hover:bg-slate-50"
+                            @click="articleToDelete = null"
+                        >
+                            Annuler
+                        </button>
+                        <button
+                            type="button"
+                            class="rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-rose-700"
+                            @click="supprimerArticleConfirme"
+                        >
+                            Supprimer
+                        </button>
+                    </div>
+                </div>
+            </div>
         </Teleport>
 
         <!-- Modal Détails Article -->
@@ -779,6 +992,7 @@ import { getDownloadUrl } from '@/utils/url';
 import {
     ArrowUpRight,
     CheckCircle2,
+    CircleAlert,
     CircleCheck,
     ClipboardList,
     Download,
@@ -808,6 +1022,30 @@ const inputClass =
     'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 shadow-sm outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100';
 const labelClass = 'mb-1.5 block text-[11px] font-bold tracking-wider text-slate-500 uppercase';
 
+const priceLabelDefaults = {
+    prix_achat: 'Prix d’achat',
+    charges_achat: 'Charges d’achat',
+    cout_achat: 'Coût d’achat',
+    prix_grossiste: 'Prix grossiste',
+    prix_detailant: 'Prix détaillant',
+    prix_relationnel: 'Prix relationnel',
+    prix_passager: 'Prix passager',
+    prix_supermarche: 'Prix supermarché',
+    prix_caviste: 'Prix caviste',
+};
+
+type PriceKey = keyof typeof priceLabelDefaults;
+type SalesPriceKey = 'prix_grossiste' | 'prix_detailant' | 'prix_relationnel' | 'prix_passager' | 'prix_supermarche' | 'prix_caviste';
+
+const salesPriceFields: { key: SalesPriceKey; hint: string }[] = [
+    { key: 'prix_grossiste', hint: 'Revendeurs / gros' },
+    { key: 'prix_detailant', hint: 'Détail / client standard' },
+    { key: 'prix_relationnel', hint: 'Partenaires relationnels' },
+    { key: 'prix_passager', hint: 'Vente au public / occasionnel' },
+    { key: 'prix_supermarche', hint: 'Supermarchés / surfaces' },
+    { key: 'prix_caviste', hint: 'Cavistes / revendeurs spécialisés' },
+];
+
 const formatsExport = [
     {
         code: 'pdf',
@@ -835,12 +1073,12 @@ const formatsExport = [
     },
 ];
 
-const articles = ref([]);
-const categories = ref([]);
-const categoriesMP = ref([]);
-const utilisateurs = ref([]);
-const agences = ref([]);
-const conditionnements = ref([]);
+const articles = ref<any[]>([]);
+const categories = ref<any[]>([]);
+const categoriesMP = ref<any[]>([]);
+const utilisateurs = ref<any[]>([]);
+const agences = ref<any[]>([]);
+const conditionnements = ref<any[]>([]);
 const referentielsFormulaireCharges = ref(false);
 let referentielsFormulairePromise;
 
@@ -864,6 +1102,8 @@ const form = reactive({
     prix_passager: null,
     prix_supermarche: null,
     prix_caviste: null,
+    prix_libelles: { ...priceLabelDefaults },
+    charges_achat: null,
     actif: true,
     remise: 0,
     // Nouveaux champs pour MP et marchandises
@@ -880,8 +1120,43 @@ const form = reactive({
 const conditionnementRequired = computed(() => form.type !== 'service');
 const uniteRequired = computed(() => form.type !== 'service');
 
+const categorieSelectionnee = computed(() => categories.value.find((c) => c && String(c.id) === String(form.categorie_id)) || null);
+
+const conditionnementSelectionne = computed(() => conditionnements.value.find((c) => c?.conditionnement === form.conditionnement) || null);
+
+const sousConditionnementSelectionne = computed(() => {
+    const conditionnement = conditionnementSelectionne.value;
+    if (!conditionnement) return null;
+
+    const sousId = conditionnement.sous_conditionnement_id || conditionnement.sous_conditionnement_uuid;
+    if (!sousId) return conditionnement.sous_conditionnement || null;
+
+    return (
+        conditionnements.value.find((c) => {
+            if (conditionnement.sous_conditionnement_id) {
+                return String(c.id) === String(conditionnement.sous_conditionnement_id);
+            }
+
+            return c.uuid === conditionnement.sous_conditionnement_uuid;
+        }) ||
+        conditionnement.sous_conditionnement ||
+        null
+    );
+});
+
+const coutAchat = computed(() => (Number(form.prix_achat) || 0) + (Number(form.charges_achat) || 0));
+
+function prixLabel(key: PriceKey, source: { prix_libelles?: Partial<Record<PriceKey, string>> } = form) {
+    return source?.prix_libelles?.[key] || priceLabelDefaults[key] || key;
+}
+
+function articlePrixLabel(article: { prix_libelles?: Record<string, string> }, key: string, fallback: string) {
+    return article?.prix_libelles?.[key] || fallback;
+}
+
 const showForm = ref(false);
 const showModalExport = ref(false);
+const formError = ref('');
 const editedArticle = ref(null);
 const showDetailsModal = ref(false);
 const selectedArticle = ref(null);
@@ -1099,13 +1374,19 @@ const codeCategorie = computed(() => {
 function openAdd() {
     editedArticle.value = null;
     resetForm();
+    formError.value = '';
     showForm.value = true;
     chargerReferentielsFormulaire();
 }
 
 function editArticle(article) {
+    formError.value = '';
     editedArticle.value = article;
-    Object.assign(form, article);
+    Object.assign(form, {
+        ...article,
+        prix_libelles: { ...priceLabelDefaults, ...(article.prix_libelles || {}) },
+        charges_achat: article.charges_achat ?? null,
+    });
     showForm.value = true;
     chargerReferentielsFormulaire();
 }
@@ -1157,15 +1438,17 @@ async function onCategorieChange() {
         const cat = categories.value.find((c) => c && String(c.id) === String(form.categorie_id));
         if (!cat) return;
 
-        // Remplir automatiquement les champs de base
         form.unite = cat.conditionnement || cat.unite || '';
-        form.conditionnement = cat.conditionnement || '';
+        form.conditionnement = cat.conditionnement || form.conditionnement || '';
 
-        // Utiliser directement le type d'élément de la catégorie
         const validTypes = ['marchandise', 'matiere_premiere', 'produit_fini', 'emballage', 'service', 'autre'];
         form.type = validTypes.includes(cat.type_element) ? cat.type_element : '';
 
-        // Générer automatiquement le code uniquement en mode création
+        form.compte_comptable = cat.compte_comptable || form.compte_comptable || '';
+        form.compte = form.compte_comptable;
+
+        onTypeChange();
+
         if (!editedArticle.value) {
             genererCodeArticle();
         }
@@ -1189,13 +1472,13 @@ function saveArticle() {
     // Validation côté client
     const validTypes = ['marchandise', 'matiere_premiere', 'produit_fini', 'emballage', 'service', 'autre'];
     if (!validTypes.includes(form.type)) {
-        alert("Type d'article invalide. Veuillez sélectionner un type valide.");
+        formError.value = "Type d'article invalide. Veuillez sélectionner un type valide.";
         return;
     }
 
     // Validation du conditionnement obligatoire sauf pour les services
     if (conditionnementRequired.value && (!form.conditionnement || form.conditionnement.trim() === '')) {
-        alert('Le conditionnement est obligatoire. Veuillez sélectionner un conditionnement.');
+        formError.value = 'Le conditionnement est obligatoire. Veuillez sélectionner un conditionnement.';
         return;
     }
 
@@ -1205,20 +1488,20 @@ function saveArticle() {
         if (form.conditionnement && form.conditionnement.trim() !== '') {
             form.unite = form.conditionnement;
         } else {
-            alert("L'unité de mesure est obligatoire. Veuillez sélectionner une catégorie ou saisir une unité.");
+            formError.value = "L'unité de mesure est obligatoire. Veuillez sélectionner une catégorie ou saisir une unité.";
             return;
         }
     }
 
     // Validation logique des prix uniquement quand les deux valeurs sont renseignées
-    if (form.prix_detailant > 0 && form.prix_grossiste > 0 && form.prix_detailant < form.prix_grossiste) {
-        alert('Le prix détaillant doit être supérieur ou égal au prix grossiste.');
+    if (Number(form.prix_detailant) > 0 && Number(form.prix_grossiste) > 0 && Number(form.prix_detailant) < Number(form.prix_grossiste)) {
+        formError.value = 'Le prix détaillant doit être supérieur ou égal au prix grossiste.';
         return;
     }
 
     // Validation de la catégorie obligatoire
     if (!form.categorie_id || form.categorie_id === '') {
-        alert('La catégorie est obligatoire. Veuillez sélectionner une catégorie.');
+        formError.value = 'La catégorie est obligatoire. Veuillez sélectionner une catégorie.';
         return;
     }
 
@@ -1229,7 +1512,7 @@ function saveArticle() {
 
     // Validation du code obligatoire
     if (!form.code || form.code.trim() === '') {
-        alert('Le code article est obligatoire. Veuillez sélectionner une catégorie.');
+        formError.value = 'Le code article est obligatoire. Veuillez sélectionner une catégorie.';
         return;
     }
 
@@ -1257,21 +1540,37 @@ function saveArticle() {
         })
         .catch((err) => {
             console.error("Erreur d'enregistrement :", err.response?.data);
-            alert('Erreur : ' + JSON.stringify(err.response?.data?.errors));
+            formError.value = err.response?.data?.message || JSON.stringify(err.response?.data?.errors || err.message);
         });
 }
 
+const articleToDelete = ref(null);
+
 function confirmDelete(id) {
-    if (confirm('Supprimer cet article ?')) {
-        axiosInstance.delete(`/articles/${id}`).then(async () => {
-            const pageCible = articles.value.length === 1 && pagination.currentPage > 1 ? pagination.currentPage - 1 : pagination.currentPage;
-            await chargerArticles(pageCible);
-        });
+    articleToDelete.value = id;
+}
+
+async function supprimerArticleConfirme() {
+    if (!articleToDelete.value) return;
+
+    const id = articleToDelete.value;
+    articleToDelete.value = null;
+
+    try {
+        await axiosInstance.delete(`/articles/${id}`);
+        const pageCible = articles.value.length === 1 && pagination.currentPage > 1 ? pagination.currentPage - 1 : pagination.currentPage;
+        await chargerArticles(pageCible);
+    } catch (error) {
+        console.error('Erreur lors de la suppression :', error);
+        if (window.$toast) {
+            window.$toast.error('Erreur lors de la suppression de l’article.');
+        }
     }
 }
 
 function closeForm() {
     showForm.value = false;
+    formError.value = '';
     resetForm();
 }
 
@@ -1296,6 +1595,8 @@ function resetForm() {
         prix_passager: null,
         prix_supermarche: null,
         prix_caviste: null,
+        prix_libelles: { ...priceLabelDefaults },
+        charges_achat: null,
         actif: true,
         remise: 0,
         // Nouveaux champs

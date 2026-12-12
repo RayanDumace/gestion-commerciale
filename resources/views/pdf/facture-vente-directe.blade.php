@@ -311,8 +311,8 @@
                             <th style="width: 5%;">#</th>
                             <th style="width: 45%;">Désignation</th>
                             <th class="text-center" style="width: 10%;">Qté</th>
-                            <th class="text-right" style="width: 20%;">Prix Unitaire HT</th>
-                            <th class="text-right" style="width: 20%;">Montant HT</th>
+                            <th class="text-right" style="width: 20%;">Prix unitaire</th>
+                            <th class="text-right" style="width: 20%;">Montant</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -321,6 +321,7 @@
                             $totalHT = 0;
                             $totalTVA = 0;
                             $totalTTC = 0;
+                            $totalLigneAffiche = 0;
                             $lignes = $document->lignes ?? collect();
                         @endphp
                         @forelse($lignes as $ligne)
@@ -328,20 +329,28 @@
                                 $quantite = $ligne->quantite ?? 0;
                                 $typeUnite = \App\Support\DocumentUnitFormatter::type($ligne);
                                 $multiplicateur = \App\Support\DocumentUnitFormatter::multiplicateur($ligne);
-                                $prixUnitaire = $ligne->prix_vente_ht ?? 0;
+                                $prixUnitaireHt = $ligne->prix_vente_ht ?? 0;
                                 // Le montant HT est déjà calculé et stocké, pas besoin de recalculer avec le multiplicateur
-                                $ligneHT = $ligne->montant_ht ?? $ligne->total_ligne_ht ?? ($quantite * $prixUnitaire);
+                                $ligneHT = $ligne->montant_ht ?? $ligne->total_ligne_ht ?? ($quantite * $prixUnitaireHt);
                                 $tauxTVA = $ligne->tva ?? $document->tva ?? 0;
                                 $ligneTVA = $ligne->montant_tva ?? ($ligneHT * ($tauxTVA / 100));
                                 $ligneTTC = $ligne->montant_ttc ?? $ligne->total_ligne_ttc ?? ($ligneHT + $ligneTVA);
 
+                                $montantLigneAffiche = (float) ($ligne->montant_ttc ?? $ligne->total_ligne_ttc ?? 0);
+                                if ($montantLigneAffiche <= 0) {
+                                    $montantLigneAffiche = (float) $ligneHT;
+                                }
+                                $prixUnitaire = $quantite > 0 ? $montantLigneAffiche / $quantite : (float) $prixUnitaireHt;
+
                                 $totalHT += $ligneHT;
                                 $totalTVA += $ligneTVA;
                                 $totalTTC += $ligneTTC;
+                                $totalLigneAffiche += $montantLigneAffiche;
                                 
                                 // Calculer le nombre de pièces pour l'affichage (si c'est un pack)
                                 $quantitePieces = ($typeUnite === 'pack' && $multiplicateur > 1) ? ($quantite * $multiplicateur) : null;
-                                $uniteAffichage = \App\Support\DocumentUnitFormatter::unitePourQuantite($ligne, (float) $quantite);
+                                $uniteAffichage = trim((string) ($ligne->unite ?? ''))
+                                    ?: \App\Support\DocumentUnitFormatter::unitePourQuantite($ligne, (float) $quantite);
                             @endphp
                             <tr>
                                 <td>{{ $index++ }}</td>
@@ -365,7 +374,7 @@
                                     @endif
                                 </td>
                                 <td class="text-right">{{ number_format($prixUnitaire, 0, ',', ' ') }} FCFA</td>
-                                <td class="text-right"><strong>{{ number_format($ligneHT, 0, ',', ' ') }} FCFA</strong></td>
+                                <td class="text-right"><strong>{{ number_format($montantLigneAffiche, 0, ',', ' ') }} FCFA</strong></td>
                             </tr>
                         @empty
                             <tr>
@@ -380,10 +389,6 @@
                 <!-- TOTALS -->
                 <div class="totals">
                     <div class="totals-box">
-                        <div class="totals-row">
-                            <div class="totals-label">Montant HT</div>
-                            <div class="totals-value">{{ number_format($document->total_ht ?? $totalHT, 0, ',', ' ') }} FCFA</div>
-                        </div>
                         @php
                             $tauxTVA = $document->tva ?? 0;
                             $montantTVA = $document->montant_tva ?? $totalTVA;
@@ -399,7 +404,34 @@
                                 : $baseRemise * ($tauxRemise / 100);
                             $tauxEscompte = (float) ($document->escompte ?? 0);
                             $montantEscompte = max(0, $baseRemise - $montantRemise) * ($tauxEscompte / 100);
+                            $brutAffiche = $totalLigneAffiche > 0 ? $totalLigneAffiche : ($document->total_ht ?? $totalHT);
+                            $netAffiche = max(0, $brutAffiche - $montantRemise + $montantEscompte);
+                            $totalTtcAffiche = $document->total_ttc ?? $totalTTC ?? $netAffiche;
                         @endphp
+                        <div class="totals-row">
+                            <div class="totals-label">{{ ($tauxRemise > 0 || $tauxEscompte > 0) ? 'Total brut' : 'Montant HT' }}</div>
+                            <div class="totals-value">{{ number_format($brutAffiche, 0, ',', ' ') }} FCFA</div>
+                        </div>
+                        @if($montantRemise > 0)
+                        <div class="totals-row">
+                            <div class="totals-label">
+                                {{ $typeRemise === 'montant_fixe' ? 'Remise fixe' : 'Remise (' . \App\Support\NumberDisplay::format($tauxRemise, 2, ',', ' ') . '%)' }}
+                            </div>
+                            <div class="totals-value">- {{ number_format($montantRemise, 0, ',', ' ') }} FCFA</div>
+                        </div>
+                        @endif
+                        @if($montantEscompte > 0)
+                        <div class="totals-row">
+                            <div class="totals-label">Escompte ({{ \App\Support\NumberDisplay::format($tauxEscompte, 2, ',', ' ') }}%)</div>
+                            <div class="totals-value">+ {{ number_format($montantEscompte, 0, ',', ' ') }} FCFA</div>
+                        </div>
+                        @endif
+                        @if($tauxRemise > 0 || $tauxEscompte > 0)
+                        <div class="totals-row">
+                            <div class="totals-label">Total net</div>
+                            <div class="totals-value">{{ number_format($netAffiche, 0, ',', ' ') }} FCFA</div>
+                        </div>
+                        @endif
                         @if($tauxTVA > 0)
                         <div class="totals-row">
                             <div class="totals-label">TVA ({{ number_format($tauxTVA, 0, ',', ' ') }}%)</div>
@@ -418,26 +450,12 @@
                             <div class="totals-value">- {{ number_format($document->acompte, 0, ',', ' ') }} FCFA</div>
                         </div>
                         @endif
-                        @if($montantRemise > 0)
-                        <div class="totals-row">
-                            <div class="totals-label">
-                                {{ $typeRemise === 'montant_fixe' ? 'Remise fixe' : 'Remise (' . \App\Support\NumberDisplay::format($tauxRemise, 2, ',', ' ') . '%)' }}
-                            </div>
-                            <div class="totals-value">- {{ number_format($montantRemise, 0, ',', ' ') }} FCFA</div>
-                        </div>
-                        @endif
-                        @if($montantEscompte > 0)
-                        <div class="totals-row">
-                            <div class="totals-label">Escompte ({{ \App\Support\NumberDisplay::format($tauxEscompte, 2, ',', ' ') }}%)</div>
-                            <div class="totals-value">+ {{ number_format($montantEscompte, 0, ',', ' ') }} FCFA</div>
-                        </div>
-                        @endif
                         <div style="display: table; width: 100%; background-color: #059669; color: #ffffff;">
                             <div style="display: table-cell; padding: 15px; font-size: 14px; font-weight: 900; color: #ffffff; width: 60%; background-color: #059669;">TOTAL TTC</div>
-                            <div style="display: table-cell; padding: 15px; font-size: 14px; font-weight: 900; color: #ffffff; text-align: right; width: 40%; background-color: #059669;">{{ number_format($document->total_ttc ?? $totalTTC, 0, ',', ' ') }} FCFA</div>
+                            <div style="display: table-cell; padding: 15px; font-size: 14px; font-weight: 900; color: #ffffff; text-align: right; width: 40%; background-color: #059669;">{{ number_format($totalTtcAffiche, 0, ',', ' ') }} FCFA</div>
                         </div>
                         <div style="display: table; width: 100%; padding: 8px 15px; font-size: 8px; color: #475569; background: #f8fafc; border: 1px solid #e5e7eb; border-top: none;">
-                            <strong>Montant en lettres :</strong> {{ montant_en_lettres($document->total_ttc ?? $totalTTC ?? 0) }}
+                            <strong>Montant en lettres :</strong> {{ montant_en_lettres($totalTtcAffiche) }}
                         </div>
                     </div>
                 </div>

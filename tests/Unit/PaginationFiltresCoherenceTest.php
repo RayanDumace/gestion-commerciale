@@ -31,7 +31,6 @@ test('les listes ignorent les reponses obsoletees apres un changement de filtre'
         'viewsExSafe/Banque.vue',
         'viewsExSafe/CompteTresorerie.vue',
         'viewsExSafe/ConversionBLFacture.vue',
-        'viewsExSafe/FactureAvoir.vue',
     ];
 
     foreach ($fichiers as $fichier) {

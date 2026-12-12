@@ -7,12 +7,10 @@
     <thead>
     <tr>
         <th class="text-center" style="width: 5%;">#</th>
-        <th style="width: 35%;">Article</th>
-        <th class="text-center" style="width: 10%;">Quantité</th>
-        <th class="text-center" style="width: 10%;">Unité</th>
-        <th class="text-right" style="width: 15%;">Prix HT</th>
-        <th class="text-right" style="width: 10%;">TVA %</th>
-        <th class="text-right" style="width: 15%;">Total TTC</th>
+        <th style="width: 50%;">Article</th>
+        <th class="text-center" style="width: 15%;">Quantité</th>
+        <th class="text-right" style="width: 15%;">Prix unitaire</th>
+        <th class="text-right" style="width: 15%;">Total</th>
     </tr>
     </thead>
     <tbody>
@@ -23,6 +21,11 @@
             $multiplicateur = \App\Support\DocumentUnitFormatter::multiplicateur($ligne);
             $quantitePieces = ($typeUnite === 'pack' && $multiplicateur > 1) ? ($quantite * $multiplicateur) : null;
             $uniteAffichage = \App\Support\DocumentUnitFormatter::unitePourQuantite($ligne, (float) $quantite);
+            $montantLigne = (float) ($ligne->montant_ttc ?? $ligne->total_ligne_ttc ?? 0);
+            if ($montantLigne <= 0) {
+                $montantLigne = (float) $quantite * (float) ($ligne->prix_vente_ht ?? 0);
+            }
+            $prixUnitaire = $quantite > 0 ? $montantLigne / $quantite : (float) ($ligne->prix_vente_ht ?? 0);
         @endphp
         <tr>
             <td class="text-center">{{ $index++ }}</td>
@@ -45,10 +48,8 @@
                     </div>
                 @endif
             </td>
-            <td class="text-center">{{ $uniteAffichage }}</td>
-            <td class="text-right">{{ number_format($ligne->prix_vente_ht, 0, ',', ' ') }} FCFA</td>
-            <td class="text-right">{{ \App\Support\NumberDisplay::format($ligne->taux_tva, 2, ',', ' ') }}%</td>
-            <td class="text-right">{{ number_format($ligne->total_ligne_ttc ?? 0, 0, ',', ' ') }} FCFA</td>
+            <td class="text-right">{{ number_format($prixUnitaire, 0, ',', ' ') }} FCFA</td>
+            <td class="text-right">{{ number_format($montantLigne, 0, ',', ' ') }} FCFA</td>
         </tr>
     @endforeach
     </tbody>

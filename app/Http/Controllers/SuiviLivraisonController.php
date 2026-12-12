@@ -738,7 +738,10 @@ class SuiviLivraisonController extends Controller
                 'article_id' => $ligne->article_id, 'article_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('articles', $ligne->article_id),
                 'article' => $ligne->article?->nom,
                 'quantite' => $ligne->quantite,
+                'quantite_livree' => $ligne->quantite_livree,
                 'type_unite' => $ligne->type_unite,
+                'conditionnement' => $ligne->conditionnement,
+                'remarques' => $ligne->remarques,
                 'statut' => $ligne->statut,
             ]);
         }
@@ -776,6 +779,7 @@ class SuiviLivraisonController extends Controller
                 'quantite' => $allocation->quantite,
                 'quantite_livree' => $allocation->quantite_livree,
                 'type_unite' => $allocation->type_unite,
+                'conditionnement' => $allocation->conditionnement,
                 'remarques' => $allocation->remarques,
             ]);
         }

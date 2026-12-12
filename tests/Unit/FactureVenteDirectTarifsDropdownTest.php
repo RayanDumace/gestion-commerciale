@@ -1,17 +1,25 @@
 <?php
 
-test('les tarifs sont dans un menu déroulant aligné avec l’article', function () {
+test('les sections principales sont résumées et les recherches sont dans les modals', function () {
     $component = file_get_contents(dirname(__DIR__, 2).'/resources/js/components/viewsExSafe/FactureVenteDirect.vue');
 
-    $start = strpos($component, '<FormSection title="Articles à facturer"');
-    $end = strpos($component, '<FormSection title="Taxes & remises"', $start);
-    $bloc = substr($component, $start, $end - $start);
-
-    expect($start)
-        ->toBeGreaterThan(-1)
-        ->and($bloc)
-        ->toContain('<div class="flex flex-wrap items-end gap-2">')
+    expect($component)
+        ->toContain('title="Informations client & agence"')
+        ->toContain('title="Articles à facturer & taxes"')
+        ->toContain('title="Paiement & commentaire"')
+        ->toContain("ouvrirModal('client-agence')")
+        ->toContain("ouvrirModal('articles-taxes')")
         ->toContain('Rechercher un article…')
+        ->toContain('class="fixed z-[2000] overflow-auto rounded-xl border border-slate-200 bg-white text-sm shadow-2xl ring-1 ring-slate-900/10"')
+        ->not->toContain('description="')
+        ->not->toContain('subtitle=');
+
+    // Un seul bouton pour articles & taxes, un seul pour client & agence.
+    expect(substr_count($component, "ouvrirModal('articles-taxes')"))->toBe(1);
+    expect(substr_count($component, "ouvrirModal('client-agence')"))->toBe(1);
+
+    // Les tarifs restent accessibles via un menu déroulant dans la ligne d'article.
+    expect($component)
         ->toContain('aria-label="Tarifs disponibles"')
         ->toContain('title="Tarifs disponibles"')
         ->toContain('@change="onTypePrixChange(ligne)"')
@@ -23,11 +31,5 @@ test('les tarifs sont dans un menu déroulant aligné avec l’article', functio
         ->toContain('value="supermarche"')
         ->toContain('value="caviste"')
         ->toContain('value="special"')
-        ->not->toContain('📍 Disponible dans :')
-        ->not->toContain('stocks_par_agence')
-        ->not->toContain('<p class="mb-1 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Tarifs disponibles</p>')
-        ->not->toContain('hover:bg-blue-50/40');
-
-    expect(strpos($bloc, 'Rechercher un article…'))
-        ->toBeLessThan(strpos($bloc, 'aria-label="Tarifs disponibles"'));
+        ->not->toContain('📍 Disponible dans :');
 });

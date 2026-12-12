@@ -489,7 +489,17 @@
                                         @change="onPrixPourChange(ligne)"
                                         class="w-full rounded-lg border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:ring-blue-500"
                                     >
-                                        <option value="piece">🔹 1 {{ conditionnementArticle(ligne).libelle }}</option>
+                                        <option value="piece">
+                                            🔹 1
+                                            {{
+                                                conditionnementArticle(ligne).sousConditionnement?.libelle ||
+                                                conditionnementArticle(ligne).sousConditionnement?.conditionnement ||
+                                                (conditionnementArticle(ligne).libelle &&
+                                                conditionnementArticle(ligne).libelle !== conditionnementArticle(ligne).conditionnement
+                                                    ? conditionnementArticle(ligne).libelle
+                                                    : 'Pièce')
+                                            }}
+                                        </option>
                                         <option value="pack">📦 1 {{ conditionnementArticle(ligne).conditionnement }}</option>
                                     </select>
                                 </div>

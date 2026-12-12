@@ -529,165 +529,271 @@
         </div>
 
         <!-- Modal Détails Proforma -->
-        <div v-if="modalDetails" class="bg-opacity-50 fixed inset-0 z-50 h-full w-full overflow-y-auto bg-gray-600">
+        <Teleport to="body">
             <div
-                class="relative top-10 mx-auto max-h-[90vh] w-11/12 overflow-y-auto rounded-md border bg-white p-5 shadow-lg md:w-11/12 lg:w-11/12 xl:w-10/12"
+                v-if="modalDetails"
+                class="fixed inset-0 z-[1200] flex items-center justify-center bg-slate-950/60 p-2 backdrop-blur-md sm:p-4"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="proforma-details-title"
+                tabindex="-1"
+                @click.self="modalDetails = false"
+                @keydown.esc="modalDetails = false"
             >
-                <div class="mt-3">
-                    <div class="mb-4 flex items-center justify-between">
-                        <h3 class="text-lg font-semibold text-gray-900">📋 Détails du Proforma</h3>
-                        <button @click="modalDetails = false" class="text-gray-400 hover:text-gray-600">
-                            <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-                            </svg>
-                        </button>
-                    </div>
+                <div class="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-white/30">
+                    <!-- En-tête -->
+                    <header
+                        class="relative shrink-0 overflow-hidden bg-gradient-to-r from-indigo-600 via-indigo-500 to-sky-500 px-4 py-4 text-white sm:px-6"
+                    >
+                        <div class="pointer-events-none absolute -top-16 -right-10 h-40 w-40 rounded-full bg-white/10 blur-2xl"></div>
+                        <div class="pointer-events-none absolute -bottom-20 left-1/3 h-40 w-40 rounded-full bg-sky-300/20 blur-2xl"></div>
 
-                    <div v-if="proformaSelectionne" class="space-y-4">
-                        <!-- Informations générales -->
-                        <div class="grid grid-cols-2 gap-4">
-                            <div>
-                                <label class="block text-sm font-medium text-gray-700">Code Facture</label>
-                                <p class="mt-1 font-mono text-sm text-gray-900">{{ proformaSelectionne.code_facture }}</p>
+                        <div class="relative flex items-start justify-between gap-3">
+                            <div class="flex min-w-0 items-center gap-3">
+                                <span
+                                    class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25 backdrop-blur"
+                                >
+                                    <FileText class="h-5 w-5" />
+                                </span>
+                                <div class="min-w-0">
+                                    <p class="text-[10px] font-bold tracking-[0.18em] text-white/70 uppercase">Détails du proforma</p>
+                                    <h2 id="proforma-details-title" class="mt-0.5 truncate font-mono text-lg font-bold sm:text-xl">
+                                        {{ proformaSelectionne?.code_facture || 'Proforma' }}
+                                    </h2>
+                                    <div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                                        <span
+                                            v-if="proformaSelectionne?.created_at"
+                                            class="inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 font-medium text-white/90 ring-1 ring-white/20"
+                                        >
+                                            <Calendar class="h-3 w-3" />
+                                            {{ formatDate(proformaSelectionne.created_at) }}
+                                        </span>
+                                        <span
+                                            v-if="proformaSelectionne?.statut"
+                                            class="inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 font-semibold text-white ring-1 ring-white/20"
+                                        >
+                                            <BadgeCheck class="h-3 w-3" />
+                                            {{ getStatutLabel(proformaSelectionne.statut) }}
+                                        </span>
+                                        <span
+                                            v-if="proformaSelectionne?.converti === 'oui'"
+                                            class="inline-flex items-center gap-1 rounded-full bg-emerald-400/20 px-2 py-0.5 font-semibold text-emerald-50 ring-1 ring-emerald-200/40"
+                                        >
+                                            Converti en facture
+                                        </span>
+                                    </div>
+                                </div>
                             </div>
-                            <div>
-                                <label class="block text-sm font-medium text-gray-700">Date de création</label>
-                                <p class="mt-1 text-sm text-gray-900">{{ formatDate(proformaSelectionne.created_at) }}</p>
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium text-gray-700">Acheteur</label>
-                                <p class="mt-1 text-sm text-gray-900">{{ proformaSelectionne.acheteur }}</p>
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium text-gray-700">Vendeur</label>
-                                <p class="mt-1 text-sm text-gray-900">{{ proformaSelectionne.vendeur }}</p>
-                            </div>
-                            <div v-if="proformaSelectionne.client">
-                                <label class="block text-sm font-medium text-gray-700">Client</label>
-                                <p class="mt-1 text-sm text-gray-900">{{ proformaSelectionne.client.nom }}</p>
-                            </div>
-                            <div v-if="proformaSelectionne.client_detail">
-                                <label class="block text-sm font-medium text-gray-700">Détails client</label>
-                                <p class="mt-1 text-sm text-gray-900">{{ proformaSelectionne.client_detail }}</p>
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium text-gray-700">Mode de paiement</label>
-                                <p class="mt-1 text-sm text-gray-900">{{ proformaSelectionne.mode_paiement }}</p>
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium text-gray-700">Acompte</label>
-                                <p class="mt-1 text-sm text-gray-900">{{ formatMontant(proformaSelectionne.acompte || 0) }}</p>
-                            </div>
+                            <button
+                                type="button"
+                                @click="modalDetails = false"
+                                aria-label="Fermer"
+                                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white/80 ring-1 ring-white/20 transition hover:bg-white/20 hover:text-white"
+                            >
+                                <X class="h-4 w-4" />
+                            </button>
                         </div>
+                    </header>
 
-                        <!-- Remises et taxes -->
-                        <div class="grid grid-cols-3 gap-4 rounded-lg bg-gray-50 p-3">
-                            <div>
-                                <label class="block text-xs font-medium text-gray-600">Remise globale</label>
-                                <p class="mt-1 text-sm font-semibold text-gray-900">{{ displayNumber(proformaSelectionne.remise || 0) }}%</p>
-                            </div>
-                            <div>
-                                <label class="block text-xs font-medium text-gray-600">Escompte</label>
-                                <p class="mt-1 text-sm font-semibold text-gray-900">{{ proformaSelectionne.escompte || 0 }}%</p>
-                            </div>
-                            <div>
-                                <label class="block text-xs font-medium text-gray-600">TVA globale</label>
-                                <p class="mt-1 text-sm font-semibold text-gray-900">{{ proformaSelectionne.tva || 0 }}%</p>
-                            </div>
-                        </div>
+                    <!-- Contenu -->
+                    <div class="flex-1 space-y-4 overflow-y-auto bg-slate-50/70 px-4 py-5 sm:px-6">
+                        <template v-if="proformaSelectionne">
+                            <!-- Informations générales -->
+                            <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                                <h3 class="mb-3 flex items-center gap-2 text-[11px] font-bold tracking-[0.14em] text-slate-500 uppercase">
+                                    <User class="h-3.5 w-3.5 text-indigo-500" />
+                                    Informations générales
+                                </h3>
+                                <dl class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                                    <div class="rounded-lg bg-slate-50 px-3 py-2 ring-1 ring-slate-100">
+                                        <dt class="text-[10px] font-semibold tracking-wide text-slate-500 uppercase">Code facture</dt>
+                                        <dd class="mt-0.5 font-mono text-sm font-semibold text-slate-900">{{ proformaSelectionne.code_facture }}</dd>
+                                    </div>
+                                    <div class="rounded-lg bg-slate-50 px-3 py-2 ring-1 ring-slate-100">
+                                        <dt class="text-[10px] font-semibold tracking-wide text-slate-500 uppercase">Date de création</dt>
+                                        <dd class="mt-0.5 text-sm font-semibold text-slate-900">{{ formatDate(proformaSelectionne.created_at) }}</dd>
+                                    </div>
+                                    <div class="rounded-lg bg-slate-50 px-3 py-2 ring-1 ring-slate-100">
+                                        <dt class="text-[10px] font-semibold tracking-wide text-slate-500 uppercase">Acheteur</dt>
+                                        <dd class="mt-0.5 truncate text-sm font-semibold text-slate-900">
+                                            {{ proformaSelectionne.acheteur || 'Non spécifié' }}
+                                        </dd>
+                                    </div>
+                                    <div class="rounded-lg bg-slate-50 px-3 py-2 ring-1 ring-slate-100">
+                                        <dt class="text-[10px] font-semibold tracking-wide text-slate-500 uppercase">Vendeur</dt>
+                                        <dd class="mt-0.5 truncate text-sm font-semibold text-slate-900">{{ proformaSelectionne.vendeur || '—' }}</dd>
+                                    </div>
+                                    <div v-if="proformaSelectionne.client" class="rounded-lg bg-slate-50 px-3 py-2 ring-1 ring-slate-100">
+                                        <dt class="text-[10px] font-semibold tracking-wide text-slate-500 uppercase">Client</dt>
+                                        <dd class="mt-0.5 truncate text-sm font-semibold text-slate-900">{{ proformaSelectionne.client.nom }}</dd>
+                                    </div>
+                                    <div
+                                        v-if="proformaSelectionne.client_detail"
+                                        class="rounded-lg bg-slate-50 px-3 py-2 ring-1 ring-slate-100 sm:col-span-2"
+                                    >
+                                        <dt class="text-[10px] font-semibold tracking-wide text-slate-500 uppercase">Détails client</dt>
+                                        <dd class="mt-0.5 text-sm font-semibold text-slate-900">{{ proformaSelectionne.client_detail }}</dd>
+                                    </div>
+                                    <div class="rounded-lg bg-slate-50 px-3 py-2 ring-1 ring-slate-100">
+                                        <dt class="text-[10px] font-semibold tracking-wide text-slate-500 uppercase">Mode de paiement</dt>
+                                        <dd class="mt-0.5 truncate text-sm font-semibold text-slate-900">
+                                            {{ proformaSelectionne.mode_paiement || '—' }}
+                                        </dd>
+                                    </div>
+                                    <div class="rounded-lg bg-slate-50 px-3 py-2 ring-1 ring-slate-100">
+                                        <dt class="flex items-center gap-1 text-[10px] font-semibold tracking-wide text-slate-500 uppercase">
+                                            <Wallet class="h-3 w-3 text-indigo-500" /> Acompte
+                                        </dt>
+                                        <dd class="mt-0.5 text-sm font-semibold text-slate-900">
+                                            {{ formatMontant(proformaSelectionne.acompte || 0) }}
+                                        </dd>
+                                    </div>
+                                </dl>
+                            </section>
 
-                        <!-- Articles -->
-                        <div>
-                            <label class="mb-2 block text-sm font-medium text-gray-700">Articles</label>
-                            <div class="overflow-x-auto rounded-lg border">
-                                <table class="min-w-full divide-y divide-gray-200">
-                                    <thead class="bg-gray-50">
-                                        <tr>
-                                            <th class="px-2 py-2 text-left text-xs font-medium whitespace-nowrap text-gray-500">Article</th>
-                                            <th class="px-2 py-2 text-center text-xs font-medium whitespace-nowrap text-gray-500">Qté</th>
-                                            <th class="px-2 py-2 text-right text-xs font-medium whitespace-nowrap text-gray-500">Prix HT</th>
-                                            <th class="px-2 py-2 text-center text-xs font-medium whitespace-nowrap text-gray-500">Remise</th>
-                                            <th class="px-2 py-2 text-center text-xs font-medium whitespace-nowrap text-gray-500">TVA</th>
-                                            <th class="px-2 py-2 text-right text-xs font-medium whitespace-nowrap text-gray-500">Total HT</th>
-                                            <th class="px-2 py-2 text-right text-xs font-medium whitespace-nowrap text-gray-500">Total TTC</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody class="divide-y divide-gray-200 bg-white">
-                                        <tr v-for="ligne in proformaSelectionne.lignes" :key="ligne.id">
-                                            <td
-                                                class="max-w-xs truncate px-2 py-2 text-xs text-gray-900"
-                                                :title="ligne.article?.nom || 'Article inconnu'"
+                            <!-- Remises et taxes -->
+                            <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                                <h3 class="mb-3 text-[11px] font-bold tracking-[0.14em] text-slate-500 uppercase">Remises &amp; taxes</h3>
+                                <div class="grid grid-cols-2 gap-2.5 lg:grid-cols-3">
+                                    <div class="rounded-lg border-l-4 border-indigo-400 bg-indigo-50/60 px-3 py-2">
+                                        <p class="text-[10px] font-semibold tracking-wide text-indigo-600 uppercase">Remise globale</p>
+                                        <p class="mt-0.5 text-lg font-extrabold text-indigo-800">
+                                            {{ displayNumber(proformaSelectionne.remise || 0) }}%
+                                        </p>
+                                    </div>
+                                    <div class="rounded-lg border-l-4 border-amber-400 bg-amber-50/60 px-3 py-2">
+                                        <p class="text-[10px] font-semibold tracking-wide text-amber-600 uppercase">Escompte</p>
+                                        <p class="mt-0.5 text-lg font-extrabold text-amber-800">{{ proformaSelectionne.escompte || 0 }}%</p>
+                                    </div>
+                                    <div class="rounded-lg border-l-4 border-sky-400 bg-sky-50/60 px-3 py-2">
+                                        <p class="text-[10px] font-semibold tracking-wide text-sky-600 uppercase">TVA globale</p>
+                                        <p class="mt-0.5 text-lg font-extrabold text-sky-800">{{ proformaSelectionne.tva || 0 }}%</p>
+                                    </div>
+                                </div>
+                            </section>
+
+                            <!-- Articles -->
+                            <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                                <div class="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+                                    <h3 class="flex items-center gap-2 text-[11px] font-bold tracking-[0.14em] text-slate-500 uppercase">
+                                        <Package class="h-3.5 w-3.5 text-indigo-500" />
+                                        Articles
+                                    </h3>
+                                    <span
+                                        class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 ring-1 ring-indigo-100"
+                                    >
+                                        {{ proformaSelectionne.lignes?.length || 0 }} ligne(s)
+                                    </span>
+                                </div>
+                                <div class="overflow-x-auto">
+                                    <table class="min-w-full text-sm">
+                                        <thead>
+                                            <tr class="bg-slate-50/80 text-[10px] tracking-[0.08em] text-slate-500 uppercase">
+                                                <th class="px-4 py-2.5 text-left font-semibold">Article</th>
+                                                <th class="px-3 py-2.5 text-center font-semibold">Qté</th>
+                                                <th class="px-4 py-2.5 text-right font-semibold">Prix unitaire</th>
+                                                <th class="px-4 py-2.5 text-right font-semibold">Total</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-slate-100">
+                                            <tr
+                                                v-for="ligne in proformaSelectionne.lignes"
+                                                :key="ligne.id"
+                                                class="transition-colors hover:bg-indigo-50/40"
                                             >
-                                                {{ ligne.article?.nom || 'Article inconnu' }}
-                                            </td>
-                                            <td class="px-2 py-2 text-center text-xs text-gray-900">{{ displayNumber(ligne.quantite) }}</td>
-                                            <td class="px-2 py-2 text-right text-xs text-gray-900">{{ formatMontant(ligne.prix_vente_ht) }}</td>
-                                            <td class="px-2 py-2 text-center text-xs text-gray-900">{{ displayNumber(ligne.remise || 0) }}%</td>
-                                            <td class="px-2 py-2 text-center text-xs text-gray-900">{{ displayNumber(ligne.taux_tva || 0) }}%</td>
-                                            <td class="px-2 py-2 text-right text-xs font-medium text-gray-900">
-                                                {{ formatMontant(ligne.total_ligne_ht) }}
-                                            </td>
-                                            <td class="px-2 py-2 text-right text-xs font-semibold text-gray-900">
-                                                {{ formatMontant(ligne.total_ligne_ttc) }}
-                                            </td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
+                                                <td class="max-w-xs px-4 py-3">
+                                                    <p
+                                                        class="truncate text-sm font-semibold text-slate-900"
+                                                        :title="ligne.article?.nom || 'Article inconnu'"
+                                                    >
+                                                        {{ ligne.article?.nom || 'Article inconnu' }}
+                                                    </p>
+                                                </td>
+                                                <td class="px-3 py-3 text-center text-sm font-semibold whitespace-nowrap text-slate-900">
+                                                    {{ displayNumber(ligne.quantite) }}
+                                                </td>
+                                                <td class="px-4 py-3 text-right text-sm whitespace-nowrap text-slate-700">
+                                                    {{ formatMontant(prixUnitaireFactureLigne(ligne)) }}
+                                                </td>
+                                                <td class="px-4 py-3 text-right text-sm font-bold whitespace-nowrap text-slate-900">
+                                                    {{ formatMontant(ligne.total_ligne_ttc) }}
+                                                </td>
+                                            </tr>
+                                            <tr v-if="!proformaSelectionne.lignes?.length">
+                                                <td colspan="4" class="px-4 py-8 text-center text-sm text-slate-400">Aucun article</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </section>
 
-                        <!-- Totaux -->
-                        <div class="grid grid-cols-2 gap-4 border-t pt-4">
-                            <div>
-                                <label class="block text-sm font-medium text-gray-700">Total HT</label>
-                                <p class="mt-1 text-lg font-semibold text-gray-900">{{ formatMontant(proformaSelectionne.total_ht || 0) }}</p>
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium text-gray-700">Total TTC</label>
-                                <p class="mt-1 text-lg font-semibold text-blue-600">{{ formatMontant(proformaSelectionne.total_ttc || 0) }}</p>
-                            </div>
-                        </div>
+                            <!-- Totaux -->
+                            <section class="sm:ml-auto sm:max-w-md">
+                                <div class="rounded-xl border border-indigo-100 bg-gradient-to-br from-indigo-50 via-white to-sky-50 p-4 shadow-sm">
+                                    <h3 class="mb-3 text-[11px] font-bold tracking-[0.14em] text-indigo-700 uppercase">Récapitulatif</h3>
+                                    <dl class="space-y-1.5 text-sm">
+                                        <div class="flex items-center justify-between gap-4">
+                                            <dt class="text-slate-500">Total HT</dt>
+                                            <dd class="font-semibold text-slate-900">{{ formatMontant(proformaSelectionne.total_ht || 0) }}</dd>
+                                        </div>
+                                    </dl>
+                                    <div class="mt-3 flex items-end justify-between gap-3 border-t border-indigo-200 pt-3">
+                                        <span class="text-[11px] font-bold tracking-[0.14em] text-indigo-700 uppercase">Total TTC</span>
+                                        <span class="text-xl font-extrabold text-indigo-700 sm:text-2xl">{{
+                                            formatMontant(proformaSelectionne.total_ttc || 0)
+                                        }}</span>
+                                    </div>
+                                </div>
+                            </section>
 
-                        <!-- Statut et conversion -->
-                        <div class="grid grid-cols-2 gap-4 border-t pt-4">
-                            <div>
-                                <label class="block text-sm font-medium text-gray-700">Statut</label>
-                                <span :class="getStatutClass(proformaSelectionne.statut)" class="rounded-full px-2 py-1 text-xs font-medium">
-                                    {{ getStatutLabel(proformaSelectionne.statut) }}
-                                </span>
-                            </div>
-                            <div v-if="proformaSelectionne.converti">
-                                <label class="block text-sm font-medium text-gray-700">Conversion</label>
-                                <span class="rounded-full bg-purple-100 px-2 py-1 text-xs font-medium text-purple-800">
-                                    {{ proformaSelectionne.converti === 'oui' ? 'Converti' : 'Non converti' }}
-                                </span>
-                            </div>
-                        </div>
-
-                        <!-- Commentaire -->
-                        <div v-if="proformaSelectionne.commentaire">
-                            <label class="block text-sm font-medium text-gray-700">Commentaire</label>
-                            <p class="mt-1 rounded-lg bg-gray-50 p-3 text-sm text-gray-900">{{ proformaSelectionne.commentaire }}</p>
-                        </div>
+                            <!-- Commentaire -->
+                            <section v-if="proformaSelectionne.commentaire" class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                                <h3 class="mb-2 flex items-center gap-2 text-[11px] font-bold tracking-[0.14em] text-slate-500 uppercase">
+                                    <StickyNote class="h-3.5 w-3.5 text-indigo-500" />
+                                    Commentaire
+                                </h3>
+                                <p class="rounded-lg bg-slate-50 p-3 text-sm whitespace-pre-line text-slate-700">
+                                    {{ proformaSelectionne.commentaire }}
+                                </p>
+                            </section>
+                        </template>
                     </div>
 
-                    <div class="mt-6 flex justify-end space-x-3">
+                    <!-- Pied de page -->
+                    <footer class="flex shrink-0 items-center justify-end gap-2 border-t border-slate-200 bg-white px-4 py-3 sm:px-6">
                         <button
+                            type="button"
                             @click="modalDetails = false"
-                            class="rounded-md bg-gray-100 px-4 py-2 text-gray-600 transition-colors hover:bg-gray-200"
+                            class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
                         >
                             Fermer
                         </button>
                         <button
-                            @click="imprimerProforma(proformaSelectionne)"
-                            class="rounded-md bg-blue-600 px-4 py-2 text-white transition-colors hover:bg-blue-700"
+                            type="button"
+                            @click="proformaSelectionne && imprimerProforma(proformaSelectionne)"
+                            class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
                         >
-                            🖨️ Imprimer
+                            <Printer class="h-4 w-4" />
+                            Imprimer
                         </button>
-                    </div>
+                    </footer>
                 </div>
             </div>
-        </div>
+        </Teleport>
+
+        <ConfirmDialog
+            :open="confirmation.show"
+            :type="confirmation.type"
+            :title="confirmation.title"
+            :message="confirmation.message"
+            :details="confirmation.details"
+            :hint="confirmation.hint"
+            :confirm-label="confirmation.confirmLabel"
+            :cancel-label="confirmation.cancelLabel"
+            :hide-cancel="confirmation.hideCancel"
+            @confirm="resoudreConfirmation(true)"
+            @cancel="resoudreConfirmation(false)"
+        />
 
         <!-- Modal de Modification du Proforma -->
         <div v-if="modalModification" class="bg-opacity-50 fixed inset-0 z-50 h-full w-full overflow-y-auto bg-gray-600">
@@ -923,8 +1029,10 @@
 </template>
 
 <script setup lang="ts">
+import ConfirmDialog from '@/components/ui/ConfirmDialog.vue';
 import { displayNumber } from '@/lib/numberDisplay';
 import { getDownloadUrl } from '@/utils/url';
+import { BadgeCheck, Calendar, FileText, Package, Printer, StickyNote, User, Wallet, X } from 'lucide-vue-next';
 import { computed, onMounted, reactive, ref } from 'vue';
 import axiosInstance from '../../lib/axios';
 
@@ -1018,6 +1126,61 @@ const proformaSelectionne = ref<Proforma | null>(null);
 
 // Modal de modification
 const modalModification = ref(false);
+type ConfirmationOptions = {
+    type?: 'danger' | 'warning' | 'info' | 'success';
+    title: string;
+    message?: string;
+    details?: string[];
+    hint?: string;
+    confirmLabel?: string;
+    cancelLabel?: string;
+    hideCancel?: boolean;
+};
+
+const confirmation = reactive({
+    show: false,
+    type: 'warning' as NonNullable<ConfirmationOptions['type']>,
+    title: '',
+    message: '',
+    details: [] as string[],
+    hint: '',
+    confirmLabel: 'Confirmer',
+    cancelLabel: 'Annuler',
+    hideCancel: false,
+});
+
+let resolveConfirmation: ((resultat: boolean) => void) | null = null;
+
+const demanderConfirmation = (options: ConfirmationOptions): Promise<boolean> => {
+    resolveConfirmation?.(false);
+    Object.assign(confirmation, {
+        show: true,
+        type: options.type || 'warning',
+        title: options.title,
+        message: options.message || '',
+        details: options.details || [],
+        hint: options.hint || '',
+        confirmLabel: options.confirmLabel || 'Confirmer',
+        cancelLabel: options.cancelLabel || 'Annuler',
+        hideCancel: options.hideCancel ?? false,
+    });
+    return new Promise((resolve) => {
+        resolveConfirmation = resolve;
+    });
+};
+
+const resoudreConfirmation = (resultat: boolean) => {
+    confirmation.show = false;
+    if (resolveConfirmation) {
+        resolveConfirmation(resultat);
+        resolveConfirmation = null;
+    }
+};
+
+const afficherInformation = (options: ConfirmationOptions): void => {
+    void demanderConfirmation({ ...options, hideCancel: true, confirmLabel: options.confirmLabel || 'Compris' });
+};
+
 const proformaEnModification = ref<Proforma | null>(null);
 
 // Formulaire de modification
@@ -1184,25 +1347,22 @@ const imprimerProforma = (proforma: any) => {
 };
 
 const validerProforma = async (proforma: any) => {
-    if (
-        !confirm(
-            `Êtes-vous sûr de vouloir valider le proforma ${proforma.code_facture} ?\n\nCette action va :\n- Déduire les articles du stock\n- Générer les écritures comptables\n- Marquer le proforma comme validé`,
-        )
-    ) {
-        return;
-    }
+    const confirme = await demanderConfirmation({
+        type: 'info',
+        title: 'Valider ce proforma ?',
+        message: `Le proforma ${proforma.code_facture} sera validé.`,
+        details: ['Déduire les articles du stock', 'Générer les écritures comptables', 'Marquer le proforma comme validé'],
+        confirmLabel: 'Valider le proforma',
+    });
+    if (!confirme) return;
 
     try {
         await axiosInstance.put(`/proforma/${proforma.id}/valider`);
-
-        // Afficher un message de succès
-        alert('Proforma validé avec succès !');
-
-        // Recharger les données
+        window.$toast?.success('Proforma validé avec succès !');
         chargerProformas();
     } catch (error: any) {
         console.error('Erreur lors de la validation:', error);
-        alert('Erreur lors de la validation du proforma : ' + (error.response?.data?.error || error.message));
+        window.$toast?.error('Erreur lors de la validation du proforma : ' + (error.response?.data?.error || error.message));
     }
 };
 
@@ -1235,7 +1395,7 @@ const modifierProforma = async (proforma: any) => {
         modalModification.value = true;
     } catch (error: any) {
         console.error('❌ Erreur lors du chargement du proforma:', error);
-        alert('Erreur lors du chargement du proforma : ' + (error.response?.data?.error || error.message));
+        window.$toast?.error('Erreur lors du chargement du proforma : ' + (error.response?.data?.error || error.message));
     }
 };
 
@@ -1250,8 +1410,14 @@ const ajouterArticleModification = () => {
     });
 };
 
-const retirerArticleModification = (index: number) => {
-    if (confirm('Êtes-vous sûr de vouloir retirer cet article ?')) {
+const retirerArticleModification = async (index: number) => {
+    const confirme = await demanderConfirmation({
+        type: 'danger',
+        title: 'Retirer cet article ?',
+        message: 'Cet article sera retiré de la liste du proforma.',
+        confirmLabel: 'Retirer',
+    });
+    if (confirme) {
         formModification.articles.splice(index, 1);
     }
 };
@@ -1301,15 +1467,15 @@ const sauvegarderModification = async () => {
 
     // Validation des champs obligatoires
     if (formModification.client_type === 'client' && !formModification.client_id) {
-        alert('Veuillez sélectionner un client');
+        window.$toast?.warning('Veuillez sélectionner un client');
         return;
     }
     if (formModification.client_type === 'comptoir' && !formModification.client_detail.trim()) {
-        alert('Veuillez saisir les détails du client comptoir');
+        window.$toast?.warning('Veuillez saisir les détails du client comptoir');
         return;
     }
     if (!formModification.acheteur.trim()) {
-        alert("Veuillez saisir le nom de l'acheteur");
+        window.$toast?.warning("Veuillez saisir le nom de l'acheteur");
         return;
     }
 
@@ -1351,45 +1517,46 @@ const sauvegarderModification = async () => {
         const response = await axiosInstance.put(`/proforma/${proformaEnModification.value.id}`, payload);
 
         // Afficher un message de succès
-        alert(`✅ Proforma ${response.data.code_facture} mis à jour avec succès !`);
+        window.$toast?.success(`✅ Proforma ${response.data.code_facture} mis à jour avec succès !`);
 
         // Fermer le modal et recharger les données
         modalModification.value = false;
         chargerProformas();
     } catch (error: any) {
         console.error('❌ Erreur lors de la sauvegarde:', error);
-        alert('Erreur lors de la mise à jour du proforma : ' + (error.response?.data?.error || error.message));
+        window.$toast?.error('Erreur lors de la mise à jour du proforma : ' + (error.response?.data?.error || error.message));
     }
 };
 
 const annulerProforma = async (proforma: any) => {
-    // Vérifier que le proforma peut être annulé
     if (['validee', 'validée', 'annule', 'annulee', 'annulée'].includes(proforma.statut)) {
         const statutLibelle = proforma.statut === 'validee' || proforma.statut === 'validée' ? 'validé' : 'déjà annulé';
-        alert(`❌ Ce proforma ne peut pas être annulé car il est ${statutLibelle}.`);
+        afficherInformation({
+            type: 'warning',
+            title: 'Annulation impossible',
+            message: `Ce proforma ne peut pas être annulé car il est ${statutLibelle}.`,
+        });
         return;
     }
 
-    if (
-        !confirm(
-            `⚠️ Êtes-vous sûr de vouloir annuler le proforma ${proforma.code_facture} ?\n\nCette action va :\n- Marquer le proforma comme annulé\n- Le proforma ne pourra plus être modifié\n\nCette action est irréversible.`,
-        )
-    ) {
-        return;
-    }
+    const confirme = await demanderConfirmation({
+        type: 'danger',
+        title: 'Annuler ce proforma ?',
+        message: `Le proforma ${proforma.code_facture} sera marqué comme annulé.`,
+        details: ['Le proforma ne pourra plus être modifié', 'Cette action est irréversible'],
+        confirmLabel: 'Annuler le proforma',
+        cancelLabel: 'Retour',
+    });
+    if (!confirme) return;
 
     try {
         await axiosInstance.put(`/proforma/${proforma.id}/annuler`);
-
-        // Afficher un message de succès
-        alert('✅ Proforma annulé avec succès !');
-
-        // Recharger les données
+        window.$toast?.success('✅ Proforma annulé avec succès !');
         chargerProformas();
     } catch (error: any) {
         console.error("Erreur lors de l'annulation:", error);
         const errorMessage = error.response?.data?.error || error.message || 'Une erreur est survenue';
-        alert("❌ Erreur lors de l'annulation du proforma : " + errorMessage);
+        window.$toast?.error("❌ Erreur lors de l'annulation du proforma : " + errorMessage);
     }
 };
 
@@ -1408,20 +1575,15 @@ const formatMontant = (montant: number) => {
     }).format(montant || 0);
 };
 
-const formatDate = (date: string) => {
-    return new Date(date).toLocaleDateString('fr-FR');
+const prixUnitaireFactureLigne = (ligne: any) => {
+    const quantite = Number(ligne?.quantite) || 0;
+    const total = Number(ligne?.total_ligne_ttc) || 0;
+
+    return quantite > 0 ? total / quantite : 0;
 };
 
-const getStatutClass = (statut: string) => {
-    const classes: Record<string, string> = {
-        en_attente: 'bg-yellow-100 text-yellow-800',
-        valide: 'bg-green-100 text-green-800',
-        converti: 'bg-purple-100 text-purple-800',
-        expire: 'bg-red-100 text-red-800',
-        annule: 'bg-gray-100 text-gray-800',
-        brouillon: 'bg-yellow-100 text-yellow-800',
-    };
-    return classes[statut] || 'bg-gray-100 text-gray-800';
+const formatDate = (date: string) => {
+    return new Date(date).toLocaleDateString('fr-FR');
 };
 
 const getStatutLabel = (statut: string) => {

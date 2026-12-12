@@ -4,8 +4,9 @@ it('affiche le conditionnement pour un pack et le libellé pour une pièce sans 
     $component = file_get_contents(dirname(__DIR__, 2).DIRECTORY_SEPARATOR.$componentPath);
 
     expect($component)
-        ->toContain('<option value="piece">🔹 1 {{ conditionnementArticle(ligne).libelle }}</option>')
-        ->toContain('<option value="pack">📦 1 {{ conditionnementArticle(ligne).conditionnement }}</option>')
+        ->toContain('value="piece"')
+        ->toMatch('/conditionnement(?:Article|Ligne)\(ligne\)\.sousConditionnement\?\.libelle/')
+        ->toMatch('/conditionnement(?:Article|Ligne)\(ligne\)\.conditionnement/')
         ->toContain('totalConditionnement')
         ->not->toContain('conversionConditionnement');
 })->with([

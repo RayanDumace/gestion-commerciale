@@ -14,6 +14,7 @@ use App\Models\ModePaiement;
 use App\Models\ParametreFacturation;
 use App\Models\Proforma;
 use App\Models\SortieStock;
+use App\Models\StockParEntrepot;
 use App\Models\TauxRemise;
 use App\Models\Vendeur;
 use App\Services\ConditionnementResolver;
@@ -142,7 +143,7 @@ class ProformaController extends Controller
                 'agence_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('agences', $agenceId),
                 'commercial_id' => $commercialId,
                 'commercial_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('commerciaux', $commercialId),
-                // ID dans la table commerciaux, 'acheteur' => $request->acheteur ?? 'Non spécifié',
+                'acheteur' => $request->acheteur ?? 'Non spécifié',
                 'vendeur_id' => $vendeurId,
                 'vendeur_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('vendeurs', $vendeurId),
                 // ID dans la table vendeurs, 'vendeur' => $nomVendeur,
@@ -203,8 +204,8 @@ class ProformaController extends Controller
             foreach ($request->articles as $index => $articleData) {
                 Log::info("Traitement article {$index}", ['nom' => $articleData['nom']]);
 
-                // Trouver l'article par son nom
-                $article = Article::where('nom', $articleData['nom'])->first();
+                // Trouver l'article par son identifiant, puis par son nom en dernier recours
+                $article = $this->resoudreArticle($articleData);
 
                 if ($article) {
                     Log::info('Article trouvé', ['id' => $article->id, 'nom' => $article->nom]);
@@ -247,14 +248,10 @@ class ProformaController extends Controller
                         $prixVenteHT = $prixSaisi; // Prix unitaire HT (saisi tel quel)
                     }
 
-                    // Déterminer type_unite à partir de prix_pour si fourni, sinon utiliser type_unite, sinon 'pack' par défaut
-                    $typeUnite = 'pack';
-                    if (isset($articleData['prix_pour'])) {
-                        $typeUnite = $articleData['prix_pour']; // prix_pour peut être 'pack' ou 'piece'
-                    } elseif (isset($articleData['type_unite'])) {
-                        $typeUnite = $articleData['type_unite'];
-                    }
+                    // Déterminer type_unite à partir de type_unite ou prix_pour, sinon 'piece' par défaut
+                    $typeUnite = $articleData['type_unite'] ?? $articleData['prix_pour'] ?? 'piece';
                     $conditionnement = $this->normaliserConditionnementArticle($articleData, $article, $typeUnite);
+                    $uniteLigne = filled($articleData['unite'] ?? null) ? $articleData['unite'] : $conditionnement['unite'];
 
                     $ligneProforma = $proforma->lignes()->create([
                         'article_id' => $article->id, 'article_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('articles', $article->id),
@@ -263,7 +260,7 @@ class ProformaController extends Controller
                         'prix_vente_ht' => $prixVenteHT, // Toujours stocker le prix HT (calculé ou saisi)
                         'remise' => $remise,
                         'taux_tva' => $tvaGlobal, // Utiliser la TVA globale
-                        'unite' => $conditionnement['unite'],
+                        'unite' => $uniteLigne,
                         'type_unite' => $typeUnite,
                         'multiplicateur' => $conditionnement['multiplicateur'],
                         'total_ligne_ht' => $totalLigneHT,
@@ -313,14 +310,8 @@ class ProformaController extends Controller
                         $prixVenteHT = $prixSaisi; // Prix unitaire HT (saisi tel quel)
                     }
 
-                    // Déterminer type_unite à partir de prix_pour si fourni, sinon utiliser type_unite,
-                    // sinon 'pack' par défaut
-                    $typeUnite = 'pack';
-                    if (isset($articleData['prix_pour'])) {
-                        $typeUnite = $articleData['prix_pour']; // prix_pour peut être 'pack' ou 'piece'
-                    } elseif (isset($articleData['type_unite'])) {
-                        $typeUnite = $articleData['type_unite'];
-                    }
+                    // Déterminer type_unite à partir de type_unite ou prix_pour, sinon 'piece' par défaut
+                    $typeUnite = $articleData['type_unite'] ?? $articleData['prix_pour'] ?? 'piece';
 
                     $ligneProforma = $proforma->lignes()->create([
                         'article_id' => null, 'article_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('articles', null),
@@ -1423,7 +1414,7 @@ class ProformaController extends Controller
     public function show($id)
     {
         try {
-            $proforma = Proforma::with(['client', 'agence', 'commercial', 'remiseSelectionnee', 'motifRemise', 'lignes.article'])
+            $proforma = Proforma::with(['client', 'agence', 'commercial', 'remiseSelectionnee', 'motifRemise', 'lignes.article.categorie'])
                 ->findOrFail($id);
 
             // Vérifier que le proforma est modifiable (en_attente ou brouillon)
@@ -1437,6 +1428,25 @@ class ProformaController extends Controller
                 $tauxPrecompte = \App\Models\TauxPrecompte::find($proforma->client->taux_precompte_id);
                 if ($tauxPrecompte) {
                     $precompteGlobal = $tauxPrecompte->taux_precompte;
+                }
+            }
+
+            // Stock réel de l'agence du proforma (et non le stock global de l'article)
+            $colonneArticleStock = \App\Services\UuidForeignKeyResolver::columnFor('stocks_par_agence', 'article_uuid');
+            $stocksAgenceParArticle = collect();
+            if ($proforma->agence_id) {
+                $articleUuids = $proforma->lignes
+                    ->map(fn ($ligne) => $ligne->article_uuid ?? \App\Services\UuidForeignKeyResolver::uuidForId('articles', $ligne->article_id))
+                    ->filter()
+                    ->unique()
+                    ->values();
+
+                if ($articleUuids->isNotEmpty()) {
+                    $stocksAgenceParArticle = StockParEntrepot::query()
+                        ->where('entrepot_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('agences', $proforma->agence_id))
+                        ->whereIn($colonneArticleStock, $articleUuids)
+                        ->get()
+                        ->keyBy($colonneArticleStock);
                 }
             }
 
@@ -1470,7 +1480,7 @@ class ProformaController extends Controller
                 'acompte' => $proforma->acompte,
                 'commentaire' => $proforma->commentaire,
                 'facturation_ttc' => $facturationTTC,
-                'articles' => $proforma->lignes->map(function ($ligne) use ($facturationTTC) {
+                'articles' => $proforma->lignes->map(function ($ligne) use ($facturationTTC, $stocksAgenceParArticle) {
                     $prixAffiche = $ligne->prix_vente_ht;
                     if ($facturationTTC && (float) $ligne->quantite > 0) {
                         $coefficientRemiseLigne = 1 - ((float) ($ligne->remise ?? 0) / 100);
@@ -1480,15 +1490,39 @@ class ProformaController extends Controller
                         $prixAffiche = $totalTTCBrut / (float) $ligne->quantite;
                     }
 
+                    $article = $ligne->article;
+                    $typeUnite = $ligne->type_unite ?: 'piece';
+                    $multiplicateur = (float) ($ligne->multiplicateur ?? 0);
+                    if ($multiplicateur <= 0) {
+                        $multiplicateur = $typeUnite === 'pack'
+                            ? (float) ($article?->conditionnement_multiplicateur ?? 1)
+                            : 1.0;
+                    }
+
+                    $cleArticleStock = $ligne->article_uuid
+                        ?? \App\Services\UuidForeignKeyResolver::uuidForId('articles', $ligne->article_id);
+                    $stockAgence = $stocksAgenceParArticle->get($cleArticleStock);
+
                     return [
-                        'nom' => $ligne->nom ?? ($ligne->article ? $ligne->article->nom : ''),
+                        'article_id' => $ligne->article_id,
+                        'article_uuid' => $ligne->article_uuid ?? \App\Services\UuidForeignKeyResolver::uuidForId('articles', $ligne->article_id),
+                        'nom' => $ligne->nom ?? ($article ? $article->nom : ''),
                         'quantite' => $ligne->quantite,
                         'unite' => $ligne->unite,
                         'prix_vente_ht' => $prixAffiche,
-                        'type' => $ligne->article ? ($ligne->article->type ?? 'marchandise') : 'marchandise',
-                        'prix_pour' => $ligne->type_unite ?? 'pack',
-                        'multiplicateur' => $ligne->multiplicateur ?? (($ligne->type_unite ?? 'pack') === 'piece' ? 1 : 0),
-                        'stock_actuel' => $ligne->article && $ligne->article->type !== 'service' ? $ligne->article->stock_actuel : null,
+                        'type' => $article ? ($article->type ?? 'marchandise') : 'marchandise',
+                        'type_unite' => $typeUnite,
+                        'prix_pour' => $typeUnite,
+                        'multiplicateur' => $multiplicateur,
+                        'conditionnement_nom' => $article?->conditionnement_nom,
+                        'conditionnement_libelle' => $article?->conditionnement_libelle,
+                        'conditionnement_multiplicateur' => $article?->conditionnement_multiplicateur,
+                        'sous_conditionnement_nom' => $article?->sous_conditionnement_nom,
+                        'sous_conditionnement_libelle' => $article?->sous_conditionnement_libelle,
+                        'sous_conditionnement_multiplicateur' => $article?->sous_conditionnement_multiplicateur,
+                        'stock_actuel' => $article && $article->type !== 'service'
+                            ? (float) ($stockAgence?->stock_actuel ?? $article->stock_actuel ?? 0)
+                            : null,
                     ];
                 }),
             ];
@@ -1622,7 +1656,8 @@ class ProformaController extends Controller
 
             // Créer les nouvelles lignes (LigneProforma)
             foreach ($request->articles as $articleData) {
-                $article = Article::where('nom', $articleData['nom'])->first();
+                $article = $this->resoudreArticle($articleData);
+                $typeUnite = $articleData['type_unite'] ?? $articleData['prix_pour'] ?? 'piece';
 
                 // Calculer les totaux de la ligne
                 $quantite = $articleData['quantite'];
@@ -1645,8 +1680,8 @@ class ProformaController extends Controller
                 }
 
                 if ($article) {
-                    $typeUnite = $articleData['prix_pour'] ?? $articleData['type_unite'] ?? 'piece';
                     $conditionnement = $this->normaliserConditionnementArticle($articleData, $article, $typeUnite);
+                    $uniteLigne = filled($articleData['unite'] ?? null) ? $articleData['unite'] : $conditionnement['unite'];
                     $proforma->lignes()->create([
                         'article_id' => $article->id,
                         'article_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('articles', $article->id),
@@ -1655,7 +1690,7 @@ class ProformaController extends Controller
                         'prix_vente_ht' => $prixVenteHT,
                         'remise' => $remise,
                         'taux_tva' => $tauxTva,
-                        'unite' => $conditionnement['unite'],
+                        'unite' => $uniteLigne,
                         'type_unite' => $typeUnite,
                         'multiplicateur' => $conditionnement['multiplicateur'],
                         'total_ligne_ht' => $totalLigneHT,
@@ -1671,7 +1706,7 @@ class ProformaController extends Controller
                         'remise' => $remise,
                         'taux_tva' => $tauxTva,
                         'unite' => $articleData['unite'] ?? 'Unité',
-                        'type_unite' => $articleData['type_unite'] ?? 'pack',
+                        'type_unite' => $typeUnite,
                         'multiplicateur' => $articleData['multiplicateur'] ?? 1,
                         'total_ligne_ht' => $totalLigneHT,
                         'total_ligne_ttc' => $totalLigneTTC,
@@ -1758,18 +1793,49 @@ class ProformaController extends Controller
 
     /**
      * @param  array<string, mixed>  $articleData
+     */
+    private function resoudreArticle(array $articleData): ?Article
+    {
+        $article = null;
+
+        if (! empty($articleData['article_uuid'])) {
+            $article = Article::query()->where('uuid', $articleData['article_uuid'])->first();
+        }
+
+        if (! $article && ! empty($articleData['article_id'])) {
+            $article = Article::query()->find($articleData['article_id']);
+        }
+
+        if (! $article && ! empty($articleData['nom'])) {
+            $article = Article::query()->where('nom', $articleData['nom'])->first();
+        }
+
+        return $article;
+    }
+
+    /**
+     * @param  array<string, mixed>  $articleData
      * @return array{unite: string, multiplicateur: float}
      */
     private function normaliserConditionnementArticle(array $articleData, Article $article, string $typeUnite): array
     {
-        if ($typeUnite !== 'pack' || $article->type === 'service') {
+        if ($article->type === 'service') {
             return [
-                'unite' => $article->type === 'service' ? ($articleData['unite'] ?? $article->unite ?? 'Service') : 'Pièce',
+                'unite' => filled($articleData['unite'] ?? null) ? $articleData['unite'] : ($article->unite ?: 'Service'),
                 'multiplicateur' => 1.0,
             ];
         }
 
         $conditionnement = app(ConditionnementResolver::class)->forArticle($article);
+
+        if ($typeUnite !== 'pack') {
+            return [
+                'unite' => $conditionnement['sous_conditionnement']['libelle']
+                    ?? $conditionnement['sous_conditionnement']['conditionnement']
+                    ?? 'Pièce',
+                'multiplicateur' => 1.0,
+            ];
+        }
 
         return [
             'unite' => $conditionnement['conditionnement'],

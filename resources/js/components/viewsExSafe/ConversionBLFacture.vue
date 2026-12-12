@@ -1,348 +1,456 @@
 <template>
-    <div class="mx-auto min-h-screen max-w-7xl bg-gray-50 p-6">
-        <h1 class="mb-6 text-3xl font-bold text-blue-700">📄 {{ title }}</h1>
+    <div class="mx-auto min-h-screen max-w-7xl bg-slate-50 p-3 sm:p-6">
+        <!-- En-tête -->
+        <div class="mb-6 flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:flex-row lg:items-center lg:justify-between">
+            <div class="flex items-start gap-4">
+                <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 text-2xl shadow-lg shadow-blue-200">
+                    📄
+                </div>
+                <div>
+                    <p class="text-[11px] font-semibold tracking-[0.18em] text-blue-600 uppercase">Facturation</p>
+                    <h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Conversion bordereau → facture</h1>
+                    <p class="mt-1 text-sm text-slate-500">Transformez les bordereaux livrés en factures et suivez les conversions.</p>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-600">
+                    <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
+                    {{ stats.total_bordereaux }} bordereau(x)
+                </span>
+                <span class="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-700">
+                    {{ stats.bordereaux_en_attente }} en attente
+                </span>
+            </div>
+        </div>
 
         <!-- Statistiques -->
-        <div class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-6">
-            <div class="rounded-lg border border-blue-200 bg-blue-50 p-4">
-                <div class="text-2xl font-bold text-blue-600">{{ stats.total_bordereaux }}</div>
-                <div class="text-sm text-blue-700">Total bordereaux livrés</div>
+        <div class="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
+            <div class="rounded-xl border border-blue-200/70 bg-white p-4 shadow-sm">
+                <div class="flex items-start justify-between gap-2">
+                    <p class="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Bordereaux livrés</p>
+                    <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-sm">📦</span>
+                </div>
+                <p class="mt-2 text-2xl font-bold text-slate-900 tabular-nums">{{ stats.total_bordereaux }}</p>
             </div>
-            <div class="rounded-lg border border-green-200 bg-green-50 p-4">
-                <div class="text-2xl font-bold text-green-600">{{ stats.conversions_reussies }}</div>
-                <div class="text-sm text-green-700">Conversions réussies</div>
+            <div class="rounded-xl border border-emerald-200/70 bg-emerald-50/50 p-4 shadow-sm">
+                <div class="flex items-start justify-between gap-2">
+                    <p class="text-[11px] font-semibold tracking-wide text-emerald-700 uppercase">Conversions réussies</p>
+                    <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100 text-sm">✅</span>
+                </div>
+                <p class="mt-2 text-2xl font-bold text-emerald-700 tabular-nums">{{ stats.conversions_reussies }}</p>
             </div>
-            <div class="rounded-lg border border-yellow-200 bg-yellow-50 p-4">
-                <div class="text-2xl font-bold text-yellow-600">{{ stats.bordereaux_en_attente }}</div>
-                <div class="text-sm text-yellow-700">En attente de conversion</div>
+            <div class="rounded-xl border border-amber-200/70 bg-amber-50/50 p-4 shadow-sm">
+                <div class="flex items-start justify-between gap-2">
+                    <p class="text-[11px] font-semibold tracking-wide text-amber-700 uppercase">À convertir</p>
+                    <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-100 text-sm">⏳</span>
+                </div>
+                <p class="mt-2 text-2xl font-bold text-amber-700 tabular-nums">{{ stats.bordereaux_en_attente }}</p>
             </div>
-            <div class="rounded-lg border border-purple-200 bg-purple-50 p-4">
-                <div class="text-2xl font-bold text-purple-600">{{ displayNumber(stats.taux_conversion) }}%</div>
-                <div class="text-sm text-purple-700">Taux de conversion</div>
+            <div class="rounded-xl border border-violet-200/70 bg-violet-50/50 p-4 shadow-sm">
+                <div class="flex items-start justify-between gap-2">
+                    <p class="text-[11px] font-semibold tracking-wide text-violet-700 uppercase">Taux de conversion</p>
+                    <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-100 text-sm">📊</span>
+                </div>
+                <p class="mt-2 text-2xl font-bold text-violet-700 tabular-nums">{{ displayNumber(stats.taux_conversion) }}%</p>
             </div>
-            <div class="rounded-lg border border-slate-200 bg-white p-4">
-                <div class="text-xl font-bold text-slate-700">{{ formatMontant(montantTotalConversionsAffiche) }} FCFA</div>
-                <div class="text-sm text-slate-600">Montant total (page affichée)</div>
+            <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                <div class="flex items-start justify-between gap-2">
+                    <p class="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Montant (page)</p>
+                    <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-sm">💰</span>
+                </div>
+                <p class="mt-2 text-lg font-bold text-slate-900 tabular-nums">{{ formatMontant(montantTotalConversionsAffiche) }} <span class="text-xs font-semibold text-slate-400">FCFA</span></p>
             </div>
-            <div class="rounded-lg border border-emerald-200 bg-emerald-50 p-4">
-                <div class="text-xl font-bold text-emerald-700">{{ formatMontant(montantTotalPayeConversionsAffiche) }} FCFA</div>
-                <div class="text-sm text-emerald-700">Montant déjà payé (page affichée)</div>
+            <div class="rounded-xl border border-emerald-200/70 bg-white p-4 shadow-sm">
+                <div class="flex items-start justify-between gap-2">
+                    <p class="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Déjà payé (page)</p>
+                    <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-sm">💳</span>
+                </div>
+                <p class="mt-2 text-lg font-bold text-emerald-700 tabular-nums">{{ formatMontant(montantTotalPayeConversionsAffiche) }} <span class="text-xs font-semibold text-emerald-400">FCFA</span></p>
             </div>
         </div>
 
-        <!-- Liste des bordereaux livrés -->
-        <div class="mb-6 rounded-lg bg-white p-6 shadow">
-            <h3 class="mb-4 text-lg font-semibold text-blue-700">📋 Bordereaux de livraison disponibles</h3>
-
-            <!-- Filtres -->
-            <div class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
-                <div>
-                    <label class="mb-1 block text-sm font-medium text-gray-700">🔍 Recherche</label>
-                    <input type="text" v-model="filtresBordereaux.recherche" class="input" placeholder="Numéro, client..." />
-                </div>
-                <div>
-                    <label class="mb-1 block text-sm font-medium text-gray-700">Agence</label>
-                    <select v-model="filtresBordereaux.agence_id" class="input">
-                        <option value="">Toutes les agences</option>
-                        <option v-for="agence in agences" :key="agence.id" :value="agence.id">
-                            {{ agence.libelle }}
-                        </option>
-                    </select>
-                </div>
-                <div>
-                    <label class="mb-1 block text-sm font-medium text-gray-700">📅 Date début</label>
-                    <input type="date" v-model="filtresBordereaux.date_debut" class="input" />
-                </div>
-                <div>
-                    <label class="mb-1 block text-sm font-medium text-gray-700">📅 Date fin</label>
-                    <input type="date" v-model="filtresBordereaux.date_fin" class="input" />
-                </div>
-                <div>
-                    <label class="mb-1 block text-sm font-medium text-gray-700">📊 Statut</label>
-                    <select v-model="filtresBordereaux.statut_bordereau" class="input">
-                        <option value="">Tous les statuts</option>
-                        <option value="converti">Déjà converti</option>
-                        <option value="annule">Annulé</option>
-                    </select>
-                </div>
-            </div>
-
-            <!-- Bouton Imprimer la liste -->
-            <div class="mb-4 flex justify-end">
+        <!-- Navigation -->
+        <div class="mb-6 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
+            <div class="flex flex-col gap-2 sm:flex-row">
                 <button
-                    @click="ouvrirModalNoteListeBordereaux"
-                    class="rounded-lg bg-purple-600 px-4 py-2 text-white transition-colors hover:bg-purple-700"
+                    type="button"
+                    @click="ongletActif = 'a_convertir'"
+                    :class="[
+                        'flex flex-1 items-center justify-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition-all',
+                        ongletActif === 'a_convertir'
+                            ? 'bg-blue-600 text-white shadow-sm'
+                            : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900',
+                    ]"
                 >
-                    📄 Imprimer la liste
+                    <span class="text-base">📦</span>
+                    <span>BL en attente de conversion</span>
+                    <span
+                        :class="[
+                            'rounded-full px-2 py-0.5 text-[11px] font-bold',
+                            ongletActif === 'a_convertir' ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-700',
+                        ]"
+                    >
+                        {{ paginationBordereaux.total }}
+                    </span>
+                </button>
+                <button
+                    type="button"
+                    @click="ongletActif = 'convertis'"
+                    :class="[
+                        'flex flex-1 items-center justify-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition-all',
+                        ongletActif === 'convertis'
+                            ? 'bg-blue-600 text-white shadow-sm'
+                            : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900',
+                    ]"
+                >
+                    <span class="text-base">✅</span>
+                    <span>BL convertis en facture</span>
+                    <span
+                        :class="[
+                            'rounded-full px-2 py-0.5 text-[11px] font-bold',
+                            ongletActif === 'convertis' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-700',
+                        ]"
+                    >
+                        {{ paginationConversions.total }}
+                    </span>
                 </button>
             </div>
+        </div>
 
-            <!-- Tableau des bordereaux -->
-            <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-gray-200">
-                    <thead class="bg-gray-50">
-                        <tr>
-                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Bordereau</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Client</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Date livraison</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Montant TTC</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Statut</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-gray-200 bg-white">
-                        <tr v-for="bordereau in bordereaux" :key="bordereau.id" class="hover:bg-gray-50">
-                            <td class="px-6 py-4 whitespace-nowrap">
-                                <div class="text-sm font-medium text-gray-900">{{ bordereau.numero_bordereau }}</div>
-                                <div class="text-sm text-gray-500">{{ bordereau.date_bordereau }}</div>
-                            </td>
-                            <td class="px-6 py-4 text-sm whitespace-nowrap text-gray-900">{{ bordereau.client }}</td>
-                            <td class="px-6 py-4 text-sm whitespace-nowrap text-gray-900">{{ bordereau.date_livraison }}</td>
-                            <td class="px-6 py-4 text-sm whitespace-nowrap text-gray-900">{{ displayNumber(bordereau.montant_ttc) }} FCFA</td>
-                            <td class="px-6 py-4 whitespace-nowrap">
-                                <span :class="getStatutBordereauClass(getStatutReel(bordereau))" class="rounded-full px-2 py-1 text-xs font-medium">
-                                    {{ getStatutBordereauLabel(getStatutReel(bordereau)) }}
-                                </span>
-                            </td>
-                            <td class="px-6 py-4 text-sm font-medium whitespace-nowrap">
-                                <button @click="voirDetailsBordereau(bordereau)" class="mr-3 text-blue-600 hover:text-blue-900" title="Voir détails">
-                                    👁️
-                                </button>
-                                <button
-                                    v-if="bordereau.statut === 'brouillon' || bordereau.statut === 'valide'"
-                                    @click="marquerLivre(bordereau)"
-                                    class="mr-3 text-green-600 hover:text-green-900"
-                                    title="Marquer comme livré"
-                                >
-                                    📦✅
-                                </button>
-                                <button
-                                    v-if="peutEtreConverti(bordereau)"
-                                    @click="convertirBordereauDirect(bordereau)"
-                                    class="mr-3 text-green-600 hover:text-green-900"
-                                    title="Convertir"
-                                >
-                                    📄 Facture
-                                </button>
-                                <button
-                                    v-if="peutEtreConverti(bordereau)"
-                                    @click="ouvrirModalParametres(bordereau)"
-                                    class="mr-3 text-orange-600 hover:text-orange-900"
-                                    title="Paramètres avancés"
-                                >
-                                    ⚙️
-                                </button>
-                                <button
-                                    v-if="bordereau.facture_id"
-                                    @click="voirFacture(bordereau.facture_id)"
-                                    class="text-purple-600 hover:text-purple-900"
-                                    title="Voir facture"
-                                >
-                                    📄 Voir
-                                </button>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-
-            <!-- Pagination -->
-            <div class="mt-4 flex flex-col gap-2 border-t border-gray-100 pt-3 text-sm text-gray-600 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                    Affichage de {{ paginationBordereaux.from ?? 0 }} à {{ paginationBordereaux.to ?? 0 }} sur
-                    {{ paginationBordereaux.total }} bordereau(x)
+        <!-- Onglet : À convertir -->
+        <div v-if="ongletActif === 'a_convertir'" class="space-y-6">
+            <div class="rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div class="flex flex-col gap-4 border-b border-slate-100 px-5 py-5 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="flex items-start gap-3">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-lg text-amber-600 ring-1 ring-amber-100">📦</span>
+                        <div>
+                            <h2 class="text-base font-semibold text-slate-900">Bordereaux en attente de conversion</h2>
+                            <p class="mt-0.5 text-sm text-slate-500">Sélectionnez un bordereau livré pour le convertir en facture.</p>
+                        </div>
+                    </div>
+                    <button
+                        @click="ouvrirModalNoteListeBordereaux"
+                        class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                    >
+                        <span>🖨️</span>
+                        <span>Imprimer la liste</span>
+                    </button>
                 </div>
-                <div class="flex items-center gap-2">
-                    <button
-                        @click="pagePrecedenteBordereaux"
-                        :disabled="paginationBordereaux.current_page === 1"
-                        class="rounded-lg border border-gray-200 px-3 py-1.5 font-medium transition hover:bg-gray-50 disabled:opacity-40"
-                    >
-                        ‹ Précédent
-                    </button>
-                    <span class="rounded-lg bg-gray-100 px-3 py-1.5 font-semibold text-gray-700">
-                        {{ paginationBordereaux.current_page }} / {{ paginationBordereaux.last_page }}
-                    </span>
-                    <button
-                        @click="pageSuivanteBordereaux"
-                        :disabled="paginationBordereaux.current_page === paginationBordereaux.last_page"
-                        class="rounded-lg border border-gray-200 px-3 py-1.5 font-medium transition hover:bg-gray-50 disabled:opacity-40"
-                    >
-                        Suivant ›
-                    </button>
+
+                <div class="border-b border-slate-100 px-5 py-4">
+                    <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
+                        <div>
+                            <label class="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Recherche</label>
+                            <input type="text" v-model="filtresBordereaux.recherche" class="input" placeholder="Numéro, client..." />
+                        </div>
+                        <div>
+                            <label class="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Agence</label>
+                            <select v-model="filtresBordereaux.agence_id" class="input">
+                                <option value="">Toutes les agences</option>
+                                <option v-for="agence in agences" :key="agence.id" :value="agence.id">
+                                    {{ agence.libelle }}
+                                </option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Date début</label>
+                            <input type="date" v-model="filtresBordereaux.date_debut" class="input" />
+                        </div>
+                        <div>
+                            <label class="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Date fin</label>
+                            <input type="date" v-model="filtresBordereaux.date_fin" class="input" />
+                        </div>
+                        <div>
+                            <label class="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Statut</label>
+                            <select v-model="filtresBordereaux.statut_bordereau" class="input">
+                                <option value="">Tous les statuts</option>
+                                <option value="converti">Déjà converti</option>
+                                <option value="annule">Annulé</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-slate-100">
+                        <thead class="bg-slate-50">
+                            <tr>
+                                <th class="px-5 py-3 text-left text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Bordereau</th>
+                                <th class="px-5 py-3 text-left text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Client</th>
+                                <th class="px-5 py-3 text-left text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Date livraison</th>
+                                <th class="px-5 py-3 text-left text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Montant TTC</th>
+                                <th class="px-5 py-3 text-left text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Statut</th>
+                                <th class="px-5 py-3 text-right text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 bg-white">
+                            <tr v-for="bordereau in bordereaux" :key="bordereau.id" class="transition-colors hover:bg-slate-50/70">
+                                <td class="px-5 py-4 whitespace-nowrap">
+                                    <div class="text-sm font-semibold text-slate-900">{{ bordereau.numero_bordereau }}</div>
+                                    <div class="mt-0.5 text-xs text-slate-500">{{ bordereau.date_bordereau }}</div>
+                                </td>
+                                <td class="px-5 py-4 text-sm text-slate-700 whitespace-nowrap">{{ bordereau.client }}</td>
+                                <td class="px-5 py-4 text-sm text-slate-700 whitespace-nowrap">{{ bordereau.date_livraison }}</td>
+                                <td class="px-5 py-4 text-sm font-semibold text-slate-900 whitespace-nowrap">{{ displayNumber(bordereau.montant_ttc) }} FCFA</td>
+                                <td class="px-5 py-4 whitespace-nowrap">
+                                    <span :class="getStatutBordereauClass(getStatutReel(bordereau))" class="rounded-full px-2.5 py-1 text-xs font-medium">
+                                        {{ getStatutBordereauLabel(getStatutReel(bordereau)) }}
+                                    </span>
+                                </td>
+                                <td class="px-5 py-4 text-right text-sm font-medium whitespace-nowrap">
+                                    <div class="inline-flex items-center gap-2">
+                                        <button @click="voirDetailsBordereau(bordereau)" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-blue-50 hover:text-blue-600" title="Voir détails">
+                                            👁️
+                                        </button>
+                                        <button
+                                            v-if="bordereau.statut === 'brouillon' || bordereau.statut === 'valide'"
+                                            @click="marquerLivre(bordereau)"
+                                            class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-emerald-50 hover:text-emerald-600"
+                                            title="Marquer comme livré"
+                                        >
+                                            📦
+                                        </button>
+                                        <button
+                                            v-if="peutEtreConverti(bordereau)"
+                                            @click="convertirBordereauDirect(bordereau)"
+                                            class="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700"
+                                            title="Convertir en facture"
+                                        >
+                                            <span>📄</span>
+                                            <span>Convertir</span>
+                                        </button>
+                                        <button
+                                            v-if="peutEtreConverti(bordereau)"
+                                            @click="ouvrirModalParametres(bordereau)"
+                                            class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-amber-50 hover:text-amber-600"
+                                            title="Paramètres avancés"
+                                        >
+                                            ⚙️
+                                        </button>
+                                        <button
+                                            v-if="bordereau.facture_id"
+                                            @click="voirFacture(bordereau.facture_id)"
+                                            class="inline-flex items-center gap-1.5 rounded-lg border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-semibold text-violet-700 transition hover:bg-violet-100"
+                                            title="Voir facture"
+                                        >
+                                            Voir facture
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr v-if="bordereaux.length === 0">
+                                <td colspan="6" class="px-5 py-12 text-center">
+                                    <div class="mx-auto flex max-w-sm flex-col items-center">
+                                        <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-2xl">📦</span>
+                                        <p class="mt-3 text-sm font-medium text-slate-900">Aucun bordereau en attente</p>
+                                        <p class="mt-1 text-sm text-slate-500">Les bordereaux livrés prêts à être convertis apparaîtront ici.</p>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="flex flex-col gap-2 border-t border-slate-100 px-5 py-4 text-sm text-slate-600 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        Affichage de {{ paginationBordereaux.from ?? 0 }} à {{ paginationBordereaux.to ?? 0 }} sur
+                        {{ paginationBordereaux.total }} bordereau(x)
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button
+                            @click="pagePrecedenteBordereaux"
+                            :disabled="paginationBordereaux.current_page === 1"
+                            class="rounded-lg border border-slate-200 px-3 py-1.5 font-medium transition hover:bg-slate-50 disabled:opacity-40"
+                        >
+                            ‹ Précédent
+                        </button>
+                        <span class="rounded-lg bg-slate-100 px-3 py-1.5 font-semibold text-slate-700">
+                            {{ paginationBordereaux.current_page }} / {{ paginationBordereaux.last_page }}
+                        </span>
+                        <button
+                            @click="pageSuivanteBordereaux"
+                            :disabled="paginationBordereaux.current_page === paginationBordereaux.last_page"
+                            class="rounded-lg border border-slate-200 px-3 py-1.5 font-medium transition hover:bg-slate-50 disabled:opacity-40"
+                        >
+                            Suivant ›
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
 
-        <!-- Interface principale -->
-        <div class="mb-6 rounded-lg bg-white p-6 shadow">
-            <div class="mb-6 flex items-center justify-between">
-                <h3 class="text-lg font-semibold text-blue-700">📄 Conversion de Bordereau en Facture</h3>
-                <div class="text-sm text-gray-600">
-                    Sélectionnez un bordereau dans la liste ci-dessous et cliquez sur "🔄 Convertir" pour une conversion rapide, ou sur "⚙️ Paramètres
-                    avancés" pour personnaliser la conversion.
+        <!-- Onglet : Convertis -->
+        <div v-if="ongletActif === 'convertis'" class="space-y-6">
+            <div class="rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div class="flex flex-col gap-4 border-b border-slate-100 px-5 py-5 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="flex items-start gap-3">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-lg text-emerald-600 ring-1 ring-emerald-100">✅</span>
+                        <div>
+                            <h2 class="text-base font-semibold text-slate-900">Bordereaux convertis en facture</h2>
+                            <p class="mt-0.5 text-sm text-slate-500">Historique des conversions réalisées et factures générées.</p>
+                        </div>
+                    </div>
+                    <button
+                        @click="ouvrirModalNoteListeConversions"
+                        class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                    >
+                        <span>🖨️</span>
+                        <span>Imprimer la liste</span>
+                    </button>
+                </div>
+
+                <div class="border-b border-slate-100 px-5 py-4">
+                    <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
+                        <div>
+                            <label class="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Recherche</label>
+                            <input type="text" v-model="filtresConversions.recherche" class="input" placeholder="Bordereau, facture, client..." />
+                        </div>
+                        <div>
+                            <label class="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Agence</label>
+                            <select v-model="filtresConversions.agence_id" class="input">
+                                <option value="">Toutes les agences</option>
+                                <option v-for="agence in agences" :key="agence.id" :value="agence.id">
+                                    {{ agence.libelle }}
+                                </option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Statut</label>
+                            <select v-model="filtresConversions.statut" class="input">
+                                <option value="">Tous les statuts</option>
+                                <option value="reussie">Conversion réussie</option>
+                                <option value="en_cours">En cours</option>
+                                <option value="echouee">Échouée</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Date début</label>
+                            <input type="date" v-model="filtresConversions.date_debut" class="input" />
+                        </div>
+                        <div>
+                            <label class="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Date fin</label>
+                            <input type="date" v-model="filtresConversions.date_fin" class="input" />
+                        </div>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto" :class="{ 'min-h-96': conversions.length > 0 && conversions.length <= 3 }">
+                    <table class="min-w-full divide-y divide-slate-100">
+                        <thead class="bg-slate-50">
+                            <tr>
+                                <th class="px-5 py-3 text-left text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Bordereau</th>
+                                <th class="px-5 py-3 text-left text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Facture créée</th>
+                                <th class="px-5 py-3 text-left text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Client</th>
+                                <th class="px-5 py-3 text-left text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Date conversion</th>
+                                <th class="px-5 py-3 text-left text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Montant</th>
+                                <th class="px-5 py-3 text-left text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Payé</th>
+                                <th class="px-5 py-3 text-left text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Statut</th>
+                                <th class="px-5 py-3 text-right text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 bg-white">
+                            <tr v-for="conversion in conversions" :key="conversion.id" class="transition-colors hover:bg-slate-50/70">
+                                <td class="px-5 py-4 whitespace-nowrap">
+                                    <div class="text-sm font-semibold text-slate-900">{{ conversion.bordereau }}</div>
+                                    <div class="mt-0.5 text-xs text-slate-500">{{ conversion.date_bordereau }}</div>
+                                </td>
+                                <td class="px-5 py-4 whitespace-nowrap">
+                                    <div class="text-sm font-semibold text-slate-900">{{ conversion.facture_creee }}</div>
+                                    <div class="mt-0.5 text-xs text-slate-500">{{ conversion.date_facture }}</div>
+                                </td>
+                                <td class="px-5 py-4 text-sm text-slate-700 whitespace-nowrap">{{ conversion.client }}</td>
+                                <td class="px-5 py-4 text-sm text-slate-700 whitespace-nowrap">{{ conversion.date_conversion }}</td>
+                                <td class="px-5 py-4 text-sm font-semibold text-slate-900 whitespace-nowrap">{{ displayNumber(conversion.montant_ttc) }} FCFA</td>
+                                <td class="px-5 py-4 text-sm font-semibold whitespace-nowrap text-emerald-700">
+                                    {{ displayNumber(conversion.montant_paye || '0') }} FCFA
+                                </td>
+                                <td class="px-5 py-4 whitespace-nowrap">
+                                    <span :class="getStatutClass(conversion.statut)" class="rounded-full px-2.5 py-1 text-xs font-medium">
+                                        {{ conversion.statut }}
+                                    </span>
+                                </td>
+                                <td class="px-5 py-4 text-right text-sm font-medium whitespace-nowrap">
+                                    <DocumentActionsMenu
+                                        document-type="bordereau"
+                                        :document-id="conversion.id"
+                                        :label="conversion.bordereau || conversion.facture_creee || 'conversion'"
+                                        :show-duplicate="false"
+                                    >
+                                        <template #default="{ itemClass, close }">
+                                            <button
+                                                type="button"
+                                                :class="itemClass"
+                                                @click="
+                                                    voirDetails(conversion);
+                                                    close();
+                                                "
+                                            >
+                                                <span aria-hidden="true">👁️</span><span>Voir les détails</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                :class="itemClass"
+                                                @click="
+                                                    imprimerFacture(conversion);
+                                                    close();
+                                                "
+                                            >
+                                                <span aria-hidden="true">🖨️</span><span>Imprimer la facture</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                :class="itemClass"
+                                                @click="
+                                                    voirBordereau(conversion);
+                                                    close();
+                                                "
+                                            >
+                                                <span aria-hidden="true">📋</span><span>Voir le bordereau</span>
+                                            </button>
+                                        </template>
+                                    </DocumentActionsMenu>
+                                </td>
+                            </tr>
+                            <tr v-if="conversions.length === 0">
+                                <td colspan="8" class="px-5 py-12 text-center">
+                                    <div class="mx-auto flex max-w-sm flex-col items-center">
+                                        <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-2xl">✅</span>
+                                        <p class="mt-3 text-sm font-medium text-slate-900">Aucune conversion trouvée</p>
+                                        <p class="mt-1 text-sm text-slate-500">Les bordereaux convertis en facture apparaîtront ici.</p>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="flex flex-col gap-2 border-t border-slate-100 px-5 py-4 text-sm text-slate-600 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        Affichage de {{ paginationConversions.from ?? 0 }} à {{ paginationConversions.to ?? 0 }} sur
+                        {{ paginationConversions.total }} conversion(s)
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button
+                            @click="pagePrecedenteConversions"
+                            :disabled="paginationConversions.current_page === 1"
+                            class="rounded-lg border border-slate-200 px-3 py-1.5 font-medium transition hover:bg-slate-50 disabled:opacity-40"
+                        >
+                            ‹ Précédent
+                        </button>
+                        <span class="rounded-lg bg-slate-100 px-3 py-1.5 font-semibold text-slate-700">
+                            {{ paginationConversions.current_page }} / {{ paginationConversions.last_page }}
+                        </span>
+                        <button
+                            @click="pageSuivanteConversions"
+                            :disabled="paginationConversions.current_page === paginationConversions.last_page"
+                            class="rounded-lg border border-slate-200 px-3 py-1.5 font-medium transition hover:bg-slate-50 disabled:opacity-40"
+                        >
+                            Suivant ›
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
-
-        <!-- Liste des conversions -->
-        <div class="mt-6 rounded-lg bg-white p-6 shadow">
-            <h3 class="mb-4 text-lg font-semibold text-blue-700">📋 Historique des conversions</h3>
-
-            <!-- Filtres -->
-            <div class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
-                <div>
-                    <label class="mb-1 block text-sm font-medium text-gray-700">🔍 Recherche</label>
-                    <input type="text" v-model="filtresConversions.recherche" class="input" placeholder="Bordereau, facture, client..." />
-                </div>
-                <div>
-                    <label class="mb-1 block text-sm font-medium text-gray-700">Agence</label>
-                    <select v-model="filtresConversions.agence_id" class="input">
-                        <option value="">Toutes les agences</option>
-                        <option v-for="agence in agences" :key="agence.id" :value="agence.id">
-                            {{ agence.libelle }}
-                        </option>
-                    </select>
-                </div>
-                <div>
-                    <label class="mb-1 block text-sm font-medium text-gray-700">📊 Statut</label>
-                    <select v-model="filtresConversions.statut" class="input">
-                        <option value="">Tous les statuts</option>
-                        <option value="reussie">Conversion réussie</option>
-                        <option value="en_cours">En cours</option>
-                        <option value="echouee">Échouée</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="mb-1 block text-sm font-medium text-gray-700">📅 Date début</label>
-                    <input type="date" v-model="filtresConversions.date_debut" class="input" />
-                </div>
-                <div>
-                    <label class="mb-1 block text-sm font-medium text-gray-700">📅 Date fin</label>
-                    <input type="date" v-model="filtresConversions.date_fin" class="input" />
-                </div>
-            </div>
-
-            <!-- Bouton Imprimer la liste -->
-            <div class="mb-4 flex justify-end">
-                <button
-                    @click="ouvrirModalNoteListeConversions"
-                    class="rounded-lg bg-purple-600 px-4 py-2 text-white transition-colors hover:bg-purple-700"
-                >
-                    📄 Imprimer la liste
-                </button>
-            </div>
-
-            <!-- Tableau des conversions -->
-            <div class="overflow-x-auto" :class="{ 'min-h-96': conversions.length > 0 && conversions.length <= 3 }">
-                <table class="min-w-full divide-y divide-gray-200">
-                    <thead class="bg-gray-50">
-                        <tr>
-                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Bordereau</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Facture créée</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Client</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Date conversion</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Montant</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Payé</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Statut</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase">Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-gray-200 bg-white">
-                        <tr v-for="conversion in conversions" :key="conversion.id" class="hover:bg-gray-50">
-                            <td class="px-6 py-4 whitespace-nowrap">
-                                <div class="text-sm font-medium text-gray-900">{{ conversion.bordereau }}</div>
-                                <div class="text-sm text-gray-500">{{ conversion.date_bordereau }}</div>
-                            </td>
-                            <td class="px-6 py-4 whitespace-nowrap">
-                                <div class="text-sm font-medium text-gray-900">{{ conversion.facture_creee }}</div>
-                                <div class="text-sm text-gray-500">{{ conversion.date_facture }}</div>
-                            </td>
-                            <td class="px-6 py-4 text-sm whitespace-nowrap text-gray-900">{{ conversion.client }}</td>
-                            <td class="px-6 py-4 text-sm whitespace-nowrap text-gray-900">{{ conversion.date_conversion }}</td>
-                            <td class="px-6 py-4 text-sm whitespace-nowrap text-gray-900">{{ displayNumber(conversion.montant_ttc) }} FCFA</td>
-                            <td class="px-6 py-4 text-sm font-semibold whitespace-nowrap text-emerald-700">
-                                {{ displayNumber(conversion.montant_paye || '0') }} FCFA
-                            </td>
-                            <td class="px-6 py-4 whitespace-nowrap">
-                                <span :class="getStatutClass(conversion.statut)" class="rounded-full px-2 py-1 text-xs font-medium">
-                                    {{ conversion.statut }}
-                                </span>
-                            </td>
-                            <td class="px-6 py-4 text-center text-sm font-medium whitespace-nowrap">
-                                <DocumentActionsMenu
-                                    document-type="bordereau"
-                                    :document-id="conversion.id"
-                                    :label="conversion.bordereau || conversion.facture_creee || 'conversion'"
-                                    :show-duplicate="false"
-                                >
-                                    <template #default="{ itemClass, close }">
-                                        <button
-                                            type="button"
-                                            :class="itemClass"
-                                            @click="
-                                                voirDetails(conversion);
-                                                close();
-                                            "
-                                        >
-                                            <span aria-hidden="true">👁️</span><span>Voir les détails</span>
-                                        </button>
-                                        <button
-                                            type="button"
-                                            :class="itemClass"
-                                            @click="
-                                                imprimerFacture(conversion);
-                                                close();
-                                            "
-                                        >
-                                            <span aria-hidden="true">🖨️</span><span>Imprimer la facture</span>
-                                        </button>
-                                        <button
-                                            type="button"
-                                            :class="itemClass"
-                                            @click="
-                                                voirBordereau(conversion);
-                                                close();
-                                            "
-                                        >
-                                            <span aria-hidden="true">📋</span><span>Voir le bordereau</span>
-                                        </button>
-                                    </template>
-                                </DocumentActionsMenu>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-
-            <!-- Pagination -->
-            <div class="mt-4 flex flex-col gap-2 border-t border-gray-100 pt-3 text-sm text-gray-600 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                    Affichage de {{ paginationConversions.from ?? 0 }} à {{ paginationConversions.to ?? 0 }} sur
-                    {{ paginationConversions.total }} conversion(s)
-                </div>
-                <div class="flex items-center gap-2">
-                    <button
-                        @click="pagePrecedenteConversions"
-                        :disabled="paginationConversions.current_page === 1"
-                        class="rounded-lg border border-gray-200 px-3 py-1.5 font-medium transition hover:bg-gray-50 disabled:opacity-40"
-                    >
-                        ‹ Précédent
-                    </button>
-                    <span class="rounded-lg bg-gray-100 px-3 py-1.5 font-semibold text-gray-700">
-                        {{ paginationConversions.current_page }} / {{ paginationConversions.last_page }}
-                    </span>
-                    <button
-                        @click="pageSuivanteConversions"
-                        :disabled="paginationConversions.current_page === paginationConversions.last_page"
-                        class="rounded-lg border border-gray-200 px-3 py-1.5 font-medium transition hover:bg-gray-50 disabled:opacity-40"
-                    >
-                        Suivant ›
-                    </button>
-                </div>
-            </div>
-        </div>
-
         <!-- Modal de paramètres avancés -->
         <div v-if="showModalParametres" class="bg-opacity-50 fixed inset-0 z-50 h-full w-full overflow-y-auto bg-gray-600">
             <div class="relative top-20 mx-auto w-11/12 rounded-md border bg-white p-5 shadow-lg md:w-3/4 lg:w-1/2">
@@ -1234,6 +1342,99 @@
             </div>
         </div>
     </div>
+
+    <!-- Modal confirmation -->
+    <div v-if="modalConfirmation.visible" class="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm" @click.self="repondreConfirmation(false)">
+        <div class="w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-slate-900/5">
+            <div
+                class="relative overflow-hidden px-6 py-5 text-white"
+                :class="{
+                    'bg-gradient-to-br from-emerald-600 to-teal-700': modalConfirmation.variante === 'success',
+                    'bg-gradient-to-br from-rose-600 to-red-700': modalConfirmation.variante === 'danger',
+                    'bg-gradient-to-br from-blue-600 to-indigo-700': modalConfirmation.variante === 'primary',
+                }"
+            >
+                <div class="pointer-events-none absolute -top-10 -right-8 h-32 w-32 rounded-full bg-white/10 blur-2xl"></div>
+                <div class="relative flex items-start gap-4">
+                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-xl ring-1 ring-white/20">
+                        {{ modalConfirmation.variante === 'danger' ? '⚠️' : modalConfirmation.variante === 'success' ? '✅' : '❓' }}
+                    </span>
+                    <div class="min-w-0">
+                        <p class="text-[11px] font-semibold tracking-wide uppercase opacity-90">Confirmation</p>
+                        <h3 class="mt-1 text-lg font-bold tracking-tight">{{ modalConfirmation.titre }}</h3>
+                    </div>
+                </div>
+            </div>
+            <div class="p-6">
+                <p class="text-sm leading-relaxed text-slate-700">{{ modalConfirmation.message }}</p>
+                <p v-if="modalConfirmation.details" class="mt-3 whitespace-pre-line rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">{{ modalConfirmation.details }}</p>
+                <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                    <button type="button" @click="repondreConfirmation(false)" class="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50">
+                        Annuler
+                    </button>
+                    <button
+                        type="button"
+                        @click="repondreConfirmation(true)"
+                        class="inline-flex items-center justify-center rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors"
+                        :class="{
+                            'bg-emerald-600 hover:bg-emerald-700': modalConfirmation.variante === 'success',
+                            'bg-rose-600 hover:bg-rose-700': modalConfirmation.variante === 'danger',
+                            'bg-blue-600 hover:bg-blue-700': modalConfirmation.variante === 'primary',
+                        }"
+                    >
+                        {{ modalConfirmation.libelleConfirmer }}
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal message -->
+    <div v-if="modalMessage.visible" class="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm" @click.self="fermerMessage">
+        <div class="w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-slate-900/5">
+            <div
+                class="relative overflow-hidden px-6 py-5 text-white"
+                :class="{
+                    'bg-gradient-to-br from-emerald-600 to-teal-700': modalMessage.type === 'success',
+                    'bg-gradient-to-br from-rose-600 to-red-700': modalMessage.type === 'error',
+                    'bg-gradient-to-br from-amber-500 to-orange-600': modalMessage.type === 'warning',
+                    'bg-gradient-to-br from-blue-600 to-indigo-700': modalMessage.type === 'info',
+                }"
+            >
+                <div class="pointer-events-none absolute -top-10 -right-8 h-32 w-32 rounded-full bg-white/10 blur-2xl"></div>
+                <div class="relative flex items-start gap-4">
+                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-xl ring-1 ring-white/20">
+                        {{ modalMessage.type === 'success' ? '✅' : modalMessage.type === 'error' ? '❌' : modalMessage.type === 'warning' ? '⚠️' : 'ℹ️' }}
+                    </span>
+                    <div class="min-w-0">
+                        <p class="text-[11px] font-semibold tracking-wide uppercase opacity-90">
+                            {{ modalMessage.type === 'success' ? 'Succès' : modalMessage.type === 'error' ? 'Erreur' : modalMessage.type === 'warning' ? 'Attention' : 'Information' }}
+                        </p>
+                        <h3 class="mt-1 text-lg font-bold tracking-tight">{{ modalMessage.titre }}</h3>
+                    </div>
+                </div>
+            </div>
+            <div class="p-6">
+                <p class="text-sm leading-relaxed text-slate-700">{{ modalMessage.message }}</p>
+                <div v-if="modalMessage.details" class="mt-4 whitespace-pre-line rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">{{ modalMessage.details }}</div>
+                <div class="mt-6 flex justify-end">
+                    <button
+                        type="button"
+                        @click="fermerMessage"
+                        class="inline-flex items-center justify-center rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors"
+                        :class="{
+                            'bg-emerald-600 hover:bg-emerald-700': modalMessage.type === 'success',
+                            'bg-rose-600 hover:bg-rose-700': modalMessage.type === 'error',
+                            'bg-amber-500 hover:bg-amber-600': modalMessage.type === 'warning',
+                            'bg-blue-600 hover:bg-blue-700': modalMessage.type === 'info',
+                        }"
+                    >
+                        Compris
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
 </template>
 
 <script setup lang="ts">
@@ -1383,6 +1584,9 @@ const paginationConversions = reactive<Pagination>({
     per_page: 10,
 });
 
+// Navigation
+const ongletActif = ref<'a_convertir' | 'convertis'>('a_convertir');
+
 // Modal de paramètres avancés
 const showModalParametres = ref(false);
 const bordereauSelectionne = ref<Bordereau | null>(null);
@@ -1418,6 +1622,66 @@ const loadingConversion = ref(false);
 const showModalDetailsBordereau = ref(false);
 const bordereauDetailsSelectionne = ref<any>(null);
 const loadingBordereau = ref(false);
+
+// Confirmation / messages
+const modalConfirmation = ref({
+    visible: false,
+    titre: '',
+    message: '',
+    details: '',
+    libelleConfirmer: 'Confirmer',
+    variante: 'primary' as 'primary' | 'danger' | 'success',
+});
+const resolveConfirmation = ref<((value: boolean) => void) | null>(null);
+
+const demanderConfirmation = (options: {
+    titre: string;
+    message: string;
+    details?: string;
+    libelleConfirmer?: string;
+    variante?: 'primary' | 'danger' | 'success';
+}) => {
+    modalConfirmation.value = {
+        visible: true,
+        titre: options.titre,
+        message: options.message,
+        details: options.details || '',
+        libelleConfirmer: options.libelleConfirmer || 'Confirmer',
+        variante: options.variante || 'primary',
+    };
+
+    return new Promise<boolean>((resolve) => {
+        resolveConfirmation.value = resolve;
+    });
+};
+
+const repondreConfirmation = (value: boolean) => {
+    modalConfirmation.value.visible = false;
+    const resolver = resolveConfirmation.value;
+    resolveConfirmation.value = null;
+    resolver?.(value);
+};
+
+const modalMessage = ref({
+    visible: false,
+    type: 'info' as 'info' | 'success' | 'error' | 'warning',
+    titre: '',
+    message: '',
+    details: '',
+});
+
+const afficherMessage = (type: 'info' | 'success' | 'error' | 'warning', titre: string, message: string, details = '') => {
+    modalMessage.value = { visible: true, type, titre, message, details };
+
+    const toast = (window as any).$toast;
+    if (toast && typeof toast[type] === 'function') {
+        toast[type](message);
+    }
+};
+
+const fermerMessage = () => {
+    modalMessage.value.visible = false;
+};
 
 // Filtres
 // Filtres séparés pour bordereaux et conversions
@@ -1773,16 +2037,16 @@ const convertirBordereau = async () => {
 
         if (response.data.success || response.data.facture_id) {
             const codeFacture = response.data.code_facture || 'N/A';
-            alert(`✅ ${response.data.message}\n\n📄 Facture créée: ${codeFacture}`);
+            afficherMessage('success', 'Conversion réussie', response.data.message || 'Bordereau converti avec succès.', `Facture créée : ${codeFacture}`);
             await chargerDonnees();
             fermerModalParametres();
         } else {
-            alert('❌ Erreur lors de la conversion: ' + (response.data.message || 'Erreur inconnue'));
+            afficherMessage('error', 'Conversion impossible', 'Erreur lors de la conversion.', response.data.message || 'Erreur inconnue');
         }
     } catch (error) {
         console.error('Erreur lors de la conversion:', error);
         const errorMsg = error.response?.data?.error || error.response?.data?.message || 'Erreur lors de la conversion';
-        alert('❌ ' + errorMsg);
+        afficherMessage('error', 'Conversion impossible', errorMsg);
     }
 };
 
@@ -1791,17 +2055,17 @@ const convertirBordereauDirect = async (bordereau: Bordereau) => {
         // Vérifier que le bordereau est valide
         if (!bordereau || !bordereau.id) {
             console.error('❌ Bordereau invalide:', bordereau);
-            alert('⚠️ Bordereau invalide. Veuillez réessayer.');
+            afficherMessage('warning', 'Bordereau invalide', 'Bordereau invalide. Veuillez réessayer.');
             return;
         }
 
         // Vérifier si on a au moins un vendeur et un mode de paiement
         if (vendeurs.value.length === 0) {
-            alert("⚠️ Aucun vendeur disponible. Veuillez d'abord créer un vendeur.");
+            afficherMessage('warning', 'Vendeur manquant', "Aucun vendeur disponible. Veuillez d'abord créer un vendeur.");
             return;
         }
         if (modesPaiement.value.length === 0) {
-            alert("⚠️ Aucun mode de paiement disponible. Veuillez d'abord créer un mode de paiement.");
+            afficherMessage('warning', 'Mode de paiement manquant', "Aucun mode de paiement disponible. Veuillez d'abord créer un mode de paiement.");
             return;
         }
 
@@ -1838,14 +2102,18 @@ const convertirBordereauDirect = async (bordereau: Bordereau) => {
         // Demander confirmation avant la conversion
         const codeFacture = bordereau.numero_bordereau.replace('BL', 'FA');
         const nomClient = typeof bordereau.client === 'object' && bordereau.client ? (bordereau.client as any).nom : bordereau.client || 'N/A';
-        const confirmation = confirm(
-            `🔄 Confirmer la conversion du bordereau en facture ?\n\n` +
-                `📋 Bordereau: ${bordereau.numero_bordereau}\n` +
-                `📄 Facture à créer: ${codeFacture}\n` +
-                `👤 Client: ${nomClient}\n` +
-                `💰 Montant TTC: ${formatMontant(bordereau.montant_ttc || 0)} FCFA\n\n` +
+        const confirmation = await demanderConfirmation({
+            titre: 'Convertir le bordereau en facture',
+            message: `Confirmer la conversion du bordereau ${bordereau.numero_bordereau} en facture ?`,
+            details:
+                `Bordereau : ${bordereau.numero_bordereau}\n` +
+                `Facture à créer : ${codeFacture}\n` +
+                `Client : ${nomClient}\n` +
+                `Montant TTC : ${formatMontant(bordereau.montant_ttc || 0)} FCFA\n\n` +
                 `Cette action est irréversible.`,
-        );
+            libelleConfirmer: 'Convertir en facture',
+            variante: 'primary',
+        });
 
         if (!confirmation) {
             return;
@@ -1863,7 +2131,7 @@ const convertirBordereauDirect = async (bordereau: Bordereau) => {
         await chargerDonnees();
     } catch (error) {
         console.error('Erreur lors de la conversion directe:', error);
-        alert('❌ Erreur lors de la conversion du bordereau');
+        afficherMessage('error', 'Conversion impossible', 'Erreur lors de la conversion du bordereau.');
     }
 };
 
@@ -1896,7 +2164,7 @@ const ouvrirModalParametres = async (bordereau: Bordereau) => {
         showModalParametres.value = true;
     } catch (error) {
         console.error("Erreur lors de l'ouverture du modal:", error);
-        alert("Erreur lors de l'ouverture du modal");
+        afficherMessage('error', 'Ouverture impossible', "Erreur lors de l'ouverture du modal.");
     } finally {
         loadingModal.value = false;
     }
@@ -1939,25 +2207,32 @@ const exporterConversion = async (conversion: any, format: 'pdf' | 'excel' = 'pd
         }
     } catch (error) {
         console.error("Erreur lors de l'export:", error);
-        alert("Erreur lors de l'export");
+        afficherMessage('error', 'Export impossible', "Erreur lors de l'export.");
     }
 };
 
 const marquerLivre = async (bordereau: Bordereau) => {
-    if (!confirm(`Voulez-vous marquer le bordereau ${bordereau.numero_bordereau} comme livré ?`)) {
+    const confirmation = await demanderConfirmation({
+        titre: 'Marquer comme livré',
+        message: `Voulez-vous marquer le bordereau ${bordereau.numero_bordereau} comme livré ?`,
+        libelleConfirmer: 'Marquer comme livré',
+        variante: 'success',
+    });
+
+    if (!confirmation) {
         return;
     }
 
     try {
         await axiosInstance.put(`/bordereaux-livraison/${bordereau.id}/marquer-livre`);
-        alert('✅ Bordereau marqué comme livré avec succès!');
+        afficherMessage('success', 'Bordereau livré', 'Bordereau marqué comme livré avec succès.');
         await chargerDonnees();
     } catch (err: any) {
         console.error('Erreur lors du marquage comme livré:', err);
         if (err.response?.data?.error) {
-            alert('❌ ' + err.response.data.error);
+            afficherMessage('error', 'Mise à jour impossible', err.response.data.error);
         } else {
-            alert('Erreur lors de la mise à jour du statut');
+            afficherMessage('error', 'Mise à jour impossible', 'Erreur lors de la mise à jour du statut.');
         }
     }
 };
@@ -1968,12 +2243,12 @@ const convertirAvecParametres = async () => {
         fermerModalParametres();
     } catch (error) {
         console.error('Erreur lors de la conversion avec paramètres:', error);
-        alert('Erreur lors de la conversion avec paramètres');
+        afficherMessage('error', 'Conversion impossible', 'Erreur lors de la conversion avec paramètres.');
     }
 };
 
 const previsualiserFacture = () => {
-    alert('Prévisualisation en cours...');
+    afficherMessage('info', 'Prévisualisation', 'Prévisualisation en cours...');
 };
 
 const voirDetails = async (conversion: Conversion) => {
@@ -1991,7 +2266,7 @@ const voirDetails = async (conversion: Conversion) => {
         }
     } catch (error) {
         console.error('❌ Erreur lors du chargement des détails de conversion:', error);
-        alert('Erreur lors du chargement des détails');
+        afficherMessage('error', 'Chargement impossible', 'Erreur lors du chargement des détails.');
         showModalDetailsConversion.value = false;
     } finally {
         loadingConversion.value = false;
@@ -2013,7 +2288,7 @@ const voirDetailsBordereau = async (bordereau: Bordereau) => {
         }
     } catch (error) {
         console.error('❌ Erreur lors du chargement des détails du bordereau:', error);
-        alert('Erreur lors du chargement des détails');
+        afficherMessage('error', 'Chargement impossible', 'Erreur lors du chargement des détails.');
         showModalDetailsBordereau.value = false;
     } finally {
         loadingBordereau.value = false;
@@ -2030,7 +2305,7 @@ const exporterPDFBordereau = (bordereauId: number) => {
         window.open(getDownloadUrl(`/bordereaux-livraison/${bordereauId}/pdf`), '_blank');
     } catch (error) {
         console.error("Erreur lors de l'export PDF:", error);
-        alert("Erreur lors de l'export du PDF");
+        afficherMessage('error', 'Export impossible', "Erreur lors de l'export du PDF.");
     }
 };
 
@@ -2041,7 +2316,7 @@ const voirFactureNormale = async (factureId: number) => {
         window.open(getDownloadUrl(`/api/new-factures/${factureId}/pdf`), '_blank');
     } catch (error) {
         console.error('Erreur lors de la visualisation de la facture:', error);
-        alert('Erreur lors de la visualisation de la facture');
+        afficherMessage('error', 'Ouverture impossible', 'Erreur lors de la visualisation de la facture.');
     }
 };
 
@@ -2055,7 +2330,7 @@ const voirFacture = async (factureId: number) => {
         factureSelectionnee.value = response.data;
     } catch (error) {
         console.error('Erreur lors du chargement de la facture:', error);
-        alert('Erreur lors du chargement de la facture');
+        afficherMessage('error', 'Chargement impossible', 'Erreur lors du chargement de la facture.');
         showModalFacture.value = false;
     } finally {
         loadingFacture.value = false;
@@ -2067,7 +2342,7 @@ const imprimerFacture = async (item: any) => {
     const factureId = item.facture_normale_id || item.facture_id;
 
     if (!factureId) {
-        alert('❌ Aucune facture associée à cet élément');
+        afficherMessage('warning', 'Facture introuvable', 'Aucune facture associée à cet élément.');
         return;
     }
 
@@ -2158,7 +2433,7 @@ const confirmerEtImprimerFacture = async () => {
         window.open(url, '_blank');
     } catch (error) {
         console.error('Erreur lors de la sauvegarde de la note:', error);
-        alert('Erreur lors de la sauvegarde de la note');
+        afficherMessage('error', 'Sauvegarde impossible', 'Erreur lors de la sauvegarde de la note.');
     }
 };
 

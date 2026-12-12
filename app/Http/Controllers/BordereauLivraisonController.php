@@ -26,14 +26,14 @@ class BordereauLivraisonController extends Controller
     {
         try {
             $query = BordereauLivraison::with([
-                'client:id,nom',
-                'facture:id,code_facture',
-                'factureVenteDirecte:id,acheteur',
-                'agence:id,libelle',
-                'livraisons:id,'.UuidForeignKeyResolver::columnFor('livraisons', 'bordereau_id').',statut,code_livraison',
-                'creeur:id,name',
-                'valideur:id,name',
-                'annuleur:id,name',
+                'client:id,uuid,nom',
+                'facture:id,uuid,code_facture',
+                'factureVenteDirecte:id,uuid,acheteur',
+                'agence:id,uuid,libelle',
+                'livraisons:id,uuid,'.UuidForeignKeyResolver::columnFor('livraisons', 'bordereau_id').',statut,code_livraison',
+                'creeur:id,uuid,name',
+                'valideur:id,uuid,name',
+                'annuleur:id,uuid,name',
             ])
                 ->filterByAgency(); // Filtre automatique par agence selon le rôle
 
@@ -563,6 +563,21 @@ class BordereauLivraisonController extends Controller
                         'montant_ttc' => $ligne['montant_ttc'],
                     ]);
 
+                    $conditionnementLibelle = trim((string) ($ligne['conditionnement'] ?? $ligne['unite'] ?? ''));
+                    $multiplicateurLigne = (float) ($ligne['multiplicateur'] ?? 0);
+
+                    if ($conditionnementLibelle === '') {
+                        $conditionnementLibelle = $typeUnite === 'pack'
+                            ? (string) ($conditionnement['libelle'] ?? 'Pack')
+                            : (string) ($conditionnement['sousConditionnement']['libelle'] ?? 'Pièce');
+                    }
+
+                    if ($multiplicateurLigne <= 0) {
+                        $multiplicateurLigne = $typeUnite === 'pack'
+                            ? (float) ($conditionnement['multiplicateur'] ?? 1)
+                            : 1.0;
+                    }
+
                     $bordereau->articles()->create([
                         'article_id' => (int) $ligne['article_id'],
                         'article_uuid' => \App\Services\UuidForeignKeyResolver::uuidForId('articles', (int) $ligne['article_id']),
@@ -570,8 +585,8 @@ class BordereauLivraisonController extends Controller
                         'quantite_livree' => 0,
                         'quantite_partielle' => (int) $ligne['quantite'],
                         'type_unite' => $typeUnite,
-                        'conditionnement' => $typeUnite === 'pack' ? $conditionnement['libelle'] : 'Pièce',
-                        'multiplicateur' => $typeUnite === 'pack' ? $conditionnement['multiplicateur'] : 1,
+                        'conditionnement' => $conditionnementLibelle,
+                        'multiplicateur' => $multiplicateurLigne,
                         'prix_unitaire' => (float) $ligne['prix_unitaire'],
                         'taux_tva' => (float) ($ligne['taux_tva'] ?? 0),
                         'montant_ht' => (float) $ligne['montant_ht'],

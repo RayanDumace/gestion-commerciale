@@ -676,7 +676,7 @@
                                 <tbody class="divide-y divide-gray-100">
                                     <tr v-for="ligne in rapportForm.articles" :key="ligne.id">
                                         <td class="px-2 py-2 text-gray-800">{{ ligne.article }}</td>
-                                        <td class="px-2 py-2 text-gray-600">{{ ligne.quantite }} {{ ligne.type_unite || '' }}</td>
+                                        <td class="px-2 py-2 text-gray-600">{{ ligne.quantite }} {{ ligne.conditionnement || ligne.type_unite || '' }}</td>
                                         <td class="px-2 py-2">
                                             <input
                                                 v-model.number="ligne.quantite_livree"
@@ -821,7 +821,7 @@
                                 <tbody class="divide-y divide-gray-100">
                                     <tr v-for="ligne in validationLivraisonForm.articles" :key="ligne.id">
                                         <td class="px-2 py-2 text-gray-800">{{ ligne.article }}</td>
-                                        <td class="px-2 py-2 text-gray-600">{{ ligne.quantite }} {{ ligne.type_unite || '' }}</td>
+                                        <td class="px-2 py-2 text-gray-600">{{ ligne.quantite }} {{ ligne.conditionnement || ligne.type_unite || '' }}</td>
                                         <td class="px-2 py-2">
                                             <input
                                                 v-model.number="ligne.quantite_livree"
@@ -1565,6 +1565,7 @@ const ouvrirValidationLivraison = async (livraison: LivraisonSuivi, detail?: Liv
         article: ligne.article || `Article #${ligne.article_id}`,
         quantite: Number(ligne.quantite || 0),
         type_unite: ligne.type_unite,
+        conditionnement: ligne.conditionnement || (ligne.type_unite === 'piece' ? 'Pièce' : 'Pack'),
         quantite_livree: ligne.quantite_livree ?? Number(ligne.quantite || 0),
         remarques: ligne.remarques || '',
     }));

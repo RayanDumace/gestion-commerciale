@@ -913,7 +913,7 @@ class FactureVenteDirectController extends Controller
                 $prixPour = $articleData['prix_pour'] ?? 'piece';
                 $conditionnement = $this->conditionnementPourArticle($article, $prixPour);
                 $multiplicateur = $conditionnement['multiplicateur'];
-                $articleData['unite'] = $conditionnement['unite'];
+                $articleData['unite'] = filled($articleData['unite'] ?? null) ? $articleData['unite'] : $conditionnement['unite'];
                 $remiseLigne = (float) ($articleData['remise'] ?? 0);
                 $quantiteReelle = $prixPour === 'pack' ? $quantite * $multiplicateur : $quantite;
 
@@ -1173,8 +1173,10 @@ class FactureVenteDirectController extends Controller
 
                 // Calculer la quantité réelle en tenant compte du prix_pour et du multiplicateur
                 $quantite = floatval($articleData['quantite']);
-                $prixPour = $articleData['prix_pour'] ?? 'pack';
+                $prixPour = $articleData['prix_pour'] ?? 'piece';
                 $multiplicateur = floatval($articleData['multiplicateur'] ?? 1);
+                $conditionnement = $this->conditionnementPourArticle($article, $prixPour);
+                $articleData['unite'] = filled($articleData['unite'] ?? null) ? $articleData['unite'] : $conditionnement['unite'];
 
                 // Le stock est toujours en pièces dans la base de données
                 // Le multiplicateur indique combien de pièces il y a dans un pack
@@ -1335,7 +1337,7 @@ class FactureVenteDirectController extends Controller
             foreach ($articlesAvecStock as $item) {
                 $quantite = $item['data']['quantite'];
                 $prixSaisi = $item['data']['prix_vente_ht']; // Peut être HT ou TTC selon le paramètre
-                $prixPour = $item['data']['prix_pour'] ?? 'pack';
+                $prixPour = $item['data']['prix_pour'] ?? 'piece';
                 $multiplicateur = floatval($item['data']['multiplicateur'] ?? 1);
                 $remise = $item['data']['remise'] ?? 0;
                 $tva = $item['data']['taux_tva'] ?? $tvaGlobal; // Utiliser la TVA globale si pas de TVA par ligne
@@ -1598,7 +1600,7 @@ class FactureVenteDirectController extends Controller
                     'conditionnement_multiplicateur' => $ligne->article->conditionnement_multiplicateur,
                 ] : null,
                 'nom' => $ligne->article->nom ?? null,
-                'unite' => $ligne->article->unite ?? null,
+                'unite' => $ligne->unite ?? $ligne->article->unite ?? null,
                 'quantite' => $ligne->quantite,
                 'prix_vente_ht' => $ligne->prix_vente_ht,
                 'prix_unitaire' => $ligne->prix_vente_ht,

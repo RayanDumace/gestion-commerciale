@@ -47,7 +47,7 @@
                 </div>
             </template>
 
-            <form id="avoir-form" @submit.prevent="previsualiserAvoir" class="space-y-4">
+            <div class="space-y-4">
                 <div
                     v-if="(detailsFacture as any)?.facture_entièrement_avoirisee"
                     class="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3"
@@ -61,718 +61,317 @@
                     </div>
                 </div>
 
-                <FormSection compact title="Informations de base" tone="rose" step="1" overflow-visible class="relative z-20">
-                    <div class="grid grid-cols-1 gap-5 md:grid-cols-3">
-                        <div>
-                            <label class="mb-1 block text-xs font-medium text-slate-700">Date avoir <span class="text-rose-500">*</span></label>
-                            <input
-                                type="date"
-                                v-model="formAvoir.date_avoir"
-                                required
-                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100 focus:outline-none"
-                            />
-                        </div>
+                <FormSection title="Informations, facture & motif" tone="rose" step="1" overflow-visible compact class="relative z-50">
+                    <template #actions>
+                        <button
+                            type="button"
+                            @click="ouvrirModal('informations')"
+                            class="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-700"
+                        >
+                            <Pencil v-if="informationsAvoirRenseignees" class="h-4 w-4" />
+                            <Plus v-else class="h-4 w-4" />
+                            {{ informationsAvoirRenseignees ? 'Modifier' : 'Définir' }}
+                        </button>
+                    </template>
 
-                        <div>
-                            <label class="mb-1 block text-xs font-medium text-slate-700">Client</label>
-                            <div v-if="formAvoir.client_id" class="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5">
-                                <p class="text-[11px] font-semibold tracking-wide text-rose-600 uppercase">Client sélectionné</p>
-                                <p class="mt-0.5 truncate text-sm font-bold text-rose-900">{{ getClientName(formAvoir.client_id) }}</p>
-                            </div>
-                            <div v-else class="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-500">
-                                Le client sera automatiquement sélectionné après le choix d’une facture.
-                            </div>
-                        </div>
-
-                        <div class="relative">
-                            <label class="mb-1 block text-xs font-medium text-slate-700">
-                                <Search class="mr-1 inline h-4 w-4 text-slate-400" />
-                                Facture de référence <span class="text-rose-500">*</span>
-                            </label>
-                            <input
-                                ref="champFactureRef"
-                                type="text"
-                                v-model="rechercheFacture"
-                                @input="rechercherFacturesDiffere"
-                                @focus="afficherSuggestionsEtRechercher"
-                                @blur="fermerSuggestions"
-                                placeholder="Rechercher une facture…"
-                                required
-                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100 focus:outline-none"
-                            />
-
-                            <Teleport to="body">
+                    <div class="grid grid-cols-1 gap-3 xl:grid-cols-2">
+                        <section class="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                            <h3 class="mb-2 flex items-center gap-2 text-[11px] font-bold tracking-wider text-slate-500 uppercase">
+                                <FileText class="h-3.5 w-3.5" />Facture de référence
+                            </h3>
+                            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                 <div
-                                    v-if="afficherSuggestions && suggestionsFactures.length > 0"
-                                    :style="styleSuggestions"
-                                    class="z-[9999] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-2xl"
+                                    class="min-w-0 rounded-lg border px-2.5 py-2"
+                                    :class="dateAvoirManquante ? 'border-rose-300 bg-rose-50 ring-1 ring-rose-200' : 'border-slate-100 bg-white'"
                                 >
-                                    <div
-                                        v-for="facture in suggestionsFactures"
-                                        :key="`${facture.type || 'convertie'}-${facture.id}`"
-                                        @mousedown.prevent="selectionnerFacture(facture)"
-                                        class="cursor-pointer border-b border-slate-100 px-3.5 py-2.5 last:border-b-0 hover:bg-rose-50"
+                                    <p
+                                        class="text-[9px] font-bold tracking-wider uppercase"
+                                        :class="dateAvoirManquante ? 'text-rose-600' : 'text-slate-400'"
                                     >
-                                        <div class="text-sm font-semibold text-slate-900">{{ facture.code_facture }}</div>
-                                        <div class="mt-0.5 flex items-center justify-between gap-2 text-xs text-slate-500">
-                                            <span>{{ formaterNombreAvoir(facture.total_ttc, 2) }} FCFA</span>
-                                            <span>{{ new Date(facture.date_facture).toLocaleDateString() }}</span>
+                                        Date avoir *
+                                    </p>
+                                    <p class="mt-0.5 truncate text-xs font-semibold" :class="dateAvoirManquante ? 'text-rose-700' : 'text-slate-800'">
+                                        {{ formaterDate(formAvoir.date_avoir) }}
+                                    </p>
+                                </div>
+                                <div
+                                    class="min-w-0 rounded-lg border px-2.5 py-2"
+                                    :class="factureAvoirManquante ? 'border-rose-300 bg-rose-50 ring-1 ring-rose-200' : 'border-slate-100 bg-white'"
+                                >
+                                    <p
+                                        class="text-[9px] font-bold tracking-wider uppercase"
+                                        :class="factureAvoirManquante ? 'text-rose-600' : 'text-slate-400'"
+                                    >
+                                        Facture *
+                                    </p>
+                                    <p
+                                        class="mt-0.5 truncate font-mono text-xs font-semibold"
+                                        :class="factureAvoirManquante ? 'text-rose-700' : 'text-slate-800'"
+                                    >
+                                        {{ detailsFacture?.code_facture || 'Non sélectionnée' }}
+                                    </p>
+                                </div>
+                                <div
+                                    class="min-w-0 rounded-lg border px-2.5 py-2 sm:col-span-2"
+                                    :class="formAvoir.client_id ? 'border-slate-100 bg-white' : 'border-rose-300 bg-rose-50 ring-1 ring-rose-200'"
+                                >
+                                    <p
+                                        class="text-[9px] font-bold tracking-wider uppercase"
+                                        :class="formAvoir.client_id ? 'text-slate-400' : 'text-rose-600'"
+                                    >
+                                        Client
+                                    </p>
+                                    <p
+                                        class="mt-0.5 truncate text-xs font-semibold"
+                                        :class="formAvoir.client_id ? 'text-slate-800' : 'text-rose-700'"
+                                    >
+                                        {{ clientAvoirNom }}
+                                    </p>
+                                </div>
+                            </div>
+                        </section>
+
+                        <section class="rounded-xl border border-amber-100 bg-amber-50/50 p-3">
+                            <h3 class="mb-2 flex items-center gap-2 text-[11px] font-bold tracking-wider text-amber-600 uppercase">
+                                <RotateCcw class="h-3.5 w-3.5" />Motif de l’avoir
+                            </h3>
+                            <div
+                                class="min-w-0 rounded-lg border px-2.5 py-2"
+                                :class="motifAvoirManquant ? 'border-rose-300 bg-rose-50 ring-1 ring-rose-200' : 'border-amber-100/70 bg-white'"
+                            >
+                                <p
+                                    class="text-[9px] font-bold tracking-wider uppercase"
+                                    :class="motifAvoirManquant ? 'text-rose-600' : 'text-amber-500'"
+                                >
+                                    Motif *
+                                </p>
+                                <p class="mt-0.5 truncate text-xs font-semibold" :class="motifAvoirManquant ? 'text-rose-700' : 'text-slate-800'">
+                                    {{ formAvoir.motif ? getMotifLabel(formAvoir.motif) : 'Non défini' }}
+                                </p>
+                                <p class="mt-0.5 text-[11px] text-slate-500">{{ motifAvoirDescription }}</p>
+                            </div>
+
+                            <div v-if="formAvoir.motif === 'autre'" class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                <div class="min-w-0 rounded-lg border border-slate-100 bg-white px-2.5 py-2">
+                                    <p class="text-[9px] font-bold tracking-wider text-slate-400 uppercase">Motif spécifique</p>
+                                    <p class="mt-0.5 truncate text-xs font-semibold text-slate-800">
+                                        {{ (formAvoir as any).motif_specifique || 'Non renseigné' }}
+                                    </p>
+                                </div>
+                                <div class="min-w-0 rounded-lg border border-slate-100 bg-white px-2.5 py-2">
+                                    <p class="text-[9px] font-bold tracking-wider text-slate-400 uppercase">Montant direct</p>
+                                    <p class="mt-0.5 truncate text-xs font-semibold text-slate-800">
+                                        {{ formaterMontant((formAvoir as any).montant_avoir_direct || 0) }} FCFA
+                                    </p>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+                </FormSection>
+
+                <FormSection title="Articles, montants & observations" tone="indigo" step="2" overflow-visible compact class="relative z-40">
+                    <template #actions>
+                        <button
+                            type="button"
+                            @click="ouvrirModal('articles')"
+                            class="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
+                        >
+                            <Pencil v-if="articlesAvoirRenseignes || montantsAvoirRenseignes" class="h-4 w-4" />
+                            <Plus v-else class="h-4 w-4" />
+                            {{ articlesAvoirRenseignes || montantsAvoirRenseignes ? 'Modifier' : 'Définir' }}
+                        </button>
+                    </template>
+
+                    <div class="space-y-3">
+                        <section
+                            class="rounded-xl border p-3"
+                            :class="articlesAvoirRenseignes ? 'border-indigo-200 bg-indigo-50/40' : 'border-rose-200 bg-rose-50/40'"
+                        >
+                            <h3
+                                class="mb-2 flex items-center gap-2 text-xs font-bold tracking-wider uppercase"
+                                :class="articlesAvoirRenseignes ? 'text-indigo-500' : 'text-rose-500'"
+                            >
+                                <Package class="h-4 w-4" /> Articles concernés
+                            </h3>
+
+                            <div
+                                v-if="!detailsFacture"
+                                class="rounded-xl border border-dashed border-slate-300 bg-white px-3 py-3 text-center text-xs text-slate-500"
+                            >
+                                Sélectionnez une facture de référence pour afficher les articles.
+                            </div>
+                            <template v-else>
+                                <div v-if="formAvoir.motif === 'retour_article'">
+                                    <div
+                                        v-if="articlesSelectionnes.length === 0"
+                                        class="rounded-xl border border-dashed border-slate-300 bg-white px-3 py-3 text-center text-xs text-slate-500"
+                                    >
+                                        Aucun article sélectionné pour retour.
+                                    </div>
+                                    <div v-else class="space-y-2">
+                                        <div
+                                            v-for="article in articlesSelectionnes"
+                                            :key="article.id"
+                                            class="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 sm:gap-5"
+                                        >
+                                            <div class="min-w-0 flex-1">
+                                                <p class="truncate text-sm font-semibold text-slate-900">{{ article.designation }}</p>
+                                                <p class="text-xs text-slate-500">
+                                                    <span class="font-semibold">{{ formaterNombreAvoir(article.quantite_avoir || 0) }}</span>
+                                                    {{
+                                                        article.type_saisie_retour === 'pack'
+                                                            ? conditionnementArticleLigne(article).conditionnement
+                                                            : conditionnementArticleLigne(article).libelle
+                                                    }}
+                                                    · {{ getPrixUnitaireAffiche(article) }} FCFA
+                                                </p>
+                                            </div>
+                                            <span class="shrink-0 rounded-lg bg-emerald-50 px-3 py-1.5 text-sm font-bold text-emerald-800">
+                                                {{ formaterMontant(calculerMontantHTLigne(article)) }} FCFA
+                                            </span>
                                         </div>
                                     </div>
                                 </div>
-                            </Teleport>
-                        </div>
-                    </div>
-                </FormSection>
 
-                <FormSection compact title="Motif de l’avoir" tone="amber" step="2">
-                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                        <button
-                            type="button"
-                            @click="formAvoir.motif = 'retour_article'"
-                            :class="[
-                                'rounded-xl border px-4 py-3 text-left transition',
-                                formAvoir.motif === 'retour_article'
-                                    ? 'border-rose-500 bg-rose-50 ring-2 ring-rose-100'
-                                    : 'border-slate-200 bg-white hover:border-rose-300 hover:bg-rose-50/40',
-                            ]"
-                        >
-                            <span class="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                                <RotateCcw class="h-4 w-4 text-rose-500" />
-                                Retour d’article
-                            </span>
-                            <span class="mt-1 block text-xs text-slate-500">Réintégration au stock</span>
-                        </button>
-
-                        <button
-                            type="button"
-                            @click="formAvoir.motif = 'erreur_facturation'"
-                            :class="[
-                                'rounded-xl border px-4 py-3 text-left transition',
-                                formAvoir.motif === 'erreur_facturation'
-                                    ? 'border-rose-500 bg-rose-50 ring-2 ring-rose-100'
-                                    : 'border-slate-200 bg-white hover:border-rose-300 hover:bg-rose-50/40',
-                            ]"
-                        >
-                            <span class="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                                <AlertTriangle class="h-4 w-4 text-amber-500" />
-                                Erreur de facturation
-                            </span>
-                            <span class="mt-1 block text-xs text-slate-500">Correction de prix ou TVA</span>
-                        </button>
-
-                        <button
-                            type="button"
-                            @click="formAvoir.motif = 'remise_commerciale'"
-                            :class="[
-                                'rounded-xl border px-4 py-3 text-left transition',
-                                formAvoir.motif === 'remise_commerciale'
-                                    ? 'border-rose-500 bg-rose-50 ring-2 ring-rose-100'
-                                    : 'border-slate-200 bg-white hover:border-rose-300 hover:bg-rose-50/40',
-                            ]"
-                        >
-                            <span class="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                                <Percent class="h-4 w-4 text-emerald-500" />
-                                Remise commerciale
-                            </span>
-                            <span class="mt-1 block text-xs text-slate-500">Geste commercial par article</span>
-                        </button>
-
-                        <button
-                            type="button"
-                            @click="formAvoir.motif = 'autre'"
-                            :class="[
-                                'rounded-xl border px-4 py-3 text-left transition',
-                                formAvoir.motif === 'autre'
-                                    ? 'border-rose-500 bg-rose-50 ring-2 ring-rose-100'
-                                    : 'border-slate-200 bg-white hover:border-rose-300 hover:bg-rose-50/40',
-                            ]"
-                        >
-                            <span class="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                                <FileText class="h-4 w-4 text-indigo-500" />
-                                Autre motif
-                            </span>
-                            <span class="mt-1 block text-xs text-slate-500">Montant libre et justification</span>
-                        </button>
-                    </div>
-                </FormSection>
-
-                <FormSection
-                    compact
-                    v-if="formAvoir.motif === 'retour_article' && detailsFacture && detailsFacture.articles"
-                    title="Articles à retourner"
-                    tone="emerald"
-                    step="3"
-                >
-                    <template #actions>
-                        <button
-                            type="button"
-                            @click="selectionnerTousArticles"
-                            class="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100"
-                        >
-                            <Check class="h-3.5 w-3.5" />
-                            Tout sélectionner
-                        </button>
-                        <button
-                            type="button"
-                            @click="deselectionnerTousArticles"
-                            class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50"
-                        >
-                            <X class="h-3.5 w-3.5" />
-                            Tout désélectionner
-                        </button>
-                    </template>
-
-                    <div
-                        v-if="articlesSelectionnes.length > 0"
-                        class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800"
-                    >
-                        <span class="font-semibold">{{ articlesSelectionnes.length }}</span> article(s) sélectionné(s) pour retour.
-                    </div>
-
-                    <div class="overflow-hidden rounded-xl border border-slate-200">
-                        <div class="overflow-x-auto">
-                            <table class="min-w-full text-left text-sm">
-                                <thead class="bg-slate-50 text-[11px] tracking-wide text-slate-500 uppercase">
-                                    <tr>
-                                        <th class="px-4 py-3 font-semibold">Article</th>
-                                        <th class="px-4 py-3 font-semibold">Quantité</th>
-                                        <th class="px-4 py-3 font-semibold">Prix unitaire</th>
-                                        <th class="px-4 py-3 text-right font-semibold">Montant HT</th>
-                                        <th class="px-4 py-3 font-semibold">Quantité à retourner</th>
-                                        <th class="px-4 py-3 font-semibold">Type retour</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-slate-100">
-                                    <tr
-                                        v-for="article in detailsFacture.articles"
-                                        :key="article.id"
-                                        :class="article.selectionne ? 'bg-emerald-50/60' : 'bg-white'"
+                                <div v-else-if="formAvoir.motif === 'erreur_facturation'">
+                                    <div
+                                        v-if="!detailsFacture.articles?.length"
+                                        class="rounded-xl border border-dashed border-slate-300 bg-white px-3 py-3 text-center text-xs text-slate-500"
                                     >
-                                        <td class="px-4 py-3">
-                                            <div class="flex items-start gap-3">
-                                                <input
-                                                    type="checkbox"
-                                                    :checked="article.selectionne"
-                                                    :disabled="getQuantiteMax(article) <= 0"
-                                                    @change="toggleArticleSelection(article)"
-                                                    :class="[
-                                                        'mt-1 h-4 w-4 rounded text-emerald-600 focus:ring-emerald-500',
-                                                        getQuantiteMax(article) <= 0 ? 'cursor-not-allowed opacity-60' : '',
-                                                    ]"
-                                                />
-                                                <div class="min-w-0">
-                                                    <p class="font-semibold text-slate-900">{{ article.designation }}</p>
-                                                    <p class="font-mono text-xs text-slate-500">{{ article.code_article }}</p>
-                                                    <p
-                                                        class="mt-0.5 text-[11px]"
-                                                        :class="article.selectionne ? 'text-emerald-600' : 'text-slate-400'"
-                                                    >
-                                                        {{
-                                                            article.selectionne
-                                                                ? 'Sélectionné'
-                                                                : getQuantiteMax(article) <= 0
-                                                                  ? 'Plus de quantité avoirisable'
-                                                                  : 'Cliquez pour sélectionner'
-                                                        }}
-                                                    </p>
-                                                </div>
+                                        Aucun article disponible.
+                                    </div>
+                                    <div v-else class="space-y-2">
+                                        <div
+                                            v-for="article in detailsFacture.articles"
+                                            :key="article.id"
+                                            class="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5"
+                                        >
+                                            <div class="min-w-0 flex-1">
+                                                <p class="truncate text-sm font-semibold text-slate-900">{{ article.designation }}</p>
+                                                <p class="text-xs text-slate-500">
+                                                    {{ formaterNombreAvoir(article.quantite) }} {{ uniteFacturee(article) }} · PU
+                                                    {{ formaterNombreAvoir((article as any).prix_unitaire_corrige ?? article.prix_unitaire) }}
+                                                    FCFA · TVA
+                                                    {{ formaterNombreAvoir((article as any).taux_tva_corrige ?? article.taux_tva) }}%
+                                                </p>
                                             </div>
-                                        </td>
-                                        <td class="px-4 py-3 text-slate-700">
-                                            <div v-if="article.prix_pour === 'pack'">
-                                                {{ formaterNombreAvoir(article.quantite) }} {{ conditionnementArticleLigne(article).conditionnement }}
-                                                <span class="block text-[11px] text-slate-400">
-                                                    {{
-                                                        conversionConditionnement(
-                                                            {
-                                                                conditionnement: conditionnementArticleLigne(article).conditionnement,
-                                                                conditionnement_libelle: conditionnementArticleLigne(article).libelle,
-                                                            },
-                                                            article.quantite,
-                                                            article.multiplicateur,
-                                                        )
-                                                    }}
-                                                </span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div v-else-if="formAvoir.motif === 'remise_commerciale'">
+                                    <div
+                                        v-if="!detailsFacture.articles?.length"
+                                        class="rounded-xl border border-dashed border-slate-300 bg-white px-3 py-3 text-center text-xs text-slate-500"
+                                    >
+                                        Aucun article disponible.
+                                    </div>
+                                    <div v-else class="space-y-2">
+                                        <div
+                                            v-for="article in detailsFacture.articles"
+                                            :key="article.id"
+                                            class="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5"
+                                        >
+                                            <div class="min-w-0 flex-1">
+                                                <p class="truncate text-sm font-semibold text-slate-900">{{ article.designation }}</p>
+                                                <p class="text-xs text-slate-500">
+                                                    {{ formaterNombreAvoir(article.quantite) }} {{ uniteFacturee(article) }} · remise
+                                                    <span class="font-semibold text-emerald-700">
+                                                        {{ formaterNombreAvoir((article as any).pourcentage_remise || 0) }} %
+                                                    </span>
+                                                </p>
                                             </div>
-                                            <div v-else>{{ formaterNombreAvoir(article.quantite) }} pièce(s)</div>
-                                        </td>
-                                        <td class="px-4 py-3 text-slate-700">
-                                            {{ getPrixUnitaireAffiche(article) }} FCFA/{{
-                                                article.type_saisie_retour === 'pack' ? conditionnementArticleLigne(article).conditionnement : 'pièce'
-                                            }}
-                                        </td>
-                                        <td class="px-4 py-3 text-right font-semibold text-slate-800">
-                                            <span v-if="article.quantite_avoir && article.selectionne">
-                                                {{ formaterMontant(calculerMontantHTLigne(article)) }} FCFA
-                                            </span>
-                                            <span v-else>{{ formaterMontant(article.montant_ht) }} FCFA</span>
-                                        </td>
-                                        <td class="px-4 py-3">
-                                            <input
-                                                type="number"
-                                                v-model="article.quantite_avoir"
-                                                :max="getQuantiteMax(article)"
-                                                min="0"
-                                                step="0.01"
-                                                :disabled="getQuantiteMax(article) <= 0"
-                                                :class="[
-                                                    'w-24 rounded-lg border px-2.5 py-2 text-sm transition focus:ring-2 focus:outline-none',
-                                                    getQuantiteMax(article) <= 0 ? 'cursor-not-allowed bg-slate-100 opacity-60' : '',
-                                                    article.selectionne
-                                                        ? 'border-emerald-400 bg-white focus:border-emerald-500 focus:ring-emerald-100'
-                                                        : 'border-slate-300 bg-white focus:border-rose-400 focus:ring-rose-100',
-                                                ]"
-                                                @input="calculerMontants"
-                                            />
-                                            <div class="mt-1 text-[11px] text-slate-500">
-                                                Max : {{ formaterNombreAvoir(getQuantiteMax(article), 2) }}
+                                            <span class="shrink-0 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800">
                                                 {{
-                                                    article.type_saisie_retour === 'piece'
-                                                        ? 'pièces'
-                                                        : conditionnementArticleLigne(article).conditionnement
-                                                }}
-                                            </div>
-                                            <div
-                                                v-if="
-                                                    typeof article.quantite_restante_avoirisable === 'number' ||
-                                                    (article.quantite_restante_avoirisable != null &&
-                                                        !isNaN(parseFloat(article.quantite_restante_avoirisable)))
-                                                "
-                                                class="mt-1 text-[11px] text-amber-600"
-                                            >
-                                                Reste avoirisable : {{ formatQuantiteRestante(article) }}
-                                            </div>
-                                            <div
-                                                v-if="
-                                                    article.quantite_avoir && article.type_saisie_retour === 'pack' && article.multiplicateur_retour
-                                                "
-                                                class="mt-1 text-[11px] text-indigo-600"
-                                            >
-                                                {{
-                                                    conversionConditionnement(
-                                                        {
-                                                            conditionnement: conditionnementArticleLigne(article).conditionnement,
-                                                            conditionnement_libelle: conditionnementArticleLigne(article).libelle,
-                                                        },
-                                                        article.quantite_avoir,
-                                                        article.multiplicateur_retour,
+                                                    formaterMontant(
+                                                        (article.prix_unitaire * article.quantite * ((article as any).pourcentage_remise || 0)) / 100,
                                                     )
                                                 }}
-                                            </div>
-                                        </td>
-                                        <td class="px-4 py-3">
-                                            <select
-                                                v-model="article.type_saisie_retour"
-                                                @change="onTypeSaisieChange(article)"
-                                                :class="[
-                                                    'w-full rounded-lg border px-2 py-1.5 text-xs transition focus:ring-2 focus:outline-none',
-                                                    article.selectionne
-                                                        ? 'border-emerald-400 bg-white focus:border-emerald-500 focus:ring-emerald-100'
-                                                        : 'border-slate-300 bg-white focus:border-rose-400 focus:ring-rose-100',
-                                                ]"
-                                            >
-                                                <option value="piece">{{ conditionnementArticleLigne(article).libelle }}</option>
-                                                <option value="pack">{{ conditionnementArticleLigne(article).conditionnement }}</option>
-                                            </select>
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
+                                                FCFA
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
 
-                    <div v-if="articlesSelectionnes.length > 0" class="mt-5 overflow-hidden rounded-xl border border-slate-200">
-                        <div class="flex items-center justify-between gap-3 border-b border-slate-100 bg-slate-50 px-4 py-3">
-                            <h3 class="text-sm font-semibold text-slate-900">Articles sélectionnés pour retour</h3>
-                            <span class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
-                                {{ articlesSelectionnes.length }} article(s)
-                            </span>
-                        </div>
-                        <div class="overflow-x-auto">
-                            <table class="min-w-full text-left text-sm">
-                                <thead class="bg-white text-[11px] tracking-wide text-slate-500 uppercase">
-                                    <tr>
-                                        <th class="px-4 py-3 font-semibold">Article</th>
-                                        <th class="px-4 py-3 font-semibold">Quantité originale</th>
-                                        <th class="px-4 py-3 font-semibold">Quantité retournée</th>
-                                        <th class="px-4 py-3 font-semibold">Prix unitaire</th>
-                                        <th class="px-4 py-3 text-right font-semibold">Montant HT</th>
-                                        <th class="px-4 py-3 font-semibold">Type retour</th>
-                                        <th class="px-4 py-3 font-semibold">Action</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-slate-100 bg-white">
-                                    <tr v-for="article in articlesSelectionnes" :key="article.id">
-                                        <td class="px-4 py-3">
-                                            <p class="font-semibold text-slate-900">{{ article.designation }}</p>
-                                            <p class="font-mono text-xs text-slate-500">{{ article.code_article }}</p>
-                                        </td>
-                                        <td class="px-4 py-3 text-slate-700">
-                                            <div v-if="article.prix_pour === 'pack'">
-                                                {{ formaterNombreAvoir(article.quantite) }} {{ conditionnementArticleLigne(article).conditionnement }}
-                                            </div>
-                                            <div v-else>{{ formaterNombreAvoir(article.quantite) }} pièce(s)</div>
-                                        </td>
-                                        <td class="px-4 py-3">
-                                            <input
-                                                type="number"
-                                                v-model="article.quantite_avoir"
-                                                :max="getQuantiteMax(article)"
-                                                min="0"
-                                                step="0.01"
-                                                class="w-24 rounded-lg border border-emerald-400 bg-white px-2.5 py-2 text-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
-                                                @input="calculerMontants"
-                                            />
-                                            <div class="mt-1 text-[11px] text-slate-500">
-                                                Max : {{ formaterNombreAvoir(getQuantiteMax(article), 2) }}
-                                                {{
-                                                    article.type_saisie_retour === 'piece'
-                                                        ? 'pièces'
-                                                        : conditionnementArticleLigne(article).conditionnement
-                                                }}
-                                            </div>
-                                        </td>
-                                        <td class="px-4 py-3 text-slate-700">
-                                            {{ getPrixUnitaireAffiche(article) }} FCFA/{{
-                                                article.type_saisie_retour === 'pack' ? conditionnementArticleLigne(article).conditionnement : 'pièce'
-                                            }}
-                                        </td>
-                                        <td class="px-4 py-3 text-right font-semibold text-slate-800">
-                                            {{ formaterMontant(calculerMontantHTLigne(article)) }} FCFA
-                                        </td>
-                                        <td class="px-4 py-3">
-                                            <select
-                                                v-model="article.type_saisie_retour"
-                                                @change="onTypeSaisieChange(article)"
-                                                class="w-full rounded-lg border border-emerald-400 bg-white px-2 py-1.5 text-xs focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
-                                            >
-                                                <option value="piece">{{ conditionnementArticleLigne(article).libelle }}</option>
-                                                <option value="pack">{{ conditionnementArticleLigne(article).conditionnement }}</option>
-                                            </select>
-                                        </td>
-                                        <td class="px-4 py-3">
-                                            <button
-                                                type="button"
-                                                @click="deselectionnerArticle(article)"
-                                                class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-rose-600 transition hover:bg-rose-50"
-                                            >
-                                                <X class="h-3.5 w-3.5" />
-                                                Retirer
-                                            </button>
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </FormSection>
+                                <div v-else-if="formAvoir.motif === 'autre'" class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                    <div class="min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-2">
+                                        <p class="text-[9px] font-bold tracking-wider text-slate-400 uppercase">Motif spécifique</p>
+                                        <p class="mt-0.5 truncate text-xs font-semibold text-slate-800">
+                                            {{ (formAvoir as any).motif_specifique || 'Non renseigné' }}
+                                        </p>
+                                    </div>
+                                    <div class="min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-2">
+                                        <p class="text-[9px] font-bold tracking-wider text-slate-400 uppercase">Montant direct</p>
+                                        <p class="mt-0.5 truncate text-xs font-semibold text-slate-800">
+                                            {{ formaterMontant((formAvoir as any).montant_avoir_direct || 0) }} FCFA
+                                        </p>
+                                    </div>
+                                </div>
 
-                <FormSection
-                    compact
-                    v-if="formAvoir.motif === 'erreur_facturation' && detailsFacture && detailsFacture.articles"
-                    title="Articles à corriger"
-                    tone="amber"
-                    step="3"
-                >
-                    <template #actions>
-                        <button
-                            type="button"
-                            @click="initialiserTauxTVA"
-                            class="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-700 transition hover:bg-amber-100"
+                                <div
+                                    v-else
+                                    class="rounded-xl border border-dashed border-slate-300 bg-white px-3 py-3 text-center text-xs text-slate-500"
+                                >
+                                    Choisissez un motif pour préparer l’avoir.
+                                </div>
+                            </template>
+                        </section>
+
+                        <section
+                            class="rounded-xl border p-3"
+                            :class="montantsAvoirRenseignes ? 'border-indigo-200 bg-indigo-50/40' : 'border-slate-200 bg-slate-50/70'"
                         >
-                            <Percent class="h-3.5 w-3.5" />
-                            Initialiser TVA
-                        </button>
-                    </template>
-
-                    <div class="overflow-hidden rounded-xl border border-slate-200">
-                        <div class="overflow-x-auto">
-                            <table class="min-w-full text-left text-sm">
-                                <thead class="bg-slate-50 text-[11px] tracking-wide text-slate-500 uppercase">
-                                    <tr>
-                                        <th class="px-4 py-3 font-semibold">Article</th>
-                                        <th class="px-4 py-3 font-semibold">Quantité</th>
-                                        <th class="px-4 py-3 font-semibold">Prix unitaire</th>
-                                        <th class="px-4 py-3 font-semibold">Taux TVA</th>
-                                        <th class="px-4 py-3 text-right font-semibold">Montant HT</th>
-                                        <th class="px-4 py-3 font-semibold">Prix corrigé</th>
-                                        <th class="px-4 py-3 font-semibold">TVA corrigée</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-slate-100 bg-white">
-                                    <tr v-for="article in detailsFacture.articles" :key="article.id">
-                                        <td class="px-4 py-3">
-                                            <p class="font-semibold text-slate-900">{{ article.designation }}</p>
-                                            <p class="font-mono text-xs text-slate-500">{{ article.code_article }}</p>
-                                        </td>
-                                        <td class="px-4 py-3 text-slate-700">
-                                            {{ formaterNombreAvoir(article.quantite) }} {{ uniteFacturee(article) }}
-                                        </td>
-                                        <td class="px-4 py-3 text-slate-700">
-                                            {{ formaterNombreAvoir(article.prix_unitaire) }} FCFA/{{ uniteFacturee(article) }}
-                                        </td>
-                                        <td class="px-4 py-3 text-slate-700">{{ formaterNombreAvoir(article.taux_tva) }}%</td>
-                                        <td class="px-4 py-3 text-right text-slate-700">{{ formaterNombreAvoir(article.montant_ht) }} FCFA</td>
-                                        <td class="px-4 py-3">
-                                            <input
-                                                type="number"
-                                                v-model="(article as any).prix_unitaire_corrige"
-                                                min="0"
-                                                step="0.01"
-                                                class="w-24 rounded-lg border border-amber-300 bg-white px-2.5 py-2 text-sm focus:border-amber-500 focus:ring-2 focus:ring-amber-100 focus:outline-none"
-                                                @input="calculerMontants"
-                                            />
-                                        </td>
-                                        <td class="px-4 py-3">
-                                            <input
-                                                type="number"
-                                                v-model="(article as any).taux_tva_corrige"
-                                                min="0"
-                                                max="100"
-                                                step="0.01"
-                                                class="w-24 rounded-lg border border-amber-300 bg-white px-2.5 py-2 text-sm focus:border-amber-500 focus:ring-2 focus:ring-amber-100 focus:outline-none"
-                                                @input="calculerMontants"
-                                            />
-                                            <div class="mt-1 text-[11px] text-amber-600">
-                                                {{ formaterNombreAvoir((article as any).taux_tva_corrige || 0, 2) }}%
-                                            </div>
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </FormSection>
-
-                <FormSection
-                    compact
-                    v-if="formAvoir.motif === 'remise_commerciale' && detailsFacture && detailsFacture.articles"
-                    title="Articles pour remise commerciale"
-                    tone="emerald"
-                    step="3"
-                >
-                    <div class="overflow-hidden rounded-xl border border-slate-200">
-                        <div class="overflow-x-auto">
-                            <table class="min-w-full text-left text-sm">
-                                <thead class="bg-slate-50 text-[11px] tracking-wide text-slate-500 uppercase">
-                                    <tr>
-                                        <th class="px-4 py-3 font-semibold">Article</th>
-                                        <th class="px-4 py-3 font-semibold">Quantité (fixe)</th>
-                                        <th class="px-4 py-3 font-semibold">Prix unitaire</th>
-                                        <th class="px-4 py-3 text-right font-semibold">Montant HT</th>
-                                        <th class="px-4 py-3 font-semibold">% Remise</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-slate-100 bg-white">
-                                    <tr v-for="article in detailsFacture.articles" :key="article.id">
-                                        <td class="px-4 py-3">
-                                            <p class="font-semibold text-slate-900">{{ article.designation || `Article #${article.id}` }}</p>
-                                            <p class="font-mono text-xs text-slate-500">{{ article.code_article || 'Code non défini' }}</p>
-                                        </td>
-                                        <td class="px-4 py-3 text-slate-500">
-                                            {{ formaterNombreAvoir(article.quantite) }} {{ uniteFacturee(article) }}
-                                        </td>
-                                        <td class="px-4 py-3 text-slate-700">
-                                            {{ formaterNombreAvoir(article.prix_unitaire) }} FCFA/{{ uniteFacturee(article) }}
-                                        </td>
-                                        <td class="px-4 py-3 text-right text-slate-700">{{ formaterNombreAvoir(article.montant_ht) }} FCFA</td>
-                                        <td class="px-4 py-3">
-                                            <input
-                                                type="number"
-                                                v-model="(article as any).pourcentage_remise"
-                                                :max="100"
-                                                min="0"
-                                                step="0.01"
-                                                placeholder="0"
-                                                class="w-28 rounded-lg border border-emerald-300 bg-white px-2.5 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
-                                                @input="calculerMontants"
-                                            />
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </FormSection>
-
-                <FormSection
-                    compact
-                    v-if="formAvoir.motif === 'autre' && detailsFacture && detailsFacture.articles"
-                    title="Motif spécial"
-                    tone="indigo"
-                    step="3"
-                >
-                    <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
-                        <div>
-                            <label class="mb-1 block text-xs font-medium text-slate-700">
-                                <MessageSquare class="mr-1 inline h-4 w-4 text-slate-400" />
-                                Motif spécifique
-                            </label>
-                            <textarea
-                                v-model="(formAvoir as any).motif_specifique"
-                                rows="4"
-                                placeholder="Ex : Ristourne exceptionnelle, compensation pour retard de livraison, bonification client fidèle…"
-                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
-                            ></textarea>
-                        </div>
-
-                        <div>
-                            <label class="mb-1 block text-xs font-medium text-slate-700">
-                                <Banknote class="mr-1 inline h-4 w-4 text-slate-400" />
-                                Montant de l’avoir (FCFA)
-                            </label>
-                            <input
-                                type="number"
-                                v-model="(formAvoir as any).montant_avoir_direct"
-                                min="0"
-                                step="0.01"
-                                placeholder="0"
-                                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-right text-lg font-semibold shadow-sm transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
-                                @input="calculerMontants"
-                            />
-                        </div>
-                    </div>
-
-                    <div class="mt-5 overflow-hidden rounded-xl border border-slate-200">
-                        <div class="border-b border-slate-100 bg-slate-50 px-4 py-3">
-                            <h3 class="text-sm font-semibold text-slate-900">Articles de la facture (référence)</h3>
-                        </div>
-                        <div class="overflow-x-auto">
-                            <table class="min-w-full text-left text-sm">
-                                <thead class="bg-white text-[11px] tracking-wide text-slate-500 uppercase">
-                                    <tr>
-                                        <th class="px-4 py-3 font-semibold">Article</th>
-                                        <th class="px-4 py-3 font-semibold">Quantité</th>
-                                        <th class="px-4 py-3 font-semibold">Prix unitaire</th>
-                                        <th class="px-4 py-3 text-right font-semibold">Montant HT</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-slate-100 bg-white">
-                                    <tr v-for="article in detailsFacture.articles" :key="article.id">
-                                        <td class="px-4 py-3">
-                                            <p class="font-semibold text-slate-900">{{ article.designation }}</p>
-                                            <p class="font-mono text-xs text-slate-500">{{ article.code_article }}</p>
-                                        </td>
-                                        <td class="px-4 py-3 text-slate-700">
-                                            {{ formaterNombreAvoir(article.quantite) }} {{ uniteFacturee(article) }}
-                                        </td>
-                                        <td class="px-4 py-3 text-slate-700">
-                                            {{ formaterNombreAvoir(article.prix_unitaire) }} FCFA/{{ uniteFacturee(article) }}
-                                        </td>
-                                        <td class="px-4 py-3 text-right text-slate-700">{{ formaterNombreAvoir(article.montant_ht) }} FCFA</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </FormSection>
-
-                <FormSection compact title="Montants de l’avoir" tone="indigo" step="4">
-                    <div v-if="detailsFacture" class="mb-5 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
-                        <div class="mb-3 flex items-center gap-2">
-                            <FileText class="h-4 w-4 text-slate-400" />
-                            <h3 class="text-xs font-semibold tracking-wide text-slate-600 uppercase">Facture de référence</h3>
-                        </div>
-
-                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                            <div class="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
-                                <p class="text-[11px] font-medium text-slate-500">Code facture</p>
-                                <p class="mt-0.5 font-mono text-sm font-bold text-slate-900">{{ detailsFacture.code_facture }}</p>
+                            <h3 class="mb-2 flex items-center gap-2 text-xs font-bold tracking-wider text-indigo-500 uppercase">
+                                <Calculator class="h-4 w-4" /> Montants de l’avoir
+                            </h3>
+                            <div class="grid grid-cols-2 gap-2 xl:grid-cols-4">
+                                <div class="rounded-lg border border-indigo-100/70 bg-white px-2.5 py-2">
+                                    <p class="text-[9px] font-bold tracking-wider text-slate-400 uppercase">Montant HT</p>
+                                    <p class="mt-0.5 text-sm font-bold text-slate-900">{{ formaterMontant(formAvoir.montant_ht) }} FCFA</p>
+                                </div>
+                                <div class="rounded-lg border border-indigo-100/70 bg-white px-2.5 py-2">
+                                    <p class="text-[9px] font-bold tracking-wider text-slate-400 uppercase">TVA ({{ getTauxTVA() }} %)</p>
+                                    <p class="mt-0.5 text-sm font-bold text-slate-900">{{ formaterMontant(formAvoir.montant_tva) }} FCFA</p>
+                                </div>
+                                <div class="rounded-lg border border-indigo-100/70 bg-white px-2.5 py-2">
+                                    <p class="text-[9px] font-bold tracking-wider text-slate-400 uppercase">Précompte ({{ getTauxPrecompte() }} %)</p>
+                                    <p class="mt-0.5 text-sm font-bold text-slate-900">{{ formaterMontant(formAvoir.montant_precompte) }} FCFA</p>
+                                </div>
+                                <div class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-2">
+                                    <p class="text-[9px] font-bold tracking-wider text-rose-500 uppercase">Montant TTC</p>
+                                    <p class="mt-0.5 text-sm font-bold text-rose-700">{{ formaterMontant(formAvoir.montant_ttc) }} FCFA</p>
+                                </div>
                             </div>
-                            <div class="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
-                                <p class="text-[11px] font-medium text-slate-500">Total HT</p>
-                                <p class="mt-0.5 text-sm font-bold text-slate-900">
-                                    {{
-                                        formaterMontant(
-                                            parseNumber((detailsFacture as any).montant_ht_valeur) ||
-                                                parseNumber((detailsFacture as any).montant_ht) ||
-                                                parseNumber((detailsFacture as any).total_ht) ||
-                                                0,
-                                        )
-                                    }}
-                                    FCFA
-                                </p>
-                            </div>
-                            <div class="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
-                                <p class="text-[11px] font-medium text-slate-500">Taux TVA</p>
-                                <p class="mt-0.5 text-sm font-bold text-slate-900">{{ getTauxTVA() }}%</p>
-                            </div>
-                            <div class="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
-                                <p class="text-[11px] font-medium text-slate-500">Total TTC</p>
-                                <p class="mt-0.5 text-sm font-bold text-slate-900">
-                                    {{
-                                        formaterMontant(
-                                            parseNumber((detailsFacture as any).montant_ttc_valeur) ||
-                                                parseNumber((detailsFacture as any).montant_ttc) ||
-                                                parseNumber((detailsFacture as any).total_ttc) ||
-                                                0,
-                                        )
-                                    }}
-                                    FCFA
-                                </p>
-                            </div>
-                        </div>
 
-                        <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <div class="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
-                                <p class="text-[11px] font-medium text-slate-500">Taux précompte</p>
-                                <p class="mt-0.5 text-sm font-bold text-slate-900">{{ getTauxPrecompte() }}%</p>
-                            </div>
                             <div
-                                v-if="
-                                    (detailsFacture as any).montant_ttc_deja_avoirise != null ||
-                                    (detailsFacture as any).montant_ttc_restant_avoirisable != null
-                                "
-                                class="grid grid-cols-2 gap-3"
+                                v-if="dejaAvoiriseAffiche !== null || resteAvoirisableAffiche !== null"
+                                class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500"
                             >
-                                <div class="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5">
-                                    <p class="text-[11px] font-medium text-amber-700">Déjà avoirisé</p>
-                                    <p class="mt-0.5 text-sm font-bold text-amber-800">
-                                        {{ formaterMontant((detailsFacture as any).montant_ttc_deja_avoirise ?? 0) }} FCFA
-                                    </p>
-                                </div>
-                                <div class="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5">
-                                    <p class="text-[11px] font-medium text-emerald-700">Reste avoirisable</p>
-                                    <p class="mt-0.5 text-sm font-bold text-emerald-800">
-                                        {{ formaterMontant((detailsFacture as any).montant_ttc_restant_avoirisable ?? 0) }} FCFA
-                                    </p>
-                                </div>
+                                <span v-if="dejaAvoiriseAffiche !== null">
+                                    Déjà avoirisé :
+                                    <strong class="font-semibold text-amber-700">{{ formaterMontant(dejaAvoiriseAffiche) }} FCFA</strong>
+                                </span>
+                                <span v-if="resteAvoirisableAffiche !== null">
+                                    Reste avoirisable :
+                                    <strong class="font-semibold text-emerald-700">{{ formaterMontant(resteAvoirisableAffiche) }} FCFA</strong>
+                                </span>
                             </div>
-                        </div>
-                    </div>
 
-                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                        <div class="rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3">
-                            <p class="text-[11px] font-medium text-slate-500">Montant HT</p>
-                            <p class="mt-1 text-lg font-bold text-slate-900">{{ formaterMontant(formAvoir.montant_ht) }} FCFA</p>
-                        </div>
-                        <div class="rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3">
-                            <p class="text-[11px] font-medium text-slate-500">Montant TVA ({{ getTauxTVA() }}%)</p>
-                            <p class="mt-1 text-lg font-bold text-slate-900">{{ formaterMontant(formAvoir.montant_tva) }} FCFA</p>
-                        </div>
-                        <div class="rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3">
-                            <p class="text-[11px] font-medium text-slate-500">Montant précompte ({{ getTauxPrecompte() }}%)</p>
-                            <p class="mt-1 text-lg font-bold text-slate-900">{{ formaterMontant(formAvoir.montant_precompte) }} FCFA</p>
-                        </div>
-                        <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3">
-                            <p class="text-[11px] font-medium text-rose-600">Montant TTC</p>
-                            <p class="mt-1 text-lg font-bold text-rose-700">{{ formaterMontant(formAvoir.montant_ttc) }} FCFA</p>
-                        </div>
+                            <div
+                                class="mt-2 rounded-lg border px-2.5 py-1.5 text-[11px]"
+                                :class="
+                                    observationsAvoirManquantes
+                                        ? 'border-rose-300 bg-rose-50 text-rose-700'
+                                        : 'border-slate-200 bg-white text-slate-500'
+                                "
+                            >
+                                <span class="font-semibold">Observations * :</span>
+                                {{ formAvoir.observations?.trim() || 'Non renseignées' }}
+                            </div>
+                        </section>
                     </div>
                 </FormSection>
-
-                <FormSection compact title="Observations" tone="slate" step="5">
-                    <label class="mb-1 block text-xs font-medium text-slate-700"> Observations <span class="text-rose-500">*</span> </label>
-                    <textarea
-                        v-model="formAvoir.observations"
-                        required
-                        rows="4"
-                        placeholder="Observations sur l’avoir… (obligatoire)"
-                        class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100 focus:outline-none"
-                    ></textarea>
-                </FormSection>
-            </form>
+            </div>
 
             <template #summary>
                 <div class="grid grid-cols-2 gap-3">
@@ -869,8 +468,8 @@
                     Prévisualiser
                 </button>
                 <button
-                    type="submit"
-                    form="avoir-form"
+                    type="button"
+                    @click="previsualiserAvoir"
                     :disabled="!!(detailsFacture as any)?.facture_entièrement_avoirisee"
                     class="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:bg-slate-300"
                 >
@@ -880,168 +479,860 @@
             </template>
         </DocumentFormLayout>
 
-        <div class="mx-auto w-full max-w-[1600px] px-4 pb-8 lg:px-8">
-            <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <header class="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div class="flex items-center gap-3">
-                        <span
-                            class="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-600 ring-1 ring-slate-200 ring-inset"
-                        >
-                            <FileText class="h-4 w-4" />
-                        </span>
-                        <div>
-                            <h2 class="text-base font-semibold text-slate-900">Avoirs récents</h2>
+        <Teleport to="body">
+            <div
+                v-if="activeModal === 'informations'"
+                class="fixed inset-0 z-[1200] flex items-center justify-center bg-slate-950/65 p-2 backdrop-blur-md sm:p-4"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="modal-avoir-informations-title"
+                @click.self="annulerModal"
+                @keydown.esc="annulerModal"
+            >
+                <div class="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-white/40">
+                    <div
+                        class="flex shrink-0 items-center justify-between gap-4 border-b border-rose-100 bg-gradient-to-r from-rose-50 via-white to-amber-50 px-4 py-3 sm:px-5"
+                    >
+                        <div class="flex min-w-0 items-center gap-3">
+                            <span
+                                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-rose-600 shadow-sm ring-1 ring-rose-100"
+                            >
+                                <Receipt class="h-5 w-5" />
+                            </span>
+                            <div class="min-w-0">
+                                <p class="text-[10px] font-bold tracking-[0.14em] text-rose-600 uppercase">Facture, client & motif</p>
+                                <h2 id="modal-avoir-informations-title" class="mt-0.5 text-base font-bold text-slate-900 sm:text-lg">
+                                    Renseigner les informations de l’avoir
+                                </h2>
+                                <p class="mt-0.5 hidden text-xs text-slate-500 sm:block">
+                                    Les données sont récapitulées sur la fiche principale après validation.
+                                </p>
+                            </div>
                         </div>
-                    </div>
-                </header>
-
-                <div class="grid grid-cols-1 gap-4 border-b border-slate-100 px-5 py-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <div>
-                        <label class="mb-1.5 block text-xs font-medium text-slate-600">Recherche</label>
-                        <div class="relative">
-                            <Search class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                            <input
-                                type="text"
-                                v-model="filtres.recherche"
-                                placeholder="Code avoir, client…"
-                                class="w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-3.5 pl-9 text-sm shadow-sm transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100 focus:outline-none"
-                            />
-                        </div>
-                    </div>
-                    <div>
-                        <label class="mb-1.5 block text-xs font-medium text-slate-600">Statut</label>
-                        <select
-                            v-model="filtres.statut"
-                            class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100 focus:outline-none"
+                        <button
+                            type="button"
+                            @click="annulerModal"
+                            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-white hover:text-slate-700"
+                            aria-label="Fermer"
                         >
-                            <option value="">Tous les statuts</option>
-                            <option value="valide">Validé</option>
-                            <option value="en_attente">En attente</option>
-                            <option value="annule">Annulé</option>
-                        </select>
+                            <X class="h-5 w-5" />
+                        </button>
                     </div>
-                    <div>
-                        <label class="mb-1.5 block text-xs font-medium text-slate-600">Date début</label>
-                        <input
-                            type="date"
-                            v-model="filtres.date_debut"
-                            class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100 focus:outline-none"
-                        />
-                    </div>
-                    <div>
-                        <label class="mb-1.5 block text-xs font-medium text-slate-600">Date fin</label>
-                        <input
-                            type="date"
-                            v-model="filtres.date_fin"
-                            class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100 focus:outline-none"
-                        />
-                    </div>
-                </div>
 
-                <div class="overflow-x-auto">
-                    <table class="min-w-full text-left text-sm">
-                        <thead class="bg-slate-50 text-[11px] tracking-wide text-slate-500 uppercase">
-                            <tr>
-                                <th class="px-5 py-3 font-semibold">Code avoir</th>
-                                <th class="px-5 py-3 font-semibold">Client</th>
-                                <th class="px-5 py-3 font-semibold">Date</th>
-                                <th class="px-5 py-3 font-semibold">Motif</th>
-                                <th class="px-5 py-3 text-right font-semibold">Montant</th>
-                                <th class="px-5 py-3 font-semibold">Statut</th>
-                                <th class="px-5 py-3 text-right font-semibold">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100 bg-white">
-                            <tr v-for="(avoir, index) in avoirsValides" :key="index" class="transition hover:bg-slate-50">
-                                <td class="px-5 py-3">
-                                    <p class="font-semibold text-slate-900">{{ avoir?.code_avoir || avoir?.numero_avoir || 'Code non défini' }}</p>
-                                    <p class="text-xs text-slate-500">{{ avoir?.facture?.code_facture || 'Facture non définie' }}</p>
-                                </td>
-                                <td class="px-5 py-3 text-slate-700">{{ avoir?.client?.nom || avoir?.client_nom || 'Client inconnu' }}</td>
-                                <td class="px-5 py-3 text-slate-700">{{ new Date(avoir?.date_avoir).toLocaleDateString() }}</td>
-                                <td class="px-5 py-3">
-                                    <span :class="getMotifClass(avoir?.motif)" class="rounded-full px-2.5 py-1 text-xs font-medium">
-                                        {{ getMotifLabel(avoir?.motif) }}
-                                    </span>
-                                </td>
-                                <td class="px-5 py-3 text-right font-semibold text-slate-800">
-                                    {{ formaterNombreAvoir(avoir?.montant_ttc, 2) }} FCFA
-                                </td>
-                                <td class="px-5 py-3">
-                                    <span :class="getStatutClass(avoir?.statut)" class="rounded-full px-2.5 py-1 text-xs font-medium">
-                                        {{ avoir?.statut }}
-                                    </span>
-                                </td>
-                                <td class="px-5 py-3">
-                                    <div class="flex items-center justify-end gap-1">
-                                        <button
-                                            @click="voirDetails(avoir)"
-                                            class="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
-                                            title="Voir les détails"
+                    <div class="overflow-y-auto bg-slate-50/80 p-3 sm:p-4">
+                        <div class="space-y-3">
+                            <FormSection compact title="Informations de base" tone="rose" step="1" overflow-visible class="relative z-20">
+                                <div class="grid grid-cols-1 gap-5 md:grid-cols-3">
+                                    <div>
+                                        <label class="mb-1 block text-xs font-medium text-slate-700"
+                                            >Date avoir <span class="text-rose-500">*</span></label
                                         >
-                                            <Eye class="h-4 w-4" />
-                                        </button>
-                                        <button
-                                            @click="imprimerAvoir(avoir)"
-                                            class="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
-                                            title="Imprimer"
-                                        >
-                                            <Printer class="h-4 w-4" />
-                                        </button>
-                                        <button
-                                            v-if="avoir.statut === 'en_attente' && hasPermission('validate.avoirs')"
-                                            @click="validerAvoir(avoir)"
-                                            class="rounded-lg p-2 text-emerald-600 transition hover:bg-emerald-50"
-                                            title="Valider"
-                                        >
-                                            <Check class="h-4 w-4" />
-                                        </button>
-                                        <button
-                                            v-if="avoir.statut === 'en_attente'"
-                                            @click="annulerAvoir(avoir)"
-                                            class="rounded-lg p-2 text-rose-600 transition hover:bg-rose-50"
-                                            title="Annuler"
-                                        >
-                                            <X class="h-4 w-4" />
-                                        </button>
+                                        <input
+                                            type="date"
+                                            v-model="formAvoir.date_avoir"
+                                            required
+                                            class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100 focus:outline-none"
+                                        />
                                     </div>
-                                </td>
-                            </tr>
-                            <tr v-if="avoirsValides.length === 0">
-                                <td colspan="7" class="px-5 py-10 text-center text-sm text-slate-500">Aucun avoir enregistré pour le moment.</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
 
-                <div
-                    class="flex flex-col gap-2 border-t border-slate-100 px-5 py-3 text-sm text-slate-600 sm:flex-row sm:items-center sm:justify-between"
-                >
-                    <div>Affichage de {{ pageAvoirs.from ?? 0 }} à {{ pageAvoirs.to ?? 0 }} sur {{ pageAvoirs.total }} avoir(s)</div>
-                    <div class="flex items-center gap-2">
+                                    <div>
+                                        <label class="mb-1 block text-xs font-medium text-slate-700">Client</label>
+                                        <div v-if="formAvoir.client_id" class="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5">
+                                            <p class="text-[11px] font-semibold tracking-wide text-rose-600 uppercase">Client sélectionné</p>
+                                            <p class="mt-0.5 truncate text-sm font-bold text-rose-900">{{ getClientName(formAvoir.client_id) }}</p>
+                                        </div>
+                                        <div
+                                            v-else
+                                            class="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-500"
+                                        >
+                                            Le client sera automatiquement sélectionné après le choix d’une facture.
+                                        </div>
+                                    </div>
+
+                                    <div class="relative">
+                                        <label class="mb-1 block text-xs font-medium text-slate-700">
+                                            <Search class="mr-1 inline h-4 w-4 text-slate-400" />
+                                            Facture de référence <span class="text-rose-500">*</span>
+                                        </label>
+                                        <input
+                                            ref="champFactureRef"
+                                            type="text"
+                                            v-model="rechercheFacture"
+                                            @input="rechercherFacturesDiffere"
+                                            @focus="afficherSuggestionsEtRechercher"
+                                            @blur="fermerSuggestions"
+                                            placeholder="Rechercher une facture…"
+                                            required
+                                            class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100 focus:outline-none"
+                                        />
+
+                                        <Teleport to="body">
+                                            <div
+                                                v-if="afficherSuggestions && suggestionsFactures.length > 0"
+                                                :style="styleSuggestions"
+                                                class="z-[9999] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-2xl"
+                                            >
+                                                <div
+                                                    v-for="facture in suggestionsFactures"
+                                                    :key="`${facture.type || 'convertie'}-${facture.id}`"
+                                                    @mousedown.prevent="selectionnerFacture(facture)"
+                                                    class="cursor-pointer border-b border-slate-100 px-3.5 py-2.5 last:border-b-0 hover:bg-rose-50"
+                                                >
+                                                    <div class="text-sm font-semibold text-slate-900">{{ facture.code_facture }}</div>
+                                                    <div class="mt-0.5 flex items-center justify-between gap-2 text-xs text-slate-500">
+                                                        <span>{{ formaterNombreAvoir(facture.total_ttc, 2) }} FCFA</span>
+                                                        <span>{{ new Date(facture.date_facture).toLocaleDateString() }}</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </Teleport>
+                                    </div>
+                                </div>
+                            </FormSection>
+                            <FormSection compact title="Motif de l’avoir" tone="amber" step="2">
+                                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                                    <button
+                                        type="button"
+                                        @click="formAvoir.motif = 'retour_article'"
+                                        :class="[
+                                            'rounded-xl border px-4 py-3 text-left transition',
+                                            formAvoir.motif === 'retour_article'
+                                                ? 'border-rose-500 bg-rose-50 ring-2 ring-rose-100'
+                                                : 'border-slate-200 bg-white hover:border-rose-300 hover:bg-rose-50/40',
+                                        ]"
+                                    >
+                                        <span class="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                                            <RotateCcw class="h-4 w-4 text-rose-500" />
+                                            Retour d’article
+                                        </span>
+                                        <span class="mt-1 block text-xs text-slate-500">Réintégration au stock</span>
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        @click="formAvoir.motif = 'erreur_facturation'"
+                                        :class="[
+                                            'rounded-xl border px-4 py-3 text-left transition',
+                                            formAvoir.motif === 'erreur_facturation'
+                                                ? 'border-rose-500 bg-rose-50 ring-2 ring-rose-100'
+                                                : 'border-slate-200 bg-white hover:border-rose-300 hover:bg-rose-50/40',
+                                        ]"
+                                    >
+                                        <span class="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                                            <AlertTriangle class="h-4 w-4 text-amber-500" />
+                                            Erreur de facturation
+                                        </span>
+                                        <span class="mt-1 block text-xs text-slate-500">Correction de prix ou TVA</span>
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        @click="formAvoir.motif = 'remise_commerciale'"
+                                        :class="[
+                                            'rounded-xl border px-4 py-3 text-left transition',
+                                            formAvoir.motif === 'remise_commerciale'
+                                                ? 'border-rose-500 bg-rose-50 ring-2 ring-rose-100'
+                                                : 'border-slate-200 bg-white hover:border-rose-300 hover:bg-rose-50/40',
+                                        ]"
+                                    >
+                                        <span class="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                                            <Percent class="h-4 w-4 text-emerald-500" />
+                                            Remise commerciale
+                                        </span>
+                                        <span class="mt-1 block text-xs text-slate-500">Geste commercial par article</span>
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        @click="formAvoir.motif = 'autre'"
+                                        :class="[
+                                            'rounded-xl border px-4 py-3 text-left transition',
+                                            formAvoir.motif === 'autre'
+                                                ? 'border-rose-500 bg-rose-50 ring-2 ring-rose-100'
+                                                : 'border-slate-200 bg-white hover:border-rose-300 hover:bg-rose-50/40',
+                                        ]"
+                                    >
+                                        <span class="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                                            <FileText class="h-4 w-4 text-indigo-500" />
+                                            Autre motif
+                                        </span>
+                                        <span class="mt-1 block text-xs text-slate-500">Montant libre et justification</span>
+                                    </button>
+                                </div>
+                            </FormSection>
+                        </div>
+                    </div>
+
+                    <div class="flex shrink-0 flex-wrap justify-end gap-3 border-t border-slate-200 bg-white px-4 py-3 sm:px-5">
                         <button
                             type="button"
-                            @click="pagePrecedenteAvoirs"
-                            :disabled="pageAvoirs.current_page === 1"
-                            class="rounded-lg border border-slate-200 px-3 py-1.5 font-medium transition hover:bg-slate-50 disabled:opacity-40"
+                            @click="annulerModal"
+                            class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50"
                         >
-                            ‹ Précédent
+                            Annuler
                         </button>
-                        <span class="rounded-lg bg-slate-100 px-3 py-1.5 font-semibold text-slate-700">
-                            {{ pageAvoirs.current_page }} / {{ pageAvoirs.last_page }}
-                        </span>
                         <button
                             type="button"
-                            @click="pageSuivanteAvoirs"
-                            :disabled="pageAvoirs.current_page === pageAvoirs.last_page"
-                            class="rounded-lg border border-slate-200 px-3 py-1.5 font-medium transition hover:bg-slate-50 disabled:opacity-40"
+                            @click="validerModal"
+                            class="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-700"
                         >
-                            Suivant ›
+                            <Check class="h-4 w-4" />Valider
                         </button>
                     </div>
                 </div>
-            </section>
-        </div>
+            </div>
+
+            <div
+                v-if="activeModal === 'articles'"
+                class="fixed inset-0 z-[1200] flex items-center justify-center bg-slate-950/65 p-2 backdrop-blur-md sm:p-4"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="modal-avoir-articles-title"
+                @click.self="annulerModal"
+                @keydown.esc="annulerModal"
+            >
+                <div class="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-white/40">
+                    <div
+                        class="flex shrink-0 items-center justify-between gap-4 border-b border-indigo-100 bg-gradient-to-r from-indigo-50 via-white to-emerald-50 px-4 py-3 sm:px-5"
+                    >
+                        <div class="flex min-w-0 items-center gap-3">
+                            <span
+                                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-indigo-600 shadow-sm ring-1 ring-indigo-100"
+                            >
+                                <Package class="h-5 w-5" />
+                            </span>
+                            <div class="min-w-0">
+                                <p class="text-[10px] font-bold tracking-[0.14em] text-indigo-600 uppercase">Articles, montants & observations</p>
+                                <h2 id="modal-avoir-articles-title" class="mt-0.5 text-base font-bold text-slate-900 sm:text-lg">Composer l’avoir</h2>
+                                <p class="mt-0.5 hidden text-xs text-slate-500 sm:block">
+                                    Articles, montants et observations sont validés ensemble avant de revenir à la fiche.
+                                </p>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            @click="annulerModal"
+                            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-white hover:text-slate-700"
+                            aria-label="Fermer"
+                        >
+                            <X class="h-5 w-5" />
+                        </button>
+                    </div>
+
+                    <div class="overflow-y-auto bg-slate-50/80 p-3 sm:p-4">
+                        <div class="space-y-3">
+                            <FormSection
+                                compact
+                                v-if="formAvoir.motif === 'retour_article' && detailsFacture && detailsFacture.articles"
+                                title="Articles à retourner"
+                                tone="emerald"
+                                step="3"
+                            >
+                                <template #actions>
+                                    <button
+                                        type="button"
+                                        @click="selectionnerTousArticles"
+                                        class="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100"
+                                    >
+                                        <Check class="h-3.5 w-3.5" />
+                                        Tout sélectionner
+                                    </button>
+                                    <button
+                                        type="button"
+                                        @click="deselectionnerTousArticles"
+                                        class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50"
+                                    >
+                                        <X class="h-3.5 w-3.5" />
+                                        Tout désélectionner
+                                    </button>
+                                </template>
+
+                                <div
+                                    v-if="articlesSelectionnes.length > 0"
+                                    class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800"
+                                >
+                                    <span class="font-semibold">{{ articlesSelectionnes.length }}</span> article(s) sélectionné(s) pour retour.
+                                </div>
+
+                                <div class="overflow-hidden rounded-xl border border-slate-200">
+                                    <div class="overflow-x-auto">
+                                        <table class="min-w-full text-left text-sm">
+                                            <thead class="bg-slate-50 text-[11px] tracking-wide text-slate-500 uppercase">
+                                                <tr>
+                                                    <th class="px-4 py-3 font-semibold">Article</th>
+                                                    <th class="px-4 py-3 font-semibold">Quantité</th>
+                                                    <th class="px-4 py-3 font-semibold">Prix unitaire</th>
+                                                    <th class="px-4 py-3 text-right font-semibold">Montant HT</th>
+                                                    <th class="px-4 py-3 font-semibold">Quantité à retourner</th>
+                                                    <th class="px-4 py-3 font-semibold">Type retour</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody class="divide-y divide-slate-100">
+                                                <tr
+                                                    v-for="article in detailsFacture.articles"
+                                                    :key="article.id"
+                                                    :class="article.selectionne ? 'bg-emerald-50/60' : 'bg-white'"
+                                                >
+                                                    <td class="px-4 py-3">
+                                                        <div class="flex items-start gap-3">
+                                                            <input
+                                                                type="checkbox"
+                                                                :checked="article.selectionne"
+                                                                :disabled="getQuantiteMax(article) <= 0"
+                                                                @change="toggleArticleSelection(article)"
+                                                                :class="[
+                                                                    'mt-1 h-4 w-4 rounded text-emerald-600 focus:ring-emerald-500',
+                                                                    getQuantiteMax(article) <= 0 ? 'cursor-not-allowed opacity-60' : '',
+                                                                ]"
+                                                            />
+                                                            <div class="min-w-0">
+                                                                <p class="font-semibold text-slate-900">{{ article.designation }}</p>
+                                                                <p class="font-mono text-xs text-slate-500">{{ article.code_article }}</p>
+                                                                <p
+                                                                    class="mt-0.5 text-[11px]"
+                                                                    :class="article.selectionne ? 'text-emerald-600' : 'text-slate-400'"
+                                                                >
+                                                                    {{
+                                                                        article.selectionne
+                                                                            ? 'Sélectionné'
+                                                                            : getQuantiteMax(article) <= 0
+                                                                              ? 'Plus de quantité avoirisable'
+                                                                              : 'Cliquez pour sélectionner'
+                                                                    }}
+                                                                </p>
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                    <td class="px-4 py-3 text-slate-700">
+                                                        <div v-if="article.prix_pour === 'pack'">
+                                                            {{ formaterNombreAvoir(article.quantite) }}
+                                                            {{ conditionnementArticleLigne(article).conditionnement }}
+                                                            <span class="block text-[11px] text-slate-400">
+                                                                {{
+                                                                    conversionConditionnement(
+                                                                        {
+                                                                            conditionnement: conditionnementArticleLigne(article).conditionnement,
+                                                                            conditionnement_libelle: conditionnementArticleLigne(article).libelle,
+                                                                        },
+                                                                        article.quantite,
+                                                                        article.multiplicateur,
+                                                                    )
+                                                                }}
+                                                            </span>
+                                                        </div>
+                                                        <div v-else>{{ formaterNombreAvoir(article.quantite) }} pièce(s)</div>
+                                                    </td>
+                                                    <td class="px-4 py-3 text-slate-700">
+                                                        {{ getPrixUnitaireAffiche(article) }} FCFA/{{
+                                                            article.type_saisie_retour === 'pack'
+                                                                ? conditionnementArticleLigne(article).conditionnement
+                                                                : 'pièce'
+                                                        }}
+                                                    </td>
+                                                    <td class="px-4 py-3 text-right font-semibold text-slate-800">
+                                                        <span v-if="article.quantite_avoir && article.selectionne">
+                                                            {{ formaterMontant(calculerMontantHTLigne(article)) }} FCFA
+                                                        </span>
+                                                        <span v-else>{{ formaterMontant(article.montant_ht) }} FCFA</span>
+                                                    </td>
+                                                    <td class="px-4 py-3">
+                                                        <input
+                                                            type="number"
+                                                            v-model="article.quantite_avoir"
+                                                            :max="getQuantiteMax(article)"
+                                                            min="0"
+                                                            step="0.01"
+                                                            :disabled="getQuantiteMax(article) <= 0"
+                                                            :class="[
+                                                                'w-24 rounded-lg border px-2.5 py-2 text-sm transition focus:ring-2 focus:outline-none',
+                                                                getQuantiteMax(article) <= 0 ? 'cursor-not-allowed bg-slate-100 opacity-60' : '',
+                                                                article.selectionne
+                                                                    ? 'border-emerald-400 bg-white focus:border-emerald-500 focus:ring-emerald-100'
+                                                                    : 'border-slate-300 bg-white focus:border-rose-400 focus:ring-rose-100',
+                                                            ]"
+                                                            @input="calculerMontants"
+                                                        />
+                                                        <div class="mt-1 text-[11px] text-slate-500">
+                                                            Max : {{ formaterNombreAvoir(getQuantiteMax(article), 2) }}
+                                                            {{
+                                                                article.type_saisie_retour === 'piece'
+                                                                    ? 'pièces'
+                                                                    : conditionnementArticleLigne(article).conditionnement
+                                                            }}
+                                                        </div>
+                                                        <div
+                                                            v-if="
+                                                                typeof article.quantite_restante_avoirisable === 'number' ||
+                                                                (article.quantite_restante_avoirisable != null &&
+                                                                    !isNaN(parseFloat(article.quantite_restante_avoirisable)))
+                                                            "
+                                                            class="mt-1 text-[11px] text-amber-600"
+                                                        >
+                                                            Reste avoirisable : {{ formatQuantiteRestante(article) }}
+                                                        </div>
+                                                        <div
+                                                            v-if="
+                                                                article.quantite_avoir &&
+                                                                article.type_saisie_retour === 'pack' &&
+                                                                article.multiplicateur_retour
+                                                            "
+                                                            class="mt-1 text-[11px] text-indigo-600"
+                                                        >
+                                                            {{
+                                                                conversionConditionnement(
+                                                                    {
+                                                                        conditionnement: conditionnementArticleLigne(article).conditionnement,
+                                                                        conditionnement_libelle: conditionnementArticleLigne(article).libelle,
+                                                                    },
+                                                                    article.quantite_avoir,
+                                                                    article.multiplicateur_retour,
+                                                                )
+                                                            }}
+                                                        </div>
+                                                    </td>
+                                                    <td class="px-4 py-3">
+                                                        <select
+                                                            v-model="article.type_saisie_retour"
+                                                            @change="onTypeSaisieChange(article)"
+                                                            :class="[
+                                                                'w-full rounded-lg border px-2 py-1.5 text-xs transition focus:ring-2 focus:outline-none',
+                                                                article.selectionne
+                                                                    ? 'border-emerald-400 bg-white focus:border-emerald-500 focus:ring-emerald-100'
+                                                                    : 'border-slate-300 bg-white focus:border-rose-400 focus:ring-rose-100',
+                                                            ]"
+                                                        >
+                                                            <option value="piece">{{ conditionnementArticleLigne(article).libelle }}</option>
+                                                            <option value="pack">{{ conditionnementArticleLigne(article).conditionnement }}</option>
+                                                        </select>
+                                                    </td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+
+                                <div v-if="articlesSelectionnes.length > 0" class="mt-5 overflow-hidden rounded-xl border border-slate-200">
+                                    <div class="flex items-center justify-between gap-3 border-b border-slate-100 bg-slate-50 px-4 py-3">
+                                        <h3 class="text-sm font-semibold text-slate-900">Articles sélectionnés pour retour</h3>
+                                        <span class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                                            {{ articlesSelectionnes.length }} article(s)
+                                        </span>
+                                    </div>
+                                    <div class="overflow-x-auto">
+                                        <table class="min-w-full text-left text-sm">
+                                            <thead class="bg-white text-[11px] tracking-wide text-slate-500 uppercase">
+                                                <tr>
+                                                    <th class="px-4 py-3 font-semibold">Article</th>
+                                                    <th class="px-4 py-3 font-semibold">Quantité originale</th>
+                                                    <th class="px-4 py-3 font-semibold">Quantité retournée</th>
+                                                    <th class="px-4 py-3 font-semibold">Prix unitaire</th>
+                                                    <th class="px-4 py-3 text-right font-semibold">Montant HT</th>
+                                                    <th class="px-4 py-3 font-semibold">Type retour</th>
+                                                    <th class="px-4 py-3 font-semibold">Action</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody class="divide-y divide-slate-100 bg-white">
+                                                <tr v-for="article in articlesSelectionnes" :key="article.id">
+                                                    <td class="px-4 py-3">
+                                                        <p class="font-semibold text-slate-900">{{ article.designation }}</p>
+                                                        <p class="font-mono text-xs text-slate-500">{{ article.code_article }}</p>
+                                                    </td>
+                                                    <td class="px-4 py-3 text-slate-700">
+                                                        <div v-if="article.prix_pour === 'pack'">
+                                                            {{ formaterNombreAvoir(article.quantite) }}
+                                                            {{ conditionnementArticleLigne(article).conditionnement }}
+                                                        </div>
+                                                        <div v-else>{{ formaterNombreAvoir(article.quantite) }} pièce(s)</div>
+                                                    </td>
+                                                    <td class="px-4 py-3">
+                                                        <input
+                                                            type="number"
+                                                            v-model="article.quantite_avoir"
+                                                            :max="getQuantiteMax(article)"
+                                                            min="0"
+                                                            step="0.01"
+                                                            class="w-24 rounded-lg border border-emerald-400 bg-white px-2.5 py-2 text-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                                                            @input="calculerMontants"
+                                                        />
+                                                        <div class="mt-1 text-[11px] text-slate-500">
+                                                            Max : {{ formaterNombreAvoir(getQuantiteMax(article), 2) }}
+                                                            {{
+                                                                article.type_saisie_retour === 'piece'
+                                                                    ? 'pièces'
+                                                                    : conditionnementArticleLigne(article).conditionnement
+                                                            }}
+                                                        </div>
+                                                    </td>
+                                                    <td class="px-4 py-3 text-slate-700">
+                                                        {{ getPrixUnitaireAffiche(article) }} FCFA/{{
+                                                            article.type_saisie_retour === 'pack'
+                                                                ? conditionnementArticleLigne(article).conditionnement
+                                                                : 'pièce'
+                                                        }}
+                                                    </td>
+                                                    <td class="px-4 py-3 text-right font-semibold text-slate-800">
+                                                        {{ formaterMontant(calculerMontantHTLigne(article)) }} FCFA
+                                                    </td>
+                                                    <td class="px-4 py-3">
+                                                        <select
+                                                            v-model="article.type_saisie_retour"
+                                                            @change="onTypeSaisieChange(article)"
+                                                            class="w-full rounded-lg border border-emerald-400 bg-white px-2 py-1.5 text-xs focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                                                        >
+                                                            <option value="piece">{{ conditionnementArticleLigne(article).libelle }}</option>
+                                                            <option value="pack">{{ conditionnementArticleLigne(article).conditionnement }}</option>
+                                                        </select>
+                                                    </td>
+                                                    <td class="px-4 py-3">
+                                                        <button
+                                                            type="button"
+                                                            @click="deselectionnerArticle(article)"
+                                                            class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-rose-600 transition hover:bg-rose-50"
+                                                        >
+                                                            <X class="h-3.5 w-3.5" />
+                                                            Retirer
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </FormSection>
+                            <FormSection
+                                compact
+                                v-if="formAvoir.motif === 'erreur_facturation' && detailsFacture && detailsFacture.articles"
+                                title="Articles à corriger"
+                                tone="amber"
+                                step="3"
+                            >
+                                <template #actions>
+                                    <button
+                                        type="button"
+                                        @click="initialiserTauxTVA"
+                                        class="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-700 transition hover:bg-amber-100"
+                                    >
+                                        <Percent class="h-3.5 w-3.5" />
+                                        Initialiser TVA
+                                    </button>
+                                </template>
+
+                                <div class="overflow-hidden rounded-xl border border-slate-200">
+                                    <div class="overflow-x-auto">
+                                        <table class="min-w-full text-left text-sm">
+                                            <thead class="bg-slate-50 text-[11px] tracking-wide text-slate-500 uppercase">
+                                                <tr>
+                                                    <th class="px-4 py-3 font-semibold">Article</th>
+                                                    <th class="px-4 py-3 font-semibold">Quantité</th>
+                                                    <th class="px-4 py-3 font-semibold">Prix unitaire</th>
+                                                    <th class="px-4 py-3 font-semibold">Taux TVA</th>
+                                                    <th class="px-4 py-3 text-right font-semibold">Montant HT</th>
+                                                    <th class="px-4 py-3 font-semibold">Prix corrigé</th>
+                                                    <th class="px-4 py-3 font-semibold">TVA corrigée</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody class="divide-y divide-slate-100 bg-white">
+                                                <tr v-for="article in detailsFacture.articles" :key="article.id">
+                                                    <td class="px-4 py-3">
+                                                        <p class="font-semibold text-slate-900">{{ article.designation }}</p>
+                                                        <p class="font-mono text-xs text-slate-500">{{ article.code_article }}</p>
+                                                    </td>
+                                                    <td class="px-4 py-3 text-slate-700">
+                                                        {{ formaterNombreAvoir(article.quantite) }} {{ uniteFacturee(article) }}
+                                                    </td>
+                                                    <td class="px-4 py-3 text-slate-700">
+                                                        {{ formaterNombreAvoir(article.prix_unitaire) }} FCFA/{{ uniteFacturee(article) }}
+                                                    </td>
+                                                    <td class="px-4 py-3 text-slate-700">{{ formaterNombreAvoir(article.taux_tva) }}%</td>
+                                                    <td class="px-4 py-3 text-right text-slate-700">
+                                                        {{ formaterNombreAvoir(article.montant_ht) }} FCFA
+                                                    </td>
+                                                    <td class="px-4 py-3">
+                                                        <input
+                                                            type="number"
+                                                            v-model="(article as any).prix_unitaire_corrige"
+                                                            min="0"
+                                                            step="0.01"
+                                                            class="w-24 rounded-lg border border-amber-300 bg-white px-2.5 py-2 text-sm focus:border-amber-500 focus:ring-2 focus:ring-amber-100 focus:outline-none"
+                                                            @input="calculerMontants"
+                                                        />
+                                                    </td>
+                                                    <td class="px-4 py-3">
+                                                        <input
+                                                            type="number"
+                                                            v-model="(article as any).taux_tva_corrige"
+                                                            min="0"
+                                                            max="100"
+                                                            step="0.01"
+                                                            class="w-24 rounded-lg border border-amber-300 bg-white px-2.5 py-2 text-sm focus:border-amber-500 focus:ring-2 focus:ring-amber-100 focus:outline-none"
+                                                            @input="calculerMontants"
+                                                        />
+                                                        <div class="mt-1 text-[11px] text-amber-600">
+                                                            {{ formaterNombreAvoir((article as any).taux_tva_corrige || 0, 2) }}%
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </FormSection>
+                            <FormSection
+                                compact
+                                v-if="formAvoir.motif === 'remise_commerciale' && detailsFacture && detailsFacture.articles"
+                                title="Articles pour remise commerciale"
+                                tone="emerald"
+                                step="3"
+                            >
+                                <div class="overflow-hidden rounded-xl border border-slate-200">
+                                    <div class="overflow-x-auto">
+                                        <table class="min-w-full text-left text-sm">
+                                            <thead class="bg-slate-50 text-[11px] tracking-wide text-slate-500 uppercase">
+                                                <tr>
+                                                    <th class="px-4 py-3 font-semibold">Article</th>
+                                                    <th class="px-4 py-3 font-semibold">Quantité (fixe)</th>
+                                                    <th class="px-4 py-3 font-semibold">Prix unitaire</th>
+                                                    <th class="px-4 py-3 text-right font-semibold">Montant HT</th>
+                                                    <th class="px-4 py-3 font-semibold">% Remise</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody class="divide-y divide-slate-100 bg-white">
+                                                <tr v-for="article in detailsFacture.articles" :key="article.id">
+                                                    <td class="px-4 py-3">
+                                                        <p class="font-semibold text-slate-900">
+                                                            {{ article.designation || `Article #${article.id}` }}
+                                                        </p>
+                                                        <p class="font-mono text-xs text-slate-500">
+                                                            {{ article.code_article || 'Code non défini' }}
+                                                        </p>
+                                                    </td>
+                                                    <td class="px-4 py-3 text-slate-500">
+                                                        {{ formaterNombreAvoir(article.quantite) }} {{ uniteFacturee(article) }}
+                                                    </td>
+                                                    <td class="px-4 py-3 text-slate-700">
+                                                        {{ formaterNombreAvoir(article.prix_unitaire) }} FCFA/{{ uniteFacturee(article) }}
+                                                    </td>
+                                                    <td class="px-4 py-3 text-right text-slate-700">
+                                                        {{ formaterNombreAvoir(article.montant_ht) }} FCFA
+                                                    </td>
+                                                    <td class="px-4 py-3">
+                                                        <input
+                                                            type="number"
+                                                            v-model="(article as any).pourcentage_remise"
+                                                            :max="100"
+                                                            min="0"
+                                                            step="0.01"
+                                                            placeholder="0"
+                                                            class="w-28 rounded-lg border border-emerald-300 bg-white px-2.5 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                                                            @input="calculerMontants"
+                                                        />
+                                                    </td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </FormSection>
+                            <FormSection
+                                compact
+                                v-if="formAvoir.motif === 'autre' && detailsFacture && detailsFacture.articles"
+                                title="Motif spécial"
+                                tone="indigo"
+                                step="3"
+                            >
+                                <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+                                    <div>
+                                        <label class="mb-1 block text-xs font-medium text-slate-700">
+                                            <MessageSquare class="mr-1 inline h-4 w-4 text-slate-400" />
+                                            Motif spécifique
+                                        </label>
+                                        <textarea
+                                            v-model="(formAvoir as any).motif_specifique"
+                                            rows="4"
+                                            placeholder="Ex : Ristourne exceptionnelle, compensation pour retard de livraison, bonification client fidèle…"
+                                            class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
+                                        ></textarea>
+                                    </div>
+
+                                    <div>
+                                        <label class="mb-1 block text-xs font-medium text-slate-700">
+                                            <Banknote class="mr-1 inline h-4 w-4 text-slate-400" />
+                                            Montant de l’avoir (FCFA)
+                                        </label>
+                                        <input
+                                            type="number"
+                                            v-model="(formAvoir as any).montant_avoir_direct"
+                                            min="0"
+                                            step="0.01"
+                                            placeholder="0"
+                                            class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-right text-lg font-semibold shadow-sm transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
+                                            @input="calculerMontants"
+                                        />
+                                    </div>
+                                </div>
+
+                                <div class="mt-5 overflow-hidden rounded-xl border border-slate-200">
+                                    <div class="border-b border-slate-100 bg-slate-50 px-4 py-3">
+                                        <h3 class="text-sm font-semibold text-slate-900">Articles de la facture (référence)</h3>
+                                    </div>
+                                    <div class="overflow-x-auto">
+                                        <table class="min-w-full text-left text-sm">
+                                            <thead class="bg-white text-[11px] tracking-wide text-slate-500 uppercase">
+                                                <tr>
+                                                    <th class="px-4 py-3 font-semibold">Article</th>
+                                                    <th class="px-4 py-3 font-semibold">Quantité</th>
+                                                    <th class="px-4 py-3 font-semibold">Prix unitaire</th>
+                                                    <th class="px-4 py-3 text-right font-semibold">Montant HT</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody class="divide-y divide-slate-100 bg-white">
+                                                <tr v-for="article in detailsFacture.articles" :key="article.id">
+                                                    <td class="px-4 py-3">
+                                                        <p class="font-semibold text-slate-900">{{ article.designation }}</p>
+                                                        <p class="font-mono text-xs text-slate-500">{{ article.code_article }}</p>
+                                                    </td>
+                                                    <td class="px-4 py-3 text-slate-700">
+                                                        {{ formaterNombreAvoir(article.quantite) }} {{ uniteFacturee(article) }}
+                                                    </td>
+                                                    <td class="px-4 py-3 text-slate-700">
+                                                        {{ formaterNombreAvoir(article.prix_unitaire) }} FCFA/{{ uniteFacturee(article) }}
+                                                    </td>
+                                                    <td class="px-4 py-3 text-right text-slate-700">
+                                                        {{ formaterNombreAvoir(article.montant_ht) }} FCFA
+                                                    </td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </FormSection>
+                            <FormSection compact title="Montants de l’avoir" tone="indigo" step="4">
+                                <div v-if="detailsFacture" class="mb-5 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+                                    <div class="mb-3 flex items-center gap-2">
+                                        <FileText class="h-4 w-4 text-slate-400" />
+                                        <h3 class="text-xs font-semibold tracking-wide text-slate-600 uppercase">Facture de référence</h3>
+                                    </div>
+
+                                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                                        <div class="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
+                                            <p class="text-[11px] font-medium text-slate-500">Code facture</p>
+                                            <p class="mt-0.5 font-mono text-sm font-bold text-slate-900">{{ detailsFacture.code_facture }}</p>
+                                        </div>
+                                        <div class="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
+                                            <p class="text-[11px] font-medium text-slate-500">Total HT</p>
+                                            <p class="mt-0.5 text-sm font-bold text-slate-900">
+                                                {{
+                                                    formaterMontant(
+                                                        parseNumber((detailsFacture as any).montant_ht_valeur) ||
+                                                            parseNumber((detailsFacture as any).montant_ht) ||
+                                                            parseNumber((detailsFacture as any).total_ht) ||
+                                                            0,
+                                                    )
+                                                }}
+                                                FCFA
+                                            </p>
+                                        </div>
+                                        <div class="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
+                                            <p class="text-[11px] font-medium text-slate-500">Taux TVA</p>
+                                            <p class="mt-0.5 text-sm font-bold text-slate-900">{{ getTauxTVA() }}%</p>
+                                        </div>
+                                        <div class="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
+                                            <p class="text-[11px] font-medium text-slate-500">Total TTC</p>
+                                            <p class="mt-0.5 text-sm font-bold text-slate-900">
+                                                {{
+                                                    formaterMontant(
+                                                        parseNumber((detailsFacture as any).montant_ttc_valeur) ||
+                                                            parseNumber((detailsFacture as any).montant_ttc) ||
+                                                            parseNumber((detailsFacture as any).total_ttc) ||
+                                                            0,
+                                                    )
+                                                }}
+                                                FCFA
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                        <div class="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
+                                            <p class="text-[11px] font-medium text-slate-500">Taux précompte</p>
+                                            <p class="mt-0.5 text-sm font-bold text-slate-900">{{ getTauxPrecompte() }}%</p>
+                                        </div>
+                                        <div
+                                            v-if="
+                                                (detailsFacture as any).montant_ttc_deja_avoirise != null ||
+                                                (detailsFacture as any).montant_ttc_restant_avoirisable != null
+                                            "
+                                            class="grid grid-cols-2 gap-3"
+                                        >
+                                            <div class="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5">
+                                                <p class="text-[11px] font-medium text-amber-700">Déjà avoirisé</p>
+                                                <p class="mt-0.5 text-sm font-bold text-amber-800">
+                                                    {{ formaterMontant((detailsFacture as any).montant_ttc_deja_avoirise ?? 0) }} FCFA
+                                                </p>
+                                            </div>
+                                            <div class="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5">
+                                                <p class="text-[11px] font-medium text-emerald-700">Reste avoirisable</p>
+                                                <p class="mt-0.5 text-sm font-bold text-emerald-800">
+                                                    {{ formaterMontant((detailsFacture as any).montant_ttc_restant_avoirisable ?? 0) }} FCFA
+                                                </p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                                    <div class="rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3">
+                                        <p class="text-[11px] font-medium text-slate-500">Montant HT</p>
+                                        <p class="mt-1 text-lg font-bold text-slate-900">{{ formaterMontant(formAvoir.montant_ht) }} FCFA</p>
+                                    </div>
+                                    <div class="rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3">
+                                        <p class="text-[11px] font-medium text-slate-500">Montant TVA ({{ getTauxTVA() }}%)</p>
+                                        <p class="mt-1 text-lg font-bold text-slate-900">{{ formaterMontant(formAvoir.montant_tva) }} FCFA</p>
+                                    </div>
+                                    <div class="rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3">
+                                        <p class="text-[11px] font-medium text-slate-500">Montant précompte ({{ getTauxPrecompte() }}%)</p>
+                                        <p class="mt-1 text-lg font-bold text-slate-900">{{ formaterMontant(formAvoir.montant_precompte) }} FCFA</p>
+                                    </div>
+                                    <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3">
+                                        <p class="text-[11px] font-medium text-rose-600">Montant TTC</p>
+                                        <p class="mt-1 text-lg font-bold text-rose-700">{{ formaterMontant(formAvoir.montant_ttc) }} FCFA</p>
+                                    </div>
+                                </div>
+                            </FormSection>
+                            <FormSection compact title="Observations" tone="slate" step="5">
+                                <label class="mb-1 block text-xs font-medium text-slate-700">
+                                    Observations <span class="text-rose-500">*</span>
+                                </label>
+                                <textarea
+                                    v-model="formAvoir.observations"
+                                    required
+                                    rows="4"
+                                    placeholder="Observations sur l’avoir… (obligatoire)"
+                                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100 focus:outline-none"
+                                ></textarea>
+                            </FormSection>
+                        </div>
+                    </div>
+
+                    <div class="flex shrink-0 flex-wrap justify-end gap-3 border-t border-slate-200 bg-white px-4 py-3 sm:px-5">
+                        <button
+                            type="button"
+                            @click="annulerModal"
+                            class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50"
+                        >
+                            Annuler
+                        </button>
+                        <button
+                            type="button"
+                            @click="validerModal"
+                            class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
+                        >
+                            <Check class="h-4 w-4" />Valider articles & montants
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </Teleport>
 
         <Teleport to="body">
             <div
@@ -1066,255 +1357,6 @@
                             @click="confirmerReinitialisation"
                         >
                             Réinitialiser
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <div
-                v-if="modalAnnulationOuvert"
-                class="fixed inset-0 z-[1200] flex items-center justify-center bg-slate-950/60 px-4"
-                @click.self="modalAnnulationOuvert = false"
-            >
-                <div class="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-                    <div class="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-4">
-                        <div>
-                            <p class="text-[11px] font-semibold tracking-[0.18em] text-slate-400 uppercase">Avoir</p>
-                            <h3 class="mt-0.5 text-lg font-bold text-slate-900">Annuler l’avoir</h3>
-                            <p class="mt-0.5 text-xs text-slate-500">
-                                {{ avoirAAnnuler?.code_avoir || avoirAAnnuler?.numero_avoir || 'Code non défini' }}
-                            </p>
-                        </div>
-                        <button
-                            @click="modalAnnulationOuvert = false"
-                            class="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-                            aria-label="Fermer"
-                        >
-                            &times;
-                        </button>
-                    </div>
-
-                    <div class="p-6">
-                        <p class="text-sm text-slate-600">Voulez-vous vraiment annuler cet avoir ? Cette action est définitive.</p>
-                        <label class="mt-4 mb-1 block text-xs font-medium text-slate-700">Motif d’annulation</label>
-                        <textarea
-                            v-model="motifAnnulation"
-                            rows="3"
-                            placeholder="Motif d’annulation…"
-                            class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100 focus:outline-none"
-                        ></textarea>
-                    </div>
-
-                    <div class="flex justify-end gap-3 border-t border-slate-200 bg-slate-50 px-6 py-4">
-                        <button
-                            @click="modalAnnulationOuvert = false"
-                            class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-100"
-                        >
-                            Annuler
-                        </button>
-                        <button
-                            @click="confirmerAnnulation"
-                            class="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-700"
-                        >
-                            <Check class="h-4 w-4" />
-                            Confirmer
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <div
-                v-if="modalDetailsOuvert"
-                class="fixed inset-0 z-[1200] flex items-center justify-center bg-slate-950/60 px-4 py-6"
-                @click.self="modalDetailsOuvert = false"
-            >
-                <div class="max-h-[90vh] w-full max-w-6xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl">
-                    <div class="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-6 py-4">
-                        <div>
-                            <p class="text-[11px] font-semibold tracking-[0.18em] text-slate-400 uppercase">Avoir</p>
-                            <h3 class="mt-0.5 text-xl font-bold text-slate-900">Détails de l’avoir</h3>
-                        </div>
-                        <button
-                            @click="modalDetailsOuvert = false"
-                            class="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-                            aria-label="Fermer"
-                        >
-                            &times;
-                        </button>
-                    </div>
-
-                    <div v-if="avoirADetails" class="space-y-4 p-5">
-                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                            <div class="rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3">
-                                <p class="text-[11px] font-medium text-slate-500">Code avoir</p>
-                                <p class="mt-0.5 font-mono text-sm font-bold text-slate-900">
-                                    {{ avoirADetails.code_avoir || avoirADetails.numero_avoir || 'N/A' }}
-                                </p>
-                            </div>
-                            <div class="rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3">
-                                <p class="text-[11px] font-medium text-slate-500">Date</p>
-                                <p class="mt-0.5 text-sm font-bold text-slate-900">{{ new Date(avoirADetails.date_avoir).toLocaleDateString() }}</p>
-                            </div>
-                            <div class="rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3">
-                                <p class="text-[11px] font-medium text-slate-500">Client</p>
-                                <p class="mt-0.5 truncate text-sm font-bold text-slate-900">
-                                    {{ avoirADetails.client?.nom || avoirADetails.client_nom || 'Client inconnu' }}
-                                </p>
-                            </div>
-                            <div class="rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3">
-                                <p class="text-[11px] font-medium text-slate-500">Statut</p>
-                                <span
-                                    :class="getStatutClass(avoirADetails.statut)"
-                                    class="mt-1 inline-block rounded-full px-2.5 py-1 text-xs font-medium"
-                                >
-                                    {{ avoirADetails.statut }}
-                                </span>
-                            </div>
-                        </div>
-
-                        <div class="rounded-xl border border-slate-200">
-                            <div class="border-b border-slate-100 bg-slate-50 px-4 py-3">
-                                <h4 class="text-sm font-semibold text-slate-900">Facture de référence</h4>
-                            </div>
-                            <div class="grid grid-cols-1 gap-4 p-4 sm:grid-cols-3">
-                                <div>
-                                    <p class="text-[11px] font-medium text-slate-500">Code facture</p>
-                                    <p class="mt-0.5 font-mono text-sm font-bold text-slate-900">
-                                        {{ avoirADetails.facture_details?.code_facture || avoirADetails.facture?.code_facture || 'N/A' }}
-                                    </p>
-                                </div>
-                                <div>
-                                    <p class="text-[11px] font-medium text-slate-500">Date facture</p>
-                                    <p class="mt-0.5 text-sm font-bold text-slate-900">
-                                        {{ avoirADetails.facture_details?.date_facture || avoirADetails.facture?.date_facture || 'N/A' }}
-                                    </p>
-                                </div>
-                                <div>
-                                    <p class="text-[11px] font-medium text-slate-500">Montant TTC</p>
-                                    <p class="mt-0.5 text-sm font-bold text-slate-900">
-                                        {{
-                                            formaterNombreAvoir(
-                                                avoirADetails.facture_details?.montant_ttc ??
-                                                    avoirADetails.facture_details?.total_ttc ??
-                                                    avoirADetails.facture?.total_ttc ??
-                                                    0,
-                                                2,
-                                            )
-                                        }}
-                                        FCFA
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="rounded-xl border border-slate-200">
-                            <div class="border-b border-slate-100 bg-slate-50 px-4 py-3">
-                                <h4 class="text-sm font-semibold text-slate-900">Détails de l’avoir</h4>
-                            </div>
-                            <div class="grid grid-cols-2 gap-4 p-4 lg:grid-cols-4">
-                                <div>
-                                    <p class="text-[11px] font-medium text-slate-500">Motif</p>
-                                    <span
-                                        :class="getMotifClass(avoirADetails.motif)"
-                                        class="mt-1 inline-block rounded-full px-2.5 py-1 text-xs font-medium"
-                                    >
-                                        {{ getMotifLabel(avoirADetails.motif) }}
-                                    </span>
-                                </div>
-                                <div>
-                                    <p class="text-[11px] font-medium text-slate-500">Montant HT</p>
-                                    <p class="mt-0.5 text-sm font-bold text-slate-900">{{ formaterNombreAvoir(avoirADetails.montant_ht, 2) }} FCFA</p>
-                                </div>
-                                <div>
-                                    <p class="text-[11px] font-medium text-slate-500">TVA</p>
-                                    <p class="mt-0.5 text-sm font-bold text-slate-900">
-                                        {{ formaterNombreAvoir(avoirADetails.montant_tva, 2) }} FCFA
-                                    </p>
-                                </div>
-                                <div>
-                                    <p class="text-[11px] font-medium text-slate-500">Précompte</p>
-                                    <p class="mt-0.5 text-sm font-bold text-slate-900">
-                                        {{ formaterNombreAvoir(avoirADetails.montant_precompte ?? 0, 2) }} FCFA
-                                    </p>
-                                </div>
-                            </div>
-                            <div class="border-t border-slate-100 px-4 py-3">
-                                <div class="flex items-center justify-between gap-3">
-                                    <span class="text-sm font-semibold text-slate-700">Total TTC</span>
-                                    <span class="text-lg font-bold text-rose-600">{{ formaterNombreAvoir(avoirADetails.montant_ttc, 2) }} FCFA</span>
-                                </div>
-                            </div>
-                            <div v-if="avoirADetails.observations" class="border-t border-slate-100 px-4 py-3">
-                                <p class="text-[11px] font-medium text-slate-500">Observations</p>
-                                <p class="mt-1 text-sm text-slate-700">{{ avoirADetails.observations }}</p>
-                            </div>
-                        </div>
-
-                        <div
-                            v-if="avoirADetails.lignes && avoirADetails.lignes.length > 0"
-                            class="overflow-hidden rounded-xl border border-slate-200"
-                        >
-                            <div class="border-b border-slate-100 bg-slate-50 px-4 py-3">
-                                <h4 class="text-sm font-semibold text-slate-900">Articles de l’avoir</h4>
-                            </div>
-                            <div class="overflow-x-auto">
-                                <table class="min-w-full text-left text-sm">
-                                    <thead class="bg-white text-[11px] tracking-wide text-slate-500 uppercase">
-                                        <tr>
-                                            <th class="px-4 py-3 font-semibold">Article</th>
-                                            <th class="px-4 py-3 font-semibold">Quantité</th>
-                                            <th class="px-4 py-3 font-semibold">Prix unitaire</th>
-                                            <th class="px-4 py-3 text-right font-semibold">Montant HT</th>
-                                            <th class="px-4 py-3 text-right font-semibold">TVA</th>
-                                            <th class="px-4 py-3 text-right font-semibold">Précompte</th>
-                                            <th class="px-4 py-3 text-right font-semibold">Total TTC</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody class="divide-y divide-slate-100 bg-white">
-                                        <tr v-for="ligne in avoirADetails.lignes" :key="ligne.id">
-                                            <td class="px-4 py-3">
-                                                <p class="font-semibold text-slate-900">{{ ligne.article?.nom }}</p>
-                                                <p class="font-mono text-xs text-slate-500">{{ ligne.article?.code }}</p>
-                                            </td>
-                                            <td class="px-4 py-3 text-slate-700">
-                                                {{ formaterNombreAvoir(Number(ligne.quantite_avoir)) }}
-                                                {{
-                                                    ligne.type_saisie_retour === 'pack'
-                                                        ? conditionnementArticleLigne(ligne).conditionnement
-                                                        : 'pièce(s)'
-                                                }}
-                                            </td>
-                                            <td class="px-4 py-3 text-slate-700">{{ getPrixUnitaireAfficheLigne(ligne) }}</td>
-                                            <td class="px-4 py-3 text-right text-slate-700">
-                                                {{ formaterNombreAvoir(parseFloat(ligne.montant_ht || 0), 2) }} FCFA
-                                            </td>
-                                            <td class="px-4 py-3 text-right text-slate-700">
-                                                {{ formaterNombreAvoir(calculerMontantTVALigne(ligne), 2) }} FCFA
-                                            </td>
-                                            <td class="px-4 py-3 text-right text-slate-700">
-                                                {{ formaterNombreAvoir(calculerMontantPrecompteLigne(ligne), 2) }} FCFA
-                                            </td>
-                                            <td class="px-4 py-3 text-right font-semibold text-slate-900">
-                                                {{ formaterNombreAvoir(calculerMontantTTCLigne(ligne), 2) }} FCFA
-                                            </td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-
-                        <div v-if="avoirADetails.motif_annulation" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3">
-                            <p class="text-[11px] font-semibold tracking-wide text-rose-600 uppercase">Annulation</p>
-                            <p class="mt-1 text-sm text-rose-800">{{ avoirADetails.motif_annulation }}</p>
-                        </div>
-                    </div>
-
-                    <div class="sticky bottom-0 flex justify-end border-t border-slate-200 bg-white/95 px-6 py-4 backdrop-blur">
-                        <button
-                            @click="modalDetailsOuvert = false"
-                            class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50"
-                        >
-                            Fermer
                         </button>
                     </div>
                 </div>
@@ -1498,183 +1540,6 @@
                     </div>
                 </div>
             </div>
-
-            <div
-                v-if="modalValidationOuvert"
-                class="fixed inset-0 z-[1200] flex items-center justify-center bg-slate-950/60 px-4 py-6"
-                @click.self="modalValidationOuvert = false"
-            >
-                <div class="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl">
-                    <div class="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-6 py-4">
-                        <div>
-                            <p class="text-[11px] font-semibold tracking-[0.18em] text-slate-400 uppercase">Validation</p>
-                            <h3 class="mt-0.5 text-xl font-bold text-slate-900">Confirmer la validation</h3>
-                            <p class="mt-0.5 text-xs text-slate-500">
-                                {{ avoirAValider?.code_avoir || avoirAValider?.numero_avoir }}
-                            </p>
-                        </div>
-                        <button
-                            @click="modalValidationOuvert = false"
-                            class="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-                            aria-label="Fermer"
-                        >
-                            &times;
-                        </button>
-                    </div>
-
-                    <div class="space-y-4 p-5">
-                        <div class="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-                            <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
-                            <p>
-                                Cette action est irréversible.
-                                <span v-if="avoirAValider?.motif === 'retour_article'" class="mt-1 block">
-                                    Les articles retournés seront automatiquement ajoutés au stock.
-                                </span>
-                            </p>
-                        </div>
-
-                        <div v-if="avoirAValider" class="space-y-4">
-                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                <div class="rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3">
-                                    <p class="text-[11px] font-medium text-slate-500">Client</p>
-                                    <p class="mt-0.5 text-sm font-bold text-slate-900">
-                                        {{ avoirAValider.client?.nom || avoirAValider.client_nom || 'N/A' }}
-                                    </p>
-                                </div>
-                                <div class="rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3">
-                                    <p class="text-[11px] font-medium text-slate-500">Facture de référence</p>
-                                    <p class="mt-0.5 font-mono text-sm font-bold text-slate-900">
-                                        {{ avoirAValider.facture?.code_facture || 'N/A' }}
-                                    </p>
-                                </div>
-                                <div class="rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3">
-                                    <p class="text-[11px] font-medium text-slate-500">Motif</p>
-                                    <span
-                                        :class="getMotifClass(avoirAValider.motif)"
-                                        class="mt-1 inline-block rounded-full px-2.5 py-1 text-xs font-medium"
-                                    >
-                                        {{ getMotifLabel(avoirAValider.motif) }}
-                                    </span>
-                                </div>
-                                <div class="rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3">
-                                    <p class="text-[11px] font-medium text-slate-500">Statut actuel</p>
-                                    <span
-                                        :class="getStatutClass(avoirAValider.statut)"
-                                        class="mt-1 inline-block rounded-full px-2.5 py-1 text-xs font-medium"
-                                    >
-                                        {{ avoirAValider.statut }}
-                                    </span>
-                                </div>
-                            </div>
-
-                            <div
-                                v-if="avoirAValider.lignes && avoirAValider.lignes.length > 0"
-                                class="overflow-hidden rounded-xl border border-slate-200"
-                            >
-                                <div class="border-b border-slate-100 bg-slate-50 px-4 py-3">
-                                    <h4 class="text-sm font-semibold text-slate-900">Articles concernés ({{ avoirAValider.lignes.length }})</h4>
-                                </div>
-                                <div class="overflow-x-auto">
-                                    <table class="min-w-full text-left text-sm">
-                                        <thead class="bg-white text-[11px] tracking-wide text-slate-500 uppercase">
-                                            <tr>
-                                                <th class="px-4 py-3 font-semibold">Article</th>
-                                                <th class="px-4 py-3 font-semibold">Quantité</th>
-                                                <th class="px-4 py-3 font-semibold">Prix unitaire</th>
-                                                <th class="px-4 py-3 text-right font-semibold">Montant HT</th>
-                                                <th class="px-4 py-3 text-right font-semibold">TVA</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody class="divide-y divide-slate-100 bg-white">
-                                            <tr v-for="ligne in avoirAValider.lignes" :key="ligne.id">
-                                                <td class="px-4 py-3">
-                                                    <p class="font-semibold text-slate-900">
-                                                        {{ ligne.article?.nom || ligne.article?.designation || 'N/A' }}
-                                                    </p>
-                                                    <p class="font-mono text-xs text-slate-500">
-                                                        {{ ligne.article?.code || ligne.article?.code_article || '' }}
-                                                    </p>
-                                                </td>
-                                                <td class="px-4 py-3 text-slate-700">
-                                                    {{ formaterNombreAvoir(Number(ligne.quantite_avoir)) }}
-                                                    {{
-                                                        ligne.type_saisie_retour === 'pack'
-                                                            ? conditionnementArticleLigne(ligne).conditionnement
-                                                            : 'pièce(s)'
-                                                    }}
-                                                </td>
-                                                <td class="px-4 py-3 text-slate-700">{{ getPrixUnitaireAfficheLigne(ligne) }}</td>
-                                                <td class="px-4 py-3 text-right text-slate-700">
-                                                    {{ formaterNombreAvoir(parseFloat(ligne.montant_ht || 0), 2) }} FCFA
-                                                </td>
-                                                <td class="px-4 py-3 text-right text-slate-700">
-                                                    {{ formaterNombreAvoir(parseFloat(ligne.taux_tva || 0), 2) }}%
-                                                </td>
-                                            </tr>
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
-
-                            <div class="rounded-xl border border-slate-200">
-                                <div class="border-b border-slate-100 bg-slate-50 px-4 py-3">
-                                    <h4 class="text-sm font-semibold text-slate-900">Récapitulatif des montants</h4>
-                                </div>
-                                <div class="space-y-2 p-4 text-sm">
-                                    <div class="flex items-center justify-between gap-3">
-                                        <span class="text-slate-500">Montant HT</span>
-                                        <span class="font-semibold text-slate-800">{{ formaterMontant(avoirAValider.montant_ht) }} FCFA</span>
-                                    </div>
-                                    <div class="flex items-center justify-between gap-3">
-                                        <span class="text-slate-500">Montant TVA</span>
-                                        <span class="font-semibold text-slate-800">{{ formaterMontant(avoirAValider.montant_tva) }} FCFA</span>
-                                    </div>
-                                    <div
-                                        v-if="avoirAValider.montant_precompte && parseFloat(avoirAValider.montant_precompte) > 0"
-                                        class="flex items-center justify-between gap-3"
-                                    >
-                                        <span class="text-slate-500">Précompte</span>
-                                        <span class="font-semibold text-slate-800">{{ formaterMontant(avoirAValider.montant_precompte) }} FCFA</span>
-                                    </div>
-                                    <div class="flex items-center justify-between gap-3 border-t border-slate-200 pt-2">
-                                        <span class="text-base font-bold text-slate-900">Montant TTC</span>
-                                        <span class="text-lg font-bold text-rose-600">{{ formaterMontant(avoirAValider.montant_ttc) }} FCFA</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div v-if="avoirAValider.observations" class="rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3">
-                                <p class="text-[11px] font-medium text-slate-500">Observations</p>
-                                <p class="mt-1 text-sm text-slate-700">{{ avoirAValider.observations }}</p>
-                            </div>
-
-                            <div
-                                v-if="avoirAValider.motif === 'retour_article'"
-                                class="flex items-start gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-xs text-indigo-700"
-                            >
-                                <Package class="mt-0.5 h-4 w-4 shrink-0" />
-                                <p>Les articles retournés seront automatiquement ajoutés au stock lors de la validation.</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="sticky bottom-0 flex flex-wrap justify-end gap-3 border-t border-slate-200 bg-white/95 px-6 py-4 backdrop-blur">
-                        <button
-                            @click="modalValidationOuvert = false"
-                            class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50"
-                        >
-                            Annuler
-                        </button>
-                        <button
-                            @click="confirmerValidation"
-                            class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700"
-                        >
-                            <Check class="h-4 w-4" />
-                            Confirmer la validation
-                        </button>
-                    </div>
-                </div>
-            </div>
         </Teleport>
     </div>
 </template>
@@ -1684,10 +1549,10 @@ import DocumentFormLayout from '@/components/shared/DocumentFormLayout.vue';
 import FormSection from '@/components/shared/FormSection.vue';
 import SummaryPanel from '@/components/shared/SummaryPanel.vue';
 import SummaryRow from '@/components/shared/SummaryRow.vue';
-import { conditionnementAvoir, formaterNombreAvoir, prixUnitaireAvoir } from '@/lib/avoirUnits';
+import { conditionnementAvoir, formaterNombreAvoir } from '@/lib/avoirUnits';
 import axiosInstance from '@/lib/axios';
 import { conversionConditionnement } from '@/lib/conditionnement';
-import { getDownloadUrl, getFullUrl } from '@/utils/url';
+import { getFullUrl } from '@/utils/url';
 import {
     AlertTriangle,
     Banknote,
@@ -1698,8 +1563,9 @@ import {
     FileText,
     MessageSquare,
     Package,
+    Pencil,
     Percent,
-    Printer,
+    Plus,
     Receipt,
     RotateCcw,
     Save,
@@ -1709,7 +1575,6 @@ import {
     X,
 } from 'lucide-vue-next';
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import { usePermissions } from '../../composables/usePermissions';
 
 const editionAvoirId = new URLSearchParams(window.location.search).get('edit');
 const modeEdition = computed(() => Boolean(editionAvoirId));
@@ -1723,7 +1588,6 @@ const retourListeAvoirs = () => {
 };
 
 // Permissions
-const { hasPermission } = usePermissions();
 
 // Types
 interface Client {
@@ -1774,91 +1638,17 @@ interface DetailsFacture {
     articles: Article[];
 }
 
-interface Avoir {
-    id: number;
-    code_avoir?: string;
-    numero_avoir?: string;
-    date_avoir: string;
-    client_id: number;
-    facture_reference: number;
-    motif: string;
-    montant_ht: string;
-    montant_tva: string;
-    montant_ttc: string;
-    observations: string;
-    statut: string;
-    created_at: string;
-    updated_at: string;
-    motif_annulation: string | null;
-    client_nom?: string;
-    client?: {
-        id: number;
-        code: string;
-        nom: string;
-        abrege: string;
-        type: string;
-        remise: number;
-        commercial: any;
-        transporteur: any;
-        adresse: string;
-        lieu_de_livraison: string;
-        telephone: string;
-        NUI: any;
-        info_libre_facture: any;
-        mode_livraison: any;
-        categorie_comptable: string;
-        solde: number;
-        credit: number;
-        plafond_credit: number;
-        created_at: string;
-        updated_at: string;
-        delai_echeance: number;
-    };
-    facture?: {
-        id: number;
-        code_facture: string;
-        client_id: number;
-        client_detail: any;
-        commercial_id: number;
-        acheteur: string;
-        vendeur: string;
-        remise: string;
-        escompte: string;
-        tva: string;
-        acompte: string;
-        mode_paiement: string;
-        total_ht: string;
-        total_ttc: string;
-        date_facture: string;
-        commentaire: any;
-        statut: string;
-        created_at: string;
-        updated_at: string;
-        motif_annulation: any;
-        date_annulation: any;
-        agence_id: number;
-        date_echeance: any;
-    };
-    lignes?: any[];
-}
-
 // État réactif
 const clients = ref<Client[]>([]);
 const facturesClient = ref<Facture[]>([]);
 const detailsFacture = ref<DetailsFacture | null>(null);
-const avoirs = ref<Avoir[]>([]);
 
 // Variables réactives
-const modalAvoirOuvert = ref(false);
 const showResetConfirm = ref(false);
-const modalAnnulationOuvert = ref(false);
-const modalDetailsOuvert = ref(false);
 const modalPreviewOuvert = ref(false);
-const avoirAAnnuler = ref<any>(null);
-const avoirADetails = ref<any>(null);
-const modalValidationOuvert = ref(false);
-const avoirAValider = ref<any>(null);
-const motifAnnulation = ref('');
+const activeModal = ref<'informations' | 'articles' | null>(null);
+let modalSnapshot: any = null;
+let ignorerWatchMotif = false;
 
 // Fonction helper pour parser un nombre même s'il est formaté (avec espaces, virgules)
 const parseNumber = (value: any): number => {
@@ -1872,68 +1662,6 @@ const parseNumber = (value: any): number => {
 
 /** Arrondi à 2 décimales (FCFA) pour éviter les écarts HT+TVA+précompte vs total facture. */
 const roundMoneyFcfa = (n: number): number => Math.round((n + Number.EPSILON) * 100) / 100;
-
-// Fonction pour calculer le montant TVA par ligne
-const calculerMontantTVALigne = (ligne: any): number => {
-    if (!ligne || !ligne.montant_ht) return 0;
-
-    const montantHT = parseNumber(ligne.montant_ht);
-    if (montantHT === 0) return 0;
-
-    // Si le montant_tva est déjà stocké dans la ligne ET est > 0, l'utiliser directement
-    const montantTVAStocke = parseNumber(ligne.montant_tva);
-    if (montantTVAStocke > 0) {
-        return montantTVAStocke;
-    }
-
-    // Sinon, calculer à partir du taux TVA
-    let tauxTVA = parseNumber(ligne.taux_tva || ligne.taux_tva_corrige);
-
-    // Si le taux TVA est > 0, utiliser ce taux
-    if (tauxTVA > 0) {
-        return montantHT * (tauxTVA / 100);
-    }
-
-    // Si le taux TVA n'est pas dans la ligne ou est à 0, calculer proportionnellement depuis l'avoir total
-    if (avoirADetails.value) {
-        const montantHTTotal = parseNumber(avoirADetails.value.montant_ht);
-        const montantTVATotal = parseNumber(avoirADetails.value.montant_tva);
-
-        if (montantHTTotal > 0 && montantTVATotal > 0) {
-            // Calculer proportionnellement
-            const proportion = montantHT / montantHTTotal;
-            const result = montantTVATotal * proportion;
-
-            return result;
-        }
-    }
-
-    return 0;
-};
-
-// Fonction pour calculer le montant précompte par ligne
-const calculerMontantPrecompteLigne = (ligne: any): number => {
-    if (!ligne || !ligne.montant_ht || !avoirADetails.value) return 0;
-    const montantHT = parseNumber(ligne.montant_ht);
-    const montantHTTotal = parseNumber(avoirADetails.value.montant_ht);
-    const montantPrecompteTotal = parseNumber(avoirADetails.value.montant_precompte);
-
-    // Si le montant HT total est 0, retourner 0
-    if (montantHTTotal === 0) return 0;
-
-    // Calculer proportionnellement
-    const proportion = montantHT / montantHTTotal;
-    return montantPrecompteTotal * proportion;
-};
-
-// Fonction pour calculer le montant TTC par ligne
-const calculerMontantTTCLigne = (ligne: any): number => {
-    if (!ligne || !ligne.montant_ht) return 0;
-    const montantHT = parseFloat(ligne.montant_ht || 0);
-    const montantTVA = calculerMontantTVALigne(ligne);
-    const montantPrecompte = calculerMontantPrecompteLigne(ligne);
-    return montantHT + montantTVA + montantPrecompte;
-};
 
 // Variables pour la recherche de factures
 const rechercheFacture = ref('');
@@ -1961,23 +1689,6 @@ const mettreAJourPositionSuggestions = () => {
     };
 };
 
-const pageAvoirs = reactive({
-    current_page: 1,
-    last_page: 1,
-    total: 0,
-    from: null as number | null,
-    to: null as number | null,
-    per_page: 10,
-});
-
-// Filtres
-const filtres = reactive({
-    recherche: '',
-    statut: '',
-    date_debut: '',
-    date_fin: '',
-});
-
 // Statistiques
 const stats = reactive({
     total_avoirs: 0,
@@ -2001,12 +1712,6 @@ const formAvoir = reactive({
     observations: '',
 });
 
-// Computed properties
-const avoirsValides = computed(() => {
-    if (!Array.isArray(avoirs.value)) return [];
-    return avoirs.value.filter((avoir) => avoir && avoir.id);
-});
-
 // Configuration globale d'Axios pour CSRF
 axiosInstance.defaults.headers.common['X-CSRF-TOKEN'] = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
 axiosInstance.defaults.headers.common['X-Requested-With'] = 'XMLHttpRequest';
@@ -2025,19 +1730,6 @@ const getMotifClass = (motif: string) => {
             return 'bg-green-100 text-green-800';
         case 'autre':
             return 'bg-gray-100 text-gray-800';
-        default:
-            return 'bg-gray-100 text-gray-800';
-    }
-};
-
-const getStatutClass = (statut: string) => {
-    switch (statut) {
-        case 'valide':
-            return 'bg-green-100 text-green-800';
-        case 'en_attente':
-            return 'bg-yellow-100 text-yellow-800';
-        case 'annule':
-            return 'bg-red-100 text-red-800';
         default:
             return 'bg-gray-100 text-gray-800';
     }
@@ -2668,6 +2360,61 @@ const articlesSelectionnes = computed(() => {
     return detailsFacture.value.articles.filter((article) => article.selectionne && getQuantiteMax(article) > 0);
 });
 
+const clientAvoirNom = computed(
+    () => (detailsFacture.value as any)?.client?.nom || (formAvoir.client_id ? getClientName(formAvoir.client_id) : 'Non sélectionné'),
+);
+
+const dateAvoirManquante = computed(() => !formAvoir.date_avoir);
+
+const factureAvoirManquante = computed(() => !formAvoir.facture_reference);
+
+const motifAvoirManquant = computed(() => !formAvoir.motif);
+
+const observationsAvoirManquantes = computed(() => !formAvoir.observations?.trim());
+
+const informationsAvoirRenseignees = computed(() => Boolean(formAvoir.date_avoir && formAvoir.facture_reference && formAvoir.motif));
+
+const articlesAvoirRenseignes = computed(() => {
+    if (!detailsFacture.value?.articles?.length) return false;
+    if (formAvoir.motif === 'retour_article') return articlesSelectionnes.value.length > 0;
+    if (formAvoir.motif === 'remise_commerciale') {
+        return detailsFacture.value.articles.some((article) => Number((article as any).pourcentage_remise) > 0);
+    }
+    if (formAvoir.motif === 'autre') {
+        return Number((formAvoir as any).montant_avoir_direct) > 0 || Boolean((formAvoir as any).motif_specifique?.trim());
+    }
+    return formAvoir.motif === 'erreur_facturation';
+});
+
+const montantsAvoirRenseignes = computed(() => Number(formAvoir.montant_ttc) > 0 || Boolean(formAvoir.observations?.trim()));
+
+const motifAvoirDescription = computed(() => {
+    switch (formAvoir.motif) {
+        case 'retour_article':
+            return 'Réintégration des articles au stock';
+        case 'erreur_facturation':
+            return 'Correction de prix ou de TVA';
+        case 'remise_commerciale':
+            return 'Geste commercial appliqué par article';
+        case 'autre':
+            return 'Montant libre et justification';
+        default:
+            return 'Aucun motif sélectionné';
+    }
+});
+
+const dejaAvoiriseAffiche = computed(() => {
+    const brut = (detailsFacture.value as any)?.montant_ttc_deja_avoirise;
+    if (brut === null || brut === undefined || brut === '') return null;
+    return parseNumber(brut);
+});
+
+const resteAvoirisableAffiche = computed(() => {
+    const brut = (detailsFacture.value as any)?.montant_ttc_restant_avoirisable;
+    if (brut === null || brut === undefined || brut === '') return null;
+    return parseNumber(brut);
+});
+
 const calculerMontants = () => {
     if (!detailsFacture.value?.articles) return;
 
@@ -2773,6 +2520,61 @@ const calculerMontants = () => {
     formAvoir.montant_precompte = pre;
     formAvoir.montant_ttc = ttc;
 };
+
+function clonerEtatModal(value: any) {
+    return JSON.parse(JSON.stringify(value ?? null));
+}
+
+function ouvrirModal(name: 'informations' | 'articles') {
+    modalSnapshot = {
+        formAvoir: clonerEtatModal(formAvoir),
+        detailsFacture: clonerEtatModal(detailsFacture.value),
+        rechercheFacture: rechercheFacture.value,
+        derniereRechercheFacture,
+        suggestionsFactures: clonerEtatModal(suggestionsFactures.value),
+        factureSelectionneeCache: clonerEtatModal(factureSelectionneeCache.value),
+        clientSelectionneNom: clientSelectionneNom.value,
+    };
+
+    afficherSuggestions.value = false;
+    activeModal.value = name;
+}
+
+function annulerModal() {
+    ignorerWatchMotif = true;
+
+    if (modalSnapshot) {
+        Object.keys(formAvoir).forEach((cle) => {
+            if (!(cle in modalSnapshot.formAvoir)) {
+                delete (formAvoir as any)[cle];
+            }
+        });
+
+        Object.assign(formAvoir, modalSnapshot.formAvoir);
+        detailsFacture.value = modalSnapshot.detailsFacture;
+        rechercheFacture.value = modalSnapshot.rechercheFacture;
+        derniereRechercheFacture = modalSnapshot.derniereRechercheFacture;
+        suggestionsFactures.value = modalSnapshot.suggestionsFactures;
+        factureSelectionneeCache.value = modalSnapshot.factureSelectionneeCache;
+        clientSelectionneNom.value = modalSnapshot.clientSelectionneNom;
+    }
+
+    afficherSuggestions.value = false;
+    activeModal.value = null;
+    modalSnapshot = null;
+    calculerMontants();
+
+    void nextTick(() => {
+        ignorerWatchMotif = false;
+    });
+}
+
+function validerModal() {
+    calculerMontants();
+    afficherSuggestions.value = false;
+    activeModal.value = null;
+    modalSnapshot = null;
+}
 
 const creerAvoir = async () => {
     try {
@@ -2963,31 +2765,6 @@ const creerAvoir = async () => {
     }
 };
 
-const annulerAvoir = (avoir: any) => {
-    avoirAAnnuler.value = avoir;
-    motifAnnulation.value = '';
-    modalAnnulationOuvert.value = true;
-};
-
-const confirmerAnnulation = async () => {
-    if (!motifAnnulation.value.trim()) {
-        window.$toast?.warning("Veuillez saisir un motif d'annulation");
-        return;
-    }
-
-    try {
-        await axiosInstance.post(`/avoirs/${avoirAAnnuler.value.id}/annuler`, {
-            motif_annulation: motifAnnulation.value,
-        });
-        await chargerDonnees();
-        modalAnnulationOuvert.value = false;
-        window.$toast?.success('Avoir annulé avec succès !');
-    } catch (error) {
-        console.error("Erreur lors de l'annulation:", error);
-        window.$toast?.error("Erreur lors de l'annulation");
-    }
-};
-
 // Fonction pour formater une date
 const formaterDate = (date: string | null | undefined): string => {
     if (!date) return 'Non définie';
@@ -3028,7 +2805,7 @@ const previsualiserAvoir = () => {
         window.$toast?.warning('Veuillez sélectionner un motif');
         return;
     }
-    if (formAvoir.motif === 'retour_article' && articlesSelectionnes.length === 0) {
+    if (formAvoir.motif === 'retour_article' && articlesSelectionnes.value.length === 0) {
         window.$toast?.warning('Veuillez sélectionner au moins un article à retourner');
         return;
     }
@@ -3040,113 +2817,6 @@ const previsualiserAvoir = () => {
 
     // Ouvrir le modal de prévisualisation
     modalPreviewOuvert.value = true;
-};
-
-// Fonction pour obtenir le prix unitaire à afficher pour une ligne d'avoir dans le modal des détails
-const getPrixUnitaireAfficheLigne = (ligne: any): string => {
-    if (!ligne) return '0 FCFA';
-    const unite = ligne.type_saisie_retour === 'pack' ? conditionnementArticleLigne(ligne).conditionnement : 'pièce';
-    return `${formaterNombreAvoir(prixUnitaireAvoir(ligne), 2)} FCFA/${unite}`;
-};
-
-const voirDetails = async (avoir: any) => {
-    try {
-        // Charger les détails complets de l'avoir depuis l'API
-        const response = await axiosInstance.get(`/avoirs/${avoir.id}`);
-        avoirADetails.value = response.data;
-        if (avoirADetails.value.facture_type === 'facture') avoirADetails.value.facture = avoirADetails.value.facture_convertie;
-    } catch (error) {
-        console.error("Erreur lors du chargement des détails de l'avoir:", error);
-        // En cas d'erreur, utiliser les données de la liste
-        avoirADetails.value = avoir;
-    }
-
-    modalDetailsOuvert.value = true;
-};
-
-const imprimerAvoir = (avoir: any) => {
-    if (!avoir || !avoir.id) {
-        console.error('Avoir invalide');
-        window.$toast?.error('Erreur : avoir invalide');
-        return;
-    }
-
-    try {
-        // Construire l'URL pour télécharger le PDF
-        const url = getDownloadUrl(`/avoirs/${avoir.id}/pdf`);
-
-        // Ouvrir le PDF dans un nouvel onglet
-        window.open(url, '_blank');
-    } catch (error) {
-        console.error("❌ Erreur lors de l'impression:", error);
-        window.$toast?.error("Erreur lors de l'impression de l'avoir");
-    }
-};
-
-const validerAvoir = async (avoir: any) => {
-    try {
-        // Charger les détails complets de l'avoir avec les lignes
-        const response = await axiosInstance.get(`/avoirs/${avoir.id}`);
-        avoirAValider.value = response.data;
-        modalValidationOuvert.value = true;
-    } catch (error) {
-        console.error('Erreur lors du chargement des détails:', error);
-        window.$toast?.error("Erreur lors du chargement des détails de l'avoir");
-    }
-};
-
-const confirmerValidation = async () => {
-    if (!avoirAValider.value) return;
-
-    try {
-        await axiosInstance.put(`/avoirs/${avoirAValider.value.id}/valider`);
-        await chargerDonnees();
-        modalValidationOuvert.value = false;
-        avoirAValider.value = null;
-        window.$toast?.success('Avoir validé avec succès !');
-    } catch (error) {
-        console.error('Erreur lors de la validation:', error);
-        window.$toast?.error('Erreur lors de la validation');
-    }
-};
-
-let derniereRequeteAvoirs = 0;
-
-const chargerAvoirs = async () => {
-    const identifiantRequete = ++derniereRequeteAvoirs;
-
-    try {
-        const params: Record<string, string | number> = {
-            page: pageAvoirs.current_page,
-            per_page: pageAvoirs.per_page,
-        };
-
-        if (filtres.recherche.trim()) params.recherche = filtres.recherche.trim();
-        if (filtres.statut) params.statut = filtres.statut;
-        if (filtres.date_debut) params.dateDebut = filtres.date_debut;
-        if (filtres.date_fin) params.dateFin = filtres.date_fin;
-
-        const { data } = await axiosInstance.get('/avoirs', { params });
-
-        if (identifiantRequete !== derniereRequeteAvoirs) {
-            return;
-        }
-
-        avoirs.value = Array.isArray(data?.data) ? data.data : [];
-        Object.assign(pageAvoirs, {
-            current_page: data?.pagination?.current_page ?? 1,
-            last_page: data?.pagination?.last_page ?? 1,
-            total: data?.pagination?.total ?? 0,
-            from: data?.pagination?.from ?? null,
-            to: data?.pagination?.to ?? null,
-        });
-    } catch (error) {
-        if (identifiantRequete !== derniereRequeteAvoirs) {
-            return;
-        }
-        console.error('Erreur lors du chargement des avoirs:', error);
-        avoirs.value = [];
-    }
 };
 
 const chargerStatistiques = async () => {
@@ -3164,13 +2834,7 @@ const chargerStatistiques = async () => {
 };
 
 const chargerDonnees = async () => {
-    pageAvoirs.current_page = 1;
-
-    const [clientsRes] = await Promise.allSettled([
-        axiosInstance.get('/clients', { params: { compact: 1 } }),
-        chargerStatistiques(),
-        chargerAvoirs(),
-    ]);
+    const [clientsRes] = await Promise.allSettled([axiosInstance.get('/clients', { params: { compact: 1 } }), chargerStatistiques()]);
 
     if (clientsRes.status === 'fulfilled') {
         clients.value = clientsRes.value.data || [];
@@ -3180,36 +2844,12 @@ const chargerDonnees = async () => {
     }
 };
 
-const pagePrecedenteAvoirs = () => {
-    if (pageAvoirs.current_page > 1) {
-        pageAvoirs.current_page--;
-        chargerAvoirs();
-    }
-};
-
-const pageSuivanteAvoirs = () => {
-    if (pageAvoirs.current_page < pageAvoirs.last_page) {
-        pageAvoirs.current_page++;
-        chargerAvoirs();
-    }
-};
-
-let timerFiltresAvoirs: ReturnType<typeof setTimeout> | null = null;
-watch(
-    () => [filtres.recherche, filtres.statut, filtres.date_debut, filtres.date_fin],
-    () => {
-        pageAvoirs.current_page = 1;
-        if (timerFiltresAvoirs) clearTimeout(timerFiltresAvoirs);
-        timerFiltresAvoirs = setTimeout(() => {
-            chargerAvoirs();
-        }, 300);
-    },
-);
-
 // Watcher pour recalculer les montants quand le motif change
 watch(
     () => formAvoir.motif,
     () => {
+        if (ignorerWatchMotif) return;
+
         if (detailsFacture.value?.articles) {
             // Initialiser les quantités d'avoir selon le motif
             if (formAvoir.motif === 'erreur_facturation') {
@@ -3294,7 +2934,6 @@ onBeforeUnmount(() => {
     window.removeEventListener('resize', mettreAJourPositionSuggestions);
 
     if (timerRechercheFacture) clearTimeout(timerRechercheFacture);
-    if (timerFiltresAvoirs) clearTimeout(timerFiltresAvoirs);
 });
 </script>
 
