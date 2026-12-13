@@ -17,11 +17,19 @@
                             <p class="text-[11px] font-semibold tracking-[0.18em] text-indigo-600 uppercase">Gestion de stock · Inventaire</p>
                             <h1 class="mt-1 truncate text-xl font-bold text-slate-900 lg:text-2xl">Saisie d'inventaire physique</h1>
                             <p class="mt-1 max-w-2xl text-sm leading-5 text-slate-500">
-                                Choisissez une agence, comptez les articles, enregistrez en brouillon puis validez depuis la liste.
+                                Choisissez une agence, comptez les articles, enregistrez en brouillon puis validez depuis le tableau ci-dessous.
                             </p>
                         </div>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
+                        <button
+                            type="button"
+                            class="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm font-semibold text-emerald-700 shadow-sm transition hover:border-emerald-300 hover:bg-emerald-100"
+                            @click="exporterListeCSV"
+                        >
+                            <Download class="h-4 w-4" />
+                            Exporter la liste
+                        </button>
                         <button
                             type="button"
                             class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-600 shadow-sm transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
@@ -110,7 +118,9 @@
                             <h2 class="text-sm font-bold text-slate-800">Inventaires</h2>
                             <p class="text-xs text-slate-500">Reprenez, validez, annulez ou supprimez les inventaires selon leur statut.</p>
                         </div>
-                        <span class="inline-flex w-fit items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-[11px] font-semibold text-slate-700">
+                        <span
+                            class="inline-flex w-fit items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-[11px] font-semibold text-slate-700"
+                        >
                             {{ inventairesAffiches.length }} affiché(s) / {{ inventaires.length }}
                         </span>
                     </div>
@@ -122,23 +132,37 @@
                             placeholder="Rechercher numéro, agence..."
                             class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 sm:col-span-2 xl:col-span-2"
                         />
-                        <select v-model="filtresListe.statut" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:border-indigo-500 focus:bg-white">
+                        <select
+                            v-model="filtresListe.statut"
+                            class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:border-indigo-500 focus:bg-white"
+                        >
                             <option value="">Tous les statuts</option>
                             <option value="brouillon">Brouillon</option>
                             <option value="valide">Validé</option>
                             <option value="annule">Annulé</option>
                         </select>
-                        <select v-model="filtresListe.entrepot_id" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:border-indigo-500 focus:bg-white">
+                        <select
+                            v-model="filtresListe.entrepot_id"
+                            class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:border-indigo-500 focus:bg-white"
+                        >
                             <option value="">Toutes les agences</option>
                             <option v-for="agence in agences" :key="agence.id" :value="agence.id">{{ agence.libelle }}</option>
                         </select>
                         <div class="min-w-0">
                             <label class="mb-1 block text-[11px] font-medium text-slate-500">Du</label>
-                            <input v-model="filtresListe.date_debut" type="date" class="w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:border-indigo-500 focus:bg-white" />
+                            <input
+                                v-model="filtresListe.date_debut"
+                                type="date"
+                                class="w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:border-indigo-500 focus:bg-white"
+                            />
                         </div>
                         <div class="min-w-0">
                             <label class="mb-1 block text-[11px] font-medium text-slate-500">Au</label>
-                            <input v-model="filtresListe.date_fin" type="date" class="w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:border-indigo-500 focus:bg-white" />
+                            <input
+                                v-model="filtresListe.date_fin"
+                                type="date"
+                                class="w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:border-indigo-500 focus:bg-white"
+                            />
                         </div>
                     </div>
                 </div>
@@ -155,94 +179,157 @@
                     <p class="mt-1 text-xs text-slate-500">Ajustez les filtres ou créez un nouvel inventaire.</p>
                 </div>
                 <div v-else class="overflow-x-auto overflow-y-visible">
-                    <table class="w-full min-w-[860px] text-sm">
+                    <table class="w-full min-w-[1120px] text-sm">
                         <thead class="bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
                             <tr>
                                 <th class="px-4 py-3 text-left">Numéro</th>
-                                <th class="px-4 py-3 text-left">Agence</th>
                                 <th class="px-4 py-3 text-left">Date</th>
-                                <th class="px-4 py-3 text-left">Statut</th>
-                                <th class="px-4 py-3 text-right">Articles</th>
-                                <th class="px-4 py-3 text-right">Comptés</th>
-                                <th class="px-4 py-3 text-right">Écarts</th>
+                                <th class="px-4 py-3 text-left">Agence</th>
+                                <th class="px-4 py-3 text-center">Articles</th>
+                                <th class="px-4 py-3 text-center">Écarts</th>
+                                <th class="px-4 py-3 text-right">Valeur</th>
+                                <th class="px-4 py-3 text-center">Justification</th>
+                                <th class="px-4 py-3 text-center">Statut</th>
                                 <th class="px-4 py-3 text-right">Actions</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
-                            <tr v-for="inv in inventairesAffiches" :key="inv.id" class="hover:bg-slate-50/70">
+                            <tr v-for="inv in inventairesAffiches" :key="inv.id" class="transition hover:bg-slate-50/70">
                                 <td class="px-4 py-3">
-                                    <div class="flex items-center gap-2">
-                                        <span class="font-mono text-xs font-bold text-indigo-700">{{ inv.numero }}</span>
-                                        <span
-                                            v-if="inv.origine === 'import'"
-                                            class="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-700 uppercase"
-                                        >
-                                            <Upload class="h-2.5 w-2.5" /> Importé
-                                        </span>
-                                    </div>
-                                </td>
-                                <td class="px-4 py-3 text-slate-700">{{ inv.entrepot?.libelle ?? '—' }}</td>
-                                <td class="px-4 py-3 text-slate-600">{{ formatDate(inv.date_inventaire) }}</td>
-                                <td class="px-4 py-3">
-                                    <span
-                                        class="rounded-full px-2.5 py-1 text-[10px] font-bold uppercase"
-                                        :class="inv.statut === 'valide' ? 'bg-emerald-100 text-emerald-700' : inv.statut === 'annule' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'"
+                                    <button
+                                        type="button"
+                                        class="font-mono text-xs font-bold text-indigo-700 hover:underline"
+                                        @click="voirDetails(inv.id)"
                                     >
-                                        {{ inv.statut === 'valide' ? 'Validé' : inv.statut === 'annule' ? 'Annulé' : 'Brouillon' }}
+                                        {{ inv.numero }}
+                                    </button>
+                                    <p class="mt-0.5 text-[11px] text-slate-400">{{ inv.createur?.name ?? '—' }}</p>
+                                    <span
+                                        v-if="inv.origine === 'import'"
+                                        class="mt-1 inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-700 uppercase"
+                                    >
+                                        <Upload class="h-2.5 w-2.5" /> Importé
                                     </span>
                                 </td>
-                                <td class="px-4 py-3 text-right font-semibold text-slate-700">{{ inv.total_articles ?? 0 }}</td>
-                                <td class="px-4 py-3 text-right font-semibold text-indigo-600">{{ inv.articles_comptes ?? 0 }}</td>
-                                <td class="px-4 py-3 text-right font-semibold text-rose-600">{{ inv.articles_avec_ecarts ?? 0 }}</td>
-                                <td class="px-4 py-3 text-right">
-                                    <div class="relative inline-block text-left">
+                                <td class="px-4 py-3 text-xs text-slate-600">{{ formatDate(inv.date_inventaire) }}</td>
+                                <td class="px-4 py-3">
+                                    <p class="text-xs font-semibold text-slate-700">{{ inv.entrepot?.libelle ?? 'Toutes' }}</p>
+                                </td>
+                                <td class="px-4 py-3 text-center">
+                                    <p class="text-sm font-bold text-slate-700">{{ inv.total_articles ?? 0 }}</p>
+                                    <p class="text-[11px] text-slate-400">{{ inv.articles_comptes ?? 0 }} compté(s)</p>
+                                </td>
+                                <td class="px-4 py-3 text-center">
+                                    <span
+                                        class="inline-flex min-w-7 justify-center rounded-full px-2 py-0.5 text-xs font-bold"
+                                        :class="Number(inv.articles_avec_ecarts) > 0 ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-600'"
+                                    >
+                                        {{ inv.articles_avec_ecarts ?? 0 }}
+                                    </span>
+                                </td>
+                                <td class="px-4 py-3 text-right text-xs font-semibold text-violet-600">
+                                    {{ fmtMontant(inv.valeur_ecarts) }}
+                                </td>
+                                <td class="px-4 py-3 text-center">
+                                    <span
+                                        class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase"
+                                        :class="justificationBadgeClass(inv)"
+                                    >
+                                        <ShieldCheck v-if="justificationEtat(inv) === 'justifie'" class="h-3 w-3" />
+                                        <AlertTriangle v-else-if="justificationEtat(inv) === 'a_justifier'" class="h-3 w-3" />
+                                        <Minus v-else class="h-3 w-3" />
+                                        {{ justificationLabel(inv) }}
+                                    </span>
+                                </td>
+                                <td class="px-4 py-3 text-center">
+                                    <span class="rounded-full px-2.5 py-1 text-[10px] font-bold uppercase" :class="statutBadgeClass(inv.statut)">
+                                        {{ statutLabel(inv.statut) }}
+                                    </span>
+                                </td>
+                                <td class="px-4 py-3">
+                                    <div class="flex items-center justify-end gap-1.5">
+                                        <button
+                                            v-if="inv.statut === 'brouillon'"
+                                            type="button"
+                                            class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 text-white transition hover:bg-emerald-700"
+                                            title="Valider l'inventaire"
+                                            aria-label="Valider l'inventaire"
+                                            @click="ouvrirAction('valider', inv)"
+                                        >
+                                            <CheckCircle2 class="h-4 w-4" />
+                                        </button>
+                                        <button
+                                            v-if="inv.statut === 'valide' && Number(inv.lignes_ecart) > Number(inv.lignes_ecart_justifiees)"
+                                            type="button"
+                                            class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-amber-200 bg-amber-50 text-amber-700 transition hover:bg-amber-100"
+                                            title="Justifier les écarts"
+                                            aria-label="Justifier les écarts"
+                                            @click="ouvrirJustification(inv)"
+                                        >
+                                            <MessageSquareWarning class="h-4 w-4" />
+                                        </button>
                                         <button
                                             type="button"
-                                            class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50"
-                                            aria-label="Actions"
-                                            @click="toggleMenu(inv.id, $event)"
+                                            class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
+                                            title="Voir les détails"
+                                            aria-label="Voir les détails"
+                                            @click="voirDetails(inv.id)"
                                         >
-                                            <span class="text-lg leading-none">⋯</span>
+                                            <Eye class="h-4 w-4" />
                                         </button>
-
-                                        <div
-                                            v-if="openMenuId === inv.id"
-                                            class="fixed z-[80] w-44 rounded-xl border border-slate-200 bg-white p-1 shadow-lg"
-                                            :style="{ top: `${menuPos.top}px`, left: `${menuPos.left}px` }"
+                                        <button
+                                            type="button"
+                                            class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                                            title="Exporter en PDF"
+                                            aria-label="Exporter en PDF"
+                                            @click="exporterPDF(inv.id)"
                                         >
+                                            <FileText class="h-4 w-4" />
+                                        </button>
+                                        <div v-if="inv.statut === 'brouillon'" class="relative inline-block text-left">
                                             <button
-                                                v-if="inv.statut === 'brouillon'"
                                                 type="button"
-                                                class="flex w-full items-center rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
-                                                @click="reprendreBrouillon(inv); openMenuId = null"
+                                                class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50"
+                                                title="Plus d'actions"
+                                                aria-label="Plus d'actions"
+                                                @click="toggleMenu(inv.id, $event)"
                                             >
-                                                Reprendre
+                                                <span class="text-lg leading-none">⋯</span>
                                             </button>
-                                            <button
-                                                v-if="inv.statut === 'brouillon'"
-                                                type="button"
-                                                class="flex w-full items-center rounded-lg px-3 py-2 text-left text-sm text-emerald-700 hover:bg-emerald-50"
-                                                @click="ouvrirAction('valider', inv)"
+
+                                            <div
+                                                v-if="openMenuId === inv.id"
+                                                class="fixed z-[80] w-48 rounded-xl border border-slate-200 bg-white p-1 shadow-lg"
+                                                :style="{ top: `${menuPos.top}px`, left: `${menuPos.left}px` }"
                                             >
-                                                Valider
-                                            </button>
-                                            <button
-                                                v-if="inv.statut === 'brouillon'"
-                                                type="button"
-                                                class="flex w-full items-center rounded-lg px-3 py-2 text-left text-sm text-amber-700 hover:bg-amber-50"
-                                                @click="ouvrirAction('annuler', inv)"
-                                            >
-                                                Annuler
-                                            </button>
-                                            <button
-                                                v-if="inv.statut === 'brouillon'"
-                                                type="button"
-                                                class="flex w-full items-center rounded-lg px-3 py-2 text-left text-sm text-rose-700 hover:bg-rose-50"
-                                                @click="ouvrirAction('supprimer', inv)"
-                                            >
-                                                Supprimer
-                                            </button>
-                                            <div v-if="inv.statut !== 'brouillon'" class="px-3 py-2 text-xs text-slate-400">Aucune action</div>
+                                                <button
+                                                    type="button"
+                                                    class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
+                                                    @click="
+                                                        reprendreBrouillon(inv);
+                                                        openMenuId = null;
+                                                    "
+                                                >
+                                                    <Pencil class="h-4 w-4 shrink-0 text-slate-400" />
+                                                    Reprendre
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-amber-700 hover:bg-amber-50"
+                                                    @click="ouvrirAction('annuler', inv)"
+                                                >
+                                                    <Ban class="h-4 w-4 shrink-0" />
+                                                    Annuler
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-rose-700 hover:bg-rose-50"
+                                                    @click="ouvrirAction('supprimer', inv)"
+                                                >
+                                                    <Trash2 class="h-4 w-4 shrink-0" />
+                                                    Supprimer
+                                                </button>
+                                            </div>
                                         </div>
                                     </div>
                                 </td>
@@ -412,19 +499,27 @@
                                 <option value="">Toutes les catégories</option>
                                 <option v-for="categorie in categories" :key="categorie.id" :value="categorie.id">{{ categorie.libelle }}</option>
                             </select>
-                            <select v-model="filtres.comptage" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:border-indigo-500 focus:bg-white sm:w-44">
+                            <select
+                                v-model="filtres.comptage"
+                                class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:border-indigo-500 focus:bg-white sm:w-44"
+                            >
                                 <option value="tous">Tous (comptage)</option>
                                 <option value="comptes">Comptés</option>
                                 <option value="non_comptes">Non comptés</option>
                             </select>
-                            <select v-model="filtres.ecart" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:border-indigo-500 focus:bg-white sm:w-44">
+                            <select
+                                v-model="filtres.ecart"
+                                class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:border-indigo-500 focus:bg-white sm:w-44"
+                            >
                                 <option value="tous">Tous (écarts)</option>
                                 <option value="avec_ecart">Avec écart</option>
                                 <option value="sans_ecart">Sans écart</option>
                             </select>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
-                            <label class="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-600 transition hover:bg-white">
+                            <label
+                                class="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-600 transition hover:bg-white"
+                            >
                                 <input
                                     v-model="inclureTous"
                                     type="checkbox"
@@ -523,16 +618,34 @@
                                 </select>
                             </div>
                             <div class="flex items-center gap-2">
-                                <button type="button" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 disabled:opacity-40" :disabled="pagination.page <= 1" @click="pagination.page--">Précédent</button>
+                                <button
+                                    type="button"
+                                    class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 disabled:opacity-40"
+                                    :disabled="pagination.page <= 1"
+                                    @click="pagination.page--"
+                                >
+                                    Précédent
+                                </button>
                                 <span class="text-xs text-slate-600">Page {{ Math.min(pagination.page, totalPages) }} / {{ totalPages }}</span>
-                                <button type="button" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 disabled:opacity-40" :disabled="pagination.page >= totalPages" @click="pagination.page++">Suivant</button>
+                                <button
+                                    type="button"
+                                    class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 disabled:opacity-40"
+                                    :disabled="pagination.page >= totalPages"
+                                    @click="pagination.page++"
+                                >
+                                    Suivant
+                                </button>
                             </div>
                         </div>
 
                         <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                             <div class="flex flex-wrap items-center gap-2 text-xs">
-                                <span class="rounded-lg bg-slate-100 px-2.5 py-1.5 font-semibold text-slate-600"> {{ articles.length }} article(s) </span>
-                                <span class="rounded-lg bg-indigo-50 px-2.5 py-1.5 font-semibold text-indigo-700"> {{ comptes.length }} compté(s) </span>
+                                <span class="rounded-lg bg-slate-100 px-2.5 py-1.5 font-semibold text-slate-600">
+                                    {{ articles.length }} article(s)
+                                </span>
+                                <span class="rounded-lg bg-indigo-50 px-2.5 py-1.5 font-semibold text-indigo-700">
+                                    {{ comptes.length }} compté(s)
+                                </span>
                                 <span class="rounded-lg bg-rose-50 px-2.5 py-1.5 font-semibold text-rose-700"> {{ ecarts.length }} écart(s) </span>
                                 <span class="rounded-lg bg-violet-50 px-2.5 py-1.5 font-semibold text-violet-700">
                                     {{ fmtMontant(valeurEcart) }}
@@ -661,11 +774,15 @@
             <div class="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl">
                 <div class="border-b border-slate-100 px-5 py-4">
                     <h3 class="text-base font-bold text-slate-900">
-                        {{ actionType === 'valider' ? "Valider l'inventaire" : actionType === 'annuler' ? "Annuler l'inventaire" : "Supprimer l'inventaire" }}
+                        {{
+                            actionType === 'valider'
+                                ? "Valider l'inventaire"
+                                : actionType === 'annuler'
+                                  ? "Annuler l'inventaire"
+                                  : "Supprimer l'inventaire"
+                        }}
                     </h3>
-                    <p class="mt-1 text-sm text-slate-500">
-                        {{ actionInventaire.numero }} — {{ actionInventaire.entrepot?.libelle ?? 'Agence' }}
-                    </p>
+                    <p class="mt-1 text-sm text-slate-500">{{ actionInventaire.numero }} — {{ actionInventaire.entrepot?.libelle ?? 'Agence' }}</p>
                 </div>
                 <div class="space-y-4 px-5 py-4">
                     <p class="text-sm text-slate-600">
@@ -675,18 +792,21 @@
                         <template v-else-if="actionType === 'annuler'">
                             Confirmez l'annulation de cet inventaire brouillon. Cette action ne modifie pas le stock.
                         </template>
-                        <template v-else>
-                            Confirmez la suppression définitive de ce brouillon.
-                        </template>
+                        <template v-else> Confirmez la suppression définitive de ce brouillon. </template>
                     </p>
 
                     <div v-if="actionType === 'valider'" class="rounded-xl border border-slate-200 bg-slate-50 p-3">
                         <div class="mb-2 flex items-center justify-between gap-3 text-xs text-slate-600">
                             <span>{{ validationProgress.message || 'Prêt à valider.' }}</span>
-                            <span class="font-semibold">{{ validationProgress.traites }}/{{ validationProgress.total || (actionInventaire.total_articles ?? 0) }}</span>
+                            <span class="font-semibold"
+                                >{{ validationProgress.traites }}/{{ validationProgress.total || (actionInventaire.total_articles ?? 0) }}</span
+                            >
                         </div>
                         <div class="h-2.5 overflow-hidden rounded-full bg-slate-200">
-                            <div class="h-full rounded-full bg-emerald-500 transition-all" :style="{ width: `${validationProgress.pourcentage || 0}%` }"></div>
+                            <div
+                                class="h-full rounded-full bg-emerald-500 transition-all"
+                                :style="{ width: `${validationProgress.pourcentage || 0}%` }"
+                            ></div>
                         </div>
                         <p class="mt-2 text-[11px] text-slate-500">
                             Restant : {{ validationProgress.restants ?? 0 }} ligne(s). En cas d'erreur, la validation s'arrête et peut être reprise.
@@ -716,7 +836,13 @@
                     <button
                         type="button"
                         class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-50"
-                        :class="actionType === 'valider' ? 'bg-emerald-600 hover:bg-emerald-700' : actionType === 'annuler' ? 'bg-amber-600 hover:bg-amber-700' : 'bg-rose-600 hover:bg-rose-700'"
+                        :class="
+                            actionType === 'valider'
+                                ? 'bg-emerald-600 hover:bg-emerald-700'
+                                : actionType === 'annuler'
+                                  ? 'bg-amber-600 hover:bg-amber-700'
+                                  : 'bg-rose-600 hover:bg-rose-700'
+                        "
                         :disabled="actionLoading || (actionType === 'annuler' && !actionMotif.trim())"
                         @click="confirmerAction"
                     >
@@ -726,29 +852,351 @@
                 </div>
             </div>
         </div>
+
+        <!-- Détails de l'inventaire -->
+        <div
+            v-if="showDetails && selection"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-2 backdrop-blur-sm sm:p-4"
+            @click.self="fermerDetails"
+        >
+            <div class="flex max-h-[96vh] w-full max-w-[1400px] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+                <div class="flex items-start justify-between gap-4 bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-4 text-white">
+                    <div class="flex items-start gap-3">
+                        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15">
+                            <ClipboardList class="h-5 w-5" />
+                        </span>
+                        <div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h3 class="font-mono text-base font-bold">{{ selection.numero }}</h3>
+                                <span class="rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-bold uppercase">{{
+                                    statutLabel(selection.statut)
+                                }}</span>
+                                <span
+                                    v-if="selection.origine === 'import'"
+                                    class="inline-flex items-center gap-1 rounded-full bg-sky-400/20 px-2.5 py-0.5 text-[10px] font-bold uppercase"
+                                >
+                                    <Upload class="h-3 w-3" /> Importé
+                                </span>
+                            </div>
+                            <p class="text-xs text-indigo-100">
+                                {{ selection.entrepot?.libelle ?? 'Toutes les agences' }} · {{ formatDate(selection.date_inventaire) }}
+                                <span v-if="selection.fichier_importe"> · {{ selection.fichier_importe }}</span>
+                            </p>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        class="rounded-lg p-1 text-indigo-100 transition hover:bg-white/10"
+                        aria-label="Fermer"
+                        @click="fermerDetails"
+                    >
+                        <X class="h-5 w-5" />
+                    </button>
+                </div>
+
+                <div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
+                    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                        <div class="rounded-xl border border-slate-200 p-3">
+                            <p class="text-[10px] font-semibold text-slate-400 uppercase">Articles</p>
+                            <p class="text-lg font-bold text-slate-800">{{ selection.total_articles ?? 0 }}</p>
+                        </div>
+                        <div class="rounded-xl border border-slate-200 p-3">
+                            <p class="text-[10px] font-semibold text-slate-400 uppercase">Comptés</p>
+                            <p class="text-lg font-bold text-indigo-600">{{ selection.articles_comptes ?? 0 }}</p>
+                        </div>
+                        <div class="rounded-xl border border-slate-200 p-3">
+                            <p class="text-[10px] font-semibold text-slate-400 uppercase">Avec écart</p>
+                            <p class="text-lg font-bold text-rose-600">{{ selection.articles_avec_ecarts ?? 0 }}</p>
+                        </div>
+                        <div class="rounded-xl border border-slate-200 p-3">
+                            <p class="text-[10px] font-semibold text-slate-400 uppercase">Entrées</p>
+                            <p class="text-lg font-bold text-emerald-600">{{ selection.entrees_creees ?? 0 }}</p>
+                        </div>
+                        <div class="rounded-xl border border-slate-200 p-3">
+                            <p class="text-[10px] font-semibold text-slate-400 uppercase">Sorties</p>
+                            <p class="text-lg font-bold text-rose-600">{{ selection.sorties_creees ?? 0 }}</p>
+                        </div>
+                        <div class="rounded-xl border border-slate-200 p-3">
+                            <p class="text-[10px] font-semibold text-slate-400 uppercase">Valeur écarts</p>
+                            <p class="text-sm font-bold text-violet-600">{{ fmtMontant(selection.valeur_ecarts) }}</p>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                        <span><strong>Créé par :</strong> {{ selection.createur?.name ?? '—' }}</span>
+                        <span class="text-slate-300">·</span>
+                        <span><strong>Validé par :</strong> {{ selection.valideur?.name ?? '—' }}</span>
+                        <span v-if="selection.date_validation" class="text-slate-300">·</span>
+                        <span v-if="selection.date_validation">{{ formatDateTime(selection.date_validation) }}</span>
+                        <template v-if="selection.commentaire">
+                            <span class="text-slate-300">·</span>
+                            <span class="truncate"><strong>Note :</strong> {{ selection.commentaire }}</span>
+                        </template>
+                    </div>
+
+                    <div
+                        v-if="selection.statut === 'valide' && detailEcarts.length > 0"
+                        class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3"
+                    >
+                        <div class="flex items-center gap-2 text-xs text-amber-800">
+                            <MessageSquareWarning class="h-4 w-4" />
+                            <span>
+                                {{ detailJustifies.length }}/{{ detailEcarts.length }} écart(s) justifié(s).
+                                <span v-if="detailNonJustifies.length > 0">{{ detailNonJustifies.length }} restant(s) à justifier.</span>
+                            </span>
+                        </div>
+                        <button
+                            v-if="detailNonJustifies.length > 0"
+                            type="button"
+                            class="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-700"
+                            @click="ouvrirJustification(selection)"
+                        >
+                            <MessageSquareWarning class="h-3.5 w-3.5" /> Justifier les écarts
+                        </button>
+                    </div>
+
+                    <div class="overflow-x-auto rounded-xl border border-slate-200">
+                        <table class="w-full min-w-[980px] text-sm">
+                            <thead class="bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                                <tr>
+                                    <th class="px-3 py-2.5 text-left">Code</th>
+                                    <th class="px-3 py-2.5 text-left">Article</th>
+                                    <th class="px-3 py-2.5 text-right">Théorique</th>
+                                    <th class="px-3 py-2.5 text-right">Réel</th>
+                                    <th class="px-3 py-2.5 text-right">Écart</th>
+                                    <th class="px-3 py-2.5 text-right">Valeur</th>
+                                    <th class="px-3 py-2.5 text-left">Mouvement</th>
+                                    <th class="px-3 py-2.5 text-left">Justification</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                <tr v-for="ligne in selection.lignes" :key="ligne.id" class="align-top">
+                                    <td class="px-3 py-2.5 font-mono text-[11px] text-slate-600">{{ ligne.article?.code ?? '—' }}</td>
+                                    <td class="px-3 py-2.5 text-xs font-semibold text-slate-700">{{ ligne.article?.nom ?? '—' }}</td>
+                                    <td class="px-3 py-2.5 text-right text-xs text-slate-600">{{ fmtQty(ligne.stock_theorique) }}</td>
+                                    <td class="px-3 py-2.5 text-right text-xs text-slate-600">
+                                        {{ ligne.stock_reel !== null ? fmtQty(ligne.stock_reel) : '—' }}
+                                    </td>
+                                    <td class="px-3 py-2.5 text-right text-xs font-bold" :class="ecartClass(ligne.ecart)">
+                                        {{ Number(ligne.ecart) > 0 ? '+' : '' }}{{ fmtQty(ligne.ecart) }}
+                                    </td>
+                                    <td class="px-3 py-2.5 text-right text-xs text-violet-600">{{ fmtMontant(ligne.valeur_ecart) }}</td>
+                                    <td class="px-3 py-2.5 text-xs">
+                                        <span
+                                            v-if="ligne.entree_stock_theorique"
+                                            class="mb-1 inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-sky-700"
+                                        >
+                                            <TrendingUp class="h-3 w-3" /> {{ ligne.entree_stock_theorique.numero }}
+                                        </span>
+                                        <span
+                                            v-if="ligne.entree_stock"
+                                            class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-700"
+                                        >
+                                            <TrendingUp class="h-3 w-3" /> {{ ligne.entree_stock.numero }}
+                                        </span>
+                                        <span
+                                            v-else-if="ligne.sortie_stock"
+                                            class="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-rose-700"
+                                        >
+                                            <TrendingDown class="h-3 w-3" /> {{ ligne.sortie_stock.numero }}
+                                        </span>
+                                        <span
+                                            v-if="!ligne.entree_stock && !ligne.sortie_stock && !ligne.entree_stock_theorique"
+                                            class="text-slate-400"
+                                            >—</span
+                                        >
+                                    </td>
+                                    <td class="px-3 py-2.5 text-xs">
+                                        <template v-if="Number(ligne.ecart) === 0">
+                                            <span class="text-slate-400">Conforme</span>
+                                        </template>
+                                        <template v-else-if="ligne.justifie">
+                                            <span
+                                                class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700"
+                                            >
+                                                <ShieldCheck class="h-3 w-3" /> Justifié
+                                            </span>
+                                            <p class="mt-1 max-w-xs text-[11px] leading-4 text-slate-600">{{ ligne.justification }}</p>
+                                            <p class="text-[10px] text-slate-400">
+                                                {{ ligne.justifie_par?.name ?? '—' }} ·
+                                                {{ ligne.date_justification ? formatDateTime(ligne.date_justification) : '' }}
+                                            </p>
+                                        </template>
+                                        <span
+                                            v-else
+                                            class="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700"
+                                        >
+                                            <AlertTriangle class="h-3 w-3" /> Non justifié
+                                        </span>
+                                    </td>
+                                </tr>
+                                <tr v-if="!selection.lignes?.length">
+                                    <td colspan="8" class="px-3 py-10 text-center text-xs text-slate-400">Aucune ligne d'inventaire.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-white px-4 py-3 sm:px-5">
+                    <div class="flex flex-wrap gap-2">
+                        <button
+                            v-if="selection.statut === 'brouillon'"
+                            type="button"
+                            class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700"
+                            @click="ouvrirAction('valider', selection)"
+                        >
+                            <CheckCircle2 class="h-4 w-4" /> Valider l'inventaire
+                        </button>
+                        <button
+                            v-if="selection.statut === 'valide' && detailNonJustifies.length > 0"
+                            type="button"
+                            class="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-amber-700"
+                            @click="ouvrirJustification(selection)"
+                        >
+                            <MessageSquareWarning class="h-4 w-4" /> Justifier les écarts
+                        </button>
+                    </div>
+                    <div class="flex gap-2">
+                        <button
+                            type="button"
+                            class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+                            @click="exporterPDF(selection.id)"
+                        >
+                            <FileText class="h-4 w-4" /> PDF
+                        </button>
+                        <button
+                            type="button"
+                            class="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+                            @click="fermerDetails"
+                        >
+                            Fermer
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Justification des écarts -->
+        <div
+            v-if="showJustification && inventaireJustification"
+            class="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 p-2 backdrop-blur-sm sm:p-4"
+            @click.self="fermerJustification"
+        >
+            <div class="flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+                <div class="flex items-start justify-between gap-4 bg-gradient-to-r from-amber-500 to-orange-500 px-5 py-4 text-white">
+                    <div class="flex items-start gap-3">
+                        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15">
+                            <MessageSquareWarning class="h-5 w-5" />
+                        </span>
+                        <div>
+                            <h3 class="text-base font-bold">Justifier les écarts</h3>
+                            <p class="font-mono text-xs text-amber-100">{{ inventaireJustification.numero }}</p>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        class="rounded-lg p-1 text-amber-100 transition hover:bg-white/10"
+                        aria-label="Fermer"
+                        @click="fermerJustification"
+                    >
+                        <X class="h-5 w-5" />
+                    </button>
+                </div>
+
+                <div class="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 sm:p-5">
+                    <p class="rounded-xl bg-amber-50 px-3 py-2 text-[11px] leading-5 text-amber-800">
+                        Expliquez chaque écart (erreur de saisie, casse, perte, vol, écart de comptage…). La justification est conservée dans le
+                        détail et le PDF de l'inventaire.
+                    </p>
+
+                    <article v-for="ligne in justificationLignes" :key="ligne.id" class="rounded-xl border border-slate-200 p-3">
+                        <div class="flex flex-wrap items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <p class="truncate text-sm font-semibold text-slate-800">{{ ligne.nom }}</p>
+                                <p class="font-mono text-[11px] text-slate-400">{{ ligne.code }}</p>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="rounded-lg bg-slate-100 px-2 py-1 text-[11px] text-slate-600"
+                                    >Théorique : {{ fmtQty(ligne.stock_theorique) }}</span
+                                >
+                                <span class="rounded-lg bg-slate-100 px-2 py-1 text-[11px] text-slate-600"
+                                    >Réel : {{ fmtQty(ligne.stock_reel) }}</span
+                                >
+                                <span
+                                    class="rounded-lg px-2 py-1 text-[11px] font-bold"
+                                    :class="Number(ligne.ecart) > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'"
+                                >
+                                    {{ Number(ligne.ecart) > 0 ? '+' : '' }}{{ fmtQty(ligne.ecart) }}
+                                </span>
+                            </div>
+                        </div>
+                        <textarea
+                            v-model="ligne.justification"
+                            rows="2"
+                            class="mt-2 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10"
+                            :placeholder="`Justification pour ${ligne.nom}…`"
+                        ></textarea>
+                        <p v-if="ligne.justifie" class="mt-1 text-[10px] text-emerald-600">
+                            Déjà justifié par {{ ligne.justifie_par?.name ?? '—'
+                            }}<span v-if="ligne.date_justification"> le {{ formatDateTime(ligne.date_justification) }}</span>
+                        </p>
+                    </article>
+
+                    <p v-if="justificationLignes.length === 0" class="py-8 text-center text-sm text-slate-400">Aucun écart à justifier.</p>
+                </div>
+
+                <div class="flex justify-end gap-2 border-t border-slate-100 bg-white px-4 py-3 sm:px-5">
+                    <button
+                        type="button"
+                        class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+                        @click="fermerJustification"
+                    >
+                        Annuler
+                    </button>
+                    <button
+                        type="button"
+                        class="inline-flex items-center gap-2 rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50"
+                        :disabled="savingJustification || justificationLignes.length === 0"
+                        @click="enregistrerJustification"
+                    >
+                        <Loader2 v-if="savingJustification" class="h-4 w-4 animate-spin" />
+                        <Save v-else class="h-4 w-4" />
+                        Enregistrer les justifications
+                    </button>
+                </div>
+            </div>
+        </div>
     </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { useDataRefresh } from '@/composables/useDataRefresh';
 import axiosInstance from '@/lib/axios';
+import { getDownloadUrl } from '@/utils/url';
 import {
     AlertTriangle,
     ArrowRight,
+    Ban,
     Boxes,
     Building2,
     CheckCircle2,
     ClipboardList,
     Coins,
+    Download,
+    Eye,
     FileClock,
+    FileText,
     Loader2,
+    MessageSquareWarning,
     Minus,
     PackageSearch,
+    Pencil,
     Plus,
     RefreshCw,
     Save,
     Search,
-    Trash2,
+    ShieldCheck,
     TrendingDown,
     TrendingUp,
     Upload,
@@ -771,6 +1219,14 @@ const showComptage = ref(false);
 const showConfirmation = ref(false);
 const showImport = ref(false);
 const showActionModal = ref(false);
+
+const showDetails = ref(false);
+const selection = ref(null);
+
+const showJustification = ref(false);
+const inventaireJustification = ref(null);
+const justificationLignes = ref([]);
+const savingJustification = ref(false);
 
 const entrepotSelectionne = ref(null);
 const currentDraftId = ref(null);
@@ -869,7 +1325,8 @@ const inventairesAffiches = computed(() => {
 
     return inventaires.value.filter((inventaire) => {
         if (filtresListe.statut && inventaire.statut !== filtresListe.statut) return false;
-        if (filtresListe.entrepot_id && String(inventaire.entrepot_id ?? inventaire.entrepot?.id ?? '') !== String(filtresListe.entrepot_id)) return false;
+        if (filtresListe.entrepot_id && String(inventaire.entrepot_id ?? inventaire.entrepot?.id ?? '') !== String(filtresListe.entrepot_id))
+            return false;
         if (filtresListe.date_debut && String(inventaire.date_inventaire || '').slice(0, 10) < filtresListe.date_debut) return false;
         if (filtresListe.date_fin && String(inventaire.date_inventaire || '').slice(0, 10) > filtresListe.date_fin) return false;
 
@@ -902,6 +1359,10 @@ const statistiques = computed(() => {
     };
 });
 
+const detailEcarts = computed(() => (selection.value?.lignes || []).filter((ligne) => Math.abs(Number(ligne.ecart || 0)) > 0.0001));
+const detailJustifies = computed(() => detailEcarts.value.filter((ligne) => Boolean(ligne.justifie)));
+const detailNonJustifies = computed(() => detailEcarts.value.filter((ligne) => !ligne.justifie));
+
 function fmtQty(valeur) {
     return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(Number(valeur || 0));
 }
@@ -918,6 +1379,62 @@ function formatDate(valeur) {
     const date = new Date(`${String(valeur).slice(0, 10)}T00:00:00`);
 
     return Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString('fr-FR');
+}
+
+function formatDateTime(valeur) {
+    if (!valeur) {
+        return '—';
+    }
+
+    const date = new Date(valeur);
+
+    return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('fr-FR');
+}
+
+function statutLabel(statut) {
+    return { brouillon: 'Brouillon', valide: 'Validé', annule: 'Annulé' }[statut] || statut || '—';
+}
+
+function statutBadgeClass(statut) {
+    return (
+        {
+            brouillon: 'bg-amber-50 text-amber-700',
+            valide: 'bg-emerald-50 text-emerald-700',
+            annule: 'bg-rose-50 text-rose-700',
+        }[statut] || 'bg-slate-100 text-slate-600'
+    );
+}
+
+function justificationEtat(inventaire) {
+    if (inventaire.statut !== 'valide' || Number(inventaire.lignes_ecart) === 0) {
+        return 'aucun';
+    }
+
+    return Number(inventaire.lignes_ecart_justifiees) >= Number(inventaire.lignes_ecart) ? 'justifie' : 'a_justifier';
+}
+
+function justificationLabel(inventaire) {
+    const etat = justificationEtat(inventaire);
+
+    if (etat === 'justifie') {
+        return 'Justifié';
+    }
+
+    if (etat === 'a_justifier') {
+        return `${Number(inventaire.lignes_ecart) - Number(inventaire.lignes_ecart_justifiees)} à justifier`;
+    }
+
+    return inventaire.statut === 'valide' ? 'Aucun écart' : '—';
+}
+
+function justificationBadgeClass(inventaire) {
+    return (
+        {
+            justifie: 'bg-emerald-50 text-emerald-700',
+            a_justifier: 'bg-amber-50 text-amber-700',
+            aucun: 'bg-slate-100 text-slate-500',
+        }[justificationEtat(inventaire)] || 'bg-slate-100 text-slate-500'
+    );
 }
 
 function ligneClass(article) {
@@ -1203,8 +1720,8 @@ function toggleMenu(id, event) {
 
     const rect = event?.currentTarget?.getBoundingClientRect();
     if (rect) {
-        const menuWidth = 176; // w-44
-        const menuHeight = 180;
+        const menuWidth = 192; // w-48
+        const menuHeight = 136;
         let top = rect.top - menuHeight - 8;
         if (top < 8) {
             top = rect.bottom + 8;
@@ -1274,8 +1791,13 @@ async function confirmerAction() {
 
                 validationProgress.total = Number(data.total ?? validationProgress.total ?? 0);
                 validationProgress.traites = Number(data.traites ?? validationProgress.traites ?? 0);
-                validationProgress.restants = Number.isFinite(restants) ? restants : Math.max(0, validationProgress.total - validationProgress.traites);
-                validationProgress.pourcentage = Number(data.pourcentage ?? (validationProgress.total > 0 ? Math.floor((validationProgress.traites / validationProgress.total) * 100) : (done ? 100 : 0)));
+                validationProgress.restants = Number.isFinite(restants)
+                    ? restants
+                    : Math.max(0, validationProgress.total - validationProgress.traites);
+                validationProgress.pourcentage = Number(
+                    data.pourcentage ??
+                        (validationProgress.total > 0 ? Math.floor((validationProgress.traites / validationProgress.total) * 100) : done ? 100 : 0),
+                );
                 validationProgress.message = response.data?.message || 'Traitement en cours...';
 
                 if (done) {
@@ -1301,8 +1823,12 @@ async function confirmerAction() {
         validationProgress.actif = false;
         fermerAction(true);
         await chargerTableauDeBord();
+
+        if (showDetails.value && selection.value && String(selection.value.id) === String(id)) {
+            await voirDetails(id);
+        }
     } catch (error) {
-        console.error("Erreur action inventaire:", error);
+        console.error('Erreur action inventaire:', error);
         const message = error?.response?.data?.message || error?.message || "Impossible d'effectuer cette action.";
         validationProgress.erreur = message;
         validationProgress.message = message;
@@ -1313,8 +1839,167 @@ async function confirmerAction() {
     }
 }
 
-async function supprimerBrouillon(brouillon) {
-    ouvrirAction('supprimer', brouillon);
+async function voirDetails(id) {
+    try {
+        const response = await axiosInstance.get(`/inventaire/${id}`);
+
+        if (response.data?.success) {
+            selection.value = response.data.data;
+            showDetails.value = true;
+        }
+    } catch (error) {
+        console.error('Erreur lors du chargement des détails:', error);
+        window.$toast?.error("Impossible de charger le détail de l'inventaire.");
+    }
+}
+
+function fermerDetails() {
+    showDetails.value = false;
+    selection.value = null;
+}
+
+async function ouvrirJustification(inventaire) {
+    try {
+        const response = await axiosInstance.get(`/inventaire/${inventaire.id}`);
+        const data = response.data?.data;
+
+        if (!data) {
+            throw new Error('Inventaire introuvable');
+        }
+
+        inventaireJustification.value = data;
+        justificationLignes.value = (data.lignes || [])
+            .filter((ligne) => Math.abs(Number(ligne.ecart || 0)) > 0.0001)
+            .map((ligne) => ({
+                id: ligne.id,
+                nom: ligne.article?.nom ?? 'Article',
+                code: ligne.article?.code ?? '—',
+                stock_theorique: ligne.stock_theorique,
+                stock_reel: ligne.stock_reel,
+                ecart: ligne.ecart,
+                justifie: Boolean(ligne.justifie),
+                justification: ligne.justification ?? '',
+                justifie_par: ligne.justifie_par,
+                date_justification: ligne.date_justification,
+            }));
+
+        showJustification.value = true;
+    } catch (error) {
+        console.error('Erreur lors du chargement des écarts:', error);
+        window.$toast?.error('Impossible de charger les écarts à justifier.');
+    }
+}
+
+function fermerJustification() {
+    showJustification.value = false;
+    inventaireJustification.value = null;
+    justificationLignes.value = [];
+}
+
+async function enregistrerJustification() {
+    if (!inventaireJustification.value) {
+        return;
+    }
+
+    const justifications = justificationLignes.value
+        .filter((ligne) => String(ligne.justification || '').trim() !== '')
+        .map((ligne) => ({ id: ligne.id, justification: String(ligne.justification).trim() }));
+
+    if (justifications.length === 0) {
+        window.$toast?.warning('Renseignez au moins une justification.');
+
+        return;
+    }
+
+    savingJustification.value = true;
+
+    try {
+        const response = await axiosInstance.post(`/inventaire/${inventaireJustification.value.id}/justifier`, { justifications });
+        window.$toast?.success(response.data?.message || 'Justifications enregistrées.');
+        const inventaireId = inventaireJustification.value.id;
+        fermerJustification();
+        await chargerTableauDeBord();
+
+        if (showDetails.value && selection.value?.id === inventaireId) {
+            await voirDetails(inventaireId);
+        }
+    } catch (error) {
+        console.error('Erreur lors de l’enregistrement des justifications:', error);
+        window.$toast?.error(error?.response?.data?.message || "Impossible d'enregistrer les justifications.");
+    } finally {
+        savingJustification.value = false;
+    }
+}
+
+function exporterPDF(id) {
+    window.open(getDownloadUrl(`/inventaire/${id}/export/pdf`), '_blank');
+}
+
+function exporterListeCSV() {
+    try {
+        const headers = [
+            'Numéro',
+            'Date',
+            'Agence',
+            'Articles',
+            'Comptés',
+            'Avec écarts',
+            'Écarts justifiés',
+            'Valeur écarts (FCFA)',
+            'Statut',
+            'Validé par',
+            'Date validation',
+            'Entrées créées',
+            'Sorties créées',
+            'Commentaire',
+        ];
+
+        const lignes = inventairesAffiches.value.map((inventaire) => [
+            inventaire.numero || '',
+            formatDate(inventaire.date_inventaire),
+            inventaire.entrepot?.libelle || 'Toutes',
+            inventaire.total_articles || 0,
+            inventaire.articles_comptes || 0,
+            inventaire.articles_avec_ecarts || 0,
+            inventaire.lignes_ecart_justifiees || 0,
+            Number(inventaire.valeur_ecarts || 0),
+            statutLabel(inventaire.statut),
+            inventaire.valideur?.name || '—',
+            inventaire.date_validation ? formatDateTime(inventaire.date_validation) : '',
+            inventaire.entrees_creees || 0,
+            inventaire.sorties_creees || 0,
+            inventaire.commentaire || '',
+        ]);
+
+        let csvContent = '\uFEFF';
+        csvContent += headers.join(';') + '\n';
+
+        lignes.forEach((ligne) => {
+            csvContent +=
+                ligne
+                    .map((cell) => {
+                        const valeur = String(cell ?? '');
+
+                        return valeur.includes(';') || valeur.includes('"') || valeur.includes('\n') ? `"${valeur.replace(/"/g, '""')}"` : valeur;
+                    })
+                    .join(';') + '\n';
+        });
+
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        const url = URL.createObjectURL(blob);
+
+        link.href = url;
+        link.download = `liste_inventaires_${new Date().toISOString().split('T')[0]}.csv`;
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+    } catch (error) {
+        console.error("Erreur lors de l'export CSV:", error);
+        window.$toast?.error("Impossible d'exporter la liste des inventaires.");
+    }
 }
 
 async function importTermine() {

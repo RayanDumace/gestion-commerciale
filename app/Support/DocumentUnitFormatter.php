@@ -34,17 +34,38 @@ class DocumentUnitFormatter
 
     public static function libelle(mixed $ligne): string
     {
-        return trim((string) self::premiereValeur($ligne, [
+        $candidats = [
             'conditionnement_libelle',
             'pivot.conditionnement_libelle',
             'article.conditionnement_libelle',
-            'conditionnement',
-            'pivot.conditionnement',
+            'sous_conditionnement_libelle',
+            'article.sous_conditionnement_libelle',
+            'sous_conditionnement_nom',
+            'article.sous_conditionnement_nom',
             'unite',
-            'article.categorie.conditionnement',
-            'categorie.conditionnement',
-            'article.conditionnement',
-        ])) ?: 'unité';
+            'article.unite',
+        ];
+
+        $pack = mb_strtolower(trim(self::conditionnement($ligne)));
+        foreach ($candidats as $cle) {
+            $val = trim((string) self::premiereValeur($ligne, [$cle]));
+            if ($val === '') {
+                continue;
+            }
+            $norm = mb_strtolower($val);
+            if ($pack !== '' && $norm === $pack) {
+                continue;
+            }
+            if (preg_match('#[0-9/\\\\]#u', $val) === 1) {
+                continue;
+            }
+
+            return $val;
+        }
+
+        $fallback = trim((string) self::premiereValeur($ligne, ['unite', 'article.unite']));
+
+        return $fallback !== '' ? $fallback : 'unité';
     }
 
     public static function unite(mixed $ligne): string

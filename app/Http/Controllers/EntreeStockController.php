@@ -40,9 +40,9 @@ class EntreeStockController extends Controller
             'lignes.entrepot',
             'entrepot',
             'valideur',
-            'createurUtilisateur:id,name',
-            'modificateurUtilisateur:id,name',
-            'suppresseurUtilisateur:id,name',
+            'createurUtilisateur:id,uuid,name',
+            'modificateurUtilisateur:id,uuid,name',
+            'suppresseurUtilisateur:id,uuid,name',
         ])
             ->filterByAgency('entrepot_id'); // Filtre automatique par agence selon le rôle
 
@@ -527,8 +527,8 @@ class EntreeStockController extends Controller
             'lignes.entrepot',
             'entrepot',
             'valideur',
-            'createurUtilisateur:id,name',
-            'modificateurUtilisateur:id,name',
+            'createurUtilisateur:id,uuid,name',
+            'modificateurUtilisateur:id,uuid,name',
         ]);
 
         return response()->json($entree_stock);
@@ -543,25 +543,31 @@ class EntreeStockController extends Controller
         $ligne['categorie_id'] = $article?->categorie_id;
         $typeSaisie = $ligne['type_saisie'] ?? 'piece';
         $conditionnement = $this->conditionnementResolver->forArticle($article);
+        $sous = $conditionnement['sous_conditionnement'] ?? null;
+        $sousLibelle = is_array($sous)
+            ? trim((string) (($sous['libelle'] ?? '') !== '' ? $sous['libelle'] : ($sous['conditionnement'] ?? '')))
+            : '';
+        $sousMultiplicateur = is_array($sous) ? (float) ($sous['multiplicateur'] ?? 1) : 1.0;
+        $baseLibelle = $sousLibelle !== '' && (int) round($sousMultiplicateur) === 1 ? $sousLibelle : 'Pièce';
 
         if ($typeSaisie === 'pack') {
-            $ligne['conditionnement'] = $conditionnement['libelle'];
-            $ligne['unite'] = $conditionnement['libelle'];
+            $ligne['conditionnement'] = $conditionnement['conditionnement'];
+            $ligne['unite'] = $baseLibelle;
             $ligne['multiplicateur'] = $conditionnement['multiplicateur'];
 
             return $ligne;
         }
 
-        if ($typeSaisie === 'sous_pack' && ! empty($conditionnement['sous_conditionnement'])) {
-            $sous = $conditionnement['sous_conditionnement'];
-            $ligne['conditionnement'] = $sous['libelle'];
-            $ligne['unite'] = $sous['libelle'];
-            $ligne['multiplicateur'] = $sous['multiplicateur'];
+        if ($typeSaisie === 'sous_pack' && is_array($sous)) {
+            $ligne['conditionnement'] = $sousLibelle !== '' ? $sousLibelle : $conditionnement['conditionnement'];
+            $ligne['unite'] = $baseLibelle;
+            $ligne['multiplicateur'] = $sousMultiplicateur;
 
             return $ligne;
         }
 
-        $ligne['unite'] = 'Pièce';
+        $ligne['conditionnement'] = $baseLibelle;
+        $ligne['unite'] = $baseLibelle;
         $ligne['multiplicateur'] = 1;
 
         return $ligne;
@@ -657,8 +663,8 @@ class EntreeStockController extends Controller
             ->with([
                 'lignes.article.categorie',
                 'entrepot',
-                'createurUtilisateur:id,name',
-                'modificateurUtilisateur:id,name',
+                'createurUtilisateur:id,uuid,name',
+                'modificateurUtilisateur:id,uuid,name',
             ])
             ->orderByDesc('date_entree')
             ->paginate($perPage);
@@ -678,8 +684,8 @@ class EntreeStockController extends Controller
                 'lignes.article.categorie',
                 'entrepot',
                 'valideur',
-                'createurUtilisateur:id,name',
-                'modificateurUtilisateur:id,name',
+                'createurUtilisateur:id,uuid,name',
+                'modificateurUtilisateur:id,uuid,name',
             ])
             ->orderByDesc('date_validation')
             ->paginate($perPage);
@@ -699,8 +705,8 @@ class EntreeStockController extends Controller
                 'lignes.article.categorie',
                 'entrepot',
                 'valideur',
-                'createurUtilisateur:id,name',
-                'modificateurUtilisateur:id,name',
+                'createurUtilisateur:id,uuid,name',
+                'modificateurUtilisateur:id,uuid,name',
             ])
             ->orderByDesc('date_validation')
             ->paginate($perPage);
@@ -1022,7 +1028,7 @@ class EntreeStockController extends Controller
                 'lignes.entrepot',
                 'entrepot',
                 'valideur',
-                'createurUtilisateur:id,name',
+                'createurUtilisateur:id,uuid,name',
             ])
                 ->where('statut', '!=', 'rejetee')
                 ->filterByAgency('entrepot_id'); // Filtre automatique par agence selon le rôle
@@ -1316,9 +1322,9 @@ class EntreeStockController extends Controller
                                     $entree->date_entree ? $entree->date_entree->format('d/m/Y') : '',
                                     $entree->motif,
                                     $ligne->article->nom ?? '',
-                                    $ligne->quantite_affichee,
-                                    number_format($ligne->prix_unitaire ?? 0, 0, ',', ' '),
-                                    number_format(($ligne->quantite ?? 0) * ($ligne->prix_unitaire ?? 0), 0, ',', ' '),
+                                    $ligne->quantite_saisie_affichee,
+                                    number_format($ligne->prix_unitaire_saisi ?? 0, 0, ',', ' '),
+                                    number_format(($ligne->quantite ?? 0) * ($ligne->prix_achat ?? 0), 0, ',', ' '),
                                     $ligne->entrepot->libelle ?? ($entree->entrepot->libelle ?? ''),
                                     $entree->statut,
                                 ], ';');
@@ -1402,8 +1408,8 @@ class EntreeStockController extends Controller
                     if ($entree->lignes && $entree->lignes->count() > 0) {
                         $content .= "   Articles        :\n";
                         foreach ($entree->lignes as $ligne) {
-                            $total = ($ligne->quantite ?? 0) * ($ligne->prix_unitaire ?? 0);
-                            $content .= '     - '.($ligne->article->nom ?? 'N/A').' : '.$ligne->quantite_affichee.' x '.number_format($ligne->prix_unitaire ?? 0, 0, ',', ' ').' FCFA = '.number_format($total, 0, ',', ' ')." FCFA\n";
+                            $total = ($ligne->quantite ?? 0) * ($ligne->prix_achat ?? 0);
+                            $content .= '     - '.($ligne->article->nom ?? 'N/A').' : '.$ligne->quantite_saisie_affichee.' x '.number_format($ligne->prix_unitaire_saisi ?? 0, 0, ',', ' ').' FCFA = '.number_format($total, 0, ',', ' ')." FCFA\n";
                         }
                     } else {
                         $content .= "   Articles        : Aucun\n";
@@ -1452,8 +1458,8 @@ class EntreeStockController extends Controller
                 'lignes.entrepot',
                 'entrepot',
                 'valideur',
-                'createurUtilisateur:id,name',
-                'modificateurUtilisateur:id,name',
+                'createurUtilisateur:id,uuid,name',
+                'modificateurUtilisateur:id,uuid,name',
             ])->findOrFail($id);
 
             // Récupérer les informations de l'entreprise

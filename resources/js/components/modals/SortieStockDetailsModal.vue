@@ -104,8 +104,14 @@
                                     <td class="px-4 py-3 font-medium text-slate-900">{{ ligne.article?.nom || '-' }}</td>
                                     <td class="px-4 py-3 text-slate-500">{{ ligne.article?.categorie?.libelle || '-' }}</td>
                                     <td class="px-4 py-3 text-right whitespace-nowrap">
-                                        <div class="font-semibold text-slate-900">{{ formatQuantite(ligne.quantite || 0) }} {{ conditionnementArticle(ligne.article).libelle }}</div>
-                                        <div v-if="resumeConditionnement(ligne.article, ligne.quantite)" class="text-xs text-slate-500">{{ resumeConditionnement(ligne.article, ligne.quantite) }}</div>
+                                        <div class="font-semibold text-slate-900">
+                                            <template v-if="conditionnementArticle(ligne.article).multiplicateur > 1">
+                                                {{ resumeConditionnement(ligne.article, ligne.quantite) || (formatQuantite(ligne.quantite || 0) + ' ' + baseUnitLabel(ligne.article)) }}
+                                            </template>
+                                            <template v-else>
+                                                {{ formatQuantite(ligne.quantite || 0) }} {{ baseUnitLabel(ligne.article) }}
+                                            </template>
+                                        </div>
                                     </td>
                                     <td v-if="hasFinancialData" class="px-4 py-3 text-right text-slate-700">{{ formatMontant(ligne.prix_vente_ht || ligne.article?.prix_vente_ht) }}</td>
                                     <td v-if="hasFinancialData" class="px-4 py-3 text-right text-slate-700">{{ displayNumber(ligne.remise || 0) }}%</td>
@@ -212,14 +218,23 @@ function formatQuantite(qte: unknown) {
     return new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(Number(qte || 0));
 }
 
+function baseUnitLabel(article: any): string {
+    const c = conditionnementArticle(article);
+    const lib = (c.libelle || '').trim();
+    const pack = (c.conditionnement || '').trim();
+    if (lib && pack && lib.toLowerCase() !== pack.toLowerCase()) return lib;
+    return article?.unite || lib || 'unité(s)';
+}
+
 function resumeConditionnement(article: Parameters<typeof conditionnementArticle>[0], quantite: number | string | null | undefined): string | null {
     const conditionnement = conditionnementArticle(article);
     if (conditionnement.multiplicateur <= 1) return null;
     const total = Number(quantite || 0);
     const packs = Math.floor(total / conditionnement.multiplicateur);
-    const reste = total % conditionnement.multiplicateur;
-    const resteLabel = reste > 0 ? ` + ${displayNumber(reste)} ${conditionnement.libelle}` : '';
-    return `${displayNumber(packs)} ${conditionnement.conditionnement}${resteLabel}`;
+    const reste = +(total - packs * conditionnement.multiplicateur).toFixed(6);
+    const base = baseUnitLabel(article as any);
+    const resteLabel = reste > 0 ? ` + ${displayNumber(reste)} ${base}` : '';
+    return `${displayNumber(packs)} ${conditionnement.conditionnement}${resteLabel} (total: ${displayNumber(total)} ${base})`;
 }
 
 function getMotifBadgeClass(motif: unknown) {

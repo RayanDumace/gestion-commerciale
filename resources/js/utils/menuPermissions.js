@@ -44,7 +44,7 @@ const specialMappings = {
     'Gérer Articles': ['articles.create', 'articles.action', 'articles.view'],
     'Gérer Familles articles': ['familles_articles.create', 'familles_articles.action', 'familles_articles.view'],
     'Saisie inventaire': ['create.saisie_inventaire'],
-    'Liste inventaires': ['view.liste_inventaires'],
+    'Valorisation du stock': ['view.valorisation_stock'],
     'Stocks par Entrepôt': ['view.stocks_par_entrepot'],
     'Stocks par entrepôt': ['view.stocks_par_entrepot'],
     'Suivi des articles': ['view.stock_follow'],

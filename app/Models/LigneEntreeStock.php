@@ -42,6 +42,9 @@ class LigneEntreeStock extends Model
         'multiplicateur_effectif',
         'quantite_saisie',
         'quantite_affichee',
+        'quantite_saisie_affichee',
+        'unite_saisie',
+        'prix_unitaire_saisi',
     ];
 
     protected function casts(): array
@@ -113,20 +116,43 @@ class LigneEntreeStock extends Model
     public function getQuantiteAfficheeAttribute(): string
     {
         $quantitePieces = (float) $this->quantite;
+        $base = $this->libelleBaseEffectif();
 
         if ($this->type_saisie_effectif !== 'pack') {
-            return $this->formaterNombre($quantitePieces).' '.($quantitePieces === 1.0 ? 'pièce' : 'pièces');
+            $libelle = $base === 'pièces' && $quantitePieces === 1.0 ? 'pièce' : $base;
+
+            return $this->formaterNombre($quantitePieces).' '.$libelle;
         }
 
         $quantiteConditionnements = $this->quantite_saisie;
         $multiplicateur = $this->multiplicateur_effectif;
         $conditionnement = $this->conditionnementEffectif();
-        $libelle = $this->libelleEffectif();
 
         return $this->formaterNombre($quantiteConditionnements).' '
             .$this->accorderConditionnement($conditionnement, $quantiteConditionnements)
-            .' × '.$this->formaterNombre($multiplicateur).' '.$libelle
-            .' — total : '.$this->formaterNombre($quantitePieces).' '.$libelle;
+            .' × '.$this->formaterNombre($multiplicateur).' '.$base
+            .' — total : '.$this->formaterNombre($quantitePieces).' '.$base;
+    }
+
+    public function getUniteSaisieAttribute(): string
+    {
+        return $this->type_saisie_effectif === 'pack'
+            ? $this->conditionnementEffectif()
+            : $this->libelleBaseEffectif();
+    }
+
+    public function getPrixUnitaireSaisiAttribute(): float
+    {
+        $prixBase = (float) $this->prix_achat;
+
+        return $this->type_saisie_effectif === 'pack'
+            ? $prixBase * $this->multiplicateur_effectif
+            : $prixBase;
+    }
+
+    public function getQuantiteSaisieAfficheeAttribute(): string
+    {
+        return $this->formaterNombre($this->quantite_saisie).' '.$this->unite_saisie;
     }
 
     private function multiplicateurEffectif(): float
@@ -157,9 +183,22 @@ class LigneEntreeStock extends Model
         return trim((string) ($conditionnementArticle ?: $this->conditionnement ?: $this->unite ?: 'conditionnement'));
     }
 
-    private function libelleEffectif(): string
+    private function libelleBaseEffectif(): string
     {
-        return trim((string) ($this->conditionnement ?: $this->unite ?: 'unité'));
+        $article = $this->relationLoaded('article') ? $this->article : null;
+        $sous = $article?->sous_conditionnement_libelle ?: $article?->sous_conditionnement_nom;
+        $sousMultiplicateur = (float) ($article?->sous_conditionnement_multiplicateur ?? 1);
+        if (is_string($sous) && trim($sous) !== '' && (int) round($sousMultiplicateur) === 1) {
+            return trim($sous);
+        }
+
+        $unite = trim((string) $this->unite);
+        $conditionnement = $this->conditionnementEffectif();
+        if ($unite !== '' && $unite !== $conditionnement) {
+            return $unite;
+        }
+
+        return 'pièces';
     }
 
     private function estMultipleDe(float $quantite, float $multiplicateur): bool

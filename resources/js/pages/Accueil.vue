@@ -1370,7 +1370,7 @@ const viewMap: Record<string, string> = {
     'Afficher Sortie stock': 'SortieStock',
     'Afficher Liste mouvements': 'ListeMouvementsEntreeSortieStock',
     'Saisie inventaire': 'SaisieInventaire',
-    'Liste inventaires': 'ListeInventaires',
+    'Valorisation du stock': 'ValorisationStock',
     // 'Saisie règles*': 'SaisieRegles',
     'Stocks par entrepôt': 'StocksParEntrepot',
     'Suivi des articles': 'SuiviDesArticles',
@@ -1472,24 +1472,21 @@ const originalMenuItems: MenuItemType[] = [
                 label: 'Mouvements',
                 children: [
                     {
-                        label: 'Créer',
-                        children: ['Créer Entrée stock', 'Créer Sortie stock'],
+                        label: 'Entrées de stock',
+                        children: ['Créer Entrée stock', 'Action Entrée stock'],
                     },
                     {
-                        label: 'Action',
-                        children: ['Action Entrée stock', 'Action Sortie stock'],
+                        label: 'Sorties de stock',
+                        children: ['Créer Sortie stock', 'Action Sortie stock'],
                     },
-                    {
-                        label: 'Afficher',
-                        children: ['Afficher Entrée stock', 'Afficher Sortie stock', 'Afficher Liste mouvements'],
-                    },
+                    'Afficher Liste mouvements',
                 ],
             },
             {
                 label: 'Inventaire',
                 children: [
                     'Saisie inventaire',
-                    'Liste inventaires',
+                    'Valorisation du stock',
                     // 'Saisie règles*'
                 ],
             },

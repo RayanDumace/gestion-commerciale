@@ -63,6 +63,7 @@ use App\Http\Controllers\TypeAvoirController;
 use App\Http\Controllers\TypeElementCompteController;
 use App\Http\Controllers\UserPasswordController;
 use App\Http\Controllers\UtilisateurController;
+use App\Http\Controllers\ValorisationStockController;
 use App\Http\Controllers\VendeurController;
 use App\Http\Controllers\VendeurDashboardController;
 use App\Http\Controllers\VilleController;
@@ -751,10 +752,6 @@ Route::get('saisie-inventaire', function () {
     return Inertia::render('viewsExSafe/SaisieInventaire');
 })->name('saisie-inventaire');
 
-Route::get('liste-inventaires', function () {
-    return Inertia::render('viewsExSafe/ListeInventaires');
-})->name('liste-inventaires');
-
 Route::prefix('inventaire')->group(function () {
     Route::get('/', [InventaireController::class, 'index']);
     Route::get('/liste', [InventaireController::class, 'liste']);
@@ -777,6 +774,17 @@ Route::prefix('inventaire')->group(function () {
 Route::get('stocks-par-entrepot', function () {
     return Inertia::render('viewsExSafe/StocksParEntrepot');
 })->name('stocks-par-entrepot');
+
+// Routes pour la valorisation du stock
+Route::get('valorisation-stock', [ValorisationStockController::class, 'page'])->name('valorisation-stock');
+
+Route::prefix('valorisation-stock')->group(function (): void {
+    Route::get('/donnees', [ValorisationStockController::class, 'donnees']);
+    Route::get('/detail/{article}', [ValorisationStockController::class, 'detail']);
+    Route::put('/standard/{article}', [ValorisationStockController::class, 'updateStandard']);
+    Route::get('/export/csv', [ValorisationStockController::class, 'exportCsv']);
+    Route::get('/export/pdf', [ValorisationStockController::class, 'exportPdf']);
+});
 
 Route::get('alertes-stock', function () {
     return Inertia::render('viewsExSafe/AlertesStock');

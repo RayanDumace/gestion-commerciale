@@ -38,6 +38,7 @@ class Article extends Model
         'stock_max',
         'stock_actuel',
         'prix_achat',
+        'prix_standard',
         'charges_achat',
         'prix_grossiste',
         'prix_detailant',

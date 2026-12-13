@@ -28,9 +28,9 @@ class SortieStockController extends Controller
             'entrepot',
             'entrepotDestination',
             'valideur',
-            'createurUtilisateur:id,name',
-            'modificateurUtilisateur:id,name',
-            'suppresseurUtilisateur:id,name',
+            'createurUtilisateur:id,uuid,name',
+            'modificateurUtilisateur:id,uuid,name',
+            'suppresseurUtilisateur:id,uuid,name',
         ])
             ->filterByAgency('entrepot_id'); // Filtre automatique par agence selon le rôle
 
@@ -385,7 +385,7 @@ class SortieStockController extends Controller
             // NE PAS déduire le stock automatiquement - attendre la validation
         }
 
-        return $sortie->load(['lignes.article', 'entrepot', 'entrepotDestination', 'valideur', 'createurUtilisateur:id,name', 'modificateurUtilisateur:id,name']);
+        return $sortie->load(['lignes.article', 'entrepot', 'entrepotDestination', 'valideur', 'createurUtilisateur:id,uuid,name', 'modificateurUtilisateur:id,uuid,name']);
     }
 
     public function update(Request $request, SortieStock $sortie_stock)
@@ -457,9 +457,9 @@ class SortieStockController extends Controller
             'entrepot',
             'entrepotDestination',
             'valideur',
-            'createurUtilisateur:id,name',
-            'modificateurUtilisateur:id,name',
-            'suppresseurUtilisateur:id,name',
+            'createurUtilisateur:id,uuid,name',
+            'modificateurUtilisateur:id,uuid,name',
+            'suppresseurUtilisateur:id,uuid,name',
         ]);
     }
 
@@ -649,7 +649,7 @@ class SortieStockController extends Controller
 
         return response()->json([
             'message' => 'Sortie validée avec succès',
-            'sortie' => $sortie_stock->load(['lignes.article', 'entrepot', 'entrepotDestination', 'valideur', 'createurUtilisateur:id,name', 'modificateurUtilisateur:id,name']),
+            'sortie' => $sortie_stock->load(['lignes.article', 'entrepot', 'entrepotDestination', 'valideur', 'createurUtilisateur:id,uuid,name', 'modificateurUtilisateur:id,uuid,name']),
         ]);
     }
 
@@ -673,7 +673,7 @@ class SortieStockController extends Controller
 
         return response()->json([
             'message' => 'Sortie rejetée avec succès',
-            'sortie' => $sortie_stock->load(['lignes.article', 'entrepot', 'entrepotDestination', 'valideur', 'createurUtilisateur:id,name', 'modificateurUtilisateur:id,name']),
+            'sortie' => $sortie_stock->load(['lignes.article', 'entrepot', 'entrepotDestination', 'valideur', 'createurUtilisateur:id,uuid,name', 'modificateurUtilisateur:id,uuid,name']),
         ]);
     }
 
@@ -702,9 +702,9 @@ class SortieStockController extends Controller
                 'entrepot',
                 'entrepotDestination',
                 'valideur',
-                'createurUtilisateur:id,name',
-                'modificateurUtilisateur:id,name',
-                'suppresseurUtilisateur:id,name',
+                'createurUtilisateur:id,uuid,name',
+                'modificateurUtilisateur:id,uuid,name',
+                'suppresseurUtilisateur:id,uuid,name',
             ])
                 ->where('statut', '!=', 'rejetee')
                 ->filterByAgency('entrepot_id'); // Filtre automatique par agence selon le rôle
@@ -978,16 +978,26 @@ class SortieStockController extends Controller
 
             $stocks = $stocksQuery->get()
                 ->map(function ($stock) {
+                    $article = $stock->article;
+
                     return [
-                        'id' => $stock->article->id,
-                        'code' => $stock->article->code,
-                        'nom' => $stock->article->nom,
-                        'designation' => $stock->article->designation ?? $stock->article->nom,
-                        'categorie' => $stock->article->categorie ? [
-                            'id' => $stock->article->categorie->id,
-                            'libelle' => $stock->article->categorie->libelle,
+                        'id' => $article->id,
+                        'code' => $article->code,
+                        'nom' => $article->nom,
+                        'designation' => $article->designation ?? $article->nom,
+                        'categorie' => $article->categorie ? [
+                            'id' => $article->categorie->id,
+                            'libelle' => $article->categorie->libelle,
+                            'conditionnement' => $article->categorie->conditionnement ?? null,
                         ] : null,
-                        'unite' => $stock->article->unite ?? 'unité',
+                        'unite' => $article->unite ?? 'unité',
+                        'conditionnement' => $article->conditionnement ?? null,
+                        'conditionnement_nom' => $article->conditionnement_nom ?? $article->conditionnement ?? null,
+                        'conditionnement_libelle' => $article->conditionnement_libelle ?? $article->conditionnement ?? null,
+                        'conditionnement_multiplicateur' => $article->conditionnement_multiplicateur ?? 1,
+                        'sous_conditionnement_nom' => $article->sous_conditionnement_nom ?? null,
+                        'sous_conditionnement_libelle' => $article->sous_conditionnement_libelle ?? null,
+                        'sous_conditionnement_multiplicateur' => $article->sous_conditionnement_multiplicateur ?? null,
                         'stock_disponible' => (float) $stock->stock_actuel,
                         'stock_min' => $stock->stock_min,
                         'stock_max' => $stock->stock_max,

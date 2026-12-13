@@ -524,6 +524,18 @@
             </div>
         </div>
     </div>
+
+        <MessageModal
+            v-model="messageModal.open"
+            :title="messageModal.title"
+            :message="messageModal.message"
+            :type="messageModal.type"
+            :confirm-text="messageModal.confirmText"
+            :cancel-text="messageModal.cancelText"
+            :show-cancel="messageModal.showCancel"
+            @confirm="confirmMessageModal"
+            @cancel="closeMessageModal(false)"
+        />
 </template>
 
 <script setup>
@@ -533,6 +545,8 @@ import axiosInstance from '@/lib/axios';
 import { conditionnementArticle } from '@/lib/conditionnement';
 import { displayNumber, trimDecimalZeros } from '@/lib/numberDisplay';
 import { getDownloadUrl } from '@/utils/url';
+import MessageModal from '@/components/modals/MessageModal.vue';
+import { useMessageModal } from '@/composables/useMessageModal.js';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
 // Props pour détecter le mode
@@ -1017,7 +1031,7 @@ async function telechargerFicheMouvement() {
             errorMessage = error.message || errorMessage;
         }
 
-        alert(`Erreur lors du téléchargement: ${errorMessage}`);
+        showMessage(`Erreur lors du téléchargement : ${errorMessage}`, { type: 'error', title: 'Erreur' });
     }
 }
 

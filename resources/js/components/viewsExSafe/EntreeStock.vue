@@ -212,13 +212,15 @@
                                 class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
                             >
                                 <option value="">Tous les motifs</option>
-                                <option value="Achat Fournisseur">Achat Fournisseur</option>
-                                <option value="Retour Client">Retour Client</option>
-                                <option value="Retour de Marchandise">Retour de Marchandise</option>
-                                <option value="Approvisionnement">Approvisionnement</option>
-                                <option value="Transfert Interne">Transfert Interne</option>
-                                <option value="Correction d'Inventaire">Correction d’Inventaire</option>
-                                <option value="Erreur de Comptage">Erreur de Comptage</option>
+                                <option value="Achat Fournisseur">Achat fournisseur</option>
+                                <option value="Approvisionnement">Approvisionnement / Réception</option>
+                                <option value="Transfert Interne">Transfert interne</option>
+                                <option value="Production">Production / Fabrication</option>
+                                <option value="Stock Initial">Stock initial</option>
+                                <option value="Don reçu">Don reçu</option>
+                                <option value="Retour Fournisseur">Retour fournisseur</option>
+                                <option value="Correction d'Inventaire">Correction d’inventaire / Comptage</option>
+                                <option value="Autre">Autre</option>
                                 <option value="Autre">Autre</option>
                             </select>
                         </label>
@@ -689,544 +691,645 @@
                 </div>
             </template>
 
-
-
             <form id="entreeForm" @submit.prevent="isConsultationMode ? null : saveEntree()" class="space-y-4">
-                <FormSection title="Informations générales" tone="emerald" step="1">
-                    <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-                        <div>
-                            <label class="mb-1 block text-xs font-medium text-slate-700">
-                                N° Bon <span class="text-rose-500">*</span>
-                                <span class="text-xs font-normal text-emerald-600">(généré automatiquement)</span>
-                            </label>
-                            <input
-                                v-model="form.numero"
-                                readonly
-                                class="w-full cursor-not-allowed rounded-xl border border-slate-300 bg-slate-100 px-3.5 py-2.5 font-mono text-sm text-slate-600 shadow-sm"
-                            />
-                        </div>
-
-                        <div>
-                            <label class="mb-1 block text-xs font-medium text-slate-700">Date <span class="text-rose-500">*</span></label>
-                            <input
-                                v-model="form.date"
-                                type="date"
-                                required
-                                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
-                            />
-                        </div>
-
-                        <div>
-                            <label class="mb-1 block text-xs font-medium text-slate-700">Motif <span class="text-rose-500">*</span></label>
-                            <select
-                                v-model="form.motif"
-                                @change="onMotifChange"
-                                required
-                                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
-                            >
-                                <option disabled value="">Sélectionner un motif</option>
-                                <option value="Achat Fournisseur">Achat Fournisseur</option>
-                                <option value="Retour Client">Retour Client</option>
-                                <option value="Retour de Marchandise">Retour de Marchandise</option>
-                                <option value="Correction d'Inventaire">Correction d’Inventaire</option>
-                                <option value="Erreur de Comptage">Erreur de Comptage</option>
-                                <option value="Approvisionnement">Approvisionnement</option>
-                                <option value="Transfert Interne">Transfert Interne</option>
-                                <option value="Autre">Autre</option>
-                            </select>
-                        </div>
-                    </div>
-                </FormSection>
-
-                <FormSection
-                    v-if="form.motif"
-                    title="Origine et destination"
-                    tone="blue"
-                    step="2"
-                    overflow-visible
-                    class="relative z-20"
-                >
-                    <div class="space-y-4">
-                        <div
-                            class="grid grid-cols-1 gap-5"
-                            :class="
-                                ['Achat Fournisseur', 'Retour Client', 'Retour de Marchandise'].includes(form.motif)
-                                    ? 'sm:grid-cols-1'
-                                    : 'sm:grid-cols-2'
-                            "
-                        >
-                            <div
-                                v-if="form.motif !== 'Achat Fournisseur' && form.motif !== 'Retour Client' && form.motif !== 'Retour de Marchandise'"
-                                class="agence-origine-container"
-                            >
-                                <label class="mb-1 block text-xs font-medium text-slate-700">
-                                    {{ getOrigineLabel() }} <span class="text-rose-500">*</span>
-                                </label>
-                                <div class="relative">
-                                    <input
-                                        v-model="agenceOrigineSearch"
-                                        @input="filterAgencesOrigine"
-                                        @focus="
-                                            showAgenceOrigineDropdown = true;
-                                            filterAgencesOrigine();
-                                        "
-                                        @blur="handleBlurAgenceOrigine"
-                                        :placeholder="getOrigineOptionLabel()"
-                                        required
-                                        class="w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-9 pl-3.5 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
-                                    />
-                                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                                        <Search class="h-4 w-4 text-slate-400" />
-                                    </div>
-
-                                    <div
-                                        v-if="showAgenceOrigineDropdown && filteredAgencesOrigine.length > 0"
-                                        class="absolute z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl"
-                                    >
-                                        <div
-                                            v-for="agence in filteredAgencesOrigine"
-                                            :key="agence.id"
-                                            @mousedown="selectAgenceOrigine(agence)"
-                                            class="cursor-pointer border-b border-slate-100 px-3.5 py-2.5 last:border-b-0 hover:bg-emerald-50"
-                                        >
-                                            <div class="text-sm font-medium text-slate-900">{{ agence.libelle }}</div>
-                                            <div class="text-xs text-slate-500">
-                                                {{ agence.identifiant || 'N/A' }} • {{ agence.type_agence || 'Type inconnu' }}
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div v-if="selectedAgenceOrigine" class="absolute inset-y-0 right-9 flex items-center">
-                                        <button
-                                            @click="clearAgenceOrigine"
-                                            type="button"
-                                            class="rounded-full p-1 text-rose-500 transition hover:bg-rose-50 hover:text-rose-700"
-                                        >
-                                            <X class="h-3.5 w-3.5" />
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div
-                                v-if="form.motif === 'Approvisionnement' || form.motif === 'Transfert Interne'"
-                                class="agence-destination-container"
-                            >
-                                <label class="mb-1 block text-xs font-medium text-slate-700">
-                                    {{ getDestinationLabel() }} <span class="text-rose-500">*</span>
-                                </label>
-                                <div class="relative">
-                                    <input
-                                        v-model="agenceDestinationSearch"
-                                        @input="filterAgencesDestination"
-                                        @focus="
-                                            showAgenceDestinationDropdown = true;
-                                            filterAgencesDestination();
-                                        "
-                                        @blur="handleBlurAgenceDestination"
-                                        :placeholder="getDestinationOptionLabel()"
-                                        required
-                                        class="w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-9 pl-3.5 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
-                                    />
-                                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                                        <Search class="h-4 w-4 text-slate-400" />
-                                    </div>
-
-                                    <div
-                                        v-if="showAgenceDestinationDropdown && filteredAgencesDestination.length > 0"
-                                        class="absolute z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl"
-                                    >
-                                        <div
-                                            v-for="agence in filteredAgencesDestination"
-                                            :key="agence.id"
-                                            @mousedown="selectAgenceDestination(agence)"
-                                            class="cursor-pointer border-b border-slate-100 px-3.5 py-2.5 last:border-b-0 hover:bg-emerald-50"
-                                        >
-                                            <div class="text-sm font-medium text-slate-900">{{ agence.libelle }}</div>
-                                            <div class="text-xs text-slate-500">
-                                                {{ agence.identifiant || 'N/A' }} • {{ agence.type_agence || 'Type inconnu' }}
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div v-if="selectedAgenceDestination" class="absolute inset-y-0 right-9 flex items-center">
-                                        <button
-                                            @click="clearAgenceDestination"
-                                            type="button"
-                                            class="rounded-full p-1 text-rose-500 transition hover:bg-rose-50 hover:text-rose-700"
-                                        >
-                                            <X class="h-3.5 w-3.5" />
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div v-if="form.motif === 'Approvisionnement'">
-                            <label class="mb-1 block text-xs font-medium text-slate-700"> Responsable <span class="text-rose-500">*</span> </label>
-                            <input
-                                v-model="form.responsable_approvisionnement"
-                                placeholder="Nom du responsable"
-                                required
-                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
-                            />
-                        </div>
-
-                        <div
-                            v-if="form.motif && form.motif !== 'Approvisionnement' && form.motif !== 'Transfert Interne'"
-                            class="grid grid-cols-1 gap-4 sm:grid-cols-2"
-                        >
-                            <div class="agence-destination-container">
-                                <label class="mb-1 block text-xs font-medium text-slate-700">
-                                    {{ getDestinationLabel() }} <span class="text-rose-500">*</span>
-                                </label>
-                                <div class="relative">
-                                    <input
-                                        v-model="agenceDestinationSearch"
-                                        @input="filterAgencesDestination"
-                                        @focus="
-                                            showAgenceDestinationDropdown = true;
-                                            filterAgencesDestination();
-                                        "
-                                        @blur="handleBlurAgenceDestination"
-                                        :placeholder="getDestinationOptionLabel()"
-                                        :required="form.typeDestination === 'entrepot'"
-                                        :disabled="form.typeDestination !== 'entrepot'"
-                                        class="w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-9 pl-3.5 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
-                                    />
-                                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                                        <Search class="h-4 w-4 text-slate-400" />
-                                    </div>
-
-                                    <div
-                                        v-if="showAgenceDestinationDropdown && filteredAgencesDestination.length > 0 && form.typeDestination === 'entrepot'"
-                                        class="absolute z-50 bottom-full mb-1 max-h-60 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl"
-                                    >
-                                        <div
-                                            v-for="agence in filteredAgencesDestination"
-                                            :key="agence.id"
-                                            @mousedown="selectAgenceDestination(agence)"
-                                            class="cursor-pointer border-b border-slate-100 px-3.5 py-2.5 last:border-b-0 hover:bg-emerald-50"
-                                        >
-                                            <div class="text-sm font-medium text-slate-900">{{ agence.libelle }}</div>
-                                            <div class="text-xs text-slate-500">
-                                                {{ agence.identifiant || 'N/A' }} • {{ agence.type_agence || 'Type inconnu' }}
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div v-if="selectedAgenceDestination && form.typeDestination === 'entrepot'" class="absolute inset-y-0 right-9 flex items-center">
-                                        <button
-                                            @click="clearAgenceDestination"
-                                            type="button"
-                                            class="rounded-full p-1 text-rose-500 transition hover:bg-rose-50 hover:text-rose-700"
-                                        >
-                                            <X class="h-3.5 w-3.5" />
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-
+                <div class="grid grid-cols-1 gap-4">
+                    <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                        <div class="flex items-start justify-between gap-4">
                             <div>
-                                <label class="mb-1 block text-xs font-medium text-slate-700">
-                                    Type de destination <span class="text-rose-500">*</span>
-                                </label>
-                                <select
-                                    v-model="form.typeDestination"
-                                    @change="onTypeDestinationChange"
-                                    required
-                                    class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                                <p class="text-[10px] font-bold tracking-[0.14em] text-emerald-600 uppercase">Informations générales</p>
+                                <h3 class="mt-1 text-base font-semibold text-slate-900">Origine et motif</h3>
+                                <p class="mt-1 text-sm text-slate-500">N° bon, date, motif et informations de l’entrée.</p>
+                            </div>
+                            <button
+                                type="button"
+                                @click="ouvrirModal('informations')"
+                                class="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 transition hover:bg-emerald-100"
+                            >
+                                <Pencil class="h-4 w-4" />
+                                {{ form.motif ? 'Modifier' : 'Définir' }}
+                            </button>
+                        </div>
+                        <dl class="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+                            <div>
+                                <dt class="text-xs text-slate-500">N° bon <span class="text-rose-500">*</span></dt>
+                                <dd :class="['font-medium', form.numero ? 'text-slate-900' : 'text-rose-600']">{{ form.numero || 'Obligatoire' }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-slate-500">Date <span class="text-rose-500">*</span></dt>
+                                <dd :class="['font-medium', form.date ? 'text-slate-900' : 'text-rose-600']">{{ form.date || 'Obligatoire' }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-slate-500">Motif <span class="text-rose-500">*</span></dt>
+                                <dd :class="['font-medium', form.motif ? 'text-slate-900' : 'text-rose-600']">{{ form.motif || 'Obligatoire' }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-slate-500">Agence / dépôt <span class="text-rose-500">*</span></dt>
+                                <dd
+                                    :class="[
+                                        'font-medium',
+                                        selectedAgenceDestination?.libelle ||
+                                        (form.entrepot_id ? getAgenceNameById(form.entrepot_id) : '') ||
+                                        selectedAgenceOrigine?.libelle ||
+                                        (form.agence_origine ? getAgenceNameById(form.agence_origine) : '')
+                                            ? 'text-slate-900'
+                                            : 'text-rose-600',
+                                    ]"
                                 >
-                                    <option disabled value="">Choisir le type</option>
-                                    <option value="entrepot">Entrepôt unique</option>
-                                    <option value="agences">{{ getRepartitionOptionText() }}</option>
-                                </select>
+                                    {{
+                                        selectedAgenceDestination?.libelle ||
+                                        (form.entrepot_id ? getAgenceNameById(form.entrepot_id) : '') ||
+                                        selectedAgenceOrigine?.libelle ||
+                                        (form.agence_origine ? getAgenceNameById(form.agence_origine) : '') ||
+                                        'Obligatoire'
+                                    }}
+                                </dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-slate-500">Articles <span class="text-rose-500">*</span></dt>
+                                <dd :class="['font-medium', totalArticlesEntree > 0 ? 'text-slate-900' : 'text-rose-600']">
+                                    {{ totalArticlesEntree > 0 ? `${totalArticlesEntree} article(s)` : 'Obligatoire' }}
+                                </dd>
+                            </div>
+                        </dl>
+                    </div>
+
+                    <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                        <div class="flex items-start justify-between gap-4">
+                            <div>
+                                <p class="text-[10px] font-bold tracking-[0.14em] text-purple-600 uppercase">Articles à enregistrer</p>
+                                <h3 class="mt-1 text-base font-semibold text-slate-900">Lignes d’articles</h3>
+                                <p class="mt-1 text-sm text-slate-500">Ajoutez les articles, quantités et prix.</p>
+                            </div>
+                            <button
+                                type="button"
+                                @click="ouvrirModal('articles')"
+                                class="inline-flex items-center gap-2 rounded-xl border border-purple-200 bg-purple-50 px-3 py-2 text-sm font-medium text-purple-700 transition hover:bg-purple-100"
+                            >
+                                <Pencil class="h-4 w-4" />
+                                {{ form.articles?.length ? 'Modifier' : 'Définir' }}
+                            </button>
+                        </div>
+                        <div class="mt-4 space-y-2">
+                            <div
+                                v-if="!form.articles?.length"
+                                class="rounded-lg border border-rose-100 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-600"
+                            >
+                                Aucun article ajouté <span class="font-semibold">*</span>
+                            </div>
+                            <div
+                                v-for="(l, i) in form.articles || []"
+                                :key="i"
+                                class="flex items-center justify-between gap-3 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-sm"
+                            >
+                                <span class="min-w-0 truncate font-medium text-slate-900">{{ l.nom || 'Article' }}</span>
+                                <span class="shrink-0 text-slate-600"
+                                    >{{ displayNumber(l.quantite) }} {{ uniteSaisie(l) || l.unite || 'unité' }}</span
+                                >
                             </div>
                         </div>
+                    </div>
 
-                        <div v-if="form.typeDestination === 'agences'">
-                            <label class="mb-1 block text-xs font-medium text-slate-700">
-                                Répartition par {{ getRepartitionLabel() }} <span class="text-rose-500">*</span>
-                                <span
-                                    class="text-xs font-normal"
-                                    :class="{
-                                        'text-emerald-600': totalRepartition === form.quantite,
-                                        'text-amber-600': totalRepartition < form.quantite,
-                                        'text-rose-600': totalRepartition > form.quantite,
-                                    }"
-                                >
-                                    (Total : {{ totalRepartition }}/{{ displayNumber(form.quantite) }})
-                                    <span v-if="totalRepartition > form.quantite" class="font-bold"> — Dépassement !</span>
-                                    <span v-else-if="totalRepartition === form.quantite" class="font-bold"> — OK</span>
-                                    <span v-else class="font-bold"> — Incomplet</span>
-                                </span>
-                            </label>
-                            <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-3">
-                                <div class="space-y-3">
+                    <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                        <div class="flex items-start justify-between gap-4">
+                            <div>
+                                <p class="text-[10px] font-bold tracking-[0.14em] text-slate-600 uppercase">Informations complémentaires</p>
+                                <h3 class="mt-1 text-base font-semibold text-slate-900">Commentaire / notes</h3>
+                                <p class="mt-1 text-sm text-slate-500">Ajoutez un commentaire si nécessaire.</p>
+                            </div>
+                            <button
+                                type="button"
+                                @click="ouvrirModal('complements')"
+                                class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
+                            >
+                                <Pencil class="h-4 w-4" />
+                                {{ form.commentaire ? 'Modifier' : 'Définir' }}
+                            </button>
+                        </div>
+                        <p class="mt-4 text-sm text-slate-700">{{ form.commentaire || 'Aucun commentaire.' }}</p>
+                    </div>
+                </div>
+
+                <div
+                    v-if="activeModal === 'informations'"
+                    class="fixed inset-0 z-[1200] flex items-center justify-center bg-slate-950/65 p-2 backdrop-blur-md sm:p-4"
+                    role="dialog"
+                    aria-modal="true"
+                    @click.self="fermerModal"
+                >
+                    <div class="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-white/40">
+                        <div
+                            class="flex shrink-0 items-center justify-between gap-4 border-b border-emerald-100 bg-gradient-to-r from-emerald-50 via-white to-slate-50 px-4 py-3 sm:px-5"
+                        >
+                            <div>
+                                <p class="text-[10px] font-bold tracking-[0.14em] text-emerald-600 uppercase">Informations générales</p>
+                                <h2 class="mt-0.5 text-base font-bold text-slate-900 sm:text-lg">Renseigner les informations de l’entrée</h2>
+                            </div>
+                            <button
+                                type="button"
+                                @click="fermerModal"
+                                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-white hover:text-slate-700"
+                                aria-label="Fermer"
+                            >
+                                <X class="h-5 w-5" />
+                            </button>
+                        </div>
+                        <div class="overflow-y-auto bg-slate-50/80 p-3 sm:p-4">
+                            <FormSection title="Informations générales" tone="emerald" step="1">
+                                <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                                    <div>
+                                        <label class="mb-1 block text-xs font-medium text-slate-700">
+                                            N° Bon <span class="text-rose-500">*</span>
+                                            <span class="text-xs font-normal text-emerald-600">(généré automatiquement)</span>
+                                        </label>
+                                        <input
+                                            v-model="form.numero"
+                                            readonly
+                                            class="w-full cursor-not-allowed rounded-xl border border-slate-300 bg-slate-100 px-3.5 py-2.5 font-mono text-sm text-slate-600 shadow-sm"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label class="mb-1 block text-xs font-medium text-slate-700">Date <span class="text-rose-500">*</span></label>
+                                        <input
+                                            v-model="form.date"
+                                            type="date"
+                                            required
+                                            class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label class="mb-1 block text-xs font-medium text-slate-700"
+                                            >Motif <span class="text-rose-500">*</span></label
+                                        >
+                                        <select
+                                            v-model="form.motif"
+                                            @change="onMotifChange"
+                                            required
+                                            class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                                        >
+                                            <option disabled value="">Sélectionner un motif</option>
+                                            <option value="Achat Fournisseur">Achat fournisseur</option>
+                                            <option value="Approvisionnement">Approvisionnement / Réception</option>
+                                            <option value="Transfert Interne">Transfert interne</option>
+                                            <option value="Production">Production / Fabrication</option>
+                                            <option value="Stock Initial">Stock initial</option>
+                                            <option value="Don reçu">Don reçu</option>
+                                            <option value="Retour Fournisseur">Retour fournisseur</option>
+                                            <option value="Correction d'Inventaire">Correction d’inventaire / Comptage</option>
+                                            <option value="Autre">Autre</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </FormSection>
+
+                            <FormSection
+                                v-if="form.motif"
+                                :title="form.motif === 'Transfert Interne' ? 'Origine et destination' : 'Agence de réception'"
+                                :description="
+                                    form.motif === 'Transfert Interne'
+                                        ? 'Sélectionnez l’agence d’origine et l’agence de destination.'
+                                        : 'Sélectionnez l’agence où le stock sera entré.'
+                                "
+                                tone="blue"
+                                step="2"
+                                overflow-visible
+                                class="relative z-20"
+                            >
+                                <div class="space-y-4">
                                     <div
-                                        v-for="(repartition, index) in form.repartitionAgences"
-                                        :key="index"
-                                        class="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3"
+                                        class="grid grid-cols-1 gap-5"
+                                        :class="form.motif === 'Transfert Interne' ? 'sm:grid-cols-2' : 'sm:grid-cols-1'"
                                     >
-                                        <div class="flex-1">
-                                            <select
-                                                v-model="repartition.agence_id"
-                                                @change="calculerTotalRepartition"
-                                                class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
-                                            >
-                                                <option value="">{{ getRepartitionOptionLabel() }}</option>
-                                                <option v-for="agence in getRepartitionOptions()" :key="agence.id" :value="agence.id">
-                                                    {{ agence.libelle }}
-                                                </option>
-                                            </select>
-                                        </div>
-                                        <div class="w-32">
-                                            <input
-                                                v-model.number="repartition.quantite"
-                                                type="number"
-                                                min="0"
-                                                :max="getMaxQuantitePourRepartition(index)"
-                                                placeholder="Quantité"
-                                                :class="[
-                                                    'w-full rounded-lg border px-2.5 py-2 text-sm focus:ring-2 focus:outline-none',
-                                                    repartition.quantite > getMaxQuantitePourRepartition(index)
-                                                        ? 'border-rose-400 bg-rose-50 focus:border-rose-500 focus:ring-rose-100'
-                                                        : 'border-slate-300 bg-white focus:border-emerald-500 focus:ring-emerald-100',
-                                                ]"
-                                                @input="calculerTotalRepartition"
-                                            />
-                                            <div
-                                                v-if="repartition.quantite > getMaxQuantitePourRepartition(index)"
-                                                class="mt-1 text-xs text-rose-600"
-                                            >
-                                                Max : {{ getMaxQuantitePourRepartition(index) }}
+                                        <div v-if="form.motif === 'Transfert Interne'" class="agence-origine-container">
+                                            <label class="mb-1 block text-xs font-medium text-slate-700">
+                                                Agence d’origine <span class="text-rose-500">*</span>
+                                            </label>
+                                            <div class="relative">
+                                                <input
+                                                    v-model="agenceOrigineSearch"
+                                                    @input="filterAgencesOrigine"
+                                                    @focus="
+                                                        showAgenceOrigineDropdown = true;
+                                                        filterAgencesOrigine();
+                                                    "
+                                                    @blur="handleBlurAgenceOrigine"
+                                                    placeholder="Rechercher l’agence d’origine..."
+                                                    :required="form.motif === 'Transfert Interne'"
+                                                    class="w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-9 pl-3.5 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                                                />
+                                                <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+                                                    <Search class="h-4 w-4 text-slate-400" />
+                                                </div>
+
+                                                <div
+                                                    v-if="showAgenceOrigineDropdown && filteredAgencesOrigine.length > 0"
+                                                    class="absolute z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl"
+                                                >
+                                                    <div
+                                                        v-for="agence in filteredAgencesOrigine"
+                                                        :key="agence.id"
+                                                        @mousedown="selectAgenceOrigine(agence)"
+                                                        class="cursor-pointer border-b border-slate-100 px-3.5 py-2.5 last:border-b-0 hover:bg-emerald-50"
+                                                    >
+                                                        <div class="text-sm font-medium text-slate-900">{{ agence.libelle }}</div>
+                                                        <div class="text-xs text-slate-500">
+                                                            {{ agence.identifiant || 'N/A' }} • {{ agence.type_agence || 'Type inconnu' }}
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                <div v-if="selectedAgenceOrigine" class="absolute inset-y-0 right-9 flex items-center">
+                                                    <button
+                                                        @click="clearAgenceOrigine"
+                                                        type="button"
+                                                        class="rounded-full p-1 text-rose-500 transition hover:bg-rose-50 hover:text-rose-700"
+                                                    >
+                                                        <X class="h-3.5 w-3.5" />
+                                                    </button>
+                                                </div>
                                             </div>
                                         </div>
-                                        <button
-                                            @click="supprimerRepartition(index)"
-                                            class="rounded-lg p-2 text-rose-600 transition hover:bg-rose-50 hover:text-rose-800"
-                                            title="Supprimer cette répartition"
-                                        >
-                                            <Trash class="h-4 w-4" />
-                                        </button>
-                                    </div>
-                                    <div class="flex flex-wrap gap-2">
-                                        <button
-                                            @click="ajouterRepartition"
-                                            class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-medium text-emerald-700 transition hover:bg-emerald-100"
-                                        >
-                                            <Plus class="h-3.5 w-3.5" />
-                                            Ajouter une agence
-                                        </button>
-                                        <button
-                                            @click="repartirAutomatiquement"
-                                            class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-                                            :disabled="form.repartitionAgences.length === 0 || form.quantite <= 0"
-                                        >
-                                            <ArrowRightLeft class="h-3.5 w-3.5" />
-                                            Répartir auto
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </FormSection>
 
-                <FormSection
-                    title="Articles à enregistrer"
-                    description="Ajoutez chaque article concerné par l’entrée et précisez la quantité en pièces ou en pack."
-                    tone="purple"
-                    step="3"
-                >
-                    <template #actions>
-                        <button
-                            @click="addArticle"
-                            type="button"
-                            class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700"
-                        >
-                            <Plus class="h-3.5 w-3.5" />
-                            Ajouter un article
-                        </button>
-                    </template>
-
-                    <div class="space-y-4">
-                        <div v-for="(ligne, index) in form.articles" :key="index" class="rounded-xl border border-slate-200 bg-slate-50/40 p-4">
-                            <div class="mb-4 flex items-center justify-between gap-3">
-                                <span class="inline-flex items-center gap-2 text-sm font-semibold text-slate-900">
-                                    <span
-                                        class="flex h-6 w-6 items-center justify-center rounded-full bg-purple-100 text-xs font-bold text-purple-700"
-                                    >
-                                        {{ index + 1 }}
-                                    </span>
-                                    Article {{ index + 1 }}
-                                </span>
-                                <button
-                                    v-if="form.articles.length > 1"
-                                    @click="removeArticle(index)"
-                                    type="button"
-                                    class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-rose-600 transition hover:bg-rose-50"
-                                >
-                                    <Trash class="h-3.5 w-3.5" />
-                                    Supprimer
-                                </button>
-                            </div>
-
-                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_170px_130px]">
-                                <div>
-                                    <label class="mb-1 block text-xs font-medium text-slate-700">
-                                        Rechercher un article <span class="text-rose-500">*</span>
-                                    </label>
-                                    <div class="relative">
-                                        <input
-                                            v-model="ligne.nom"
-                                            @input="chercherArticles(ligne.nom, ligne)"
-                                            @blur="masquerSuggestions(ligne)"
-                                            @focus="chercherArticles(ligne.nom, ligne)"
-                                            placeholder="Rechercher un article…"
-                                            required
-                                            class="w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-3.5 pl-9 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
-                                        />
-                                        <Search class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-
-                                        <ul
-                                            v-if="ligne.suggestions?.length"
-                                            class="absolute z-50 mt-1 max-h-64 w-full overflow-auto rounded-xl border border-slate-200 bg-white text-sm shadow-xl"
-                                        >
-                                            <li
-                                                v-for="s in ligne.suggestions"
-                                                :key="s?.id"
-                                                @mousedown="choisirArticle(index, s)"
-                                                class="cursor-pointer border-b border-slate-100 px-3.5 py-2.5 last:border-b-0 hover:bg-emerald-50"
-                                            >
-                                                <div class="font-medium text-slate-900">{{ s?.nom || 'Article sans nom' }}</div>
-                                                <div class="text-xs text-slate-500">
-                                                    {{ s?.categorie?.libelle || 'Sans catégorie' }} • {{ conditionnementSuggestion(s) }}
-                                                    <span class="ml-2 text-emerald-600">• PV : {{ displayNumber(s?.prix_vente_ht || '0') }} FCFA</span>
+                                        <div class="agence-destination-container">
+                                            <label class="mb-1 block text-xs font-medium text-slate-700">
+                                                {{ form.motif === 'Transfert Interne' ? 'Agence de destination' : 'Agence / Entrepôt de réception' }}
+                                                <span class="text-rose-500">*</span>
+                                            </label>
+                                            <div class="relative">
+                                                <input
+                                                    v-model="agenceDestinationSearch"
+                                                    @input="filterAgencesDestination"
+                                                    @focus="
+                                                        showAgenceDestinationDropdown = true;
+                                                        filterAgencesDestination();
+                                                    "
+                                                    @blur="handleBlurAgenceDestination"
+                                                    :placeholder="
+                                                        form.motif === 'Transfert Interne'
+                                                            ? 'Rechercher l’agence de destination...'
+                                                            : 'Rechercher l’agence de réception...'
+                                                    "
+                                                    required
+                                                    class="w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-9 pl-3.5 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                                                />
+                                                <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+                                                    <Search class="h-4 w-4 text-slate-400" />
                                                 </div>
-                                            </li>
-                                        </ul>
+
+                                                <div
+                                                    v-if="showAgenceDestinationDropdown && filteredAgencesDestination.length > 0"
+                                                    class="absolute z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl"
+                                                >
+                                                    <div
+                                                        v-for="agence in filteredAgencesDestination"
+                                                        :key="agence.id"
+                                                        @mousedown="selectAgenceDestination(agence)"
+                                                        class="cursor-pointer border-b border-slate-100 px-3.5 py-2.5 last:border-b-0 hover:bg-emerald-50"
+                                                    >
+                                                        <div class="text-sm font-medium text-slate-900">{{ agence.libelle }}</div>
+                                                        <div class="text-xs text-slate-500">
+                                                            {{ agence.identifiant || 'N/A' }} • {{ agence.type_agence || 'Type inconnu' }}
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                <div v-if="selectedAgenceDestination" class="absolute inset-y-0 right-9 flex items-center">
+                                                    <button
+                                                        @click="clearAgenceDestination"
+                                                        type="button"
+                                                        class="rounded-full p-1 text-rose-500 transition hover:bg-rose-50 hover:text-rose-700"
+                                                    >
+                                                        <X class="h-3.5 w-3.5" />
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
-
-                                <div>
-                                    <label class="mb-1 block text-xs font-medium text-slate-700">
-                                        Type de saisie <span class="text-rose-500">*</span>
-                                    </label>
-                                    <select
-                                        v-model="ligne.type_saisie"
-                                        @change="changerTypeSaisie(ligne)"
-                                        required
-                                        class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
-                                    >
-                                        <option value="piece">{{ ligne.conditionnement_libelle || 'Pièce' }}</option>
-                                        <option v-if="ligne.sous_conditionnement && Number(ligne.sous_conditionnement_multiplicateur) > 1" value="sous_pack">{{ ligne.sous_conditionnement }}</option>
-                                        <option value="pack">{{ ligne.conditionnement || 'conditionnement non défini' }}</option>
-                                    </select>
-                                </div>
-
-                                <div>
-                                    <label class="mb-1 block text-xs font-medium text-slate-700">
-                                        Quantité <span class="text-rose-500">*</span>
-                                    </label>
-                                    <input
-                                        v-model="ligne.quantite"
-                                        type="number"
-                                        min="0"
-                                        step="0.01"
-                                        placeholder="0"
-                                        required
-                                        class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
-                                    />
-                                </div>
-                            </div>
-
-                            <div
-                                v-if="ligne.article_id && (ligne.stock_destination !== null || ligne.stock_origine !== null || (ligne.quantite && Number(ligne.quantite) > 0))"
-                                class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs"
-                            >
-                                <span v-if="ligne.stock_destination !== null && ligne.stock_destination !== undefined" class="inline-flex items-center gap-1 text-slate-500">
-                                    <span class="font-medium text-slate-600">{{ getDestinationLabel() }} :</span>
-                                    <span class="font-semibold text-emerald-700">
-                                        <template v-for="(d, di) in [decomposerStockLigne(ligne, ligne.stock_destination)]" :key="'dst-' + di">
-                                            {{ displayNumber(d.packs) }} {{ d.condLabel }}
-                                            <template v-if="d.hasSous && d.sousPacks > 0"> + {{ displayNumber(d.sousPacks) }} {{ d.sousLabel }}</template>
-                                            <template v-if="d.reste > 0"> + {{ displayNumber(d.reste) }} {{ d.baseLabel }}</template>
-                                            <span class="font-medium text-slate-400">(Total : {{ displayNumber(ligne.stock_destination || 0) }} {{ d.baseLabel }})</span>
-                                        </template>
-                                    </span>
-                                </span>
-                                <span
-                                    v-if="ligne.stock_origine !== null && ligne.stock_origine !== undefined && !['Achat Fournisseur', 'Retour Client', 'Retour de Marchandise'].includes(form.motif)"
-                                    class="inline-flex items-center gap-1 text-slate-500"
-                                >
-                                    <span class="font-medium text-slate-600">{{ getOrigineLabel() }} :</span>
-                                    <span class="font-semibold text-slate-700">
-                                        <template v-for="(d, di) in [decomposerStockLigne(ligne, ligne.stock_origine)]" :key="'src-' + di">
-                                            {{ displayNumber(d.packs) }} {{ d.condLabel }}
-                                            <template v-if="d.hasSous && d.sousPacks > 0"> + {{ displayNumber(d.sousPacks) }} {{ d.sousLabel }}</template>
-                                            <template v-if="d.reste > 0"> + {{ displayNumber(d.reste) }} {{ d.baseLabel }}</template>
-                                            <span class="font-medium text-slate-400">(Total : {{ displayNumber(ligne.stock_origine || 0) }} {{ d.baseLabel }})</span>
-                                        </template>
-                                    </span>
-                                </span>
-                                <span v-if="ligne.quantite && Number(ligne.quantite) > 0" class="inline-flex items-center font-semibold text-indigo-700">
-                                    {{ displayNumber(ligne.quantite) }} {{ ligne.type_saisie === 'pack' ? (ligne.conditionnement || 'pack') : ligne.type_saisie === 'sous_pack' ? (ligne.sous_conditionnement || 'sous-conditionnement') : (ligne.conditionnement_libelle || 'pièce(s)') }}
-                                    <template v-if="(ligne.type_saisie === 'pack' || ligne.type_saisie === 'sous_pack') && ligne.multiplicateur">
-                                        &nbsp;× {{ displayNumber(ligne.multiplicateur) }} — total : {{ trimDecimalZeros((Number(ligne.quantite || 0) * Number(ligne.multiplicateur || 1)).toFixed(2)) }} {{ ligne.type_saisie === 'sous_pack' ? (ligne.sous_conditionnement_libelle || ligne.conditionnement_libelle || 'unité(s)') : (ligne.conditionnement_libelle || 'unité(s)') }}
-                                    </template>
-                                </span>
-                            </div>
-
-                            <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                                <div>
-                                    <label class="mb-1 block text-xs font-medium text-slate-700">Prix unitaire (FCFA)</label>
-                                    <input
-                                        v-model="ligne.prix_unitaire"
-                                        type="number"
-                                        step="0.01"
-                                        placeholder="0"
-                                        class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
-                                    />
-                                </div>
-
-                                <div>
-                                    <label class="mb-1 block text-xs font-medium text-slate-700">Montant HT (FCFA)</label>
-                                    <input
-                                        :value="
-                                            trimDecimalZeros(
-                                                (
-                                                    (ligne.type_saisie === 'pack' ? ligne.quantite * ligne.multiplicateur : ligne.quantite) *
-                                                    ligne.prix_unitaire
-                                                ).toFixed(2),
-                                            )
-                                        "
-                                        disabled
-                                        class="w-full cursor-not-allowed rounded-xl border border-slate-300 bg-slate-100 px-3 py-2.5 text-sm font-semibold text-slate-700 shadow-sm"
-                                    />
-                                </div>
-
-                                <div>
-                                    <label class="mb-1 block text-xs font-medium text-slate-700">Date de péremption</label>
-                                    <input
-                                        v-model="ligne.date_peremption"
-                                        type="date"
-                                        class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
-                                    />
-                                </div>
-                            </div>
+                            </FormSection>
                         </div>
-
-                        <div
-                            v-if="form.articles.length === 0"
-                            class="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center"
-                        >
-                            <Boxes class="mx-auto h-8 w-8 text-slate-300" />
-                            <p class="mt-2 text-sm font-medium text-slate-600">Aucun article ajouté</p>
-                            <p class="mt-0.5 text-xs text-slate-500">Cliquez sur « Ajouter un article » pour commencer.</p>
+                        <div class="flex shrink-0 flex-wrap justify-end gap-3 border-t border-slate-200 bg-white px-4 py-3 sm:px-5">
+                            <button
+                                type="button"
+                                @click="fermerModal"
+                                class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50"
+                            >
+                                Fermer
+                            </button>
+                            <button
+                                type="button"
+                                @click="fermerModal"
+                                class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700"
+                            >
+                                <CircleCheck class="h-4 w-4" />Valider
+                            </button>
                         </div>
                     </div>
-                </FormSection>
+                </div>
+
+                <div
+                    v-if="activeModal === 'articles'"
+                    class="fixed inset-0 z-[1200] flex items-center justify-center bg-slate-950/65 p-2 backdrop-blur-md sm:p-4"
+                    role="dialog"
+                    aria-modal="true"
+                    @click.self="fermerModal"
+                >
+                    <div class="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-white/40">
+                        <div
+                            class="flex shrink-0 items-center justify-between gap-4 border-b border-purple-100 bg-gradient-to-r from-purple-50 via-white to-slate-50 px-4 py-3 sm:px-5"
+                        >
+                            <div>
+                                <p class="text-[10px] font-bold tracking-[0.14em] text-purple-600 uppercase">Articles à enregistrer</p>
+                                <h2 class="mt-0.5 text-base font-bold text-slate-900 sm:text-lg">Composer les lignes d’articles</h2>
+                            </div>
+                            <button
+                                type="button"
+                                @click="fermerModal"
+                                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-white hover:text-slate-700"
+                                aria-label="Fermer"
+                            >
+                                <X class="h-5 w-5" />
+                            </button>
+                        </div>
+                        <div class="overflow-y-auto bg-slate-50/80 p-3 sm:p-4">
+                            <FormSection
+                                title="Articles à enregistrer"
+                                description="Ajoutez chaque article concerné par l’entrée et précisez la quantité en pièces ou en pack."
+                                tone="purple"
+                                step="3"
+                            >
+                                <template #actions>
+                                    <button
+                                        @click="addArticle"
+                                        type="button"
+                                        class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700"
+                                    >
+                                        <Plus class="h-3.5 w-3.5" />
+                                        Ajouter un article
+                                    </button>
+                                </template>
+
+                                <div class="space-y-4">
+                                    <div
+                                        v-for="(ligne, index) in form.articles"
+                                        :key="index"
+                                        class="rounded-xl border border-slate-200 bg-slate-50/40 p-4"
+                                    >
+                                        <div class="mb-4 flex items-center justify-between gap-3">
+                                            <span class="inline-flex items-center gap-2 text-sm font-semibold text-slate-900">
+                                                <span
+                                                    class="flex h-6 w-6 items-center justify-center rounded-full bg-purple-100 text-xs font-bold text-purple-700"
+                                                >
+                                                    {{ index + 1 }}
+                                                </span>
+                                                Article {{ index + 1 }}
+                                            </span>
+                                            <button
+                                                v-if="form.articles.length > 1"
+                                                @click="removeArticle(index)"
+                                                type="button"
+                                                class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-rose-600 transition hover:bg-rose-50"
+                                            >
+                                                <Trash class="h-3.5 w-3.5" />
+                                                Supprimer
+                                            </button>
+                                        </div>
+
+                                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_170px_130px]">
+                                            <div>
+                                                <label class="mb-1 block text-xs font-medium text-slate-700">
+                                                    Rechercher un article <span class="text-rose-500">*</span>
+                                                </label>
+                                                <div class="relative">
+                                                    <input
+                                                        v-model="ligne.nom"
+                                                        @input="chercherArticles(ligne.nom, ligne)"
+                                                        @blur="masquerSuggestions(ligne)"
+                                                        @focus="chercherArticles(ligne.nom, ligne)"
+                                                        placeholder="Rechercher un article…"
+                                                        required
+                                                        class="w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-3.5 pl-9 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                                                    />
+                                                    <Search
+                                                        class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+                                                    />
+
+                                                    <ul
+                                                        v-if="ligne.suggestions?.length"
+                                                        class="absolute z-50 mt-1 max-h-64 w-full overflow-auto rounded-xl border border-slate-200 bg-white text-sm shadow-xl"
+                                                    >
+                                                        <li
+                                                            v-for="s in ligne.suggestions"
+                                                            :key="s?.id"
+                                                            @mousedown="choisirArticle(index, s)"
+                                                            class="cursor-pointer border-b border-slate-100 px-3.5 py-2.5 last:border-b-0 hover:bg-emerald-50"
+                                                        >
+                                                            <div class="font-medium text-slate-900">{{ s?.nom || 'Article sans nom' }}</div>
+                                                            <div class="text-xs text-slate-500">
+                                                                {{ s?.categorie?.libelle || 'Sans catégorie' }} • {{ conditionnementSuggestion(s) }}
+                                                                <span class="ml-2 text-emerald-600"
+                                                                    >• PV : {{ displayNumber(s?.prix_vente_ht || '0') }} FCFA</span
+                                                                >
+                                                            </div>
+                                                        </li>
+                                                    </ul>
+                                                </div>
+                                            </div>
+
+                                            <div>
+                                                <label class="mb-1 block text-xs font-medium text-slate-700">
+                                                    Type de saisie <span class="text-rose-500">*</span>
+                                                </label>
+                                                <select
+                                                    v-model="ligne.type_saisie"
+                                                    @change="changerTypeSaisie(ligne)"
+                                                    required
+                                                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                                                >
+                                                    <option value="piece">
+                                                        {{
+                                                            ligne.sous_conditionnement_libelle ||
+                                                            ligne.sous_conditionnement ||
+                                                            ligne.unite ||
+                                                            ligne.conditionnement_libelle ||
+                                                            'Pièce'
+                                                        }}
+                                                    </option>
+                                                    <option
+                                                        v-if="ligne.sous_conditionnement && Number(ligne.sous_conditionnement_multiplicateur) > 1"
+                                                        value="sous_pack"
+                                                    >
+                                                        {{ ligne.sous_conditionnement_libelle || ligne.sous_conditionnement }}
+                                                    </option>
+                                                    <option value="pack">
+                                                        {{ ligne.conditionnement || ligne.conditionnement_libelle || 'Pack' }}
+                                                    </option>
+                                                </select>
+                                            </div>
+
+                                            <div>
+                                                <label class="mb-1 block text-xs font-medium text-slate-700">
+                                                    Quantité <span class="text-rose-500">*</span>
+                                                </label>
+                                                <input
+                                                    v-model="ligne.quantite"
+                                                    type="number"
+                                                    min="0"
+                                                    step="0.01"
+                                                    placeholder="0"
+                                                    required
+                                                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                                                />
+                                            </div>
+                                        </div>
+
+                                        <div
+                                            v-if="
+                                                ligne.article_id &&
+                                                (ligne.stock_destination !== null ||
+                                                    ligne.stock_origine !== null ||
+                                                    (ligne.quantite && Number(ligne.quantite) > 0))
+                                            "
+                                            class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs"
+                                        >
+                                            <span
+                                                v-if="ligne.stock_destination !== null && ligne.stock_destination !== undefined"
+                                                class="inline-flex items-center gap-1 text-slate-500"
+                                            >
+                                                <span class="font-medium text-slate-600">{{ getDestinationLabel() }} :</span>
+                                                <span class="font-semibold text-emerald-700">
+                                                    <template
+                                                        v-for="(d, di) in [decomposerStockLigne(ligne, ligne.stock_destination)]"
+                                                        :key="'dst-' + di"
+                                                    >
+                                                        {{ displayNumber(d.packs) }} {{ d.condLabel }}
+                                                        <template v-if="d.hasSous && d.sousPacks > 0">
+                                                            + {{ displayNumber(d.sousPacks) }} {{ d.sousLabel }}</template
+                                                        >
+                                                        <template v-if="d.reste > 0"> + {{ displayNumber(d.reste) }} {{ d.baseLabel }}</template>
+                                                        <span class="font-medium text-slate-400"
+                                                            >(Total : {{ displayNumber(ligne.stock_destination || 0) }} {{ d.baseLabel }})</span
+                                                        >
+                                                    </template>
+                                                </span>
+                                            </span>
+                                            <span
+                                                v-if="
+                                                    ligne.stock_origine !== null &&
+                                                    ligne.stock_origine !== undefined &&
+                                                    !['Achat Fournisseur', 'Retour Client', 'Retour de Marchandise'].includes(form.motif)
+                                                "
+                                                class="inline-flex items-center gap-1 text-slate-500"
+                                            >
+                                                <span class="font-medium text-slate-600">{{ getOrigineLabel() }} :</span>
+                                                <span class="font-semibold text-slate-700">
+                                                    <template
+                                                        v-for="(d, di) in [decomposerStockLigne(ligne, ligne.stock_origine)]"
+                                                        :key="'src-' + di"
+                                                    >
+                                                        {{ displayNumber(d.packs) }} {{ d.condLabel }}
+                                                        <template v-if="d.hasSous && d.sousPacks > 0">
+                                                            + {{ displayNumber(d.sousPacks) }} {{ d.sousLabel }}</template
+                                                        >
+                                                        <template v-if="d.reste > 0"> + {{ displayNumber(d.reste) }} {{ d.baseLabel }}</template>
+                                                        <span class="font-medium text-slate-400"
+                                                            >(Total : {{ displayNumber(ligne.stock_origine || 0) }} {{ d.baseLabel }})</span
+                                                        >
+                                                    </template>
+                                                </span>
+                                            </span>
+                                            <span
+                                                v-if="ligne.quantite && Number(ligne.quantite) > 0"
+                                                class="inline-flex items-center font-semibold text-indigo-700"
+                                            >
+                                                {{ displayNumber(ligne.quantite) }}
+                                                {{
+                                                    ligne.type_saisie === 'pack'
+                                                        ? ligne.conditionnement || 'pack'
+                                                        : ligne.type_saisie === 'sous_pack'
+                                                          ? ligne.sous_conditionnement || 'sous-conditionnement'
+                                                          : ligne.conditionnement_libelle || 'pièce(s)'
+                                                }}
+                                                <template
+                                                    v-if="(ligne.type_saisie === 'pack' || ligne.type_saisie === 'sous_pack') && ligne.multiplicateur"
+                                                >
+                                                    &nbsp;× {{ displayNumber(ligne.multiplicateur) }} — total :
+                                                    {{
+                                                        trimDecimalZeros((Number(ligne.quantite || 0) * Number(ligne.multiplicateur || 1)).toFixed(2))
+                                                    }}
+                                                    {{
+                                                        ligne.type_saisie === 'sous_pack'
+                                                            ? ligne.sous_conditionnement_libelle || ligne.conditionnement_libelle || 'unité(s)'
+                                                            : ligne.conditionnement_libelle || 'unité(s)'
+                                                    }}
+                                                </template>
+                                            </span>
+                                        </div>
+
+                                        <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                            <div>
+                                                <label class="mb-1 block text-xs font-medium text-slate-700">Prix unitaire (FCFA)</label>
+                                                <input
+                                                    v-model="ligne.prix_unitaire"
+                                                    type="number"
+                                                    step="0.01"
+                                                    placeholder="0"
+                                                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                                                />
+                                            </div>
+
+                                            <div>
+                                                <label class="mb-1 block text-xs font-medium text-slate-700">Montant HT (FCFA)</label>
+                                                <input
+                                                    :value="
+                                                        trimDecimalZeros((Number(ligne.quantite || 0) * Number(ligne.prix_unitaire || 0)).toFixed(2))
+                                                    "
+                                                    disabled
+                                                    class="w-full cursor-not-allowed rounded-xl border border-slate-300 bg-slate-100 px-3 py-2.5 text-sm font-semibold text-slate-700 shadow-sm"
+                                                />
+                                            </div>
+
+                                            <div>
+                                                <label class="mb-1 block text-xs font-medium text-slate-700">Date de péremption</label>
+                                                <input
+                                                    v-model="ligne.date_peremption"
+                                                    type="date"
+                                                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none"
+                                                />
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div
+                                        v-if="form.articles.length === 0"
+                                        class="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center"
+                                    >
+                                        <Boxes class="mx-auto h-8 w-8 text-slate-300" />
+                                        <p class="mt-2 text-sm font-medium text-slate-600">Aucun article ajouté</p>
+                                        <p class="mt-0.5 text-xs text-slate-500">Cliquez sur « Ajouter un article » pour commencer.</p>
+                                    </div>
+                                </div>
+                            </FormSection>
+                        </div>
+                        <div class="flex shrink-0 flex-wrap justify-end gap-3 border-t border-slate-200 bg-white px-4 py-3 sm:px-5">
+                            <button
+                                type="button"
+                                @click="fermerModal"
+                                class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50"
+                            >
+                                Fermer
+                            </button>
+                            <button
+                                type="button"
+                                @click="fermerModal"
+                                class="inline-flex items-center gap-2 rounded-xl bg-purple-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-purple-700"
+                            >
+                                <CircleCheck class="h-4 w-4" />Valider
+                            </button>
+                        </div>
+                    </div>
+                </div>
 
                 <FormSection
                     v-if="form.motif === 'Transfert Interne'"
@@ -1627,36 +1730,80 @@
                     </div>
                 </FormSection>
 
-                <FormSection title="Informations complémentaires" tone="slate" step="5">
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div>
-                            <label class="mb-1 block text-xs font-medium text-slate-700">Date de péremption</label>
-                            <input
-                                v-model="form.date_peremption"
-                                type="date"
-                                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm shadow-sm transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200 focus:outline-none"
-                            />
+                <div
+                    v-if="activeModal === 'complements'"
+                    class="fixed inset-0 z-[1200] flex items-center justify-center bg-slate-950/65 p-2 backdrop-blur-md sm:p-4"
+                    role="dialog"
+                    aria-modal="true"
+                    @click.self="fermerModal"
+                >
+                    <div class="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-white/40">
+                        <div
+                            class="flex shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-gradient-to-r from-slate-50 via-white to-slate-50 px-4 py-3 sm:px-5"
+                        >
+                            <div>
+                                <p class="text-[10px] font-bold tracking-[0.14em] text-slate-600 uppercase">Informations complémentaires</p>
+                                <h2 class="mt-0.5 text-base font-bold text-slate-900 sm:text-lg">Commentaire et compléments</h2>
+                            </div>
+                            <button
+                                type="button"
+                                @click="fermerModal"
+                                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-white hover:text-slate-700"
+                                aria-label="Fermer"
+                            >
+                                <X class="h-5 w-5" />
+                            </button>
                         </div>
+                        <div class="overflow-y-auto bg-slate-50/80 p-3 sm:p-4">
+                            <FormSection title="Informations complémentaires" tone="slate" step="5">
+                                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                    <div>
+                                        <label class="mb-1 block text-xs font-medium text-slate-700">Date de péremption</label>
+                                        <input
+                                            v-model="form.date_peremption"
+                                            type="date"
+                                            class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm shadow-sm transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200 focus:outline-none"
+                                        />
+                                    </div>
 
-                        <div>
-                            <label class="mb-1 block text-xs font-medium text-slate-700">Document source</label>
-                            <input
-                                v-model="form.document_source"
-                                placeholder="Ex : BL123456"
-                                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm shadow-sm transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200 focus:outline-none"
-                            />
+                                    <div>
+                                        <label class="mb-1 block text-xs font-medium text-slate-700">Document source</label>
+                                        <input
+                                            v-model="form.document_source"
+                                            placeholder="Ex : BL123456"
+                                            class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm shadow-sm transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200 focus:outline-none"
+                                        />
+                                    </div>
+
+                                    <div class="sm:col-span-2">
+                                        <label class="mb-1 block text-xs font-medium text-slate-700">Commentaire</label>
+                                        <textarea
+                                            v-model="form.commentaire"
+                                            rows="3"
+                                            class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm shadow-sm transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200 focus:outline-none"
+                                        ></textarea>
+                                    </div>
+                                </div>
+                            </FormSection>
                         </div>
-
-                        <div class="sm:col-span-2">
-                            <label class="mb-1 block text-xs font-medium text-slate-700">Commentaire</label>
-                            <textarea
-                                v-model="form.commentaire"
-                                rows="3"
-                                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm shadow-sm transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200 focus:outline-none"
-                            ></textarea>
+                        <div class="flex shrink-0 flex-wrap justify-end gap-3 border-t border-slate-200 bg-white px-4 py-3 sm:px-5">
+                            <button
+                                type="button"
+                                @click="fermerModal"
+                                class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50"
+                            >
+                                Fermer
+                            </button>
+                            <button
+                                type="button"
+                                @click="fermerModal"
+                                class="inline-flex items-center gap-2 rounded-xl bg-slate-800 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-900"
+                            >
+                                <CircleCheck class="h-4 w-4" />Valider
+                            </button>
                         </div>
                     </div>
-                </FormSection>
+                </div>
             </form>
 
             <template #summary>
@@ -2102,7 +2249,6 @@ import { displayNumber, trimDecimalZeros } from '@/lib/numberDisplay';
 import { getDownloadUrl, redirectTo } from '@/utils/url';
 import {
     AlertTriangle,
-    ArrowRightLeft,
     Boxes,
     Calculator,
     Calendar,
@@ -2118,7 +2264,6 @@ import {
     Eye,
     Hash,
     Info,
-    Lightbulb,
     PackagePlus,
     Pencil,
     Plus,
@@ -2130,7 +2275,6 @@ import {
     Trash,
     Trash2,
     User,
-    Warehouse,
     X,
 } from 'lucide-vue-next';
 import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue';
@@ -2213,7 +2357,7 @@ const form = ref({
     agence_uuid: null,
     commentaire: '',
     // Type de destination
-    typeDestination: '',
+    typeDestination: 'entrepot',
     // Champs spécifiques pour Approvisionnement
     type_approvisionnement: '',
     agence_origine: '',
@@ -2266,9 +2410,7 @@ const quantiteTotaleEntree = computed(() =>
 
 const montantTotalEntree = computed(() =>
     (form.value.articles ?? []).reduce((total, ligne) => {
-        const quantite = ligne.type_saisie === 'pack' ? Number(ligne.quantite || 0) * Number(ligne.multiplicateur || 1) : Number(ligne.quantite || 0);
-
-        return total + quantite * Number(ligne.prix_unitaire || 0);
+        return total + Number(ligne.quantite || 0) * Number(ligne.prix_unitaire || 0);
     }, 0),
 );
 
@@ -2277,21 +2419,22 @@ const recapEntree = computed(() => {
     const motif = form.value.motif;
 
     const articles = (form.value.articles ?? []).map((ligne) => {
-        const multiplicateur = ligne.type_saisie === 'pack' ? Number(ligne.multiplicateur || 1) : 1;
-        const quantitePieces = Number(ligne.quantite || 0) * multiplicateur;
+        const multiplicateur = Number(ligne.multiplicateur || 1);
+        const quantiteBase = Number(ligne.quantite || 0) * (ligne.type_saisie === 'pack' ? multiplicateur : 1);
         const prixUnitaire = Number(ligne.prix_unitaire || 0);
-        const libelleConditionnement = ligne.conditionnement_libelle || 'pièce(s)';
+        const libelleBase = ligne.sous_conditionnement_libelle || ligne.sous_conditionnement || 'unité(s)';
+        const libellePack = ligne.conditionnement || ligne.conditionnement_libelle || 'pack';
         const libelleQuantite =
             ligne.type_saisie === 'pack'
-                ? `${displayNumber(Number(ligne.quantite || 0))} ${ligne.conditionnement || 'pack'} × ${multiplicateur} = ${displayNumber(quantitePieces)} ${libelleConditionnement}`
-                : `${displayNumber(quantitePieces)} ${libelleConditionnement}`;
+                ? `${displayNumber(Number(ligne.quantite || 0))} ${libellePack} × ${displayNumber(multiplicateur)} ${libelleBase} — total : ${displayNumber(quantiteBase)} ${libelleBase}`
+                : `${displayNumber(Number(ligne.quantite || 0))} ${uniteSaisie(ligne) || libelleBase}`;
 
         return {
             cle: `${ligne.article_id ?? 'article'}-${ligne.nom ?? ''}`,
             nom: ligne.nom || 'Article sans nom',
             libelleQuantite,
             prixUnitaire,
-            total: quantitePieces * prixUnitaire,
+            total: Number(ligne.quantite || 0) * prixUnitaire,
         };
     });
 
@@ -2425,6 +2568,13 @@ const showRecapModal = ref(false);
 const enregistrementEnCours = ref(false);
 const rejetEnCours = ref(false);
 const filtersOpen = ref(false);
+const activeModal = ref(null);
+const ouvrirModal = (name) => {
+    activeModal.value = name;
+};
+const fermerModal = () => {
+    activeModal.value = null;
+};
 const openActionsMenuId = ref(null);
 const actionsMenuPosition = ref({ top: 0, left: 0 });
 const confirmationAction = ref(null);
@@ -3108,14 +3258,27 @@ function onMotifChange() {
         'Achat Fournisseur': 'BE', // Bon d'Entrée
         Approvisionnement: 'AP', // Approvisionnement
         'Transfert Interne': 'BT', // Bon de Transfert
-        'Retour Client': 'BR', // Bon de Retour
-        'Retour de Marchandise': 'BR', // Bon de Retour
+        'Retour Fournisseur': 'RF', // Retour fournisseur
+        Production: 'BP', // Bon de production
+        'Stock Initial': 'SI', // Stock initial
+        'Don reçu': 'BD', // Bon de don
         "Correction d'Inventaire": 'BC', // Bon de Correction
-        'Erreur de Comptage': 'EC', // Erreur de Comptage
+        // Compat anciens motifs
+        'Retour Client': 'BR',
+        'Retour de Marchandise': 'BR',
+        'Erreur de Comptage': 'BC',
         Autre: 'BE', // Bon d'Entrée par défaut
     };
 
     form.value.type_document = motifToTypeDocument[form.value.motif] || 'BE';
+
+    // Règle métier: seul le transfert interne demande origine + destination.
+    form.value.typeDestination = 'entrepot';
+    if (form.value.motif !== 'Transfert Interne') {
+        form.value.agence_origine = '';
+        selectedAgenceOrigine.value = null;
+        agenceOrigineSearch.value = '';
+    }
 
     // Générer un nouveau numéro via l'API avec le type de document approprié
     axios
@@ -3148,7 +3311,7 @@ function onMotifChange() {
 // Fonction pour réinitialiser les champs spécifiques au motif
 function resetMotifSpecificFields() {
     // Réinitialiser le type de destination
-    form.value.typeDestination = '';
+    form.value.typeDestination = 'entrepot';
     form.value.entrepot_id = '';
 
     // Réinitialiser les champs spécifiques
@@ -3223,80 +3386,43 @@ function getRepartitionOptionText() {
 
 // Fonction pour obtenir le label d'origine selon le motif
 function getOrigineLabel() {
-    if (form.value.motif === 'Achat Fournisseur') {
-        return 'Fournisseur';
-    } else if (form.value.motif === 'Approvisionnement') {
-        return "Dépôt d'origine";
-    } else if (form.value.motif === 'Transfert Interne') {
-        return 'Agence source';
-    } else if (form.value.motif === 'Retour Client') {
-        return 'Client';
+    if (form.value.motif === 'Transfert Interne') {
+        return "Agence d'origine";
     }
     return 'Origine';
 }
 
 // Fonction pour obtenir le label de destination selon le motif
 function getDestinationLabel() {
-    if (form.value.motif === 'Achat Fournisseur') {
-        return 'Dépôt de destination';
-    } else if (form.value.motif === 'Approvisionnement') {
-        return 'Agences de destination';
-    } else if (form.value.motif === 'Transfert Interne') {
-        return 'Agence destination';
-    } else if (form.value.motif === 'Retour Client') {
-        return 'Dépôt Principal';
+    if (form.value.motif === 'Transfert Interne') {
+        return 'Agence de destination';
     }
-    return 'Destination';
+    return 'Agence / Entrepôt de réception';
 }
 
 // Fonction pour obtenir le label d'option d'origine
 function getOrigineOptionLabel() {
-    if (form.value.motif === 'Achat Fournisseur') {
-        return 'Choisir le fournisseur';
-    } else if (form.value.motif === 'Approvisionnement') {
-        return "Choisir le dépôt d'origine";
-    } else if (form.value.motif === 'Transfert Interne') {
-        return "Choisir l'agence source";
-    } else if (form.value.motif === 'Retour Client') {
-        return 'Choisir le client';
+    if (form.value.motif === 'Transfert Interne') {
+        return "Choisir l'agence d'origine";
     }
     return "Choisir l'origine";
 }
 
 // Fonction pour obtenir le label d'option de destination
 function getDestinationOptionLabel() {
-    if (form.value.motif === 'Achat Fournisseur') {
-        return 'Choisir le dépôt de destination';
-    } else if (form.value.motif === 'Approvisionnement') {
-        return 'Choisir les agences de destination';
-    } else if (form.value.motif === 'Transfert Interne') {
-        return "Choisir l'agence destination";
-    } else if (form.value.motif === 'Retour Client') {
-        return 'Choisir le dépôt principal';
+    if (form.value.motif === 'Transfert Interne') {
+        return "Choisir l'agence de destination";
     }
-    return 'Choisir la destination';
+    return "Choisir l'agence de réception";
 }
 
 // Fonction pour obtenir les options d'origine selon le motif
 function getOrigineOptions() {
-    if (form.value.motif === 'Achat Fournisseur') {
-        // Pour Achat Fournisseur : liste des fournisseurs (à implémenter)
-        return [];
-    } else if (form.value.motif === 'Approvisionnement') {
-        // Retourner tous les types d'agences
-        return entrepotsFiltres.value.filter((agence) => ['agence', 'depot_principale', 'entrepot'].includes(agence.type_agence));
-    } else if (form.value.motif === 'Transfert Interne') {
-        return entrepotsFiltres.value.filter((agence) => ['agence', 'depot_principale', 'entrepot'].includes(agence.type_agence));
-    } else if (form.value.motif === 'Retour Client') {
-        // Pour Retour Client : liste des clients (à implémenter)
-        return [];
-    }
-    return entrepotsFiltres.value;
+    return entrepotsFiltres.value.filter((agence) => ['agence', 'depot_principale', 'entrepot'].includes(agence.type_agence));
 }
 
 // Fonction pour obtenir les options de destination selon le motif
 function getDestinationOptions() {
-    // Retourner tous les types d'agences pour tous les motifs
     return entrepotsFiltres.value.filter((agence) => ['agence', 'depot_principale', 'entrepot'].includes(agence.type_agence));
 }
 
@@ -3476,9 +3602,9 @@ function choisirArticle(index, article) {
 }
 
 function uniteSaisie(ligne) {
-    if (ligne.type_saisie === 'pack') return ligne.conditionnement || '';
-    if (ligne.type_saisie === 'sous_pack') return ligne.sous_conditionnement || '';
-    return ligne.conditionnement_libelle || 'Pièce';
+    if (ligne.type_saisie === 'pack') return ligne.conditionnement || ligne.conditionnement_libelle || 'Pack';
+    if (ligne.type_saisie === 'sous_pack') return ligne.sous_conditionnement_libelle || ligne.sous_conditionnement || 'Sous-pack';
+    return ligne.sous_conditionnement_libelle || ligne.sous_conditionnement || ligne.unite || ligne.conditionnement_libelle || 'unité';
 }
 
 function conditionnementSuggestion(article) {
@@ -3507,25 +3633,34 @@ function decomposerStockLigne(ligne, stock) {
         reste,
         hasSous,
         condLabel: ligne.conditionnement || 'Pack',
-        sousLabel: ligne.sous_conditionnement || '',
-        baseLabel: ligne.conditionnement_libelle || 'Pièces',
+        sousLabel: ligne.sous_conditionnement_libelle || ligne.sous_conditionnement || '',
+        baseLabel: ligne.sous_conditionnement_libelle || ligne.sous_conditionnement || 'unité(s)',
     };
 }
 
 function changerTypeSaisie(ligne) {
+    const ancienMultiplicateur = Number(ligne.multiplicateur || 1);
+    const ancienPrix = Number(ligne.prix_unitaire || 0);
+
+    let nouveauMultiplicateur = 1;
     if (ligne.type_saisie === 'pack') {
-        ligne.multiplicateur = Number(ligne.conditionnement_multiplicateur) || 1;
+        nouveauMultiplicateur = Number(ligne.conditionnement_multiplicateur) || 1;
         ligne.unite = ligne.conditionnement || '';
-        return;
-    }
-    if (ligne.type_saisie === 'sous_pack') {
-        ligne.multiplicateur = Number(ligne.sous_conditionnement_multiplicateur) || 1;
+    } else if (ligne.type_saisie === 'sous_pack') {
+        nouveauMultiplicateur = Number(ligne.sous_conditionnement_multiplicateur) || 1;
         ligne.unite = ligne.sous_conditionnement || '';
-        return;
+    } else {
+        nouveauMultiplicateur = 1;
+        ligne.unite = ligne.conditionnement_libelle || 'Pièce';
     }
 
-    ligne.multiplicateur = 1;
-    ligne.unite = ligne.conditionnement_libelle || 'Pièce';
+    // Le prix unitaire suit le conditionnement sélectionné (prix par palette/carton/pièce).
+    if (ancienMultiplicateur > 0 && nouveauMultiplicateur > 0 && ancienPrix > 0 && ancienMultiplicateur !== nouveauMultiplicateur) {
+        const prixBase = ancienPrix / ancienMultiplicateur;
+        ligne.prix_unitaire = Number((prixBase * nouveauMultiplicateur).toFixed(4));
+    }
+
+    ligne.multiplicateur = nouveauMultiplicateur;
 }
 
 // Fonction pour effacer l'article sélectionné
@@ -4047,20 +4182,13 @@ function saveEntree() {
         }
     }
 
-    // Validation du type de destination (sauf pour Approvisionnement et Transfert Interne)
-    if (form.value.motif !== 'Approvisionnement' && form.value.motif !== 'Transfert Interne' && !form.value.typeDestination) {
-        notifierErreur('Veuillez choisir le type de destination (Entrepôt unique ou Répartition par agences)');
-        return;
-    }
-
-    // Validation de la répartition par agences
+    // Destination : agence où le stock sera entré (tous motifs)
     if (form.value.typeDestination === 'agences') {
+        // Compatibilité anciens brouillons avec répartition
         if (form.value.repartitionAgences.length === 0) {
             notifierErreur('Veuillez ajouter au moins une agence pour la répartition');
             return;
         }
-
-        // Vérifier que toutes les répartitions ont une agence et une quantité
         for (let i = 0; i < form.value.repartitionAgences.length; i++) {
             const repartition = form.value.repartitionAgences[i];
             if (!repartition.agence_id) {
@@ -4072,16 +4200,12 @@ function saveEntree() {
                 return;
             }
         }
-
-        // Vérifier que le total correspond à la quantité totale
         if (totalRepartition.value !== form.value.quantite) {
             notifierErreur(
                 `Le total de la répartition (${totalRepartition.value}) doit être exactement égal à la quantité totale (${form.value.quantite})`,
             );
             return;
         }
-
-        // Vérifier qu'aucune répartition ne dépasse sa limite
         for (let i = 0; i < form.value.repartitionAgences.length; i++) {
             const repartition = form.value.repartitionAgences[i];
             const maxQuantite = getMaxQuantitePourRepartition(i);
@@ -4090,11 +4214,31 @@ function saveEntree() {
                 return;
             }
         }
-    } else if (form.value.typeDestination === 'entrepot') {
+    } else {
+        form.value.typeDestination = 'entrepot';
         if (!form.value.entrepot_id) {
-            notifierErreur('Veuillez sélectionner un entrepôt');
+            notifierErreur(
+                form.value.motif === 'Transfert Interne'
+                    ? "Veuillez sélectionner l'agence de destination."
+                    : "Veuillez sélectionner l'agence où le stock sera entré.",
+            );
             return;
         }
+    }
+
+    // Origine : uniquement pour Transfert interne
+    if (form.value.motif === 'Transfert Interne' && !form.value.agence_origine) {
+        notifierErreur("Veuillez sélectionner l'agence d'origine.");
+        return;
+    }
+    if (
+        form.value.motif === 'Transfert Interne' &&
+        form.value.agence_origine &&
+        form.value.entrepot_id &&
+        String(form.value.agence_origine) === String(form.value.entrepot_id)
+    ) {
+        notifierErreur("L'agence d'origine et l'agence de destination doivent être différentes.");
+        return;
     }
 
     // Validation de la quantité selon le motif - Pour Approvisionnement, vérifier le stock du dépôt d'origine
@@ -4194,9 +4338,15 @@ function enregistrerEntree() {
             repartition_agences: form.value.repartitionAgences,
         }),
         lignes: form.value.articles.flatMap((article) => {
-            // Calculer la quantité en pièces
-            const multiplicateur = article.type_saisie === 'pack' ? article.multiplicateur : 1;
-            const quantiteEnPieces = article.type_saisie === 'pack' ? parseFloat(article.quantite) * multiplicateur : parseFloat(article.quantite);
+            // Quantité saisie = dans le conditionnement choisi ; prix saisi = prix par unité choisie.
+            // On stocke en base (pièces/unités de base) pour le stock, et le prix par unité de base.
+            const estConditionne = article.type_saisie === 'pack' || article.type_saisie === 'sous_pack';
+            const multiplicateur = estConditionne ? Number(article.multiplicateur) || 1 : 1;
+            const quantiteSaisie = Number(article.quantite || 0);
+            const quantiteEnPieces = quantiteSaisie * multiplicateur;
+            const prixUnitaireSaisi = Number(article.prix_unitaire || 0);
+            const prixAchatBase = multiplicateur > 0 ? prixUnitaireSaisi / multiplicateur : prixUnitaireSaisi;
+            const libelleBase = article.sous_conditionnement_libelle || article.sous_conditionnement || 'Pièce';
 
             // Si c'est un entrepôt unique ou motifs spéciaux
             if (form.value.motif === 'Approvisionnement' || form.value.motif === 'Transfert Interne' || form.value.typeDestination === 'entrepot') {
@@ -4206,11 +4356,11 @@ function enregistrerEntree() {
                         article_uuid: article.article_uuid ?? null,
                         categorie_id: null,
                         quantite: quantiteEnPieces,
-                        unite: uniteSaisie(article),
+                        unite: libelleBase,
                         type_saisie: article.type_saisie,
-                        multiplicateur: article.type_saisie === 'pack' ? multiplicateur : 1,
+                        multiplicateur: estConditionne ? multiplicateur : 1,
                         conditionnement: article.conditionnement || null,
-                        prix_achat: article.prix_unitaire,
+                        prix_achat: prixAchatBase,
                         date_peremption: article.date_peremption || null,
                         production_id: null,
                         entrepot_id:
@@ -4224,17 +4374,16 @@ function enregistrerEntree() {
             }
             // Si c'est une répartition par agences
             else if (form.value.typeDestination === 'agences') {
-                const multiplicateur = article.type_saisie === 'pack' ? article.multiplicateur : 1;
                 return form.value.repartitionAgences.map((repartition) => ({
                     article_id: article.article_id,
                     article_uuid: article.article_uuid ?? null,
                     categorie_id: null,
-                    quantite: parseFloat(repartition.quantite) * (article.type_saisie === 'pack' ? multiplicateur : 1),
-                    unite: uniteSaisie(article),
+                    quantite: Number(repartition.quantite || 0) * multiplicateur,
+                    unite: libelleBase,
                     type_saisie: article.type_saisie,
-                    multiplicateur: article.type_saisie === 'pack' ? multiplicateur : 1,
+                    multiplicateur: estConditionne ? multiplicateur : 1,
                     conditionnement: article.conditionnement || null,
-                    prix_achat: article.prix_unitaire,
+                    prix_achat: prixAchatBase,
                     date_peremption: article.date_peremption || null,
                     entrepot_id: repartition.agence_id,
                     production_id: null,
@@ -4361,19 +4510,39 @@ async function editEntree(entree) {
         form.value.articles = entree.lignes.map((ligneItem) => {
             const articleItem = articles.value.find((a) => a.id === ligneItem.article_id);
             const conditionnement = conditionnementArticle(articleItem);
+            const sous = conditionnement.sousConditionnement;
+            const sousMultiplicateur = Number(sous?.multiplicateur || 1);
+            const baseLibelle =
+                sous && Number.isFinite(sousMultiplicateur) && Math.round(sousMultiplicateur) === 1 ? sous.libelle || sous.conditionnement : '';
+            const typeSaisie = ligneItem.type_saisie_effectif || ligneItem.type_saisie || 'piece';
+            const multiplicateur = Number(ligneItem.multiplicateur_effectif || ligneItem.multiplicateur || 1);
+            const prixBase = Number(ligneItem.prix_achat || 0);
+            const prixUnitaire =
+                (typeSaisie === 'pack' || typeSaisie === 'sous_pack') && multiplicateur > 0
+                    ? prixBase * multiplicateur
+                    : prixBase || articleItem?.prix_vente_ht || 0;
+            const unite =
+                typeSaisie === 'pack'
+                    ? conditionnement.conditionnement
+                    : typeSaisie === 'sous_pack'
+                      ? sous?.libelle || sous?.conditionnement || conditionnement.libelle
+                      : baseLibelle || ligneItem.unite || conditionnement.libelle || 'Pièce';
             return {
                 nom: articleItem?.nom || '',
                 article_id: ligneItem.article_id,
                 article_uuid: ligneItem.article_uuid ?? null,
                 categorie: articleItem?.categorie?.libelle || '',
                 quantite: ligneItem.quantite_saisie ?? ligneItem.quantite,
-                type_saisie: ligneItem.type_saisie_effectif || ligneItem.type_saisie || 'piece',
-                multiplicateur: ligneItem.multiplicateur_effectif || ligneItem.multiplicateur || 1,
+                type_saisie: typeSaisie,
+                multiplicateur,
                 conditionnement: conditionnement.conditionnement || ligneItem.conditionnement,
                 conditionnement_libelle: conditionnement.libelle || ligneItem.conditionnement,
                 conditionnement_multiplicateur: conditionnement.multiplicateur,
-                unite: ligneItem.unite || '',
-                prix_unitaire: ligneItem.prix_achat || articleItem?.prix_vente_ht || 0,
+                sous_conditionnement: sous?.conditionnement || '',
+                sous_conditionnement_libelle: sous?.libelle || '',
+                sous_conditionnement_multiplicateur: sous?.multiplicateur || 1,
+                unite,
+                prix_unitaire: prixUnitaire,
                 date_peremption: formatDateForInput(ligneItem.date_peremption),
                 stock_actuel: articleItem?.stock_actuel,
                 stock_origine: null,
@@ -4381,6 +4550,8 @@ async function editEntree(entree) {
                 suggestions: [],
             };
         });
+
+        form.value.unite = form.value.articles[0]?.unite || '';
 
         const trouverAgence = (agenceId) => {
             if (!agenceId) return null;

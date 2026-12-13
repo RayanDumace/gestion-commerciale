@@ -55,7 +55,7 @@
                                 <td style="padding: 5px; border: 1px solid #000; font-size: 7px;">{{ $entree->date_entree ? $entree->date_entree->format('d/m/Y') : 'N/A' }}</td>
                                 <td style="padding: 5px; border: 1px solid #000; font-size: 8px;"><strong>{{ $ligne->article->nom ?? 'N/A' }}</strong></td>
                                 <td style="padding: 5px; border: 1px solid #000; font-size: 7px; text-align: right;">
-                                    <div style="font-weight: bold;">{{ $ligne->quantite_affichee }}</div>
+                                    <div style="font-weight: bold;">{{ $ligne->quantite_saisie_affichee }}</div>
                                 </td>
                                 <td style="padding: 5px; border: 1px solid #000; font-size: 7px;">{{ $ligne->entrepot->libelle ?? ($ligne->entrepot->nom ?? ($entree->entrepot->libelle ?? ($entree->entrepot->nom ?? 'N/A'))) }}</td>
                                 <td style="padding: 5px; border: 1px solid #000; font-size: 6px;">{{ $entree->numero ?? '-' }}</td>

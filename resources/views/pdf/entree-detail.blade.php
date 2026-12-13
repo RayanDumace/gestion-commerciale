@@ -98,8 +98,8 @@
             @foreach($entree->lignes as $ligne)
             <tr>
                 <td>{{ $ligne->article->nom ?? 'N/A' }}</td>
-                <td style="text-align: right;">{{ $ligne->quantite_affichee }}</td>
-                <td style="text-align: right;">{{ number_format($ligne->prix_achat ?? 0, 0, ',', ' ') }} FCFA</td>
+                <td style="text-align: right;">{{ $ligne->quantite_saisie_affichee }}</td>
+                <td style="text-align: right;">{{ number_format($ligne->prix_unitaire_saisi ?? 0, 0, ',', ' ') }} FCFA</td>
                 <td style="text-align: right;">{{ number_format(($ligne->quantite ?? 0) * ($ligne->prix_achat ?? 0), 0, ',', ' ') }} FCFA</td>
             </tr>
             @endforeach
