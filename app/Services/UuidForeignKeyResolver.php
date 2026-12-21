@@ -204,11 +204,11 @@ class UuidForeignKeyResolver
         }
 
         if (self::isUuid($identifier)) {
-            if (! self::hasColumn($model->getTable(), 'uuid')) {
-                return null;
+            if (self::hasColumn($model->getTable(), 'uuid')) {
+                return $query->where('uuid', $identifier)->first();
             }
 
-            return $query->where('uuid', $identifier)->first();
+            return $query->whereKey($identifier)->first();
         }
 
         return $query->whereKey($identifier)->first();

@@ -1,6 +1,7 @@
 import { ChildProcess } from 'child_process';
 import startAPIServer, { APIProcess } from './api.js';
 import {
+    reportStartupProgress,
     retrieveNativePHPConfig,
     retrievePhpIniSettings,
     serveApp,
@@ -38,4 +39,4 @@ export function startAPI(): Promise<APIProcess> {
     return startAPIServer(state.randomSecret);
 }
 
-export { retrieveNativePHPConfig, retrievePhpIniSettings, startupLogTail };
+export { reportStartupProgress, retrieveNativePHPConfig, retrievePhpIniSettings, startupLogTail };

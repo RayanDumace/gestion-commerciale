@@ -55,7 +55,9 @@
                         <div>
                             <p class="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">Valeur CMUP</p>
                             <p class="mt-1 text-2xl font-bold text-indigo-600">{{ fmtMontant(totaux.valeur_cmp) }}</p>
-                            <p class="text-xs text-slate-500">{{ totaux.articles_valorises }} article(s) valorisé(s)</p>
+                            <p class="text-xs text-slate-500">
+                                {{ totaux.articles_valorises }} article(s) valorisé(s) · net {{ fmtMontant(totaux.valeur_nette) }}
+                            </p>
                         </div>
                         <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
                             <Coins class="h-5 w-5" />
@@ -170,6 +172,38 @@
                     </span>
                 </div>
 
+                <div
+                    v-if="!loading && lignes.length > 0"
+                    class="grid grid-cols-2 gap-px border-b border-slate-100 bg-slate-100 sm:grid-cols-3 xl:grid-cols-6"
+                >
+                    <div class="bg-white px-4 py-3">
+                        <p class="text-[10px] font-semibold tracking-wide text-slate-400 uppercase">Quantité valorisée</p>
+                        <p class="mt-0.5 text-sm font-bold text-slate-800">{{ fmtQty(totaux.quantite) }}</p>
+                    </div>
+                    <div class="bg-white px-4 py-3">
+                        <p class="text-[10px] font-semibold tracking-wide text-slate-400 uppercase">Valeur CMUP</p>
+                        <p class="mt-0.5 text-sm font-bold text-indigo-600">{{ fmtMontant(totaux.valeur_cmp) }}</p>
+                    </div>
+                    <div class="bg-white px-4 py-3">
+                        <p class="text-[10px] font-semibold tracking-wide text-slate-400 uppercase">Dépréciation</p>
+                        <p class="mt-0.5 text-sm font-bold text-rose-600">{{ fmtMontant(totaux.depreciation_cumulee) }}</p>
+                    </div>
+                    <div class="bg-white px-4 py-3">
+                        <p class="text-[10px] font-semibold tracking-wide text-slate-400 uppercase">Valeur nette</p>
+                        <p class="mt-0.5 text-sm font-bold text-slate-900">{{ fmtMontant(totaux.valeur_nette) }}</p>
+                    </div>
+                    <div class="bg-white px-4 py-3">
+                        <p class="text-[10px] font-semibold tracking-wide text-slate-400 uppercase">Valeur standard</p>
+                        <p class="mt-0.5 text-sm font-bold text-emerald-600">{{ valeurStandardTotale }}</p>
+                    </div>
+                    <div class="bg-white px-4 py-3">
+                        <p class="text-[10px] font-semibold tracking-wide text-slate-400 uppercase">Écart standard / CMUP</p>
+                        <p class="mt-0.5 text-sm font-bold" :class="(totaux.ecart_valeur || 0) >= 0 ? 'text-amber-600' : 'text-rose-600'">
+                            {{ fmtMontant(totaux.ecart_valeur) }}
+                        </p>
+                    </div>
+                </div>
+
                 <div v-if="loading" class="p-10 text-center text-sm text-slate-500">
                     <Loader2 class="mx-auto mb-3 h-5 w-5 animate-spin text-indigo-500" />
                     Calcul de la valorisation…
@@ -182,13 +216,15 @@
                     <p class="mt-1 text-xs text-slate-500">Ajustez la date, l'agence ou les filtres.</p>
                 </div>
                 <div v-else class="overflow-x-auto">
-                    <table class="w-full min-w-[1200px] text-sm">
+                    <table class="w-full min-w-[1400px] text-sm">
                         <thead class="bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
                             <tr>
                                 <th class="px-4 py-3 text-left">Article</th>
                                 <th class="px-4 py-3 text-right">Quantité</th>
                                 <th class="px-4 py-3 text-right">CMUP unitaire</th>
                                 <th class="px-4 py-3 text-right">Valeur CMUP</th>
+                                <th class="px-4 py-3 text-right">Dépréciation</th>
+                                <th class="px-4 py-3 text-right">Valeur nette</th>
                                 <th class="px-4 py-3 text-right">Coût standard</th>
                                 <th class="px-4 py-3 text-right">Valeur standard</th>
                                 <th class="px-4 py-3 text-right">Écart</th>
@@ -214,6 +250,12 @@
                                 </td>
                                 <td class="px-4 py-3 text-right text-xs font-semibold text-indigo-700">
                                     {{ ligne.valeur_cmp !== null ? fmtMontant(ligne.valeur_cmp) : '—' }}
+                                </td>
+                                <td class="px-4 py-3 text-right text-xs font-semibold text-rose-600">
+                                    {{ ligne.depreciation_cumulee ? fmtMontant(ligne.depreciation_cumulee) : '—' }}
+                                </td>
+                                <td class="px-4 py-3 text-right text-xs font-semibold text-slate-800">
+                                    {{ ligne.valeur_nette !== null ? fmtMontant(ligne.valeur_nette) : '—' }}
                                 </td>
                                 <td class="px-4 py-3 text-right text-xs text-slate-600">
                                     <button
@@ -275,6 +317,8 @@
                                 <td class="px-4 py-3 text-right text-xs">{{ fmtQty(totaux.quantite) }}</td>
                                 <td class="px-4 py-3"></td>
                                 <td class="px-4 py-3 text-right text-xs text-indigo-700">{{ fmtMontant(totaux.valeur_cmp) }}</td>
+                                <td class="px-4 py-3 text-right text-xs text-rose-600">{{ fmtMontant(totaux.depreciation_cumulee) }}</td>
+                                <td class="px-4 py-3 text-right text-xs text-slate-800">{{ fmtMontant(totaux.valeur_nette) }}</td>
                                 <td class="px-4 py-3"></td>
                                 <td class="px-4 py-3 text-right text-xs text-emerald-700">{{ valeurStandardTotale }}</td>
                                 <td class="px-4 py-3 text-right text-xs">{{ fmtMontant(totaux.ecart_valeur) }}</td>
@@ -703,6 +747,8 @@ type LigneValorisation = {
     nombre_entrees: number;
     cmp_unitaire: number | null;
     valeur_cmp: number | null;
+    depreciation_cumulee: number | null;
+    valeur_nette: number | null;
     standard_unitaire: number | null;
     valeur_standard: number | null;
     ecart_unitaire: number | null;
@@ -718,6 +764,8 @@ type LigneValorisation = {
 type Totaux = {
     quantite: number;
     valeur_cmp: number;
+    depreciation_cumulee: number;
+    valeur_nette: number;
     valeur_standard: number;
     ecart_valeur: number;
     articles: number;
@@ -798,6 +846,8 @@ const lignes = ref<LigneValorisation[]>([]);
 const totaux = ref<Totaux>({
     quantite: 0,
     valeur_cmp: 0,
+    depreciation_cumulee: 0,
+    valeur_nette: 0,
     valeur_standard: 0,
     ecart_valeur: 0,
     articles: 0,

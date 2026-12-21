@@ -45,6 +45,10 @@ const specialMappings = {
     'Gérer Familles articles': ['familles_articles.create', 'familles_articles.action', 'familles_articles.view'],
     'Saisie inventaire': ['create.saisie_inventaire'],
     'Valorisation du stock': ['view.valorisation_stock'],
+    'Dépréciation du stock': ['view.depreciations', 'create.depreciations'],
+    'Constater une dépréciation': ['create.depreciations'],
+    'Suivi des dépréciations': ['view.depreciations'],
+    'Paramètres dépréciation': ['manage.depreciations'],
     'Stocks par Entrepôt': ['view.stocks_par_entrepot'],
     'Stocks par entrepôt': ['view.stocks_par_entrepot'],
     'Suivi des articles': ['view.stock_follow'],
@@ -82,9 +86,7 @@ const specialMappings = {
 
     // Achats
     'Créer Achats': ['achats.create'],
-    'Action Achats': ['achats.action'],
-    'Valider Achats': ['achats.valider'],
-    'Afficher Achats': ['achats.view'],
+    Achats: ['achats.view', 'achats.valider', 'achats.action', 'achats.create'],
     'Fournisseurs achats': ['achats.view', 'achats.create', 'achats.action'],
     'Créances fournisseurs': ['achats.view', 'achats.action', 'achats.create'],
 

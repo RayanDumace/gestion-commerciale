@@ -54,6 +54,7 @@ const props = defineProps({
     confirmText: { type: String, default: 'OK' },
     cancelText: { type: String, default: 'Annuler' },
     showCancel: { type: Boolean, default: false },
+    confirmButtonClass: { type: String, default: '' },
 });
 
 const emit = defineEmits(['update:modelValue', 'confirm', 'cancel']);
@@ -79,6 +80,10 @@ const iconWrapClass = computed(() => {
 });
 
 const confirmClass = computed(() => {
+    if (props.confirmButtonClass) {
+        return props.confirmButtonClass;
+    }
+
     switch (props.type) {
         case 'success': return 'bg-emerald-600 hover:bg-emerald-700';
         case 'error': return 'bg-rose-600 hover:bg-rose-700';

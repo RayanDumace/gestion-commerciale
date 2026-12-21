@@ -11,8 +11,10 @@ use Illuminate\Support\Collection;
 
 class ValorisationStockService
 {
+    public function __construct(private readonly ?DepreciationCumulService $depreciationCumul = null) {}
+
     /**
-     * @param  array{date?: string|null, entrepot_id?: mixed, categorie_id?: mixed, article_id?: mixed, inclure_stock_zero?: bool}  $filtres
+     * @param  array{date?: string|null, entrepot_id?: mixed, categorie_id?: mixed, article_id?: mixed, article_ids?: array<int, mixed>|null, inclure_stock_zero?: bool}  $filtres
      * @return array{lignes: array<int, array<string, mixed>>, totaux: array<string, float|int>, meta: array<string, string|null>}
      */
     public function donnees(array $filtres = []): array
@@ -29,6 +31,7 @@ class ValorisationStockService
             ->with('categorie')
             ->when($filtres['categorie_id'] ?? null, fn ($query, $categorie) => $query->where('categorie_id', $categorie))
             ->when($filtres['article_id'] ?? null, fn ($query, $article) => $query->where('id', $article))
+            ->when($filtres['article_ids'] ?? null, fn ($query, $articleIds) => $query->whereIn('id', (array) $articleIds))
             ->get()
             ->keyBy('id');
 
@@ -85,7 +88,21 @@ class ValorisationStockService
             ];
         }
 
+        $cumul = ($this->depreciationCumul ?? app(DepreciationCumulService::class))->parArticle(
+            filled($filtres['entrepot_id'] ?? null) ? (int) $filtres['entrepot_id'] : null,
+            $date->toDateString(),
+        );
+
         $lignes = collect($lignes)
+            ->map(function (array $ligne) use ($cumul): array {
+                $depreciation = (float) ($cumul[(int) $ligne['article_id']] ?? 0);
+                $ligne['depreciation_cumulee'] = round($depreciation, 2);
+                $ligne['valeur_nette'] = $ligne['valeur_cmp'] !== null
+                    ? round(max((float) $ligne['valeur_cmp'] - $depreciation, 0), 2)
+                    : null;
+
+                return $ligne;
+            })
             ->sortByDesc(fn (array $ligne): float => (float) ($ligne['valeur_cmp'] ?? 0))
             ->values();
 
@@ -106,6 +123,8 @@ class ValorisationStockService
             'totaux' => [
                 'quantite' => round((float) collect($lignes)->sum('quantite'), 3),
                 'valeur_cmp' => round($totalCmp, 2),
+                'depreciation_cumulee' => round((float) collect($lignes)->sum('depreciation_cumulee'), 2),
+                'valeur_nette' => round((float) collect($lignes)->sum('valeur_nette'), 2),
                 'valeur_standard' => round((float) collect($lignes)->sum(fn (array $ligne): float => (float) ($ligne['valeur_standard'] ?? 0)), 2),
                 'ecart_valeur' => round((float) collect($lignes)->sum(fn (array $ligne): float => (float) ($ligne['ecart_valeur'] ?? 0)), 2),
                 'articles' => count($lignes),

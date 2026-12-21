@@ -3,16 +3,17 @@ import fs_extra from 'fs-extra';
 
 const { copySync, mkdirpSync } = fs_extra;
 
-import { execFile, spawn, spawnSync } from 'child_process';
+import { execFile, spawn } from 'child_process';
 import { app } from 'electron';
 import Store from 'electron-store';
 import getPort, { portNumbers } from 'get-port';
 import { createConnection, createServer } from 'net';
 import { join } from 'path';
 import { promisify } from 'util';
-import { ProcessResult } from './ProcessResult.js';
-import state from './state.js';
 import { configureSigning } from './nativeEventSignature.js';
+import { ProcessResult } from './ProcessResult.js';
+import { parseMigrationMarker } from './startupProgress.js';
+import state from './state.js';
 
 // TODO: maybe in dev, don't go to the userData folder and stay in the Laravel app folder
 const storagePath = join(app.getPath('userData'), 'storage');
@@ -94,13 +95,6 @@ function waitForPort(port: number, timeoutMs: number): Promise<boolean> {
     });
 }
 
-/**
- * Detect a spawnSync timeout (Node sets errno code ETIMEDOUT).
- */
-function isTimeout(error: Error | undefined): boolean {
-    return (error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT';
-}
-
 function runningSecureBuild() {
     return existsSync(join(getAppPath(), 'build', '__nativephp_app_bundle')) && process.env.NODE_ENV !== 'development';
 }
@@ -118,6 +112,223 @@ function shouldOptimize() {
 
     return process.env.NODE_ENV !== 'development';
     // return runningSecureBuild();
+}
+
+type StartupProgress = {
+    percent: number;
+    label: string;
+    detail?: string;
+    stage?: 'prepare' | 'database' | 'start' | 'done';
+    error?: boolean;
+};
+
+/**
+ * Publie une progression réelle vers l'écran de démarrage (splash).
+ * Le process principal (src/main/index.js) relaie l'événement au renderer.
+ */
+export function reportStartupProgress(progress: StartupProgress): void {
+    try {
+        app.emit('em360-startup-progress', progress);
+    } catch {
+        // La progression ne doit jamais empêcher le démarrage.
+    }
+}
+
+function pause(ms: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+type PhpStreamResult = {
+    status: number;
+    stdout: string;
+    stderr: string;
+};
+
+/**
+ * Lance une commande artisan en streaming pour pouvoir afficher une
+ * progression réelle (notamment migration par migration).
+ */
+function runPhpStreaming(
+    args: string[],
+    options: { cwd: string; env: NodeJS.ProcessEnv },
+    phpIniSettings: Record<string, string>,
+    onLine?: (line: string) => void,
+    timeoutMs = 600_000,
+): Promise<PhpStreamResult> {
+    return new Promise((resolve, reject) => {
+        const child = callPhp(args, options, phpIniSettings);
+        let stdout = '';
+        let stderr = '';
+        const buffers = { stdout: '', stderr: '' };
+        let timedOut = false;
+
+        const timer = setTimeout(() => {
+            timedOut = true;
+            child.kill();
+        }, timeoutMs);
+
+        const consume = (stream: 'stdout' | 'stderr', chunk: Buffer): void => {
+            const text = chunk.toString();
+
+            if (stream === 'stdout') {
+                stdout += text;
+            } else {
+                stderr += text;
+            }
+
+            buffers[stream] += text;
+
+            let index: number;
+            while ((index = buffers[stream].indexOf('\n')) >= 0) {
+                const line = buffers[stream].slice(0, index).replace(/\r$/, '');
+                buffers[stream] = buffers[stream].slice(index + 1);
+                onLine?.(line);
+            }
+        };
+
+        child.stdout.on('data', (chunk: Buffer) => consume('stdout', chunk));
+        child.stderr.on('data', (chunk: Buffer) => consume('stderr', chunk));
+
+        child.on('error', (error) => {
+            clearTimeout(timer);
+            reject(error);
+        });
+
+        child.on('close', (code) => {
+            clearTimeout(timer);
+
+            if (buffers.stdout.trim() !== '') {
+                onLine?.(buffers.stdout.trim());
+            }
+
+            if (buffers.stderr.trim() !== '') {
+                onLine?.(buffers.stderr.trim());
+            }
+
+            resolve({
+                status: timedOut ? 124 : (code ?? 1),
+                stdout,
+                stderr,
+            });
+        });
+    });
+}
+
+/**
+ * Applique les migrations avec une progression réelle.
+ *
+ * La commande `app:migrate-with-progress` annonce le nombre de migrations
+ * restantes puis chaque migration terminée. En cas d'ancien build sans cette
+ * commande, on bascule sur `migrate --force` classique.
+ */
+async function runMigrationsWithProgress(
+    options: { cwd: string; env: NodeJS.ProcessEnv },
+    phpIniSettings: Record<string, string>,
+    installationInitiale: boolean,
+): Promise<{ status: number; stderr: string }> {
+    const label = installationInitiale
+        ? 'Installation initiale de la base de données…'
+        : 'Mise à jour de la base de données…';
+
+    reportStartupProgress({
+        percent: 52,
+        label,
+        detail: installationInitiale
+            ? 'Création du schéma et des données de référence'
+            : 'Recherche des migrations à appliquer',
+        stage: 'database',
+    });
+
+    await pause(220);
+
+    let total = 0;
+    let done = 0;
+    let sawMarker = false;
+
+    const onLine = (line: string): void => {
+        const marker = parseMigrationMarker(line);
+
+        if (marker?.type === 'total') {
+            sawMarker = true;
+            total = marker.value;
+
+            reportStartupProgress({
+                percent: total > 0 ? 56 : 80,
+                label,
+                detail:
+                    total > 0
+                        ? `${total} migration(s) à appliquer`
+                        : installationInitiale
+                          ? 'Base de données initialisée'
+                          : 'Base de données déjà à jour',
+                stage: 'database',
+            });
+
+            return;
+        }
+
+        if (marker?.type === 'migrated') {
+            done = marker.value;
+            const percent = total > 0 ? Math.min(88, 56 + Math.round((done / total) * 30)) : 70;
+
+            reportStartupProgress({
+                percent,
+                label,
+                detail: `${done}/${total || '?'} migration(s) appliquée(s)`,
+                stage: 'database',
+            });
+        }
+    };
+
+    let result = await runPhpStreaming(
+        ['artisan', 'app:migrate-with-progress', '--force', '--no-interaction'],
+        options,
+        phpIniSettings,
+        onLine,
+    );
+
+    if (!sawMarker || result.status !== 0) {
+        if (result.status !== 0) {
+            reportStartupProgress({
+                percent: 58,
+                label,
+                detail: 'Application des migrations…',
+                stage: 'database',
+            });
+            await pause(140);
+
+            const fallback = await runPhpStreaming(
+                ['artisan', 'migrate', '--force', '--no-interaction'],
+                options,
+                phpIniSettings,
+            );
+
+            result = {
+                status: fallback.status,
+                stdout: result.stdout,
+                stderr: `${result.stderr}\n${fallback.stderr}`,
+            };
+        }
+    }
+
+    if (result.status !== 0) {
+        reportStartupProgress({
+            percent: 88,
+            label: 'Mise à jour de la base impossible',
+            detail: 'Consultez storage/logs/laravel.log',
+            stage: 'database',
+            error: true,
+        });
+    } else {
+        reportStartupProgress({
+            percent: 88,
+            label: 'Base de données à jour',
+            detail: '',
+            stage: 'database',
+        });
+    }
+
+    return { status: result.status, stderr: result.stderr };
 }
 
 function hasNightwatchInstalled(appPath: string) {
@@ -304,32 +515,6 @@ function callPhp(args, options, phpIniSettings = {}) {
     });
 }
 
-function callPhpSync(args, options, phpIniSettings = {}, timeout = 0) {
-    if (args[0] === 'artisan' && runningSecureBuild()) {
-        args.unshift(join(getAppPath(), 'build', '__nativephp_app_bundle'));
-    }
-
-    const iniSettings = Object.assign(getDefaultPhpIniSettings(), phpIniSettings);
-
-    Object.keys(iniSettings).forEach((key) => {
-        args.unshift('-d', `${key}=${iniSettings[key]}`);
-    });
-
-    if (parseInt(process.env.SHELL_VERBOSITY) > 0) {
-        console.log('Calling PHP', state.php, args);
-    }
-
-    return spawnSync(state.php, args, {
-        cwd: options.cwd,
-        env: {
-            ...process.env,
-            ...options.env,
-        },
-        // Do not let a stuck command block startup forever.
-        timeout,
-    });
-}
-
 function getArgumentEnv() {
     const envArgs = process.argv.filter((arg) => arg.startsWith('--env.'));
 
@@ -399,6 +584,7 @@ function getPath(name: string) {
 
 // Define an interface for the environment variables
 interface EnvironmentVariables {
+    [key: string]: string | undefined;
     APP_ENV: string;
     APP_DEBUG: string;
     LARAVEL_STORAGE_PATH: string;
@@ -492,13 +678,37 @@ function getDefaultPhpIniSettings() {
 async function serveApp(secret, apiPort, phpIniSettings): Promise<ProcessResult> {
     const appPath = getAppPath();
 
-    logStartup('serveApp started', { appPath, storagePath, databaseFile, php: state.php });
+    const installationInitiale = !existsSync(databaseFile) || statSync(databaseFile).size === 0;
+
+    logStartup('serveApp started', {
+        appPath,
+        storagePath,
+        databaseFile,
+        installationInitiale,
+        php: state.php,
+    });
+
+    reportStartupProgress({
+        percent: 12,
+        label: 'Démarrage de l’application…',
+        detail: 'Initialisation de l’environnement',
+        stage: 'prepare',
+    });
+
+    await pause(120);
 
     console.log('Starting PHP server...', `${state.php} artisan serve`, appPath, phpIniSettings);
 
     ensureAppFoldersAreAvailable();
 
     logStartup('App folders are ready');
+
+    reportStartupProgress({
+        percent: 16,
+        label: 'Préparation de l’espace de travail…',
+        detail: installationInitiale ? 'Création des dossiers de données' : 'Dossiers de données prêts',
+        stage: 'prepare',
+    });
 
     console.log('Making sure app folders are available');
 
@@ -537,22 +747,67 @@ async function serveApp(secret, apiPort, phpIniSettings): Promise<ProcessResult>
     if (shouldOptimize()) {
         logStartup('Running artisan optimize');
 
+        reportStartupProgress({
+            percent: 22,
+            label: 'Optimisation de l’application…',
+            detail: 'Compilation des caches (15 à 30 s environ)',
+            stage: 'prepare',
+        });
+
+        await pause(220);
+
         const startedAt = Date.now();
-        const result = callPhpSync(['artisan', 'optimize'], phpOptions, phpIniSettings, 120_000);
+        const optimizeSteps: Record<string, { percent: number; detail: string }> = {
+            config: { percent: 27, detail: 'Configuration mise en cache' },
+            events: { percent: 32, detail: 'Événements mis en cache' },
+            routes: { percent: 38, detail: 'Routes mises en cache' },
+            views: { percent: 43, detail: 'Vues compilées' },
+        };
+
+        const result = await runPhpStreaming(
+            ['artisan', 'optimize'],
+            phpOptions,
+            phpIniSettings,
+            (line) => {
+                const match = line.match(/\b(config|events|routes|views)\b/i);
+
+                if (!match) {
+                    return;
+                }
+
+                const step = optimizeSteps[match[1].toLowerCase()];
+
+                if (step) {
+                    reportStartupProgress({
+                        percent: step.percent,
+                        label: 'Optimisation de l’application…',
+                        detail: step.detail,
+                        stage: 'prepare',
+                    });
+                }
+            },
+            120_000,
+        );
 
         logStartup('artisan optimize finished', {
             durationMs: Date.now() - startedAt,
             status: result.status,
-            timedOut: isTimeout(result.error),
             stderr: String(result.stderr ?? '').slice(-2000),
         });
 
-        if (isTimeout(result.error)) {
+        if (result.status === 124) {
             console.error('Caching view and routes timed out, continuing without it.');
         } else if (result.status !== 0) {
             console.error('Failed to cache view and routes:', result.stderr.toString());
         } else {
             store.set('optimized_version', app.getVersion());
+
+            reportStartupProgress({
+                percent: 46,
+                label: 'Optimisation terminée',
+                detail: 'Application prête à démarrer',
+                stage: 'prepare',
+            });
         }
     }
 
@@ -565,22 +820,26 @@ async function serveApp(secret, apiPort, phpIniSettings): Promise<ProcessResult>
         }
 
         const startedAt = Date.now();
-        const result = callPhpSync(['artisan', 'migrate', '--force'], phpOptions, phpIniSettings, 600_000);
+        const result = await runMigrationsWithProgress(phpOptions, phpIniSettings, installationInitiale);
 
         logStartup('Migrations finished', {
             durationMs: Date.now() - startedAt,
             status: result.status,
-            timedOut: isTimeout(result.error),
             stderr: String(result.stderr ?? '').slice(-2000),
         });
 
-        if (isTimeout(result.error)) {
-            console.error('Database migration timed out, continuing anyway.');
-        } else if (result.status !== 0) {
-            console.error('Failed to migrate database:', result.stderr.toString());
+        if (result.status !== 0) {
+            console.error('Failed to migrate database:', result.stderr);
         } else {
             store.set('migrated_version', app.getVersion());
         }
+    } else {
+        reportStartupProgress({
+            percent: 88,
+            label: 'Base de données à jour',
+            detail: '',
+            stage: 'database',
+        });
     }
 
     if (process.env.NODE_ENV === 'development') {
@@ -609,6 +868,15 @@ async function serveApp(secret, apiPort, phpIniSettings): Promise<ProcessResult>
         cwd = join(appPath, 'public');
     }
 
+    reportStartupProgress({
+        percent: 90,
+        label: 'Démarrage du moteur…',
+        detail: 'Initialisation du serveur local',
+        stage: 'start',
+    });
+
+    await pause(120);
+
     console.log('Starting PHP server...');
     const phpPort = await getPhpPort();
     const phpServer = callPhp(
@@ -632,6 +900,14 @@ async function serveApp(secret, apiPort, phpIniSettings): Promise<ProcessResult>
 
             resolved = true;
             logStartup('PHP server is up', { port, source });
+
+            reportStartupProgress({
+                percent: 97,
+                label: 'Chargement de l’interface…',
+                detail: 'Derniers préparatifs',
+                stage: 'start',
+            });
+
             resolve({
                 port,
                 process: phpServer,

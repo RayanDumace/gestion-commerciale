@@ -87,15 +87,24 @@
         .chip { font-size:9px; padding:3px 8px; border-radius:999px; color:#94a3b8; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.06); transition:all .2s ease; }
         .chip.active { color:#bae6fd; background:rgba(56,189,248,0.14); border-color:rgba(56,189,248,0.28); }
 
-        .loader { margin-top:14px; width:100%; max-width:280px; }
-        .track { width:100%; height:4px; border-radius:999px; background:rgba(255,255,255,0.10); overflow:hidden; position:relative; }
-        .bar { position:absolute; height:100%; width:42%; border-radius:999px; background:linear-gradient(90deg,#38bdf8,#818cf8,#38bdf8); background-size:200% 100%; animation:slide 1.4s ease-in-out infinite; box-shadow:0 0 18px rgba(56,189,248,0.65); }
-        .status { margin-top:10px; font-size:11px; color:#94a3b8; display:flex; align-items:center; justify-content:center; gap:8px; min-height:16px; }
-        .dot { width:5px; height:5px; border-radius:50%; background:#38bdf8; box-shadow:0 0 0 4px rgba(56,189,248,0.12); animation:blink 1.4s ease-in-out infinite; }
-        #statusText { transition:opacity .18s ease; }
+        .loader { margin-top:16px; width:100%; max-width:340px; }
+        .progress-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px; }
+        .step-label { font-size:12px; font-weight:600; color:#e2e8f0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .percent { font-size:12px; font-weight:700; color:#7dd3fc; font-variant-numeric:tabular-nums; min-width:34px; text-align:right; }
+        .track { width:100%; height:7px; border-radius:999px; background:rgba(255,255,255,0.10); overflow:hidden; position:relative; box-shadow:inset 0 1px 2px rgba(0,0,0,0.25); }
+        .bar { position:relative; height:100%; width:0%; border-radius:999px; background:linear-gradient(90deg,#38bdf8,#818cf8); box-shadow:0 0 16px rgba(56,189,248,0.55); transition:width .45s cubic-bezier(.4,0,.2,1); }
+        .bar::after { content:""; position:absolute; inset:0; border-radius:inherit; background:linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent); transform:translateX(-100%); animation:shimmer 1.6s ease-in-out infinite; }
+        body.done .bar { background:linear-gradient(90deg,#34d399,#10b981); box-shadow:0 0 16px rgba(52,211,153,0.55); }
+        body.done .bar::after { display:none; }
+        body.error .bar { background:linear-gradient(90deg,#f87171,#ef4444); box-shadow:0 0 16px rgba(248,113,113,0.55); }
+        body.error .bar::after { display:none; }
+        body.error .percent { color:#fca5a5; }
+        .progress-foot { margin-top:8px; display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:14px; }
+        .step-detail { font-size:10px; color:#94a3b8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .elapsed { font-size:10px; color:rgba(148,163,184,0.75); font-variant-numeric:tabular-nums; }
         .foot { position:absolute; bottom:10px; left:0; right:0; text-align:center; font-size:10px; color:rgba(148,163,184,0.62); letter-spacing:0.04em; }
 
-        @keyframes slide { 0%{transform:translateX(-120%);} 100%{transform:translateX(320%);} }
+        @keyframes shimmer { 0%{transform:translateX(-100%);} 60%,100%{transform:translateX(100%);} }
         @keyframes pulse { 0%,100%{transform:scale(1);opacity:.7;} 50%{transform:scale(1.08);opacity:.15;} }
         @keyframes float { 0%,100%{transform:translateY(0);} 50%{transform:translateY(-3px);} }
         @keyframes blink { 0%,100%{opacity:.35;transform:scale(.9);} 50%{opacity:1;transform:scale(1);} }
@@ -140,9 +149,16 @@
                 <div class="chips" id="chips"></div>
             </div>
 
-            <div class="loader" aria-label="Chargement">
-                <div class="track"><div class="bar"></div></div>
-                <p class="status"><span class="dot"></span><span id="statusText">Démarrage de l’application…</span></p>
+            <div class="loader" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Progression du démarrage">
+                <div class="progress-head">
+                    <span class="step-label" id="stepLabel">Démarrage de l’application…</span>
+                    <span class="percent" id="percent">0%</span>
+                </div>
+                <div class="track"><div class="bar" id="bar"></div></div>
+                <div class="progress-foot">
+                    <span class="step-detail" id="stepDetail">Initialisation de l’environnement</span>
+                    <span class="elapsed" id="elapsed">0 s</span>
+                </div>
             </div>
         </div>
 
@@ -185,21 +201,55 @@
                 { text: "Multi-postes", sub: "Travail en équipe sur plusieurs postes", icon: icon.net }
             ];
 
-            var statusMessages = [
-                "Démarrage de l’application…",
-                "Chargement des modules…",
-                "Vérification de la base de données…",
-                "Préparation de votre espace…"
-            ];
-
-            var featureIndex = 0, statusIndex = 0;
+            var featureIndex = 0;
             var featureText = document.getElementById('featureText');
             var featureSub = document.getElementById('featureSub');
             var featureIcon = document.getElementById('featureIcon');
             var featureIndexEl = document.getElementById('featureIndex');
             var featureTotalEl = document.getElementById('featureTotal');
-            var statusText = document.getElementById('statusText');
             var chipsEl = document.getElementById('chips');
+            var progressEl = document.querySelector('.loader');
+            var stepLabelEl = document.getElementById('stepLabel');
+            var stepDetailEl = document.getElementById('stepDetail');
+            var percentEl = document.getElementById('percent');
+            var barEl = document.getElementById('bar');
+            var elapsedEl = document.getElementById('elapsed');
+            var startedAt = Date.now();
+
+            function updateElapsed() {
+                if (!elapsedEl) return;
+                var seconds = Math.max(0, Math.round((Date.now() - startedAt) / 1000));
+                elapsedEl.textContent = seconds < 60
+                    ? seconds + ' s'
+                    : Math.floor(seconds / 60) + ' min ' + (seconds % 60) + ' s';
+            }
+            setInterval(updateElapsed, 500);
+
+            window.EM360Splash = {
+                setProgress: function (payload) {
+                    if (!payload) return;
+
+                    if (typeof payload.percent === 'number') {
+                        var value = Math.max(0, Math.min(100, payload.percent));
+                        if (barEl) barEl.style.width = value + '%';
+                        if (percentEl) percentEl.textContent = Math.round(value) + '%';
+                        if (progressEl) progressEl.setAttribute('aria-valuenow', String(Math.round(value)));
+                        if (value >= 100) document.body.classList.add('done');
+                    }
+
+                    if (payload.error) {
+                        document.body.classList.add('error');
+                    }
+
+                    if (payload.label && stepLabelEl) {
+                        stepLabelEl.textContent = payload.label;
+                    }
+
+                    if (stepDetailEl) {
+                        stepDetailEl.textContent = payload.detail || '';
+                    }
+                }
+            };
 
             if (featureTotalEl) featureTotalEl.textContent = String(features.length);
 
@@ -247,18 +297,7 @@
                 }, 180);
             }
 
-            function rotateStatus() {
-                statusIndex = (statusIndex + 1) % statusMessages.length;
-                if (!statusText) return;
-                statusText.style.opacity = '0';
-                setTimeout(function () {
-                    statusText.textContent = statusMessages[statusIndex];
-                    statusText.style.opacity = '1';
-                }, 180);
-            }
-
-            setInterval(rotateFeature, 2000);
-            setInterval(rotateStatus, 2600);
+            setInterval(rotateFeature, 2600);
         })();
     </script>
 </body>

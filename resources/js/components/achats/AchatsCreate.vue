@@ -34,6 +34,7 @@ function nouvelleLigne(): Record<string, any> {
         taux_tva: Number(tvaGlobale.value || 0),
         stock_entrepot: null as number | null,
         stock_total: null as number | null,
+        stock_unite: '',
     };
 }
 
@@ -129,6 +130,7 @@ function choisirArticle(ligne: Record<string, any>, article: Record<string, any>
     ligne.prix_unitaire_ht = Number(article.prix_achat ?? 0);
     ligne.stock_entrepot = article.stock_entrepot ?? null;
     ligne.stock_total = article.stock_total ?? null;
+    ligne.stock_unite = article.stock_unite || article.unite || '';
     ligne.suggestions = [];
     if (tvaMode.value === 'global') ligne.taux_tva = Number(tvaGlobale.value || 0);
 }
@@ -171,6 +173,7 @@ function viderArticle(ligne: Record<string, any>): void {
     ligne.conditionnement = null;
     ligne.stock_entrepot = null;
     ligne.stock_total = null;
+    ligne.stock_unite = '';
     ligne.suggestions = [];
 }
 
@@ -298,38 +301,63 @@ onMounted(charger);
 </script>
 
 <template>
-    <div class="min-h-screen bg-slate-50 p-4 text-slate-800 md:p-6">
+    <div class="min-h-screen bg-gradient-to-b from-slate-50 via-slate-50 to-indigo-50/40 text-slate-800">
         <AchatsToast :toast="toast" />
 
-        <header class="mx-auto max-w-6xl">
-            <div class="rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-800 to-sky-700 p-6 text-white shadow-lg">
-                <p class="text-xs font-medium tracking-widest text-indigo-100 uppercase">Gestion commerciale · Achats</p>
-                <h1 class="mt-2 text-2xl font-semibold">Créer un ordre d’achat</h1>
-                <p class="mt-1 max-w-3xl text-sm text-indigo-50">
-                    Sélectionnez le fournisseur, l’entrepôt de destination et le mode de règlement. L’ordre devra être validé avant toute réception.
-                </p>
-                <p v-if="derniereCommande" class="mt-3 inline-flex rounded-full bg-white/15 px-3 py-1 text-xs font-medium">
-                    Dernier ordre créé : {{ derniereCommande }}
-                </p>
+        <header class="mx-auto w-full max-w-[1200px] px-4 pt-5 lg:px-6">
+            <div class="relative overflow-hidden rounded-3xl border border-indigo-100 bg-white shadow-sm">
+                <div
+                    class="pointer-events-none absolute inset-y-0 right-0 w-2/3 bg-gradient-to-l from-indigo-50 via-indigo-50/40 to-transparent"
+                ></div>
+                <div class="relative flex flex-col gap-4 p-5 lg:flex-row lg:items-center lg:justify-between lg:p-6">
+                    <div class="flex items-start gap-4">
+                        <div
+                            class="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-500 text-white shadow-lg shadow-indigo-500/25 sm:flex"
+                        >
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-6 w-6">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v6m3-3H9m12 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                            </svg>
+                        </div>
+                        <div class="min-w-0">
+                            <p class="text-[11px] font-semibold tracking-[0.18em] text-indigo-500 uppercase">Gestion commerciale · Achats</p>
+                            <h1 class="mt-1 text-xl font-bold text-slate-900 lg:text-2xl">Créer un ordre d’achat</h1>
+                            <p class="mt-1 max-w-2xl text-xs text-slate-500 lg:text-sm">
+                                Sélectionnez le fournisseur, l’entrepôt de destination et le mode de règlement. L’ordre devra être validé avant toute
+                                réception.
+                            </p>
+                        </div>
+                    </div>
+                    <span
+                        v-if="derniereCommande"
+                        class="inline-flex w-fit items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-700"
+                    >
+                        <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                        Dernier ordre : {{ derniereCommande }}
+                    </span>
+                </div>
             </div>
         </header>
 
-        <main class="mx-auto mt-6 max-w-6xl">
+        <main class="mx-auto mt-5 w-full max-w-[1200px] space-y-5 px-4 pb-28 lg:px-6">
             <div v-if="loading" class="animate-pulse space-y-4">
                 <div class="h-40 rounded-2xl bg-slate-200"></div>
                 <div class="h-64 rounded-2xl bg-slate-200"></div>
             </div>
 
             <form v-else class="space-y-6" @submit.prevent="demanderEnregistrement('en_attente_validation')">
-                <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                    <div class="flex items-center justify-between gap-3">
-                        <div>
-                            <h2 class="text-sm font-semibold text-slate-800">1. Fournisseur & destination</h2>
-                            <p class="mt-1 text-xs text-slate-500">Le fournisseur est issu du référentiel achats.</p>
-                        </div>
-                        <span class="rounded-full bg-indigo-50 px-3 py-1 text-[11px] font-medium text-indigo-700">
-                            Référentiel : Achats → Fournisseurs
+                <section class="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <div class="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-indigo-500 to-violet-500"></div>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <span
+                            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-xs font-bold text-indigo-600 ring-1 ring-indigo-100"
+                        >
+                            1
                         </span>
+                        <div class="min-w-0 flex-1">
+                            <h2 class="text-sm font-semibold text-slate-800">Fournisseur & destination</h2>
+                            <p class="mt-0.5 text-xs text-slate-500">Le fournisseur est issu du référentiel achats.</p>
+                        </div>
+                        <span class="rounded-full bg-indigo-50 px-3 py-1 text-[11px] font-medium text-indigo-700"> Achats → Fournisseurs </span>
                     </div>
                     <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
                         <div>
@@ -379,9 +407,19 @@ onMounted(charger);
                     </div>
                 </section>
 
-                <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                    <h2 class="text-sm font-semibold text-slate-800">2. Mode de règlement</h2>
-                    <p class="mt-1 text-xs text-slate-500">Comptant et avance débitent la caisse dès la validation de l’ordre.</p>
+                <section class="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <div class="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-indigo-500 to-violet-500"></div>
+                    <div class="flex items-center gap-3">
+                        <span
+                            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-xs font-bold text-indigo-600 ring-1 ring-indigo-100"
+                        >
+                            2
+                        </span>
+                        <div>
+                            <h2 class="text-sm font-semibold text-slate-800">Mode de règlement</h2>
+                            <p class="mt-0.5 text-xs text-slate-500">Comptant et avance débitent la caisse dès la validation de l’ordre.</p>
+                        </div>
+                    </div>
                     <div class="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
                         <label
                             v-for="mode in ['credit', 'comptant', 'avance']"
@@ -435,17 +473,25 @@ onMounted(charger);
                     </div>
                 </section>
 
-                <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <section class="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <div class="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-indigo-500 to-violet-500"></div>
                     <div class="flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                            <h2 class="text-sm font-semibold text-slate-800">3. Articles commandés</h2>
-                            <p class="mt-1 text-xs text-slate-500">
-                                Le prix d’achat est prérempli. Le stock affiché correspond à l’entrepôt de réception sélectionné.
-                            </p>
+                        <div class="flex items-center gap-3">
+                            <span
+                                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-xs font-bold text-indigo-600 ring-1 ring-indigo-100"
+                            >
+                                3
+                            </span>
+                            <div>
+                                <h2 class="text-sm font-semibold text-slate-800">Articles commandés</h2>
+                                <p class="mt-0.5 text-xs text-slate-500">
+                                    Le prix d’achat est prérempli. Le stock affiché correspond à l’entrepôt sélectionné.
+                                </p>
+                            </div>
                         </div>
                         <button
                             type="button"
-                            class="rounded-xl bg-slate-900 px-3 py-2 text-xs font-medium text-white hover:bg-slate-800"
+                            class="rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800"
                             @click="ajouterLigne"
                         >
                             + Ajouter une ligne
@@ -490,10 +536,25 @@ onMounted(charger);
                     </div>
 
                     <div class="mt-4 space-y-4">
-                        <article v-for="(ligne, index) in form.lignes" :key="index" class="rounded-2xl border border-slate-200 p-4">
+                        <article
+                            v-for="(ligne, index) in form.lignes"
+                            :key="index"
+                            class="rounded-2xl border border-slate-200 bg-slate-50/40 p-4 transition hover:border-indigo-200"
+                        >
                             <div class="flex items-center justify-between">
-                                <p class="text-xs font-medium tracking-wide text-slate-500 uppercase">Ligne {{ index + 1 }}</p>
-                                <button type="button" class="text-xs font-medium text-rose-600 hover:text-rose-700" @click="retirerLigne(index)">
+                                <span class="inline-flex items-center gap-2">
+                                    <span
+                                        class="flex h-6 w-6 items-center justify-center rounded-lg bg-white text-[10px] font-bold text-indigo-600 ring-1 ring-slate-200"
+                                    >
+                                        {{ index + 1 }}
+                                    </span>
+                                    <span class="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Ligne</span>
+                                </span>
+                                <button
+                                    type="button"
+                                    class="rounded-lg px-2 py-1 text-xs font-medium text-rose-600 transition hover:bg-rose-50 hover:text-rose-700"
+                                    @click="retirerLigne(index)"
+                                >
                                     Supprimer
                                 </button>
                             </div>
@@ -528,7 +589,7 @@ onMounted(charger);
                                                     :class="Number(article.stock_entrepot) > 0 ? 'text-emerald-600' : 'text-amber-600'"
                                                     >Stock : {{ Number(article.stock_entrepot ?? 0).toLocaleString('fr-FR') }}</span
                                                 >
-                                                <span class="text-slate-400">{{ article.unite || 'pièce' }}</span>
+                                                <span class="text-slate-400">{{ article.stock_unite || article.unite || 'pièce' }}</span>
                                             </span>
                                         </button>
                                     </div>
@@ -604,7 +665,9 @@ onMounted(charger);
                         </article>
                     </div>
 
-                    <div class="mt-5 rounded-2xl bg-slate-900 p-4 text-white">
+                    <div
+                        class="mt-5 overflow-hidden rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-900 to-violet-800 p-4 text-white shadow-lg"
+                    >
                         <div class="grid grid-cols-1 gap-2 text-sm sm:grid-cols-3 sm:justify-items-end">
                             <p class="text-slate-300">
                                 Total HT : <span class="font-semibold text-white">{{ formatMoney(totalHt) }}</span>
@@ -613,38 +676,57 @@ onMounted(charger);
                                 TVA : <span class="font-semibold text-white">{{ formatMoney(totalTva) }}</span>
                             </p>
                             <p class="text-slate-300">
-                                Total TTC : <span class="text-lg font-semibold text-emerald-300">{{ formatMoney(totalTtc) }}</span>
+                                Total TTC : <span class="text-lg font-bold text-emerald-300">{{ formatMoney(totalTtc) }}</span>
                             </p>
                         </div>
                     </div>
                 </section>
 
-                <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                    <label class="mb-1 block text-xs font-medium text-slate-600">Commentaire</label>
+                <section class="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <div class="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-indigo-500 to-violet-500"></div>
+                    <div class="flex items-center gap-3">
+                        <span
+                            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-xs font-bold text-indigo-600 ring-1 ring-indigo-100"
+                        >
+                            4
+                        </span>
+                        <div>
+                            <h2 class="text-sm font-semibold text-slate-800">Commentaire</h2>
+                            <p class="mt-0.5 text-xs text-slate-500">Conditions particulières, référence de devis…</p>
+                        </div>
+                    </div>
                     <textarea
                         v-model="form.commentaire"
                         rows="3"
-                        class="w-full rounded-xl border-slate-200 text-sm shadow-sm placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+                        class="mt-4 w-full rounded-xl border-slate-200 text-sm shadow-sm placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
                         placeholder="Conditions particulières, référence de devis..."
                     ></textarea>
                 </section>
 
-                <div class="flex flex-wrap justify-end gap-3">
-                    <button
-                        type="button"
-                        class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-white"
-                        :disabled="saving"
-                        @click="demanderEnregistrement('brouillon')"
-                    >
-                        Enregistrer en brouillon
-                    </button>
-                    <button
-                        type="submit"
-                        class="rounded-xl bg-indigo-600 px-5 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 disabled:opacity-60"
-                        :disabled="saving"
-                    >
-                        Soumettre à validation
-                    </button>
+                <div
+                    class="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/90 p-3 shadow-lg backdrop-blur"
+                >
+                    <p class="text-xs text-slate-500">
+                        <span class="font-semibold text-slate-700">{{ form.lignes.length }}</span> ligne(s) · Total TTC
+                        <span class="font-semibold text-slate-800">{{ formatMoney(totalTtc) }}</span>
+                    </p>
+                    <div class="flex flex-wrap gap-2">
+                        <button
+                            type="button"
+                            class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 shadow-sm transition hover:border-slate-300 hover:text-slate-800 disabled:opacity-60"
+                            :disabled="saving"
+                            @click="demanderEnregistrement('brouillon')"
+                        >
+                            Enregistrer en brouillon
+                        </button>
+                        <button
+                            type="submit"
+                            class="rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-2 text-sm font-semibold text-white shadow-md shadow-indigo-500/25 transition hover:from-indigo-700 hover:to-violet-700 disabled:opacity-60"
+                            :disabled="saving"
+                        >
+                            Soumettre à validation
+                        </button>
+                    </div>
                 </div>
             </form>
         </main>

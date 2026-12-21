@@ -4,6 +4,12 @@ import { MODES_PAIEMENT, MODES_REGLEMENT, STATUTS_ACHAT } from './useAchats';
 
 const props = defineProps<{ ordre: Record<string, any> }>();
 
+const STATUTS_PAIEMENT: Record<string, { label: string; classe: string }> = {
+    en_attente: { label: 'En attente de validation', classe: 'bg-amber-100 text-amber-700' },
+    valide: { label: 'Validé', classe: 'bg-emerald-100 text-emerald-700' },
+    rejete: { label: 'Rejeté', classe: 'bg-rose-100 text-rose-700' },
+};
+
 const lignes = computed<any[]>(() => props.ordre?.lignes ?? []);
 const receptions = computed<any[]>(() => props.ordre?.receptions ?? []);
 const paiements = computed<any[]>(() => props.ordre?.paiements ?? []);
@@ -26,6 +32,14 @@ function statut(statut: unknown): string {
 
 function statutClasse(statut: unknown): string {
     return STATUTS_ACHAT[String(statut)]?.classe ?? 'bg-slate-100 text-slate-600';
+}
+
+function statutPaiementLabel(statutPaiement: unknown): string {
+    return STATUTS_PAIEMENT[String(statutPaiement)]?.label ?? 'Validé';
+}
+
+function statutPaiementClasse(statutPaiement: unknown): string {
+    return STATUTS_PAIEMENT[String(statutPaiement)]?.classe ?? 'bg-emerald-100 text-emerald-700';
 }
 </script>
 
@@ -132,7 +146,12 @@ function statutClasse(statut: unknown): string {
                 <div v-else class="mt-3 space-y-3">
                     <article v-for="paiement in paiements" :key="paiement.id" class="rounded-xl bg-slate-50 p-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <p class="font-medium text-slate-800">{{ money(paiement.montant) }}</p>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <p class="font-medium text-slate-800">{{ money(paiement.montant) }}</p>
+                                <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold" :class="statutPaiementClasse(paiement.statut)">
+                                    {{ statutPaiementLabel(paiement.statut) }}
+                                </span>
+                            </div>
                             <span class="text-xs text-slate-500">{{ date(paiement.date_paiement) }}</span>
                         </div>
                         <p class="mt-1 text-xs text-slate-500">

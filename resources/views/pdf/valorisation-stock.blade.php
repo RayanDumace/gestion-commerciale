@@ -44,6 +44,8 @@
                 <th style="padding: 5px; border: 1px solid #000; font-size: 7px; font-weight: bold; width: 7%;">Unité</th>
                 <th style="padding: 5px; border: 1px solid #000; font-size: 7px; font-weight: bold; text-align: right; width: 9%;">CMUP</th>
                 <th style="padding: 5px; border: 1px solid #000; font-size: 7px; font-weight: bold; text-align: right; width: 10%;">Valeur CMUP</th>
+                <th style="padding: 5px; border: 1px solid #000; font-size: 7px; font-weight: bold; text-align: right; width: 9%;">Dépréciation</th>
+                <th style="padding: 5px; border: 1px solid #000; font-size: 7px; font-weight: bold; text-align: right; width: 9%;">Valeur nette</th>
                 <th style="padding: 5px; border: 1px solid #000; font-size: 7px; font-weight: bold; text-align: right; width: 9%;">Coût standard</th>
                 <th style="padding: 5px; border: 1px solid #000; font-size: 7px; font-weight: bold; text-align: right; width: 10%;">Valeur standard</th>
                 <th style="padding: 5px; border: 1px solid #000; font-size: 7px; font-weight: bold; text-align: right; width: 9%;">Écart</th>
@@ -63,6 +65,12 @@
                     </td>
                     <td style="padding: 4px; border: 1px solid #000; font-size: 7px; text-align: right;">
                         {{ $ligne['valeur_cmp'] !== null ? number_format((float) $ligne['valeur_cmp'], 0, ',', ' ').' FCFA' : '—' }}
+                    </td>
+                    <td style="padding: 4px; border: 1px solid #000; font-size: 7px; text-align: right; color: #b91c1c;">
+                        {{ ($ligne['depreciation_cumulee'] ?? 0) > 0 ? number_format((float) $ligne['depreciation_cumulee'], 0, ',', ' ').' FCFA' : '—' }}
+                    </td>
+                    <td style="padding: 4px; border: 1px solid #000; font-size: 7px; text-align: right;">
+                        {{ $ligne['valeur_nette'] !== null ? number_format((float) $ligne['valeur_nette'], 0, ',', ' ').' FCFA' : '—' }}
                     </td>
                     <td style="padding: 4px; border: 1px solid #000; font-size: 7px; text-align: right;">
                         {{ $ligne['standard_unitaire'] !== null ? number_format((float) $ligne['standard_unitaire'], 0, ',', ' ').' FCFA' : '—' }}
@@ -87,7 +95,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="11" style="text-align: center; padding: 20px; border: 1px solid #000;">Aucun article à valoriser pour ces critères</td>
+                    <td colspan="13" style="text-align: center; padding: 20px; border: 1px solid #000;">Aucun article à valoriser pour ces critères</td>
                 </tr>
             @endforelse
         </tbody>
@@ -98,6 +106,8 @@
                 <td style="padding: 5px; border: 1px solid #000;"></td>
                 <td style="padding: 5px; border: 1px solid #000;"></td>
                 <td style="padding: 5px; border: 1px solid #000; font-size: 8px; text-align: right;">{{ number_format((float) $totaux['valeur_cmp'], 0, ',', ' ') }} FCFA</td>
+                <td style="padding: 5px; border: 1px solid #000; font-size: 8px; text-align: right; color: #b91c1c;">{{ number_format((float) ($totaux['depreciation_cumulee'] ?? 0), 0, ',', ' ') }} FCFA</td>
+                <td style="padding: 5px; border: 1px solid #000; font-size: 8px; text-align: right;">{{ number_format((float) ($totaux['valeur_nette'] ?? 0), 0, ',', ' ') }} FCFA</td>
                 <td style="padding: 5px; border: 1px solid #000;"></td>
                 <td style="padding: 5px; border: 1px solid #000; font-size: 8px; text-align: right;">{{ number_format((float) $totaux['valeur_standard'], 0, ',', ' ') }} FCFA</td>
                 <td style="padding: 5px; border: 1px solid #000; font-size: 8px; text-align: right;">{{ number_format((float) $totaux['ecart_valeur'], 0, ',', ' ') }} FCFA</td>

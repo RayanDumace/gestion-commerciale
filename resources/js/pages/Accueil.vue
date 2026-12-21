@@ -646,10 +646,24 @@
                 </button>
             </div>
         </div>
+
+        <MessageModal
+            v-model="messageModal.open"
+            :title="messageModal.title"
+            :message="messageModal.message"
+            :type="messageModal.type"
+            :confirm-text="messageModal.confirmText"
+            :cancel-text="messageModal.cancelText"
+            :show-cancel="messageModal.showCancel"
+            confirm-button-class="bg-rose-600 hover:bg-rose-700"
+            @confirm="confirmMessageModal"
+            @cancel="closeMessageModal(false)"
+        />
     </div>
 </template>
 
 <script setup lang="ts">
+import MessageModal from '@/components/modals/MessageModal.vue';
 import OnlineUsersBadge from '@/components/OnlineUsersBadge.vue';
 import FloatingWindow from '@/components/ui/FloatingWindow.vue';
 import { preloadView } from '@/components/views/viewLoader';
@@ -692,6 +706,7 @@ import {
     Zap,
 } from 'lucide-vue-next';
 import { computed, onMounted, ref } from 'vue';
+import { useMessageModal } from '../composables/useMessageModal';
 import { useMenuFilter } from '../composables/usePermissions';
 
 interface MenuItemType {
@@ -1066,6 +1081,7 @@ const accesRapides = [
 
 // Système de permissions
 const { filterMenuItems, canView, initializeFromProps } = useMenuFilter();
+const { messageModal, showConfirm, closeMessageModal, confirmMessageModal } = useMessageModal();
 
 // Nom de l'entreprise
 const entrepriseNom = ref<string>('');
@@ -1101,16 +1117,33 @@ const debugPermissions = async () => {
 const currentPath = ref<string[]>();
 
 // Fonction de déconnexion
-async function deconnexion() {
-    if (confirm('🚪 Voulez-vous vraiment vous déconnecter ?')) {
-        try {
-            await axiosInstance.post('/logout');
-            redirectTo('/login');
-        } catch (error) {
-            console.error('Erreur lors de la déconnexion:', error);
-            // Même en cas d'erreur, rediriger vers la page de connexion
-            redirectTo('/login');
-        }
+const deconnexionEnCours = ref(false);
+
+async function deconnexion(): Promise<void> {
+    if (deconnexionEnCours.value) {
+        return;
+    }
+
+    const confirme = await showConfirm('Voulez-vous vraiment vous déconnecter ?', {
+        title: 'Déconnexion',
+        confirmText: 'Se déconnecter',
+        cancelText: 'Annuler',
+        type: 'warning',
+    });
+
+    if (!confirme) {
+        return;
+    }
+
+    deconnexionEnCours.value = true;
+
+    try {
+        await axiosInstance.post('/logout');
+    } catch (error) {
+        console.error('Erreur lors de la déconnexion:', error);
+    } finally {
+        // Même en cas d'erreur, rediriger vers la page de connexion
+        redirectTo('/login');
     }
 }
 
@@ -1327,9 +1360,7 @@ const viewMap: Record<string, string> = {
     'Action Exploitation': 'ExploitationAction',
     'Afficher Exploitation': 'ExploitationView',
     'Créer Achats': 'AchatsCreate',
-    'Action Achats': 'AchatsAction',
-    'Valider Achats': 'AchatsValidation',
-    'Afficher Achats': 'AchatsView',
+    Achats: 'AchatsAction',
     'Fournisseurs achats': 'AchatsFournisseurs',
     'Créances fournisseurs': 'AchatsCreances',
     // 'Règlement': 'ConsultReglement',
@@ -1371,6 +1402,9 @@ const viewMap: Record<string, string> = {
     'Afficher Liste mouvements': 'ListeMouvementsEntreeSortieStock',
     'Saisie inventaire': 'SaisieInventaire',
     'Valorisation du stock': 'ValorisationStock',
+    'Constater une dépréciation': 'ConstaterDepreciation',
+    'Suivi des dépréciations': 'SuiviDepreciations',
+    'Paramètres dépréciation': 'ParametresDepreciation',
     // 'Saisie règles*': 'SaisieRegles',
     'Stocks par entrepôt': 'StocksParEntrepot',
     'Suivi des articles': 'SuiviDesArticles',
@@ -1491,6 +1525,10 @@ const originalMenuItems: MenuItemType[] = [
                 ],
             },
             {
+                label: 'Dépréciation du stock',
+                children: ['Constater une dépréciation', 'Suivi des dépréciations', 'Paramètres dépréciation'],
+            },
+            {
                 label: 'Stocks par Entrepôt',
                 children: [
                     'Stocks par entrepôt',
@@ -1562,25 +1600,7 @@ const originalMenuItems: MenuItemType[] = [
             },
             {
                 label: 'Achats',
-                children: [
-                    {
-                        label: 'Créer',
-                        children: ['Créer Achats'],
-                    },
-                    {
-                        label: 'Action',
-                        children: ['Action Achats'],
-                    },
-                    {
-                        label: 'Valider',
-                        children: ['Valider Achats'],
-                    },
-                    {
-                        label: 'Afficher',
-                        children: ['Afficher Achats'],
-                    },
-                    'Créances fournisseurs',
-                ],
+                children: ['Créer Achats', 'Achats', 'Créances fournisseurs'],
             },
             {
                 label: 'Configurations commerciales',

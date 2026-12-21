@@ -127,3 +127,22 @@ Route::get('comptes-comptables-tresorerie/classes', [CompteComptableTresorerieCo
 Route::resource('comptes-comptables-tresorerie', CompteComptableTresorerieController::class);
 Route::patch('comptes-comptables-tresorerie/{compteComptableTresorerie}/toggle-status', [CompteComptableTresorerieController::class, 'toggleStatus'])->name('comptes-comptables-tresorerie.toggle-status');
 Route::get('comptes-comptables-tresorerie/{compteComptableTresorerie}/export', [CompteComptableTresorerieController::class, 'export'])->name('comptes-comptables-tresorerie.export');
+
+// Activation licence (desktop)
+Route::get('/activation-licence', [\App\Http\Controllers\LicenseActivationController::class, 'show'])->name('license.activation.show');
+Route::post('/activation-licence', [\App\Http\Controllers\LicenseActivationController::class, 'store'])->name('license.activation.store');
+Route::post('/activation-licence/revalider', [\App\Http\Controllers\LicenseActivationController::class, 'revalidate'])->name('license.activation.revalidate');
+Route::post('/activation-licence/demande', [\App\Http\Controllers\LicenseActivationController::class, 'request'])->name('license.activation.request');
+Route::post('/activation-licence/effacer', [\App\Http\Controllers\LicenseActivationController::class, 'clear'])->name('license.activation.clear');
+// Routes admin licences (temporaire: chemin caché, à sécuriser)
+Route::prefix('raduma')->name('raduma.')->group(function () {
+    Route::get('/', fn () => redirect()->route('raduma.licenses.index'));
+    Route::get('/licenses', [\App\Http\Controllers\Raduma\LicenseAdminController::class, 'index'])->name('licenses.index');
+    Route::post('/licenses', [\App\Http\Controllers\Raduma\LicenseAdminController::class, 'store'])->name('licenses.store');
+    Route::get('/licenses/{license}', [\App\Http\Controllers\Raduma\LicenseAdminController::class, 'show'])->name('licenses.show');
+    Route::put('/licenses/{license}', [\App\Http\Controllers\Raduma\LicenseAdminController::class, 'update'])->name('licenses.update');
+    Route::post('/licenses/{license}/revoke', [\App\Http\Controllers\Raduma\LicenseAdminController::class, 'revoke'])->name('licenses.revoke');
+    Route::post('/licenses/{license}/restore', [\App\Http\Controllers\Raduma\LicenseAdminController::class, 'restore'])->name('licenses.restore');
+    Route::post('/licenses/{license}/activations/{activation}/revoke', [\App\Http\Controllers\Raduma\LicenseAdminController::class, 'revokeActivation'])->name('licenses.activations.revoke');
+    Route::post('/licenses/{license}/activations/{activation}/restore', [\App\Http\Controllers\Raduma\LicenseAdminController::class, 'reactivateActivation'])->name('licenses.activations.restore');
+});

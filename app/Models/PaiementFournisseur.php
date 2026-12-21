@@ -14,6 +14,12 @@ class PaiementFournisseur extends Model
 {
     use HasFactory, HasSyncUuid, NormalizesSyncColumns, ResolvesSyncRelationKeys, SyncsUuidForeignKeys;
 
+    public const STATUT_EN_ATTENTE = 'en_attente';
+
+    public const STATUT_VALIDE = 'valide';
+
+    public const STATUT_REJETE = 'rejete';
+
     protected $table = 'paiements_fournisseurs';
 
     protected $fillable = [
@@ -31,6 +37,11 @@ class PaiementFournisseur extends Model
         'reference',
         'date_paiement',
         'notes',
+        'statut',
+        'valide_par',
+        'valide_par_uuid',
+        'date_validation',
+        'motif_rejet',
         'created_by',
         'created_by_uuid',
     ];
@@ -38,11 +49,13 @@ class PaiementFournisseur extends Model
     protected $casts = [
         'montant' => 'decimal:2',
         'date_paiement' => 'date',
+        'date_validation' => 'datetime',
     ];
 
     protected $attributes = [
         'type' => 'solde',
         'mode_paiement' => 'espece',
+        'statut' => self::STATUT_EN_ATTENTE,
     ];
 
     public function fournisseur(): BelongsTo
@@ -70,6 +83,21 @@ class PaiementFournisseur extends Model
         return $this->syncBelongsTo(User::class, 'created_by_uuid', 'created_by');
     }
 
+    public function valideur(): BelongsTo
+    {
+        return $this->syncBelongsTo(User::class, 'valide_par_uuid', 'valide_par');
+    }
+
+    public function estEnAttente(): bool
+    {
+        return $this->statut === self::STATUT_EN_ATTENTE;
+    }
+
+    public function estValide(): bool
+    {
+        return $this->statut === self::STATUT_VALIDE;
+    }
+
     protected function uuidForeignKeyMap(): array
     {
         return [
@@ -78,6 +106,7 @@ class PaiementFournisseur extends Model
             'caisse_id' => ['uuid' => 'caisse_uuid', 'table' => 'caisses'],
             'mouvement_caisse_id' => ['uuid' => 'mouvement_caisse_uuid', 'table' => 'mouvements_caisse'],
             'created_by' => ['uuid' => 'created_by_uuid', 'table' => 'users'],
+            'valide_par' => ['uuid' => 'valide_par_uuid', 'table' => 'users'],
         ];
     }
 }

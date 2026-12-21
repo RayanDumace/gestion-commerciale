@@ -7,6 +7,7 @@ use App\Models\Caissier;
 use App\Models\EntreeStock;
 use App\Models\Fournisseur;
 use App\Models\LigneOrdreAchat;
+use App\Models\MouvementCaisse;
 use App\Models\OrdreAchat;
 use App\Models\PaiementFournisseur;
 use App\Models\ReceptionAchat;
@@ -223,7 +224,7 @@ it('marks an order as received after the remaining quantities arrive', function 
     expect(ReceptionAchat::query()->where('ordre_achat_id', $ordre['id'])->count())->toBe(2);
 });
 
-it('records a payment on a credit order and reduces the supplier balance', function (): void {
+it('registers a supplier payment as pending then debits the cash register on validation', function (): void {
     $context = createAchatTestContext();
     $ordre = creerOrdreAchatTest($this, $context);
 
@@ -241,9 +242,27 @@ it('records a payment on a credit order and reduces the supplier balance', funct
             'mode_paiement' => 'espece',
             'reference' => 'PAY-001',
         ])
-        ->assertCreated();
+        ->assertCreated()
+        ->assertJsonPath('paiement.statut', PaiementFournisseur::STATUT_EN_ATTENTE);
 
-    expect(PaiementFournisseur::query()->where('ordre_achat_id', $ordre['id'])->count())->toBe(1);
+    $paiement = PaiementFournisseur::query()->where('ordre_achat_id', $ordre['id'])->firstOrFail();
+
+    expect($paiement->statut)->toBe(PaiementFournisseur::STATUT_EN_ATTENTE);
+    expect((float) $context['caisse']->fresh()->solde_actuel)->toBe(100000.0);
+    expect((float) $context['fournisseur']->fresh()->solde)->toBe(10000.0);
+    expect((float) OrdreAchat::query()->findOrFail($ordre['id'])->montant_restant)->toBe(10000.0);
+
+    $this->actingAs($context['user'])
+        ->getJson('/api/achats/creances')
+        ->assertOk()
+        ->assertJsonPath('data.0.nom', 'Fournisseur Test')
+        ->assertJsonPath('data.0.dette', 10000);
+
+    $this->actingAs($context['user'])
+        ->postJson("/api/achats/paiements/{$paiement->id}/valider")
+        ->assertOk()
+        ->assertJsonPath('paiement.statut', PaiementFournisseur::STATUT_VALIDE);
+
     expect((float) $context['caisse']->fresh()->solde_actuel)->toBe(97500.0);
     expect((float) $context['fournisseur']->fresh()->solde)->toBe(7500.0);
     expect((float) OrdreAchat::query()->findOrFail($ordre['id'])->montant_restant)->toBe(7500.0);
@@ -251,8 +270,105 @@ it('records a payment on a credit order and reduces the supplier balance', funct
     $this->actingAs($context['user'])
         ->getJson('/api/achats/creances')
         ->assertOk()
-        ->assertJsonPath('data.0.nom', 'Fournisseur Test')
         ->assertJsonPath('data.0.dette', 7500);
+});
+
+it('rejects a pending supplier payment without debiting the cash register', function (): void {
+    $context = createAchatTestContext();
+    $ordre = creerOrdreAchatTest($this, $context);
+
+    $this->actingAs($context['user'])
+        ->postJson("/api/achats/ordres/{$ordre['id']}/valider")
+        ->assertOk();
+
+    $this->actingAs($context['user'])
+        ->postJson("/api/achats/ordres/{$ordre['id']}/paiements", [
+            'montant' => 2500,
+            'caisse_id' => $context['caisse']->id,
+            'type' => 'solde',
+            'mode_paiement' => 'espece',
+        ])
+        ->assertCreated();
+
+    $paiement = PaiementFournisseur::query()->where('ordre_achat_id', $ordre['id'])->firstOrFail();
+
+    $this->actingAs($context['user'])
+        ->postJson("/api/achats/paiements/{$paiement->id}/rejeter", ['motif' => 'Doublon'])
+        ->assertOk()
+        ->assertJsonPath('paiement.statut', PaiementFournisseur::STATUT_REJETE)
+        ->assertJsonPath('paiement.motif_rejet', 'Doublon');
+
+    expect((float) $context['caisse']->fresh()->solde_actuel)->toBe(100000.0);
+    expect((float) $context['fournisseur']->fresh()->solde)->toBe(10000.0);
+    expect((float) OrdreAchat::query()->findOrFail($ordre['id'])->montant_restant)->toBe(10000.0);
+    expect(MouvementCaisse::query()
+        ->where('document', $ordre['numero'])
+        ->where('statut', 'annule')
+        ->count())->toBe(1);
+
+    $this->actingAs($context['user'])
+        ->postJson("/api/achats/paiements/{$paiement->id}/valider")
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('statut');
+});
+
+it('rejects a supplier payment above the remaining balance', function (): void {
+    $context = createAchatTestContext();
+    $ordre = creerOrdreAchatTest($this, $context);
+
+    $this->actingAs($context['user'])
+        ->postJson("/api/achats/ordres/{$ordre['id']}/valider")
+        ->assertOk();
+
+    $this->actingAs($context['user'])
+        ->postJson("/api/achats/ordres/{$ordre['id']}/paiements", [
+            'montant' => 12500,
+            'caisse_id' => $context['caisse']->id,
+            'type' => 'solde',
+            'mode_paiement' => 'espece',
+        ])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('montant');
+
+    expect(PaiementFournisseur::query()->where('ordre_achat_id', $ordre['id'])->count())->toBe(0);
+    expect((float) $context['fournisseur']->fresh()->solde)->toBe(10000.0);
+});
+
+it('lists supplier payments and downloads a payment receipt', function (): void {
+    $context = createAchatTestContext();
+    $ordre = creerOrdreAchatTest($this, $context);
+
+    $this->actingAs($context['user'])
+        ->postJson("/api/achats/ordres/{$ordre['id']}/valider")
+        ->assertOk();
+
+    $this->actingAs($context['user'])
+        ->postJson("/api/achats/ordres/{$ordre['id']}/paiements", [
+            'montant' => 2500,
+            'caisse_id' => $context['caisse']->id,
+            'type' => 'solde',
+            'mode_paiement' => 'espece',
+            'reference' => 'PAY-LIST-001',
+        ])
+        ->assertCreated();
+
+    $paiement = PaiementFournisseur::query()->where('ordre_achat_id', $ordre['id'])->firstOrFail();
+
+    $this->actingAs($context['user'])
+        ->getJson("/api/achats/fournisseurs/{$context['fournisseur']->id}/paiements")
+        ->assertOk()
+        ->assertJsonPath('fournisseur.nom', 'Fournisseur Test')
+        ->assertJsonPath('paiements.0.id', $paiement->id)
+        ->assertJsonPath('paiements.0.reference', 'PAY-LIST-001')
+        ->assertJsonPath('paiements.0.ordre.numero', $ordre['numero'])
+        ->assertJsonPath('paiements.0.statut', PaiementFournisseur::STATUT_EN_ATTENTE)
+        ->assertJsonPath('totaux.montant', 0)
+        ->assertJsonPath('totaux.en_attente', 2500);
+
+    $this->actingAs($context['user'])
+        ->get("/api/achats/paiements/{$paiement->id}/recu")
+        ->assertOk()
+        ->assertHeader('content-type', 'application/pdf');
 });
 
 it('rejects a purchase order and allows it to be submitted again', function (): void {
@@ -321,6 +437,11 @@ it('renders the purchase module pages', function (): void {
         ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page->component('viewsExSafe/AchatsCreate'));
 
     $this->actingAs($user)
+        ->get('/achats')
+        ->assertOk()
+        ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page->component('viewsExSafe/AchatsAction'));
+
+    $this->actingAs($user)
         ->get('/achats/action')
         ->assertOk()
         ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page->component('viewsExSafe/AchatsAction'));
@@ -328,12 +449,12 @@ it('renders the purchase module pages', function (): void {
     $this->actingAs($user)
         ->get('/achats/valider')
         ->assertOk()
-        ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page->component('viewsExSafe/AchatsValidation'));
+        ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page->component('viewsExSafe/AchatsAction'));
 
     $this->actingAs($user)
         ->get('/achats/afficher')
         ->assertOk()
-        ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page->component('viewsExSafe/AchatsView'));
+        ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page->component('viewsExSafe/AchatsAction'));
 
     $this->actingAs($user)
         ->get('/achats/fournisseurs')
@@ -393,4 +514,138 @@ it('masks a cancelled order and supports bulk actions', function (): void {
         'id' => $ordreB['id'],
         'statut' => OrdreAchat::STATUT_ANNULE,
     ]);
+});
+
+it('returns real packaging units for purchase article search', function (): void {
+    $context = createAchatTestContext();
+    \App\Services\ConditionnementResolver::forgetCache();
+
+    $bouteille = \App\Models\Conditionnement::query()->create([
+        'conditionnement' => 'bouteilles',
+        'libelle' => 'Btlles',
+        'multiplicateur' => 1,
+    ]);
+    $palette = \App\Models\Conditionnement::query()->create([
+        'conditionnement' => 'Palettes',
+        'libelle' => 'Palettes',
+        'multiplicateur' => 24,
+        'sous_conditionnement_id' => $bouteille->id,
+        'sous_conditionnement_uuid' => $bouteille->uuid,
+    ]);
+
+    $categorie = \App\Models\CategorieArticle::query()->create([
+        'code' => 'CAT-BOI',
+        'libelle' => 'Boissons',
+        'conditionnement' => 'Palettes',
+    ]);
+
+    $article = Article::query()->create([
+        'code' => 'VKSA0001',
+        'nom' => 'VK BLUE ZERO',
+        'prix_achat' => 600,
+        'prix_vente' => 1000,
+        'unite' => 'carton',
+        'actif' => true,
+        'categorie_id' => $categorie->id,
+        'categorie_uuid' => $categorie->uuid,
+    ]);
+
+    $response = $this->actingAs($context['user'])
+        ->getJson('/api/achats/articles/recherche?q=VK+BLUE&entrepot_id='.$context['agence']->id)
+        ->assertOk()
+        ->json();
+
+    expect($response)->toHaveCount(1);
+    expect(collect($response[0]['unites'])->pluck('value')->all())->toBe(['conditionnement', 'sous_conditionnement']);
+    expect($response[0]['unites'][0]['nom'])->toBe('Palettes');
+    expect($response[0]['unites'][0]['type_saisie'])->toBe('pack');
+    expect((float) $response[0]['unites'][0]['multiplicateur'])->toBe(24.0);
+    expect($response[0]['unites'][1]['nom'])->toBe('Btlles');
+    expect($response[0]['unites'][1]['type_saisie'])->toBe('sous_pack');
+    expect($response[0]['stock_unite'])->toBe('Btlles');
+});
+
+it('converts packaged purchase reception quantities to base stock units', function (): void {
+    $context = createAchatTestContext();
+    \App\Services\ConditionnementResolver::forgetCache();
+
+    $bouteille = \App\Models\Conditionnement::query()->create([
+        'conditionnement' => 'bouteilles',
+        'libelle' => 'Btlles',
+        'multiplicateur' => 1,
+    ]);
+    \App\Models\Conditionnement::query()->create([
+        'conditionnement' => 'Palettes',
+        'libelle' => 'Palettes',
+        'multiplicateur' => 24,
+        'sous_conditionnement_id' => $bouteille->id,
+        'sous_conditionnement_uuid' => $bouteille->uuid,
+    ]);
+    $categorie = \App\Models\CategorieArticle::query()->create([
+        'code' => 'CAT-BOI2',
+        'libelle' => 'Boissons',
+        'conditionnement' => 'Palettes',
+    ]);
+    $article = Article::query()->create([
+        'code' => 'VKAL0002',
+        'nom' => 'VK ORANGE & PASSION FRUIT',
+        'prix_achat' => 375,
+        'prix_vente' => 1000,
+        'unite' => 'carton',
+        'actif' => true,
+        'categorie_id' => $categorie->id,
+        'categorie_uuid' => $categorie->uuid,
+    ]);
+
+    $ordre = $this->actingAs($context['user'])
+        ->postJson('/api/achats/ordres', [
+            'fournisseur_id' => $context['fournisseur']->id,
+            'agence_id' => $context['agence']->id,
+            'entrepot_id' => $context['agence']->id,
+            'date_commande' => now()->toDateString(),
+            'mode_reglement' => OrdreAchat::MODE_CREDIT,
+            'lignes' => [[
+                'article_id' => $article->id,
+                'quantite' => 10,
+                'unite' => 'Palettes',
+                'type_saisie' => 'pack',
+                'multiplicateur' => 24,
+                'conditionnement' => 'Palettes',
+                'prix_unitaire_ht' => 9000,
+                'taux_tva' => 0,
+            ]],
+        ])
+        ->assertCreated()
+        ->json();
+
+    $ligne = LigneOrdreAchat::query()->where('ordre_achat_id', $ordre['id'])->firstOrFail();
+    $this->actingAs($context['user'])->postJson("/api/achats/ordres/{$ordre['id']}/valider")->assertOk();
+
+    $this->actingAs($context['user'])
+        ->postJson("/api/achats/ordres/{$ordre['id']}/receptions", [
+            'date_reception' => now()->toDateString(),
+            'lignes' => [[
+                'ligne_id' => $ligne->id,
+                'quantite_recue' => 10,
+                'quantite_endommagee' => 0,
+            ]],
+        ])
+        ->assertCreated()
+        ->assertJsonPath('ordre.statut', OrdreAchat::STATUT_RECU);
+
+    $ligne->refresh();
+    expect((float) $ligne->quantite_recue)->toBe(10.0);
+    expect((float) $ligne->quantite_restante)->toBe(0.0);
+
+    $entree = EntreeStock::query()->where('document_source', $ordre['numero'])->firstOrFail();
+    $ligneBe = $entree->lignes()->firstOrFail();
+    expect((float) $ligneBe->quantite)->toBe(240.0);
+    expect((float) $ligneBe->multiplicateur)->toBe(24.0);
+    expect($ligneBe->type_saisie)->toBe('pack');
+    expect($ligneBe->unite)->toBe('Btlles');
+    expect($ligneBe->conditionnement)->toBe('Palettes');
+    expect((float) $ligneBe->prix_achat)->toBe(375.0);
+
+    expect((float) StockParEntrepot::query()->where('entrepot_id', $context['agence']->id)->value('stock_actuel'))->toBe(240.0);
+    expect((float) $article->fresh()->stock_actuel)->toBe(240.0);
 });

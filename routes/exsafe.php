@@ -18,6 +18,7 @@ use App\Http\Controllers\CommissionController;
 use App\Http\Controllers\ComptabilisationController;
 use App\Http\Controllers\CompteStandardController;
 use App\Http\Controllers\DatabaseSettingsController;
+use App\Http\Controllers\DepreciationController;
 use App\Http\Controllers\EcritureComptableController;
 use App\Http\Controllers\EcritureComptableProductionController;
 use App\Http\Controllers\EntreeStockController;
@@ -789,6 +790,50 @@ Route::prefix('valorisation-stock')->group(function (): void {
 Route::get('alertes-stock', function () {
     return Inertia::render('viewsExSafe/AlertesStock');
 })->name('alertes-stock');
+
+// Routes pour la dépréciation du stock
+Route::middleware('permission:view.depreciations|create.depreciations')->group(function (): void {
+    Route::get('depreciations/constater', [DepreciationController::class, 'pageConstater'])->name('depreciations.constater');
+    Route::get('depreciations/suivi', [DepreciationController::class, 'pageSuivi'])->name('depreciations.suivi');
+});
+
+Route::get('depreciations/parametres', [DepreciationController::class, 'pageParametres'])
+    ->middleware('permission:manage.depreciations')
+    ->name('depreciations.parametres');
+
+Route::prefix('depreciations')->group(function (): void {
+    Route::get('/options', [DepreciationController::class, 'options'])
+        ->middleware('permission:view.depreciations|create.depreciations');
+    Route::get('/articles', [DepreciationController::class, 'articles'])
+        ->middleware('permission:view.depreciations|create.depreciations');
+    Route::get('/donnees', [DepreciationController::class, 'donnees'])
+        ->middleware('permission:view.depreciations');
+    Route::post('/', [DepreciationController::class, 'store'])
+        ->middleware('permission:create.depreciations');
+    Route::get('/{depreciation}', [DepreciationController::class, 'show'])
+        ->middleware('permission:view.depreciations|create.depreciations');
+    Route::put('/{depreciation}', [DepreciationController::class, 'update'])
+        ->middleware('permission:create.depreciations');
+    Route::post('/{depreciation}/valider', [DepreciationController::class, 'valider'])
+        ->middleware('permission:validate.depreciations');
+    Route::post('/{depreciation}/annuler', [DepreciationController::class, 'annuler'])
+        ->middleware('permission:cancel.depreciations');
+    Route::post('/{depreciation}/reprendre', [DepreciationController::class, 'reprendre'])
+        ->middleware('permission:create.depreciations');
+    Route::get('/{depreciation}/pdf', [DepreciationController::class, 'pdf'])
+        ->middleware('permission:view.depreciations');
+});
+
+Route::prefix('types-depreciations')->group(function (): void {
+    Route::get('/', [DepreciationController::class, 'types'])
+        ->middleware('permission:view.depreciations|manage.depreciations');
+    Route::post('/', [DepreciationController::class, 'storeType'])
+        ->middleware('permission:manage.depreciations');
+    Route::put('/{type}', [DepreciationController::class, 'updateType'])
+        ->middleware('permission:manage.depreciations');
+    Route::delete('/{type}', [DepreciationController::class, 'destroyType'])
+        ->middleware('permission:manage.depreciations');
+});
 
 Route::get('suivi-des-articles', function () {
     return Inertia::render('viewsExSafe/SuiviDesArticles');
@@ -1618,17 +1663,21 @@ Route::get('achats/creer', function () {
     return Inertia::render('viewsExSafe/AchatsCreate');
 })->middleware(['auth', 'permission:achats.create'])->name('achats.creer');
 
+Route::get('achats', function () {
+    return Inertia::render('viewsExSafe/AchatsAction');
+})->middleware(['auth', 'permission:achats.view|achats.create|achats.action|achats.valider'])->name('achats.index');
+
 Route::get('achats/action', function () {
     return Inertia::render('viewsExSafe/AchatsAction');
-})->middleware(['auth', 'permission:achats.action'])->name('achats.action');
+})->middleware(['auth', 'permission:achats.view|achats.create|achats.action|achats.valider'])->name('achats.action');
 
 Route::get('achats/valider', function () {
-    return Inertia::render('viewsExSafe/AchatsValidation');
-})->middleware(['auth', 'permission:achats.valider'])->name('achats.valider');
+    return Inertia::render('viewsExSafe/AchatsAction');
+})->middleware(['auth', 'permission:achats.view|achats.create|achats.action|achats.valider'])->name('achats.valider');
 
 Route::get('achats/afficher', function () {
-    return Inertia::render('viewsExSafe/AchatsView');
-})->middleware(['auth', 'permission:achats.view'])->name('achats.afficher');
+    return Inertia::render('viewsExSafe/AchatsAction');
+})->middleware(['auth', 'permission:achats.view|achats.create|achats.action|achats.valider'])->name('achats.afficher');
 
 Route::get('achats/fournisseurs', function () {
     return Inertia::render('viewsExSafe/AchatsFournisseurs');
@@ -1702,6 +1751,15 @@ Route::prefix('api/achats')->middleware('auth')->group(function () {
         ->middleware('permission:achats.view|achats.create|achats.action');
     Route::get('/creances', [\App\Http\Controllers\OrdreAchatController::class, 'creances'])
         ->middleware('permission:achats.view|achats.create|achats.action');
+
+    Route::get('/fournisseurs/{fournisseur}/paiements', [\App\Http\Controllers\OrdreAchatController::class, 'paiementsFournisseur'])
+        ->middleware('permission:achats.view|achats.create|achats.action');
+    Route::get('/paiements/{paiement}/recu', [\App\Http\Controllers\OrdreAchatController::class, 'recuPaiementFournisseur'])
+        ->middleware('permission:achats.view|achats.create|achats.action');
+    Route::post('/paiements/{paiement}/valider', [\App\Http\Controllers\OrdreAchatController::class, 'validerPaiementFournisseur'])
+        ->middleware('permission:achats.valider|achats.action');
+    Route::post('/paiements/{paiement}/rejeter', [\App\Http\Controllers\OrdreAchatController::class, 'rejeterPaiementFournisseur'])
+        ->middleware('permission:achats.valider|achats.action');
 });
 
 // Duplication des documents commerciaux en conservant leur contenu et en recréant un brouillon numéroté.

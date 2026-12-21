@@ -48,7 +48,7 @@ function confirm(): void {
 </script>
 
 <template>
-    <div v-if="show" class="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm">
+    <div v-if="show" class="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm">
         <div class="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl ring-1 shadow-slate-900/10 ring-slate-200/60">
             <h3 class="text-lg font-semibold text-slate-800">{{ title }}</h3>
             <p v-if="message" class="mt-2 text-sm text-slate-600">{{ message }}</p>

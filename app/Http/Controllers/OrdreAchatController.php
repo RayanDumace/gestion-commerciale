@@ -11,6 +11,7 @@ use App\Models\Agence;
 use App\Models\Article;
 use App\Models\Fournisseur;
 use App\Models\OrdreAchat;
+use App\Models\PaiementFournisseur;
 use App\Models\ReceptionAchat;
 use App\Services\AchatService;
 use App\Services\CaisseAccessService;
@@ -213,35 +214,65 @@ class OrdreAchatController extends Controller
             }
         }
 
-        return response()->json($articles->map(function (Article $article) use ($stocks, $entrepotId): array {
-            $conditionnement = $article->conditionnement_nom ?: $article->conditionnement;
-            $sousConditionnement = $article->sous_conditionnement_nom ?: $article->sous_conditionnement;
-            $conditionnementMultiplicateur = (float) ($article->conditionnement_multiplicateur ?: 1);
-            $sousConditionnementMultiplicateur = (float) ($article->sous_conditionnement_multiplicateur ?: 1);
+        $nombreUnite = fn (float $valeur): string => rtrim(rtrim(number_format($valeur, 2, '.', ''), '0'), '.');
 
-            $unites = [
-                ['value' => 'piece', 'label' => $article->unite ?: 'Pièce', 'multiplicateur' => 1, 'type_saisie' => 'piece'],
-            ];
+        return response()->json($articles->map(function (Article $article) use ($stocks, $entrepotId, $nombreUnite): array {
+            $conditionnement = trim((string) ($article->conditionnement_nom ?: ''));
+            $conditionnementMultiplicateur = max(1.0, (float) ($article->conditionnement_multiplicateur ?: 1));
+            $sousConditionnement = trim((string) ($article->sous_conditionnement_libelle ?: $article->sous_conditionnement_nom ?: ''));
+            $sousConditionnementMultiplicateur = max(1.0, (float) ($article->sous_conditionnement_multiplicateur ?: 1));
 
-            if ($conditionnement) {
+            $unites = [];
+
+            $baseConditionnement = $sousConditionnement !== ''
+                && (int) round($sousConditionnementMultiplicateur) === 1
+                && $conditionnementMultiplicateur > 1
+                    ? $sousConditionnement
+                    : null;
+
+            if ($conditionnement !== '' && $conditionnementMultiplicateur > 1) {
                 $unites[] = [
                     'value' => 'conditionnement',
-                    'label' => $conditionnement.($conditionnementMultiplicateur > 1 ? " ({$conditionnementMultiplicateur})" : ''),
-                    'multiplicateur' => max(1, $conditionnementMultiplicateur),
+                    'label' => $conditionnement.' ('.$nombreUnite($conditionnementMultiplicateur)
+                        .($baseConditionnement !== null ? ' '.$baseConditionnement : '').')',
+                    'multiplicateur' => $conditionnementMultiplicateur,
                     'type_saisie' => 'pack',
                     'nom' => $conditionnement,
                 ];
             }
 
-            if ($sousConditionnement) {
+            if (
+                $sousConditionnement !== ''
+                && $sousConditionnementMultiplicateur < $conditionnementMultiplicateur
+                && $conditionnementMultiplicateur > 1
+            ) {
                 $unites[] = [
                     'value' => 'sous_conditionnement',
-                    'label' => $sousConditionnement.($sousConditionnementMultiplicateur > 1 ? " ({$sousConditionnementMultiplicateur})" : ''),
-                    'multiplicateur' => max(1, $sousConditionnementMultiplicateur),
+                    'label' => $sousConditionnement.($sousConditionnementMultiplicateur > 1
+                        ? ' ('.$nombreUnite($sousConditionnementMultiplicateur).')'
+                        : ''),
+                    'multiplicateur' => $sousConditionnementMultiplicateur,
                     'type_saisie' => 'sous_pack',
                     'nom' => $sousConditionnement,
                 ];
             }
+
+            if ($unites === []) {
+                $uniteBase = $article->unite ?: 'Pièce';
+                $unites[] = [
+                    'value' => 'piece',
+                    'label' => $uniteBase,
+                    'multiplicateur' => 1,
+                    'type_saisie' => 'piece',
+                    'nom' => $uniteBase,
+                ];
+            }
+
+            $stockUnite = $sousConditionnement !== ''
+                && (int) round($sousConditionnementMultiplicateur) === 1
+                && $conditionnementMultiplicateur > 1
+                    ? $sousConditionnement
+                    : ($article->unite ?: 'unité');
 
             return [
                 'id' => $article->id,
@@ -249,13 +280,14 @@ class OrdreAchatController extends Controller
                 'code' => $article->code,
                 'nom' => $article->nom,
                 'unite' => $article->unite ?: 'piece',
+                'stock_unite' => $stockUnite,
                 'prix_achat' => (float) $article->prix_achat,
-                'conditionnement' => $conditionnement,
-                'conditionnement_nom' => $conditionnement,
-                'conditionnement_multiplicateur' => max(1, $conditionnementMultiplicateur),
-                'sous_conditionnement' => $sousConditionnement,
-                'sous_conditionnement_nom' => $sousConditionnement,
-                'sous_conditionnement_multiplicateur' => max(1, $sousConditionnementMultiplicateur),
+                'conditionnement' => $conditionnement !== '' ? $conditionnement : null,
+                'conditionnement_nom' => $conditionnement !== '' ? $conditionnement : null,
+                'conditionnement_multiplicateur' => $conditionnementMultiplicateur,
+                'sous_conditionnement' => $sousConditionnement !== '' ? $sousConditionnement : null,
+                'sous_conditionnement_nom' => $sousConditionnement !== '' ? $sousConditionnement : null,
+                'sous_conditionnement_multiplicateur' => $sousConditionnementMultiplicateur,
                 'unites' => $unites,
                 'stock_entrepot' => $entrepotId > 0 ? (float) ($stocks[$article->id] ?? 0) : null,
                 'stock_total' => (float) ($article->stock_actuel ?? 0),
@@ -387,7 +419,7 @@ class OrdreAchatController extends Controller
         $paiement = $this->achatService->enregistrerPaiement($ordre, $request->validated(), Auth::user());
 
         return response()->json([
-            'message' => 'Paiement enregistré.',
+            'message' => 'Paiement enregistré. Il est en attente de validation.',
             'paiement' => $paiement->load(['caisse', 'createur']),
             'ordre' => $this->achatService->chargerOrdrePublic($ordre),
         ], 201);
@@ -512,6 +544,110 @@ class OrdreAchatController extends Controller
         });
 
         return response()->json($pagination);
+    }
+
+    public function paiementsFournisseur(Fournisseur $fournisseur): JsonResponse
+    {
+        $this->ensurePermission('achats.view', 'achats.create', 'achats.action');
+
+        $paiements = PaiementFournisseur::query()
+            ->where('fournisseur_id', $fournisseur->id)
+            ->with(['ordre', 'caisse', 'createur', 'valideur'])
+            ->orderByDesc('date_paiement')
+            ->orderByDesc('id')
+            ->get();
+
+        return response()->json([
+            'fournisseur' => [
+                'id' => $fournisseur->id,
+                'uuid' => $fournisseur->uuid,
+                'code' => $fournisseur->code,
+                'nom' => $fournisseur->nom,
+                'telephone' => $fournisseur->telephone,
+                'email' => $fournisseur->email,
+                'solde' => (float) $fournisseur->solde,
+            ],
+            'paiements' => $paiements->map(fn (PaiementFournisseur $paiement): array => [
+                'id' => $paiement->id,
+                'uuid' => $paiement->uuid,
+                'montant' => (float) $paiement->montant,
+                'type' => $paiement->type,
+                'mode_paiement' => $paiement->mode_paiement,
+                'reference' => $paiement->reference,
+                'date_paiement' => $paiement->date_paiement?->toDateString(),
+                'notes' => $paiement->notes,
+                'statut' => $paiement->statut,
+                'date_validation' => $paiement->date_validation?->toDateTimeString(),
+                'motif_rejet' => $paiement->motif_rejet,
+                'valideur' => $paiement->valideur?->name,
+                'ordre' => $paiement->ordre ? [
+                    'id' => $paiement->ordre->id,
+                    'numero' => $paiement->ordre->numero,
+                ] : null,
+                'caisse' => $paiement->caisse ? [
+                    'id' => $paiement->caisse->id,
+                    'nom_caisse' => $paiement->caisse->nom_caisse,
+                ] : null,
+                'createur' => $paiement->createur?->name,
+            ])->values(),
+            'totaux' => [
+                'montant' => round((float) $paiements
+                    ->where('statut', PaiementFournisseur::STATUT_VALIDE)
+                    ->sum('montant'), 2),
+                'en_attente' => round((float) $paiements
+                    ->where('statut', PaiementFournisseur::STATUT_EN_ATTENTE)
+                    ->sum('montant'), 2),
+            ],
+        ]);
+    }
+
+    public function validerPaiementFournisseur(PaiementFournisseur $paiement): JsonResponse
+    {
+        $this->ensurePermission('achats.valider', 'achats.action');
+
+        $paiement = $this->achatService->validerPaiement($paiement, Auth::user());
+
+        return response()->json([
+            'message' => 'Paiement validé et débité de la caisse.',
+            'paiement' => $paiement->load(['caisse', 'createur', 'valideur', 'ordre']),
+        ]);
+    }
+
+    public function rejeterPaiementFournisseur(Request $request, PaiementFournisseur $paiement): JsonResponse
+    {
+        $this->ensurePermission('achats.valider', 'achats.action');
+
+        $donnees = $request->validate([
+            'motif' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $paiement = $this->achatService->rejeterPaiement($paiement, Auth::user(), $donnees['motif'] ?? null);
+
+        return response()->json([
+            'message' => 'Paiement rejeté.',
+            'paiement' => $paiement->load(['caisse', 'createur', 'valideur', 'ordre']),
+        ]);
+    }
+
+    public function recuPaiementFournisseur(PaiementFournisseur $paiement)
+    {
+        $this->ensurePermission('achats.view', 'achats.create', 'achats.action');
+
+        $paiement->load(['fournisseur', 'ordre', 'caisse', 'createur']);
+        $entreprise = \App\Models\ParametreSociete::first();
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.recu-paiement-fournisseur', [
+            'paiement' => $paiement,
+            'fournisseur' => $paiement->fournisseur,
+            'ordre' => $paiement->ordre,
+            'entreprise' => $entreprise,
+            'date_generation' => now(),
+        ]);
+        $pdf->setPaper('a4', 'portrait');
+
+        $reference = $paiement->reference ?: 'PAY-'.$paiement->id;
+
+        return $pdf->download('recu_'.$reference.'_'.date('Y-m-d_His').'.pdf');
     }
 
     public function creancesStats(): JsonResponse

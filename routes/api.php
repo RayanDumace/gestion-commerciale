@@ -309,3 +309,9 @@ Route::prefix('api/sync')->group(function () {
     Route::get('/pull', [\App\Http\Controllers\Api\SyncController::class, 'pull']);
     Route::get('/snapshot', [\App\Http\Controllers\Api\SyncController::class, 'snapshot']);
 });
+
+// Activation licence (desktop)
+Route::post('/api/license/request', [\App\Http\Controllers\Api\LicenseController::class, 'requestLicense']);
+Route::post('/api/license/activate', [\App\Http\Controllers\Api\LicenseController::class, 'activate']);
+Route::post('/api/license/validate', [\App\Http\Controllers\Api\LicenseController::class, 'validateLicense']);
+Route::post('/api/license/deactivate', [\App\Http\Controllers\Api\LicenseController::class, 'deactivate']);

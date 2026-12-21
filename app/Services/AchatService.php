@@ -259,7 +259,7 @@ class AchatService
             ]);
         }
 
-        return DB::transaction(fn (): PaiementFournisseur => $this->creerPaiement($ordre, $data, $user));
+        return DB::transaction(fn (): PaiementFournisseur => $this->creerPaiement($ordre, $data, $user, true));
     }
 
     /**
@@ -375,15 +375,52 @@ class AchatService
                     /** @var LigneOrdreAchat $ligne */
                     $ligne = $traitement['ligne'];
 
+                    $multiplicateur = max(1.0, (float) ($ligne->multiplicateur ?: 1));
+                    $quantiteBase = round($traitement['recue'] * $multiplicateur, 3);
+                    $prixUnitaireBase = $multiplicateur > 0
+                        ? round((float) $ligne->prix_unitaire_ht / $multiplicateur, 4)
+                        : (float) $ligne->prix_unitaire_ht;
+
+                    $conditionnement = app(\App\Services\ConditionnementResolver::class)->forArticle($ligne->article);
+                    $sous = $conditionnement['sous_conditionnement'] ?? null;
+                    $sousLibelle = is_array($sous)
+                        ? trim((string) (($sous['libelle'] ?? '') !== '' ? $sous['libelle'] : ($sous['conditionnement'] ?? '')))
+                        : '';
+                    $sousMultiplicateur = is_array($sous) ? (float) ($sous['multiplicateur'] ?? 1) : 1.0;
+                    $baseLibelle = $sousLibelle !== '' && (int) round($sousMultiplicateur) === 1
+                        ? $sousLibelle
+                        : ($ligne->article?->unite ?: 'Pièce');
+
+                    $typeSaisie = $ligne->type_saisie ?: 'piece';
+                    $uniteStock = $baseLibelle;
+                    $conditionnementStock = $ligne->conditionnement;
+                    $multiplicateurStock = $multiplicateur;
+
+                    if ($typeSaisie === 'pack') {
+                        $uniteStock = $baseLibelle;
+                        $conditionnementStock = $conditionnement['conditionnement'] ?? $ligne->conditionnement;
+                        $multiplicateurStock = max(1.0, (float) ($conditionnement['multiplicateur'] ?? $multiplicateur));
+                    } elseif ($typeSaisie === 'sous_pack' && is_array($sous)) {
+                        $uniteStock = $sousLibelle !== '' ? $sousLibelle : $baseLibelle;
+                        $conditionnementStock = $sousLibelle !== '' ? $sousLibelle : $ligne->conditionnement;
+                        $multiplicateurStock = max(1.0, $sousMultiplicateur);
+                    } else {
+                        $uniteStock = $baseLibelle;
+                        $conditionnementStock = $ligne->conditionnement;
+                        $multiplicateurStock = 1.0;
+                        $quantiteBase = round((float) $traitement['recue'], 3);
+                        $prixUnitaireBase = round((float) $ligne->prix_unitaire_ht, 4);
+                    }
+
                     LigneEntreeStock::query()->create([
                         'entree_stock_id' => $entree->id,
                         'article_id' => $ligne->article_id,
-                        'quantite' => $traitement['recue'],
-                        'unite' => $ligne->unite,
-                        'type_saisie' => $ligne->type_saisie ?: 'piece',
-                        'multiplicateur' => $ligne->multiplicateur ?: 1,
-                        'conditionnement' => $ligne->conditionnement,
-                        'prix_achat' => $ligne->prix_unitaire_ht,
+                        'quantite' => $quantiteBase,
+                        'unite' => $uniteStock,
+                        'type_saisie' => $typeSaisie,
+                        'multiplicateur' => $multiplicateurStock,
+                        'conditionnement' => $conditionnementStock,
+                        'prix_achat' => $prixUnitaireBase,
                         'montant_total_ht' => round($traitement['recue'] * (float) $ligne->prix_unitaire_ht, 2),
                     ]);
                 }
@@ -640,7 +677,7 @@ class AchatService
     /**
      * @param  array<string, mixed>  $data
      */
-    private function creerPaiement(OrdreAchat $ordre, array $data, User $user): PaiementFournisseur
+    private function creerPaiement(OrdreAchat $ordre, array $data, User $user, bool $enAttente = false): PaiementFournisseur
     {
         $montant = round((float) ($data['montant'] ?? 0), 2);
 
@@ -650,9 +687,20 @@ class AchatService
             ]);
         }
 
-        if ($montant > $ordre->montant_restant + 0.01) {
+        $engagement = $montant;
+
+        if ($enAttente) {
+            $engagement += (float) PaiementFournisseur::query()
+                ->where('ordre_achat_id', $ordre->id)
+                ->where('statut', PaiementFournisseur::STATUT_EN_ATTENTE)
+                ->sum('montant');
+        }
+
+        if ($engagement > $ordre->montant_restant + 0.01) {
             throw ValidationException::withMessages([
-                'montant' => 'Le paiement dépasse le solde restant de l’ordre d’achat.',
+                'montant' => $enAttente
+                    ? 'Le total des paiements en attente de validation dépasse le solde restant de l’ordre d’achat.'
+                    : 'Le paiement dépasse le solde restant de l’ordre d’achat.',
             ]);
         }
 
@@ -666,7 +714,7 @@ class AchatService
             'description' => 'Paiement fournisseur '.$ordre->fournisseur?->nom,
             'caissier_id' => $caissier->id,
             'date_operation' => now(),
-            'statut' => 'valide',
+            'statut' => $enAttente ? 'en_attente' : 'valide',
             'motif' => 'Achat fournisseur',
             'document' => $ordre->numero,
         ]);
@@ -684,8 +732,13 @@ class AchatService
             'reference' => $data['reference'] ?? null,
             'date_paiement' => $data['date_paiement'] ?? now()->toDateString(),
             'notes' => $data['notes'] ?? null,
+            'statut' => $enAttente ? PaiementFournisseur::STATUT_EN_ATTENTE : PaiementFournisseur::STATUT_VALIDE,
             'created_by' => $user->id,
         ]);
+
+        if ($enAttente) {
+            return $paiement;
+        }
 
         $ordre->update([
             'montant_paye' => (float) $ordre->montant_paye + $montant,
@@ -694,6 +747,84 @@ class AchatService
         $ordre->fournisseur()->decrement('solde', $montant);
 
         return $paiement;
+    }
+
+    public function validerPaiement(PaiementFournisseur $paiement, User $user): PaiementFournisseur
+    {
+        if (! $paiement->estEnAttente()) {
+            throw ValidationException::withMessages([
+                'statut' => 'Seul un paiement en attente de validation peut être validé.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($paiement, $user): PaiementFournisseur {
+            $paiement->loadMissing(['ordre', 'caisse']);
+            $ordre = $paiement->ordre;
+
+            if ($ordre === null) {
+                throw ValidationException::withMessages([
+                    'ordre' => 'Ce paiement n’est rattaché à aucun ordre d’achat.',
+                ]);
+            }
+
+            $montant = round((float) $paiement->montant, 2);
+
+            if ($montant > $ordre->montant_restant + 0.01) {
+                throw ValidationException::withMessages([
+                    'montant' => 'Le paiement dépasse le solde restant de l’ordre d’achat.',
+                ]);
+            }
+
+            $this->verifierCaisseDisponible($paiement->caisse_id, $montant);
+
+            $mouvement = $paiement->mouvementCaisse;
+
+            if ($mouvement !== null && $mouvement->statut === 'en_attente') {
+                $mouvement->update(['statut' => 'valide']);
+                $mouvement->appliquerMouvement();
+            }
+
+            $paiement->update([
+                'statut' => PaiementFournisseur::STATUT_VALIDE,
+                'valide_par' => $user->id,
+                'date_validation' => now(),
+            ]);
+
+            $ordre->update([
+                'montant_paye' => (float) $ordre->montant_paye + $montant,
+            ]);
+
+            $ordre->fournisseur()->decrement('solde', $montant);
+
+            return $paiement->fresh() ?? $paiement;
+        });
+    }
+
+    public function rejeterPaiement(PaiementFournisseur $paiement, User $user, ?string $motif = null): PaiementFournisseur
+    {
+        if (! $paiement->estEnAttente()) {
+            throw ValidationException::withMessages([
+                'statut' => 'Seul un paiement en attente de validation peut être rejeté.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($paiement, $user, $motif): PaiementFournisseur {
+            if ($paiement->mouvement_caisse_id !== null) {
+                MouvementCaisse::query()
+                    ->whereKey($paiement->mouvement_caisse_id)
+                    ->where('statut', 'en_attente')
+                    ->update(['statut' => 'annule']);
+            }
+
+            $paiement->update([
+                'statut' => PaiementFournisseur::STATUT_REJETE,
+                'valide_par' => $user->id,
+                'date_validation' => now(),
+                'motif_rejet' => $motif,
+            ]);
+
+            return $paiement->fresh() ?? $paiement;
+        });
     }
 
     private function verifierCaisseDisponible(int|string|null $caisseId, float $montant): Caisse

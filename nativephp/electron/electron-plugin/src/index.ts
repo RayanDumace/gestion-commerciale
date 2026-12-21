@@ -8,6 +8,7 @@ import ps from 'ps-node';
 import { stopAllProcesses } from './server/api/childProcess.js';
 import {
     killScheduler,
+    reportStartupProgress,
     retrieveNativePHPConfig,
     retrievePhpIniSettings,
     runScheduler,
@@ -40,11 +41,19 @@ class NativePHP {
             const message = error instanceof Error ? error.message : String(error);
             const logTail = startupLogTail();
 
+            reportStartupProgress({
+                percent: 100,
+                label: 'Démarrage impossible',
+                detail: message.slice(0, 120),
+                stage: 'done',
+                error: true,
+            });
+
             dialog.showErrorBox(
                 'Démarrage impossible',
-                `L'application n'a pas pu démarrer.\n\n${message}`
-                    + (logTail ? `\n\nDernières étapes :\n${logTail}` : '')
-                    + '\n\nJournal complet : storage\\logs\\nativephp-startup.log',
+                `L'application n'a pas pu démarrer.\n\n${message}` +
+                    (logTail ? `\n\nDernières étapes :\n${logTail}` : '') +
+                    '\n\nJournal complet : storage\\logs\\nativephp-startup.log',
             );
 
             app.quit();
@@ -124,6 +133,13 @@ class NativePHP {
     private async bootstrapApp(app: Electron.CrossProcessExports.App) {
         await app.whenReady();
 
+        reportStartupProgress({
+            percent: 2,
+            label: 'Lecture de la configuration…',
+            detail: 'Chargement des paramètres de l’application',
+            stage: 'prepare',
+        });
+
         const config = await this.loadConfig();
 
         this.setDockIcon();
@@ -131,7 +147,21 @@ class NativePHP {
         this.setDeepLinkHandler(config);
         this.startAutoUpdater(config);
 
+        reportStartupProgress({
+            percent: 6,
+            label: 'Initialisation du service local…',
+            detail: 'Préparation de la communication interne',
+            stage: 'prepare',
+        });
+
         await this.startElectronApi();
+
+        reportStartupProgress({
+            percent: 9,
+            label: 'Préparation du moteur PHP…',
+            detail: 'Lecture de la configuration du serveur',
+            stage: 'prepare',
+        });
 
         state.phpIni = await this.loadPhpIni();
 

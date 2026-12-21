@@ -1,6 +1,6 @@
-import path from 'path';
-import fs from 'fs';
 import { BrowserWindow, app } from 'electron';
+import fs from 'fs';
+import path from 'path';
 
 function getLaravelBaseDir(appPath, importMetaDirname) {
     if (app.isPackaged) {
@@ -32,11 +32,16 @@ export function getEnvConfig(baseDir, key, defaultValue = null) {
                 if (!trimmed || trimmed.startsWith('#')) continue;
                 const [lineKey, ...valueParts] = trimmed.split('=');
                 if (lineKey.trim() === key) {
-                    return valueParts.join('=').trim().replace(/^["']|["']$/g, '');
+                    return valueParts
+                        .join('=')
+                        .trim()
+                        .replace(/^["']|["']$/g, '');
                 }
             }
         }
-    } catch (e) { /* ignore */ }
+    } catch {
+        /* ignore */
+    }
     return defaultValue;
 }
 
@@ -56,7 +61,7 @@ export function createSplash(appPath, importMetaDirname) {
         frame: false,
         transparent: true,
         alwaysOnTop: true,
-        webPreferences: { nodeIntegration: false }
+        webPreferences: { nodeIntegration: false },
     });
 
     const finalHtmlPath = path.join(baseDir, splashRelativePath);
@@ -68,4 +73,22 @@ export function createSplash(appPath, importMetaDirname) {
     }
 
     return splash;
+}
+
+/**
+ * Envoie une étape de progression réelle au splash screen.
+ *
+ * Le splash écoute `window.EM360Splash.setProgress`. On passe par
+ * executeJavaScript pour ne pas dépendre d'un preload/IPC supplémentaire.
+ */
+export function sendSplashProgress(splash, payload) {
+    if (!splash || splash.isDestroyed() || !splash.webContents) {
+        return;
+    }
+
+    const script = `window.EM360Splash && window.EM360Splash.setProgress(${JSON.stringify(payload)});`;
+
+    splash.webContents.executeJavaScript(script).catch(() => {
+        // Le splash peut être en cours de chargement ou déjà fermé : ignorer.
+    });
 }

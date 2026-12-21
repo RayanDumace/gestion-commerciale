@@ -27,10 +27,15 @@ $app = Application::configure(basePath: dirname(__DIR__))
             'api/sync/push',
             'api/sync/pull',
             'api/sync/snapshot',
+            'api/license/request',
+            'api/license/activate',
+            'api/license/validate',
+            'api/license/deactivate',
         ]);
 
         $middleware->web(append: [
             \App\Http\Middleware\TrackUserPresence::class,
+            \App\Http\Middleware\EnsureDesktopLicenseActivated::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,

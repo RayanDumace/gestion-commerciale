@@ -20,6 +20,9 @@ return [
         'sync_state',
         'sync_logs',
         'sync_tombstones',
+        'licenses',
+        'license_activations',
+        'license_validation_logs',
     ],
 
     /*

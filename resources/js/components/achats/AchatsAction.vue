@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePermissions } from '@/composables/usePermissions';
 import axiosInstance from '@/lib/axios';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -9,6 +10,21 @@ import AchatsToast from './AchatsToast.vue';
 import { MODES_PAIEMENT, MODES_REGLEMENT, useAchats } from './useAchats';
 
 const { toast, showToast, apiMessage, formatMoney, formatDate, statutLabel, statutClasse } = useAchats();
+const { hasPermission } = usePermissions();
+
+function pdfNombre(value: unknown): string {
+    return Number(value ?? 0)
+        .toLocaleString('fr-FR', { maximumFractionDigits: 2 })
+        .replace(/[\u00A0\u202F\u2009\u2007\u2060]/g, ' ');
+}
+
+const peutValider = computed<boolean>(() => hasPermission('achats.valider') || hasPermission('achats.action'));
+const peutAgir = computed<boolean>(() => hasPermission('achats.action'));
+const peutGerer = computed<boolean>(() => hasPermission('achats.create') || hasPermission('achats.action'));
+const consultationSeule = computed<boolean>(() => !peutValider.value && !peutAgir.value && !peutGerer.value);
+const peutSelectionner = computed<boolean>(() => peutAgir.value || peutValider.value);
+
+const onglet = ref<'a_valider' | 'tous'>('tous');
 
 const loading = ref(true);
 const initialLoading = ref(true);
@@ -115,7 +131,7 @@ const menuOuvert = ref<{ id: number; top: number; left: number } | null>(null);
 const detailOuvert = ref(false);
 const selectionnes = ref<number[]>([]);
 const confirmState = ref<null | {
-    action: 'valider' | 'masquer' | 'bulk-valider' | 'bulk-annuler' | 'bulk-supprimer';
+    action: 'valider' | 'masquer' | 'bulk-valider' | 'bulk-annuler' | 'bulk-supprimer' | 'reception';
     ordre?: any;
     ids?: number[];
     title: string;
@@ -175,7 +191,19 @@ function reinitialiserFiltres(): void {
     suggestionsFournisseur.value = [];
     suggestionsAgence.value = [];
     suggestionsCreateur.value = [];
+    onglet.value = 'tous';
     charger();
+}
+
+function changerOnglet(valeur: 'a_valider' | 'tous'): void {
+    onglet.value = valeur;
+    filtresForm.statut = valeur === 'a_valider' ? 'en_attente_validation' : '';
+    selectionnes.value = [];
+    charger();
+}
+
+function synchroniserOnglet(): void {
+    onglet.value = filtresForm.statut === 'en_attente_validation' ? 'a_valider' : 'tous';
 }
 
 function basculerSelection(id: number): void {
@@ -271,10 +299,10 @@ async function exporterSelection(): Promise<void> {
         doc.text(`Mode de règlement : ${o.mode_reglement || ''}`, 14, 42);
         const rows = (o.lignes ?? []).map((l: any) => [
             l.designation || l.article?.nom || '',
-            `${Number(l.quantite || 0).toLocaleString('fr-FR')} ${l.unite || ''}`,
-            Number(l.prix_unitaire_ht || 0).toLocaleString('fr-FR'),
-            `${Number(l.taux_tva || 0).toLocaleString('fr-FR')}%`,
-            Number(l.montant_ttc || 0).toLocaleString('fr-FR'),
+            `${pdfNombre(l.quantite || 0)} ${l.unite || ''}`.trim(),
+            pdfNombre(l.prix_unitaire_ht || 0),
+            `${pdfNombre(l.taux_tva || 0)}%`,
+            pdfNombre(l.montant_ttc || 0),
         ]);
         autoTable(doc, {
             startY: 48,
@@ -284,10 +312,10 @@ async function exporterSelection(): Promise<void> {
             headStyles: { fillColor: [30, 41, 59] },
         });
         const y = (doc as any).lastAutoTable?.finalY ? (doc as any).lastAutoTable.finalY + 10 : 60;
-        doc.text(`Total HT : ${Number(o.total_ht || 0).toLocaleString('fr-FR')} FCFA`, 130, y);
-        doc.text(`TVA : ${Number(o.total_tva || 0).toLocaleString('fr-FR')} FCFA`, 130, y + 6);
-        doc.text(`Total TTC : ${Number(o.total_ttc || 0).toLocaleString('fr-FR')} FCFA`, 130, y + 12);
-        doc.text(`Reste à payer : ${Number(o.montant_restant || 0).toLocaleString('fr-FR')} FCFA`, 130, y + 18);
+        doc.text(`Total HT : ${pdfNombre(o.total_ht || 0)} FCFA`, 130, y);
+        doc.text(`TVA : ${pdfNombre(o.total_tva || 0)} FCFA`, 130, y + 6);
+        doc.text(`Total TTC : ${pdfNombre(o.total_ttc || 0)} FCFA`, 130, y + 12);
+        doc.text(`Reste à payer : ${pdfNombre(o.montant_restant || 0)} FCFA`, 130, y + 18);
     });
     doc.save(
         selectionnes.value.length === 1 ? `${cibles[0]?.numero || 'ordre-achat'}.pdf` : `ordres-achat-${new Date().toISOString().slice(0, 10)}.pdf`,
@@ -309,10 +337,10 @@ function exporterOrdre(ordre: any): void {
 
     const rows = (o.lignes ?? []).map((l: any) => [
         l.designation || l.article?.nom || '',
-        `${Number(l.quantite || 0).toLocaleString('fr-FR')} ${l.unite || ''}`,
-        Number(l.prix_unitaire_ht || 0).toLocaleString('fr-FR'),
-        `${Number(l.taux_tva || 0).toLocaleString('fr-FR')}%`,
-        Number(l.montant_ttc || 0).toLocaleString('fr-FR'),
+        `${pdfNombre(l.quantite || 0)} ${l.unite || ''}`.trim(),
+        pdfNombre(l.prix_unitaire_ht || 0),
+        `${pdfNombre(l.taux_tva || 0)}%`,
+        pdfNombre(l.montant_ttc || 0),
     ]);
 
     autoTable(doc, {
@@ -324,10 +352,10 @@ function exporterOrdre(ordre: any): void {
     });
 
     const y = (doc as any).lastAutoTable?.finalY ? (doc as any).lastAutoTable.finalY + 10 : 60;
-    doc.text(`Total HT : ${Number(o.total_ht || 0).toLocaleString('fr-FR')} FCFA`, 130, y);
-    doc.text(`TVA : ${Number(o.total_tva || 0).toLocaleString('fr-FR')} FCFA`, 130, y + 6);
-    doc.text(`Total TTC : ${Number(o.total_ttc || 0).toLocaleString('fr-FR')} FCFA`, 130, y + 12);
-    doc.text(`Reste à payer : ${Number(o.montant_restant || 0).toLocaleString('fr-FR')} FCFA`, 130, y + 18);
+    doc.text(`Total HT : ${pdfNombre(o.total_ht || 0)} FCFA`, 130, y);
+    doc.text(`TVA : ${pdfNombre(o.total_tva || 0)} FCFA`, 130, y + 6);
+    doc.text(`Total TTC : ${pdfNombre(o.total_ttc || 0)} FCFA`, 130, y + 12);
+    doc.text(`Reste à payer : ${pdfNombre(o.montant_restant || 0)} FCFA`, 130, y + 18);
     doc.save(`${o.numero || 'ordre-achat'}.pdf`);
 }
 
@@ -406,7 +434,25 @@ function toggleMenu(event: MouseEvent, id: number): void {
     menuOuvert.value = { id, top, left };
 }
 
+function droitAction(action: string): boolean {
+    if (action === 'exporter') {
+        return true;
+    }
+
+    if (action === 'valider') {
+        return peutValider.value;
+    }
+
+    if (action === 'modifier' || action === 'soumettre' || action === 'cloner') {
+        return peutGerer.value;
+    }
+
+    return peutAgir.value;
+}
+
 function actionDisponible(ordre: any, action: string): boolean {
+    if (!droitAction(action)) return false;
+
     const s = ordre?.statut;
     if (ordre?.masque) return action === 'cloner' || action === 'exporter';
     if (action === 'modifier' || action === 'soumettre') return ['brouillon', 'rejete'].includes(s);
@@ -416,6 +462,7 @@ function actionDisponible(ordre: any, action: string): boolean {
     if (action === 'cloturer') return ['valide', 'partiellement_recu'].includes(s);
     if (action === 'annuler') return ['brouillon', 'en_attente_validation', 'rejete', 'valide'].includes(s);
     if (action === 'supprimer') return s === 'annule';
+    if (action === 'cloner' || action === 'exporter') return true;
     return false;
 }
 
@@ -446,6 +493,11 @@ function demanderMasquage(ordre: any): void {
 async function executerConfirmation(motif: string): Promise<void> {
     const state = confirmState.value;
     if (!state) return;
+    if (state.action === 'reception') {
+        confirmState.value = null;
+        await enregistrerReception();
+        return;
+    }
     traitement.value = true;
     try {
         if (state.action === 'valider' && state.ordre) {
@@ -497,13 +549,38 @@ function ouvrirReception(): void {
     reception.date_reception = new Date().toISOString().slice(0, 10);
     reception.numero_facture_fournisseur = '';
     reception.commentaire = '';
-    reception.lignes = (ordreSelectionne.value.lignes ?? []).map((ligne: any) => ({
-        ligne_id: ligne.id,
-        article: ligne.article?.nom ?? ligne.designation,
-        quantite_restante: Number(ligne.quantite_restante ?? 0),
-        quantite_recue: Number(ligne.quantite_restante ?? 0),
-        quantite_endommagee: 0,
-    }));
+    reception.lignes = (ordreSelectionne.value.lignes ?? []).map((ligne: any) => {
+        const multiplicateur = Number(ligne.multiplicateur || 1);
+        const unite = ligne.unite || 'unité';
+        const conditionnement = ligne.conditionnement || null;
+        const baseUnite =
+            ligne.type_saisie === 'pack' && multiplicateur > 1
+                ? ligne.article?.sous_conditionnement_libelle ||
+                  ligne.article?.sous_conditionnement_nom ||
+                  ligne.article?.sous_conditionnement?.libelle ||
+                  ligne.article?.sous_conditionnement?.conditionnement ||
+                  'unité(s) de base'
+                : unite;
+        const quantiteRestanteCommande = Number(ligne.quantite_restante ?? 0);
+        const peutSaisirBase = multiplicateur > 1;
+        const restanteBaseBrute = quantiteRestanteCommande * multiplicateur;
+        const restanteBase =
+            Math.abs(restanteBaseBrute - Math.round(restanteBaseBrute)) < 0.01 ? Math.round(restanteBaseBrute) : Number(restanteBaseBrute.toFixed(3));
+        return {
+            ligne_id: ligne.id,
+            article: ligne.article?.nom ?? ligne.designation,
+            unite,
+            conditionnement,
+            type_saisie: ligne.type_saisie || 'piece',
+            multiplicateur,
+            base_unite: baseUnite,
+            quantite_restante: quantiteRestanteCommande,
+            quantite_restante_base: restanteBase,
+            saisie_mode: peutSaisirBase ? 'base' : 'commande',
+            quantite_recue: peutSaisirBase ? restanteBase : quantiteRestanteCommande,
+            quantite_endommagee: 0,
+        };
+    });
     modal.value = 'reception';
 }
 
@@ -675,6 +752,95 @@ async function soumettreOrdre(): Promise<void> {
     }
 }
 
+function maxReception(ligne: any): number {
+    return ligne.saisie_mode === 'base' ? Number(ligne.quantite_restante_base || 0) : Number(ligne.quantite_restante || 0);
+}
+
+function uniteSaisieReception(ligne: any): string {
+    return ligne.saisie_mode === 'base' ? ligne.base_unite || 'unité' : ligne.unite || 'unité';
+}
+
+function changerModeSaisieReception(ligne: any): void {
+    const mult = Number(ligne.multiplicateur || 1);
+    if (mult <= 1) return;
+    if (ligne.saisie_mode === 'base') {
+        ligne.quantite_recue = Number((Number(ligne.quantite_recue || 0) * mult).toFixed(3));
+        ligne.quantite_endommagee = Number((Number(ligne.quantite_endommagee || 0) * mult).toFixed(3));
+    } else {
+        ligne.quantite_recue = Number((Number(ligne.quantite_recue || 0) / mult).toFixed(6));
+        ligne.quantite_endommagee = Number((Number(ligne.quantite_endommagee || 0) / mult).toFixed(6));
+    }
+}
+
+function valeurReceptionEnUniteCommande(ligne: any, valeur: number): number {
+    const mult = Number(ligne.multiplicateur || 1);
+    if (ligne.saisie_mode === 'base' && mult > 0) {
+        return Number((Number(valeur || 0) / mult).toFixed(6));
+    }
+    return Number(Number(valeur || 0).toFixed(6));
+}
+
+function demanderConfirmationReception(): void {
+    if (!ordreSelectionne.value) {
+        return;
+    }
+
+    const lignes = reception.lignes.map((ligne: any) => {
+        const quantiteRecueSaisie = Number(ligne.quantite_recue || 0);
+        const quantiteEndommageeSaisie = Number(ligne.quantite_endommagee || 0);
+        return {
+            ...ligne,
+            quantite_recue_saisie: quantiteRecueSaisie,
+            quantite_endommagee_saisie: quantiteEndommageeSaisie,
+            quantite_recue_commande: valeurReceptionEnUniteCommande(ligne, quantiteRecueSaisie),
+            quantite_endommagee_commande: valeurReceptionEnUniteCommande(ligne, quantiteEndommageeSaisie),
+            max_saisie: maxReception(ligne),
+            unite_saisie: uniteSaisieReception(ligne),
+        };
+    });
+    const totalRecu = lignes.reduce((sum: number, l: any) => sum + l.quantite_recue_saisie, 0);
+    const totalEndommage = lignes.reduce((sum: number, l: any) => sum + l.quantite_endommagee_saisie, 0);
+
+    if (totalRecu + totalEndommage <= 0) {
+        showToast('Saisissez au moins une quantité reçue ou endommagée.', 'warning');
+        return;
+    }
+
+    const invalide = lignes.find((l: any) => l.quantite_recue_saisie + l.quantite_endommagee_saisie - Number(l.max_saisie || 0) > 0.0001);
+    if (invalide) {
+        showToast(
+            `La quantité saisie dépasse le restant pour ${invalide.article} (${pdfNombre(invalide.max_saisie)} ${invalide.unite_saisie}).`,
+            'warning',
+        );
+        return;
+    }
+
+    const entrepot = entrepots.value.find((e: any) => String(e.id) === String(reception.entrepot_id));
+    const details = [`Ordre : ${ordreSelectionne.value.numero}`, `Entrepôt : ${entrepot?.libelle || '—'}`];
+    lignes
+        .filter((l: any) => l.quantite_recue_saisie > 0 || l.quantite_endommagee_saisie > 0)
+        .forEach((l: any) => {
+            details.push(`${l.article} : ${pdfNombre(l.quantite_recue_saisie)} ${l.unite_saisie} reçu(s)`);
+            if (l.saisie_mode === 'base' && Number(l.multiplicateur) > 1) {
+                details.push(`  ↳ soit ${pdfNombre(l.quantite_recue_commande)} ${l.unite}`);
+            }
+            if (l.quantite_endommagee_saisie > 0) {
+                details.push(`${l.article} : ${pdfNombre(l.quantite_endommagee_saisie)} ${l.unite_saisie} endommagé(s)`);
+            }
+        });
+
+    confirmState.value = {
+        action: 'reception',
+        ordre: ordreSelectionne.value,
+        title: 'Confirmer la réception',
+        message:
+            'Enregistrer cette réception ? Le stock sera incrémenté uniquement pour les quantités reçues acceptées, converties automatiquement en unité de base.',
+        details,
+        confirmLabel: 'Enregistrer la réception',
+        confirmClass: 'bg-indigo-600 hover:bg-indigo-700',
+    };
+}
+
 async function enregistrerReception(): Promise<void> {
     if (!ordreSelectionne.value) {
         return;
@@ -688,8 +854,8 @@ async function enregistrerReception(): Promise<void> {
             commentaire: reception.commentaire || null,
             lignes: reception.lignes.map((ligne: any) => ({
                 ligne_id: ligne.ligne_id,
-                quantite_recue: Number(ligne.quantite_recue || 0),
-                quantite_endommagee: Number(ligne.quantite_endommagee || 0),
+                quantite_recue: valeurReceptionEnUniteCommande(ligne, Number(ligne.quantite_recue || 0)),
+                quantite_endommagee: valeurReceptionEnUniteCommande(ligne, Number(ligne.quantite_endommagee || 0)),
             })),
         });
         showToast(`Réception ${response.data.reception?.numero ?? ''} enregistrée. Bon d’entrée généré.`, 'success');
@@ -717,7 +883,7 @@ async function enregistrerPaiement(): Promise<void> {
             date_paiement: paiement.date_paiement,
             notes: paiement.notes || null,
         });
-        showToast(`Paiement de ${formatMoney(paiement.montant)} enregistré.`, 'success');
+        showToast(`Paiement de ${formatMoney(paiement.montant)} enregistré et en attente de validation.`, 'success');
         modal.value = null;
         await charger();
     } catch (error) {
@@ -766,430 +932,550 @@ onMounted(charger);
 </script>
 
 <template>
-    <div class="min-h-screen bg-slate-50 p-4 text-slate-800 md:p-6">
+    <div class="min-h-screen bg-gradient-to-b from-slate-50 via-slate-50 to-indigo-50/40 text-slate-800">
         <AchatsToast :toast="toast" />
 
-        <header class="mx-auto max-w-7xl">
-            <div class="rounded-3xl bg-gradient-to-r from-sky-700 via-indigo-700 to-violet-700 p-6 text-white shadow-lg">
-                <p class="text-xs font-medium tracking-widest text-sky-100 uppercase">Gestion commerciale · Achats</p>
-                <h1 class="mt-2 text-2xl font-semibold">Action sur les ordres d’achat</h1>
-                <p class="mt-1 max-w-3xl text-sm text-sky-50">
-                    Réceptionnez les marchandises, générez le bon d’entrée, payez le fournisseur ou clôturez le reliquat.
-                </p>
-            </div>
-        </header>
-
-        <main class="mx-auto mt-6 max-w-7xl">
-            <div class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-5">
-                <div class="rounded-2xl border border-slate-200 bg-white p-4">
-                    <p class="text-xs text-slate-500">Brouillons / rejetés</p>
-                    <p class="mt-1 text-2xl font-semibold text-slate-700">{{ stats.brouillons ?? 0 }}</p>
-                </div>
-                <div class="rounded-2xl border border-amber-200 bg-white p-4">
-                    <p class="text-xs text-slate-500">En attente validation</p>
-                    <p class="mt-1 text-2xl font-semibold text-amber-600">{{ stats.en_attente ?? 0 }}</p>
-                </div>
-                <div class="rounded-2xl border border-sky-200 bg-white p-4">
-                    <p class="text-xs text-slate-500">Validés / en réception</p>
-                    <p class="mt-1 text-2xl font-semibold text-sky-700">{{ stats.valides ?? 0 }}</p>
-                </div>
-                <div class="rounded-2xl border border-emerald-200 bg-white p-4">
-                    <p class="text-xs text-slate-500">Montant payé</p>
-                    <p class="mt-1 text-2xl font-semibold text-emerald-700">{{ formatMoney(stats.montant_paye) }}</p>
-                </div>
-                <div class="rounded-2xl border border-rose-200 bg-white p-4">
-                    <p class="text-xs text-slate-500">Dette fournisseurs</p>
-                    <p class="mt-1 text-2xl font-semibold text-rose-600">{{ formatMoney(stats.dette_fournisseurs) }}</p>
-                </div>
-            </div>
-
-            <div v-if="initialLoading" class="animate-pulse space-y-3">
-                <div class="h-20 rounded-2xl bg-slate-200"></div>
-                <div class="h-64 rounded-2xl bg-slate-200"></div>
-            </div>
-
-            <div v-else class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                <div v-if="loading" class="mb-3 text-xs text-slate-500">Actualisation...</div>
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                        <h2 class="text-sm font-semibold text-slate-800">Ordres d’achat</h2>
-                        <p class="text-xs text-slate-500">
-                            {{ ordresFiltres.length }} ordre(s) affiché(s)<span v-if="selectionnes.length">
-                                · {{ selectionnes.length }} sélectionné(s)</span
-                            >
-                        </p>
+        <div class="mx-auto w-full max-w-[1600px] space-y-5 px-4 py-5 lg:px-6">
+            <header class="relative overflow-hidden rounded-3xl border border-indigo-100 bg-white shadow-sm">
+                <div
+                    class="pointer-events-none absolute inset-y-0 right-0 w-2/3 bg-gradient-to-l from-indigo-50 via-indigo-50/40 to-transparent"
+                ></div>
+                <div class="relative flex flex-col gap-4 p-5 lg:flex-row lg:items-center lg:justify-between lg:p-6">
+                    <div class="flex items-start gap-4">
+                        <div
+                            class="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-500 text-white shadow-lg shadow-indigo-500/25 sm:flex"
+                        >
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-6 w-6">
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 0 0-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 0 0-16.536-1.84M7.5 14.25 5.106 5.272M6 20.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm12.75 0a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z"
+                                />
+                            </svg>
+                        </div>
+                        <div class="min-w-0">
+                            <p class="text-[11px] font-semibold tracking-[0.18em] text-indigo-500 uppercase">Gestion commerciale · Achats</p>
+                            <h1 class="mt-1 text-xl font-bold text-slate-900 lg:text-2xl">Gestion des achats</h1>
+                            <p class="mt-1 max-w-3xl text-xs text-slate-500 lg:text-sm">
+                                Consultez l’historique, validez les demandes, réceptionnez les marchandises, payez le fournisseur ou clôturez le
+                                reliquat.
+                            </p>
+                        </div>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
-                        <template v-if="selectionnes.length">
-                            <span class="text-xs text-slate-500">Action groupée :</span>
-                            <button
-                                class="rounded-xl border border-emerald-200 px-3 py-2 text-xs font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-50"
-                                :disabled="traitement"
-                                @click="actionLot('valider')"
-                            >
-                                Valider
-                            </button>
-                            <button
-                                class="rounded-xl border border-amber-200 px-3 py-2 text-xs font-medium text-amber-700 hover:bg-amber-50 disabled:opacity-50"
-                                :disabled="traitement"
-                                @click="actionLot('annuler')"
-                            >
-                                Annuler
-                            </button>
-                            <button
-                                class="rounded-xl border border-rose-200 px-3 py-2 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-50"
-                                :disabled="traitement"
-                                @click="actionLot('supprimer')"
-                            >
-                                Supprimer
-                            </button>
-                            <button
-                                class="rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-                                :disabled="traitement"
-                                @click="actionLot('exporter')"
-                            >
-                                Exporter PDF
-                            </button>
-                            <button
-                                class="rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-600 hover:bg-slate-50"
-                                @click="selectionnes = []"
-                            >
-                                Désélectionner
-                            </button>
-                        </template>
-                        <button class="text-xs font-medium text-indigo-600 hover:text-indigo-700" @click="charger({ refreshRefs: true })">
-                            Rafraîchir
-                        </button>
-                    </div>
-                </div>
-                <div class="mt-4 grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 md:grid-cols-3 xl:grid-cols-5">
-                    <div>
-                        <label class="mb-1 block text-[11px] font-medium text-slate-600">Numéro</label>
-                        <input
-                            v-model="filtresForm.numero"
-                            type="text"
-                            placeholder="Rechercher un numéro..."
-                            class="w-full rounded-xl border-slate-200 text-sm shadow-sm"
-                            @input="declencherFiltre"
-                        />
-                    </div>
-                    <div class="relative">
-                        <label class="mb-1 block text-[11px] font-medium text-slate-600">Fournisseur</label>
-                        <input
-                            v-model="rechercheFournisseur"
-                            type="text"
-                            placeholder="Nom fournisseur..."
-                            class="w-full rounded-xl border-slate-200 text-sm shadow-sm"
-                            @focus="afficherFournisseurs"
-                            @input="filtrerFournisseurs"
-                            @blur="() => setTimeout(() => (afficherSuggestionsFournisseur = false), 150)"
-                        />
-                        <div
-                            v-if="afficherSuggestionsFournisseur && suggestionsFournisseur.length"
-                            class="absolute z-30 mt-1 max-h-48 w-full overflow-auto rounded-xl border border-slate-200 bg-white shadow-lg"
+                        <span
+                            v-if="consultationSeule"
+                            class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-[11px] font-semibold text-slate-600"
                         >
-                            <button
-                                v-for="f in suggestionsFournisseur"
-                                :key="f.id"
-                                type="button"
-                                class="block w-full px-3 py-2 text-left text-xs hover:bg-slate-50"
-                                @mousedown.prevent="choisirFournisseurFiltre(f)"
-                            >
-                                {{ f.nom }}
-                            </button>
-                        </div>
-                    </div>
-                    <div class="relative">
-                        <label class="mb-1 block text-[11px] font-medium text-slate-600">Agence / entrepôt</label>
-                        <input
-                            v-model="rechercheAgence"
-                            type="text"
-                            placeholder="Nom agence..."
-                            class="w-full rounded-xl border-slate-200 text-sm shadow-sm"
-                            @focus="afficherAgences"
-                            @input="filtrerAgences"
-                            @blur="() => setTimeout(() => (afficherSuggestionsAgence = false), 150)"
-                        />
-                        <div
-                            v-if="afficherSuggestionsAgence && suggestionsAgence.length"
-                            class="absolute z-30 mt-1 max-h-48 w-full overflow-auto rounded-xl border border-slate-200 bg-white shadow-lg"
-                        >
-                            <button
-                                v-for="a in suggestionsAgence"
-                                :key="a.id"
-                                type="button"
-                                class="block w-full px-3 py-2 text-left text-xs hover:bg-slate-50"
-                                @mousedown.prevent="choisirAgenceFiltre(a)"
-                            >
-                                {{ a.libelle }}
-                            </button>
-                        </div>
-                    </div>
-                    <div class="relative">
-                        <label class="mb-1 block text-[11px] font-medium text-slate-600">Créé par</label>
-                        <input
-                            v-model="rechercheCreateur"
-                            type="text"
-                            placeholder="Nom utilisateur..."
-                            class="w-full rounded-xl border-slate-200 text-sm shadow-sm"
-                            @focus="afficherCreateurs"
-                            @input="filtrerCreateurs"
-                            @blur="() => setTimeout(() => (afficherSuggestionsCreateur = false), 150)"
-                        />
-                        <div
-                            v-if="afficherSuggestionsCreateur && suggestionsCreateur.length"
-                            class="absolute z-30 mt-1 max-h-48 w-full overflow-auto rounded-xl border border-slate-200 bg-white shadow-lg"
-                        >
-                            <button
-                                v-for="u in suggestionsCreateur"
-                                :key="u.id"
-                                type="button"
-                                class="block w-full px-3 py-2 text-left text-xs hover:bg-slate-50"
-                                @mousedown.prevent="choisirCreateurFiltre(u)"
-                            >
-                                {{ u.name }}
-                            </button>
-                        </div>
-                    </div>
-                    <div>
-                        <label class="mb-1 block text-[11px] font-medium text-slate-600">Article</label>
-                        <input
-                            v-model="filtresForm.article"
-                            type="text"
-                            placeholder="Nom ou code article..."
-                            class="w-full rounded-xl border-slate-200 text-sm shadow-sm"
-                            @input="declencherFiltre"
-                        />
-                    </div>
-                    <div>
-                        <label class="mb-1 block text-[11px] font-medium text-slate-600">Statut</label>
-                        <select v-model="filtresForm.statut" class="w-full rounded-xl border-slate-200 text-sm shadow-sm" @change="charger()">
-                            <option value="">Tous (hors supprimés)</option>
-                            <option value="brouillon">Brouillon</option>
-                            <option value="en_attente_validation">En attente de validation</option>
-                            <option value="valide">Validé</option>
-                            <option value="rejete">Rejeté</option>
-                            <option value="partiellement_recu">Partiellement reçu</option>
-                            <option value="recu">Reçu</option>
-                            <option value="cloture">Clôturé</option>
-                            <option value="annule">Annulé</option>
-                            <option value="supprime">Supprimé</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="mb-1 block text-[11px] font-medium text-slate-600">Date début</label>
-                        <input
-                            v-model="filtresForm.date_debut"
-                            type="date"
-                            class="w-full rounded-xl border-slate-200 text-sm shadow-sm"
-                            @change="charger"
-                        />
-                    </div>
-                    <div>
-                        <label class="mb-1 block text-[11px] font-medium text-slate-600">Date fin</label>
-                        <input
-                            v-model="filtresForm.date_fin"
-                            type="date"
-                            class="w-full rounded-xl border-slate-200 text-sm shadow-sm"
-                            @change="charger"
-                        />
-                    </div>
-                    <div>
-                        <label class="mb-1 block text-[11px] font-medium text-slate-600">Montant min</label>
-                        <input
-                            v-model="filtresForm.montant_min"
-                            type="number"
-                            min="0"
-                            placeholder="0"
-                            class="w-full rounded-xl border-slate-200 text-sm shadow-sm"
-                            @input="declencherFiltre"
-                        />
-                    </div>
-                    <div>
-                        <label class="mb-1 block text-[11px] font-medium text-slate-600">Montant max</label>
-                        <input
-                            v-model="filtresForm.montant_max"
-                            type="number"
-                            min="0"
-                            placeholder="0"
-                            class="w-full rounded-xl border-slate-200 text-sm shadow-sm"
-                            @input="declencherFiltre"
-                        />
-                    </div>
-                    <div class="flex items-end">
+                            <span class="h-1.5 w-1.5 rounded-full bg-slate-400"></span>
+                            Consultation seule
+                        </span>
                         <button
                             type="button"
-                            class="rounded-xl border border-slate-200 px-4 py-2 text-sm text-slate-700 hover:bg-white"
-                            @click="reinitialiserFiltres"
+                            class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 shadow-sm transition hover:border-indigo-200 hover:text-indigo-600"
+                            @click="charger({ refreshRefs: true })"
                         >
-                            Réinitialiser
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-3.5 w-3.5">
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    d="M16.023 9.348h4.992V4.356M4.977 14.652H-.015v4.992M20.49 8.25A8.25 8.25 0 0 0 6.34 5.34M3.51 15.75a8.25 8.25 0 0 0 14.15 2.91"
+                                />
+                            </svg>
+                            Actualiser
                         </button>
                     </div>
                 </div>
+            </header>
 
-                <p v-if="!ordresFiltres.length" class="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">
-                    Aucun ordre ne correspond à ce filtre.
-                </p>
+            <section class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+                <article class="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-slate-300 to-slate-400"></div>
+                    <p class="text-[10px] font-semibold tracking-wide text-slate-400 uppercase">Brouillons / rejetés</p>
+                    <p class="mt-1 text-2xl font-bold text-slate-700">{{ stats.brouillons ?? 0 }}</p>
+                    <p class="mt-0.5 text-[11px] text-slate-400">à compléter ou corriger</p>
+                </article>
+                <article class="relative overflow-hidden rounded-2xl border border-amber-200/70 bg-white p-4 shadow-sm">
+                    <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-400 to-orange-500"></div>
+                    <p class="text-[10px] font-semibold tracking-wide text-slate-400 uppercase">En attente validation</p>
+                    <p class="mt-1 text-2xl font-bold text-amber-600">{{ stats.en_attente ?? 0 }}</p>
+                    <p class="mt-0.5 text-[11px] text-slate-400">à traiter</p>
+                </article>
+                <article class="relative overflow-hidden rounded-2xl border border-sky-200/70 bg-white p-4 shadow-sm">
+                    <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-sky-400 to-indigo-500"></div>
+                    <p class="text-[10px] font-semibold tracking-wide text-slate-400 uppercase">Validés / en réception</p>
+                    <p class="mt-1 text-2xl font-bold text-sky-700">{{ stats.valides ?? 0 }}</p>
+                    <p class="mt-0.5 text-[11px] text-slate-400">ordres en cours</p>
+                </article>
+                <article class="relative overflow-hidden rounded-2xl border border-emerald-200/70 bg-white p-4 shadow-sm">
+                    <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-400 to-teal-500"></div>
+                    <p class="text-[10px] font-semibold tracking-wide text-slate-400 uppercase">Montant payé</p>
+                    <p class="mt-1 text-xl font-bold text-emerald-700">{{ formatMoney(stats.montant_paye) }}</p>
+                    <p class="mt-0.5 text-[11px] text-slate-400">cumul fournisseurs</p>
+                </article>
+                <article class="relative overflow-hidden rounded-2xl border border-rose-200/70 bg-white p-4 shadow-sm">
+                    <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-rose-400 to-pink-500"></div>
+                    <p class="text-[10px] font-semibold tracking-wide text-slate-400 uppercase">Dette fournisseurs</p>
+                    <p class="mt-1 text-xl font-bold text-rose-600">{{ formatMoney(stats.dette_fournisseurs) }}</p>
+                    <p class="mt-0.5 text-[11px] text-slate-400">reste à régler</p>
+                </article>
+            </section>
 
-                <div v-else class="mt-4 overflow-x-auto">
-                    <table class="min-w-full text-sm">
-                        <thead>
-                            <tr class="border-b border-slate-200 text-left text-[11px] tracking-wide text-slate-500 uppercase">
-                                <th class="w-10 py-2 pr-3">
-                                    <input type="checkbox" class="rounded border-slate-300" :checked="toutSelectionne" @change="basculerTout" />
-                                </th>
-                                <th class="py-2 pr-3">N° ordre</th>
-                                <th class="py-2 pr-3">Fournisseur</th>
-                                <th class="py-2 pr-3">Date</th>
-                                <th class="py-2 pr-3">Échéance</th>
-                                <th class="py-2 pr-3">Statut</th>
-                                <th class="py-2 pr-3 text-right">Total TTC</th>
-                                <th class="py-2 pr-3 text-right">Reste</th>
-                                <th class="py-2 text-right">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr
-                                v-for="ordre in ordresFiltres"
-                                :key="ordre.id"
-                                class="border-b border-slate-100 last:border-0 hover:bg-slate-50"
-                                :class="selectionnes.includes(ordre.id) ? 'bg-indigo-50/40' : ''"
-                            >
-                                <td class="py-2 pr-3" @click.stop>
-                                    <input
-                                        type="checkbox"
-                                        class="rounded border-slate-300"
-                                        :checked="selectionnes.includes(ordre.id)"
-                                        @change="basculerSelection(ordre.id)"
-                                    />
-                                </td>
-                                <td class="py-2 pr-3 font-medium text-slate-800">{{ ordre.numero }}</td>
-                                <td class="py-2 pr-3 text-slate-700">{{ ordre.fournisseur?.nom }}</td>
-                                <td class="py-2 pr-3 text-xs whitespace-nowrap text-slate-500">{{ formatDate(ordre.date_commande) }}</td>
-                                <td class="py-2 pr-3 text-xs whitespace-nowrap text-slate-500">{{ formatDate(ordre.date_echeance) }}</td>
-                                <td class="py-2 pr-3">
-                                    <span
-                                        class="rounded-full px-2 py-0.5 text-[10px] font-medium whitespace-nowrap"
-                                        :class="ordre.masque ? 'bg-slate-200 text-slate-700' : statutClasse(ordre.statut)"
-                                    >
-                                        {{ ordre.masque ? 'Supprimé' : statutLabel(ordre.statut) }}
-                                    </span>
-                                </td>
-                                <td class="py-2 pr-3 text-right font-medium whitespace-nowrap">{{ formatMoney(ordre.total_ttc) }}</td>
-                                <td
-                                    class="py-2 pr-3 text-right whitespace-nowrap"
-                                    :class="Number(ordre.montant_restant) > 0 ? 'text-rose-600' : 'text-emerald-600'"
-                                >
-                                    {{ formatMoney(ordre.montant_restant) }}
-                                </td>
-                                <td class="py-2 text-right" @click.stop>
-                                    <div class="inline-block text-left">
-                                        <button
-                                            type="button"
-                                            class="rounded-lg border border-slate-200 px-2 py-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
-                                            @click="toggleMenu($event, ordre.id)"
-                                        >
-                                            ⋯
-                                        </button>
-                                        <Teleport to="body">
-                                            <div v-if="menuOuvert?.id === ordre.id" class="fixed inset-0 z-[1190]" @click="menuOuvert = null"></div>
-                                            <div
-                                                v-if="menuOuvert?.id === ordre.id"
-                                                class="fixed z-[1200] w-52 rounded-xl border border-slate-200 bg-white py-1 shadow-xl"
-                                                :style="{ top: menuOuvert.top + 'px', left: menuOuvert.left + 'px' }"
-                                            >
-                                                <button
-                                                    class="block w-full px-3 py-2 text-left text-xs hover:bg-slate-50"
-                                                    @click="ouvrirDetail(ordre)"
-                                                >
-                                                    Voir le détail
-                                                </button>
-                                                <button
-                                                    v-if="actionDisponible(ordre, 'modifier')"
-                                                    class="block w-full px-3 py-2 text-left text-xs hover:bg-slate-50"
-                                                    @click="executerAction(ordre, 'modifier')"
-                                                >
-                                                    Modifier
-                                                </button>
-                                                <button
-                                                    v-if="actionDisponible(ordre, 'soumettre')"
-                                                    class="block w-full px-3 py-2 text-left text-xs hover:bg-slate-50"
-                                                    @click="executerAction(ordre, 'soumettre')"
-                                                >
-                                                    Soumettre à validation
-                                                </button>
-                                                <button
-                                                    v-if="actionDisponible(ordre, 'valider')"
-                                                    class="block w-full px-3 py-2 text-left text-xs text-emerald-700 hover:bg-emerald-50"
-                                                    @click="executerAction(ordre, 'valider')"
-                                                >
-                                                    Valider
-                                                </button>
-                                                <button
-                                                    v-if="actionDisponible(ordre, 'receptionner')"
-                                                    class="block w-full px-3 py-2 text-left text-xs hover:bg-slate-50"
-                                                    @click="executerAction(ordre, 'receptionner')"
-                                                >
-                                                    Réceptionner
-                                                </button>
-                                                <button
-                                                    v-if="actionDisponible(ordre, 'payer')"
-                                                    class="block w-full px-3 py-2 text-left text-xs hover:bg-slate-50"
-                                                    @click="executerAction(ordre, 'payer')"
-                                                >
-                                                    Enregistrer un paiement
-                                                </button>
-                                                <button
-                                                    class="block w-full px-3 py-2 text-left text-xs hover:bg-slate-50"
-                                                    @click="clonerOrdre(ordre)"
-                                                >
-                                                    Cloner
-                                                </button>
-                                                <button
-                                                    class="block w-full px-3 py-2 text-left text-xs hover:bg-slate-50"
-                                                    @click="exporterOrdre(ordre)"
-                                                >
-                                                    Exporter PDF
-                                                </button>
-                                                <div class="my-1 border-t border-slate-100"></div>
-                                                <button
-                                                    v-if="actionDisponible(ordre, 'cloturer')"
-                                                    class="block w-full px-3 py-2 text-left text-xs text-amber-700 hover:bg-amber-50"
-                                                    @click="executerAction(ordre, 'cloturer')"
-                                                >
-                                                    Clôturer le reliquat
-                                                </button>
-                                                <button
-                                                    v-if="actionDisponible(ordre, 'annuler')"
-                                                    class="block w-full px-3 py-2 text-left text-xs text-rose-600 hover:bg-rose-50"
-                                                    @click="executerAction(ordre, 'annuler')"
-                                                >
-                                                    Annuler
-                                                </button>
-                                                <button
-                                                    v-if="actionDisponible(ordre, 'supprimer')"
-                                                    class="block w-full px-3 py-2 text-left text-xs text-rose-700 hover:bg-rose-50"
-                                                    @click="executerAction(ordre, 'supprimer')"
-                                                >
-                                                    Supprimer de la liste
-                                                </button>
-                                            </div>
-                                        </Teleport>
-                                    </div>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
+            <main class="space-y-4">
+                <div v-if="initialLoading" class="animate-pulse space-y-3">
+                    <div class="h-20 rounded-2xl bg-slate-200"></div>
+                    <div class="h-64 rounded-2xl bg-slate-200"></div>
                 </div>
-            </div>
-        </main>
+
+                <div v-else class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <div class="flex flex-col gap-3 border-b border-slate-100 p-4 xl:flex-row xl:items-center xl:justify-between">
+                        <div class="flex flex-wrap items-center gap-3">
+                            <div v-if="peutValider" class="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1">
+                                <button
+                                    type="button"
+                                    class="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition"
+                                    :class="
+                                        onglet === 'a_valider'
+                                            ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm'
+                                            : 'text-slate-600 hover:text-slate-900'
+                                    "
+                                    @click="changerOnglet('a_valider')"
+                                >
+                                    À valider
+                                    <span
+                                        class="rounded-full px-1.5 py-0.5 text-[10px] font-bold"
+                                        :class="onglet === 'a_valider' ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-700'"
+                                    >
+                                        {{ stats.en_attente ?? 0 }}
+                                    </span>
+                                </button>
+                                <button
+                                    type="button"
+                                    class="rounded-lg px-3 py-1.5 text-xs font-semibold transition"
+                                    :class="onglet === 'tous' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'"
+                                    @click="changerOnglet('tous')"
+                                >
+                                    Tous les achats
+                                </button>
+                            </div>
+                            <p class="text-xs text-slate-400">
+                                <span class="font-semibold text-slate-600">{{ ordresFiltres.length }}</span> ordre(s) affiché(s)
+                            </p>
+                        </div>
+                        <p v-if="loading" class="inline-flex items-center gap-2 text-xs text-slate-400">
+                            <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-indigo-400"></span>
+                            Actualisation…
+                        </p>
+                    </div>
+
+                    <div v-if="selectionnes.length" class="flex flex-wrap items-center gap-2 border-b border-indigo-100 bg-indigo-50/60 px-4 py-3">
+                        <span class="rounded-full bg-indigo-600 px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                            {{ selectionnes.length }} sélectionné(s)
+                        </span>
+                        <button
+                            v-if="peutValider"
+                            class="rounded-xl border border-emerald-200 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-50 disabled:opacity-50"
+                            :disabled="traitement"
+                            @click="actionLot('valider')"
+                        >
+                            Valider
+                        </button>
+                        <button
+                            v-if="peutAgir"
+                            class="rounded-xl border border-amber-200 bg-white px-3 py-1.5 text-xs font-semibold text-amber-700 transition hover:bg-amber-50 disabled:opacity-50"
+                            :disabled="traitement"
+                            @click="actionLot('annuler')"
+                        >
+                            Annuler
+                        </button>
+                        <button
+                            v-if="peutAgir"
+                            class="rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
+                            :disabled="traitement"
+                            @click="actionLot('supprimer')"
+                        >
+                            Supprimer
+                        </button>
+                        <button
+                            class="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+                            :disabled="traitement"
+                            @click="actionLot('exporter')"
+                        >
+                            Exporter PDF
+                        </button>
+                        <button
+                            class="ml-auto rounded-xl px-3 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-white hover:text-slate-700"
+                            @click="selectionnes = []"
+                        >
+                            Désélectionner
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-3 border-b border-slate-100 bg-slate-50/60 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+                        <div>
+                            <label class="mb-1 block text-[11px] font-medium text-slate-600">Numéro</label>
+                            <input
+                                v-model="filtresForm.numero"
+                                type="text"
+                                placeholder="Rechercher un numéro..."
+                                class="w-full rounded-xl border-slate-200 text-sm shadow-sm"
+                                @input="declencherFiltre"
+                            />
+                        </div>
+                        <div class="relative">
+                            <label class="mb-1 block text-[11px] font-medium text-slate-600">Fournisseur</label>
+                            <input
+                                v-model="rechercheFournisseur"
+                                type="text"
+                                placeholder="Nom fournisseur..."
+                                class="w-full rounded-xl border-slate-200 text-sm shadow-sm"
+                                @focus="afficherFournisseurs"
+                                @input="filtrerFournisseurs"
+                                @blur="() => setTimeout(() => (afficherSuggestionsFournisseur = false), 150)"
+                            />
+                            <div
+                                v-if="afficherSuggestionsFournisseur && suggestionsFournisseur.length"
+                                class="absolute z-30 mt-1 max-h-48 w-full overflow-auto rounded-xl border border-slate-200 bg-white shadow-lg"
+                            >
+                                <button
+                                    v-for="f in suggestionsFournisseur"
+                                    :key="f.id"
+                                    type="button"
+                                    class="block w-full px-3 py-2 text-left text-xs hover:bg-slate-50"
+                                    @mousedown.prevent="choisirFournisseurFiltre(f)"
+                                >
+                                    {{ f.nom }}
+                                </button>
+                            </div>
+                        </div>
+                        <div class="relative">
+                            <label class="mb-1 block text-[11px] font-medium text-slate-600">Agence / entrepôt</label>
+                            <input
+                                v-model="rechercheAgence"
+                                type="text"
+                                placeholder="Nom agence..."
+                                class="w-full rounded-xl border-slate-200 text-sm shadow-sm"
+                                @focus="afficherAgences"
+                                @input="filtrerAgences"
+                                @blur="() => setTimeout(() => (afficherSuggestionsAgence = false), 150)"
+                            />
+                            <div
+                                v-if="afficherSuggestionsAgence && suggestionsAgence.length"
+                                class="absolute z-30 mt-1 max-h-48 w-full overflow-auto rounded-xl border border-slate-200 bg-white shadow-lg"
+                            >
+                                <button
+                                    v-for="a in suggestionsAgence"
+                                    :key="a.id"
+                                    type="button"
+                                    class="block w-full px-3 py-2 text-left text-xs hover:bg-slate-50"
+                                    @mousedown.prevent="choisirAgenceFiltre(a)"
+                                >
+                                    {{ a.libelle }}
+                                </button>
+                            </div>
+                        </div>
+                        <div class="relative">
+                            <label class="mb-1 block text-[11px] font-medium text-slate-600">Créé par</label>
+                            <input
+                                v-model="rechercheCreateur"
+                                type="text"
+                                placeholder="Nom utilisateur..."
+                                class="w-full rounded-xl border-slate-200 text-sm shadow-sm"
+                                @focus="afficherCreateurs"
+                                @input="filtrerCreateurs"
+                                @blur="() => setTimeout(() => (afficherSuggestionsCreateur = false), 150)"
+                            />
+                            <div
+                                v-if="afficherSuggestionsCreateur && suggestionsCreateur.length"
+                                class="absolute z-30 mt-1 max-h-48 w-full overflow-auto rounded-xl border border-slate-200 bg-white shadow-lg"
+                            >
+                                <button
+                                    v-for="u in suggestionsCreateur"
+                                    :key="u.id"
+                                    type="button"
+                                    class="block w-full px-3 py-2 text-left text-xs hover:bg-slate-50"
+                                    @mousedown.prevent="choisirCreateurFiltre(u)"
+                                >
+                                    {{ u.name }}
+                                </button>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-[11px] font-medium text-slate-600">Article</label>
+                            <input
+                                v-model="filtresForm.article"
+                                type="text"
+                                placeholder="Nom ou code article..."
+                                class="w-full rounded-xl border-slate-200 text-sm shadow-sm"
+                                @input="declencherFiltre"
+                            />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-[11px] font-medium text-slate-600">Statut</label>
+                            <select
+                                v-model="filtresForm.statut"
+                                class="w-full rounded-xl border-slate-200 text-sm shadow-sm"
+                                @change="
+                                    synchroniserOnglet();
+                                    charger();
+                                "
+                            >
+                                <option value="">Tous (hors supprimés)</option>
+                                <option value="brouillon">Brouillon</option>
+                                <option value="en_attente_validation">En attente de validation</option>
+                                <option value="valide">Validé</option>
+                                <option value="rejete">Rejeté</option>
+                                <option value="partiellement_recu">Partiellement reçu</option>
+                                <option value="recu">Reçu</option>
+                                <option value="cloture">Clôturé</option>
+                                <option value="annule">Annulé</option>
+                                <option value="supprime">Supprimé</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-[11px] font-medium text-slate-600">Date début</label>
+                            <input
+                                v-model="filtresForm.date_debut"
+                                type="date"
+                                class="w-full rounded-xl border-slate-200 text-sm shadow-sm"
+                                @change="charger"
+                            />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-[11px] font-medium text-slate-600">Date fin</label>
+                            <input
+                                v-model="filtresForm.date_fin"
+                                type="date"
+                                class="w-full rounded-xl border-slate-200 text-sm shadow-sm"
+                                @change="charger"
+                            />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-[11px] font-medium text-slate-600">Montant min</label>
+                            <input
+                                v-model="filtresForm.montant_min"
+                                type="number"
+                                min="0"
+                                placeholder="0"
+                                class="w-full rounded-xl border-slate-200 text-sm shadow-sm"
+                                @input="declencherFiltre"
+                            />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-[11px] font-medium text-slate-600">Montant max</label>
+                            <input
+                                v-model="filtresForm.montant_max"
+                                type="number"
+                                min="0"
+                                placeholder="0"
+                                class="w-full rounded-xl border-slate-200 text-sm shadow-sm"
+                                @input="declencherFiltre"
+                            />
+                        </div>
+                        <div class="flex items-end">
+                            <button
+                                type="button"
+                                class="rounded-xl border border-slate-200 px-4 py-2 text-sm text-slate-700 hover:bg-white"
+                                @click="reinitialiserFiltres"
+                            >
+                                Réinitialiser
+                            </button>
+                        </div>
+                    </div>
+
+                    <div v-if="!ordresFiltres.length" class="flex flex-col items-center gap-3 p-10 text-center">
+                        <div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-6 w-6">
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"
+                                />
+                            </svg>
+                        </div>
+                        <div>
+                            <p class="text-sm font-semibold text-slate-700">Aucun ordre trouvé</p>
+                            <p class="mt-1 max-w-md text-xs text-slate-500">
+                                Aucun achat ne correspond à ces critères. Ajustez les filtres ou réinitialisez la recherche.
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 shadow-sm transition hover:border-indigo-200 hover:text-indigo-600"
+                            @click="reinitialiserFiltres"
+                        >
+                            Réinitialiser les filtres
+                        </button>
+                    </div>
+
+                    <div v-else class="overflow-x-auto">
+                        <table class="min-w-full text-sm">
+                            <thead class="sticky top-0 z-10 bg-slate-50/95 backdrop-blur">
+                                <tr class="text-left text-[10px] font-semibold tracking-[0.12em] text-slate-400 uppercase">
+                                    <th v-if="peutSelectionner" class="w-10 px-4 py-3">
+                                        <input type="checkbox" class="rounded border-slate-300" :checked="toutSelectionne" @change="basculerTout" />
+                                    </th>
+                                    <th class="px-4 py-3">N° ordre</th>
+                                    <th class="px-4 py-3">Fournisseur</th>
+                                    <th class="px-4 py-3">Date</th>
+                                    <th class="px-4 py-3">Échéance</th>
+                                    <th class="px-4 py-3">Statut</th>
+                                    <th class="px-4 py-3 text-right">Total TTC</th>
+                                    <th class="px-4 py-3 text-right">Reste</th>
+                                    <th class="px-4 py-3 text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                <tr
+                                    v-for="ordre in ordresFiltres"
+                                    :key="ordre.id"
+                                    class="transition-colors hover:bg-indigo-50/40"
+                                    :class="selectionnes.includes(ordre.id) ? 'bg-indigo-50/70' : ''"
+                                >
+                                    <td v-if="peutSelectionner" class="px-4 py-3" @click.stop>
+                                        <input
+                                            type="checkbox"
+                                            class="rounded border-slate-300"
+                                            :checked="selectionnes.includes(ordre.id)"
+                                            @change="basculerSelection(ordre.id)"
+                                        />
+                                    </td>
+                                    <td class="px-4 py-3 font-semibold text-slate-800">{{ ordre.numero }}</td>
+                                    <td class="px-4 py-3 text-slate-700">{{ ordre.fournisseur?.nom }}</td>
+                                    <td class="px-4 py-3 text-xs whitespace-nowrap text-slate-500">{{ formatDate(ordre.date_commande) }}</td>
+                                    <td class="px-4 py-3 text-xs whitespace-nowrap text-slate-500">{{ formatDate(ordre.date_echeance) }}</td>
+                                    <td class="px-4 py-3">
+                                        <span
+                                            class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-semibold whitespace-nowrap"
+                                            :class="ordre.masque ? 'bg-slate-200 text-slate-700' : statutClasse(ordre.statut)"
+                                        >
+                                            <span class="h-1 w-1 rounded-full bg-current opacity-70"></span>
+                                            {{ ordre.masque ? 'Supprimé' : statutLabel(ordre.statut) }}
+                                        </span>
+                                    </td>
+                                    <td class="px-4 py-3 text-right font-medium whitespace-nowrap">{{ formatMoney(ordre.total_ttc) }}</td>
+                                    <td
+                                        class="px-4 py-3 text-right font-semibold whitespace-nowrap"
+                                        :class="Number(ordre.montant_restant) > 0 ? 'text-rose-600' : 'text-emerald-600'"
+                                    >
+                                        {{ formatMoney(ordre.montant_restant) }}
+                                    </td>
+                                    <td class="px-4 py-3 text-right" @click.stop>
+                                        <div class="inline-block text-left">
+                                            <button
+                                                type="button"
+                                                class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:border-indigo-200 hover:text-indigo-600"
+                                                @click="toggleMenu($event, ordre.id)"
+                                            >
+                                                ⋯
+                                            </button>
+                                            <Teleport to="body">
+                                                <div
+                                                    v-if="menuOuvert?.id === ordre.id"
+                                                    class="fixed inset-0 z-[1190]"
+                                                    @click="menuOuvert = null"
+                                                ></div>
+                                                <div
+                                                    v-if="menuOuvert?.id === ordre.id"
+                                                    class="fixed z-[1200] w-52 rounded-xl border border-slate-200 bg-white py-1 shadow-xl"
+                                                    :style="{ top: menuOuvert.top + 'px', left: menuOuvert.left + 'px' }"
+                                                >
+                                                    <button
+                                                        class="block w-full px-3 py-2 text-left text-xs hover:bg-slate-50"
+                                                        @click="ouvrirDetail(ordre)"
+                                                    >
+                                                        Voir le détail
+                                                    </button>
+                                                    <button
+                                                        v-if="actionDisponible(ordre, 'modifier')"
+                                                        class="block w-full px-3 py-2 text-left text-xs hover:bg-slate-50"
+                                                        @click="executerAction(ordre, 'modifier')"
+                                                    >
+                                                        Modifier
+                                                    </button>
+                                                    <button
+                                                        v-if="actionDisponible(ordre, 'soumettre')"
+                                                        class="block w-full px-3 py-2 text-left text-xs hover:bg-slate-50"
+                                                        @click="executerAction(ordre, 'soumettre')"
+                                                    >
+                                                        Soumettre à validation
+                                                    </button>
+                                                    <button
+                                                        v-if="actionDisponible(ordre, 'valider')"
+                                                        class="block w-full px-3 py-2 text-left text-xs text-emerald-700 hover:bg-emerald-50"
+                                                        @click="executerAction(ordre, 'valider')"
+                                                    >
+                                                        Valider
+                                                    </button>
+                                                    <button
+                                                        v-if="actionDisponible(ordre, 'receptionner')"
+                                                        class="block w-full px-3 py-2 text-left text-xs hover:bg-slate-50"
+                                                        @click="executerAction(ordre, 'receptionner')"
+                                                    >
+                                                        Réceptionner
+                                                    </button>
+                                                    <button
+                                                        v-if="actionDisponible(ordre, 'payer')"
+                                                        class="block w-full px-3 py-2 text-left text-xs hover:bg-slate-50"
+                                                        @click="executerAction(ordre, 'payer')"
+                                                    >
+                                                        Enregistrer un paiement
+                                                    </button>
+                                                    <button
+                                                        v-if="actionDisponible(ordre, 'cloner')"
+                                                        class="block w-full px-3 py-2 text-left text-xs hover:bg-slate-50"
+                                                        @click="clonerOrdre(ordre)"
+                                                    >
+                                                        Cloner
+                                                    </button>
+                                                    <button
+                                                        class="block w-full px-3 py-2 text-left text-xs hover:bg-slate-50"
+                                                        @click="exporterOrdre(ordre)"
+                                                    >
+                                                        Exporter PDF
+                                                    </button>
+                                                    <div class="my-1 border-t border-slate-100"></div>
+                                                    <button
+                                                        v-if="actionDisponible(ordre, 'cloturer')"
+                                                        class="block w-full px-3 py-2 text-left text-xs text-amber-700 hover:bg-amber-50"
+                                                        @click="executerAction(ordre, 'cloturer')"
+                                                    >
+                                                        Clôturer le reliquat
+                                                    </button>
+                                                    <button
+                                                        v-if="actionDisponible(ordre, 'annuler')"
+                                                        class="block w-full px-3 py-2 text-left text-xs text-rose-600 hover:bg-rose-50"
+                                                        @click="executerAction(ordre, 'annuler')"
+                                                    >
+                                                        Annuler
+                                                    </button>
+                                                    <button
+                                                        v-if="actionDisponible(ordre, 'supprimer')"
+                                                        class="block w-full px-3 py-2 text-left text-xs text-rose-700 hover:bg-rose-50"
+                                                        @click="executerAction(ordre, 'supprimer')"
+                                                    >
+                                                        Supprimer de la liste
+                                                    </button>
+                                                </div>
+                                            </Teleport>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </main>
+        </div>
 
         <div
             v-if="detailOuvert && ordreSelectionne"
             class="fixed inset-0 z-[80] flex items-start justify-center overflow-auto bg-slate-950/50 p-4 backdrop-blur-sm"
         >
-            <div class="my-8 w-full max-w-6xl rounded-3xl bg-white p-6 shadow-2xl ring-1 ring-slate-200/60">
-                <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="my-8 w-full max-w-6xl overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-slate-200/60">
+                <div
+                    class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 bg-gradient-to-r from-slate-50 to-indigo-50/50 p-6"
+                >
                     <div>
                         <p class="text-xs text-slate-500">Détail de l’ordre</p>
                         <h3 class="text-lg font-semibold text-slate-800">{{ ordreSelectionne.numero }}</h3>
@@ -1239,16 +1525,7 @@ onMounted(charger);
                         >
                             Réceptionner
                         </button>
-                        <button
-                            v-if="actionDisponible(ordreSelectionne, 'payer')"
-                            class="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-medium text-white hover:bg-emerald-700"
-                            @click="
-                                detailOuvert = false;
-                                ouvrirPaiement();
-                            "
-                        >
-                            Payer
-                        </button>
+
                         <button
                             class="rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
                             @click="exporterOrdre(ordreSelectionne)"
@@ -1280,7 +1557,7 @@ onMounted(charger);
                         <button class="rounded-xl border px-3 py-2 text-xs hover:bg-slate-50" @click="detailOuvert = false">Fermer</button>
                     </div>
                 </div>
-                <div class="mt-4">
+                <div class="p-5 lg:p-6">
                     <AchatsDetail :ordre="ordreSelectionne" />
                 </div>
             </div>
@@ -1288,85 +1565,310 @@ onMounted(charger);
 
         <div
             v-if="modal === 'reception'"
-            class="fixed inset-0 z-[80] flex items-start justify-center overflow-auto bg-slate-950/50 p-4 backdrop-blur-sm"
+            class="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto bg-slate-950/50 p-4 backdrop-blur-sm sm:p-6"
         >
-            <div class="my-8 w-full max-w-4xl rounded-3xl bg-white p-6 shadow-2xl ring-1 ring-slate-200/60">
-                <h3 class="text-lg font-semibold text-slate-800">Réception / bon d’entrée</h3>
-                <p class="mt-1 text-sm text-slate-500">Le stock est incrémenté uniquement pour les quantités reçues acceptées.</p>
-                <div class="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
-                    <div>
-                        <label class="mb-1 block text-xs font-medium text-slate-600">Entrepôt</label>
-                        <select v-model="reception.entrepot_id" class="w-full rounded-xl border-slate-200 text-sm shadow-sm">
-                            <option v-for="agence in entrepots" :key="agence.id" :value="agence.id">{{ agence.libelle }}</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="mb-1 block text-xs font-medium text-slate-600">Date de réception</label>
-                        <input v-model="reception.date_reception" type="date" class="w-full rounded-xl border-slate-200 text-sm shadow-sm" />
-                    </div>
-                    <div>
-                        <label class="mb-1 block text-xs font-medium text-slate-600">Facture fournisseur</label>
-                        <input
-                            v-model="reception.numero_facture_fournisseur"
-                            type="text"
-                            class="w-full rounded-xl border-slate-200 text-sm shadow-sm"
-                        />
-                    </div>
-                </div>
-                <div class="mt-4 overflow-x-auto">
-                    <table class="min-w-full text-sm">
-                        <thead>
-                            <tr class="border-b border-slate-200 text-left text-[11px] tracking-wide text-slate-500 uppercase">
-                                <th class="py-2 pr-4">Article</th>
-                                <th class="py-2 pr-4 text-right">Restant</th>
-                                <th class="py-2 pr-4 text-right">Reçu</th>
-                                <th class="py-2 text-right">Endommagé</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr v-for="ligne in reception.lignes" :key="ligne.ligne_id" class="border-b border-slate-100 last:border-0">
-                                <td class="py-2 pr-4 font-medium text-slate-800">{{ ligne.article }}</td>
-                                <td class="py-2 pr-4 text-right">{{ ligne.quantite_restante }}</td>
-                                <td class="py-2 pr-4 text-right">
-                                    <input
-                                        v-model.number="ligne.quantite_recue"
-                                        type="number"
-                                        min="0"
-                                        :max="ligne.quantite_restante"
-                                        step="0.001"
-                                        class="w-24 rounded-lg border-slate-200 text-right text-sm shadow-sm"
+            <div class="my-6 w-full max-w-6xl overflow-hidden rounded-3xl bg-slate-50 shadow-2xl ring-1 ring-slate-200/70">
+                <div class="relative overflow-hidden bg-gradient-to-r from-slate-900 via-indigo-950 to-indigo-800 px-6 py-6 text-white">
+                    <div class="pointer-events-none absolute -top-10 -right-10 h-40 w-40 rounded-full bg-white/10 blur-2xl"></div>
+                    <div class="pointer-events-none absolute -bottom-8 left-24 h-32 w-32 rounded-full bg-indigo-400/20 blur-2xl"></div>
+                    <div class="relative flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                        <div class="flex items-start gap-4">
+                            <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/20">
+                                <svg class="h-6 w-6 text-indigo-100" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        stroke-width="1.8"
+                                        d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"
                                     />
-                                </td>
-                                <td class="py-2 text-right">
-                                    <input
-                                        v-model.number="ligne.quantite_endommagee"
-                                        type="number"
-                                        min="0"
-                                        :max="ligne.quantite_restante"
-                                        step="0.001"
-                                        class="w-24 rounded-lg border-slate-200 text-right text-sm shadow-sm"
+                                </svg>
+                            </div>
+                            <div>
+                                <p class="text-xs font-semibold tracking-[0.18em] text-indigo-200 uppercase">Réception fournisseur</p>
+                                <h3 class="mt-1 text-2xl font-semibold tracking-tight text-white">Bon d’entrée de réception</h3>
+                                <p class="mt-2 max-w-2xl text-sm text-indigo-100/90">
+                                    Contrôlez les quantités reçues. Le stock sera incrémenté uniquement pour les quantités acceptées.
+                                </p>
+                            </div>
+                        </div>
+                        <div class="rounded-2xl bg-white/10 px-4 py-3 ring-1 ring-white/15 backdrop-blur-sm">
+                            <p class="text-[11px] font-medium tracking-wide text-indigo-200 uppercase">Ordre d’achat</p>
+                            <p class="mt-1 text-sm font-semibold text-white">{{ ordreSelectionne?.numero || '—' }}</p>
+                            <p class="mt-1 text-xs text-indigo-100/80">{{ ordreSelectionne?.fournisseur?.nom || 'Fournisseur' }}</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-5 p-5 sm:p-6">
+                    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                        <div class="flex items-center gap-3">
+                            <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100">
+                                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        stroke-width="1.8"
+                                        d="M8.25 6.75h7.5m-7.5 3h7.5m-7.5 3h3m-6.75 6h13.5A2.25 2.25 0 0 0 20.25 16.5V6.75A2.25 2.25 0 0 0 18 4.5H6A2.25 2.25 0 0 0 3.75 6.75v9.75A2.25 2.25 0 0 0 6 18.75Z"
                                     />
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
+                                </svg>
+                            </span>
+                            <div>
+                                <h4 class="text-sm font-semibold text-slate-800">Informations de réception</h4>
+                                <p class="text-xs text-slate-500">Entrepôt, date et référence fournisseur.</p>
+                            </div>
+                        </div>
+                        <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
+                            <div>
+                                <label class="mb-1.5 block text-xs font-medium text-slate-600">Entrepôt <span class="text-rose-500">*</span></label>
+                                <select
+                                    v-model="reception.entrepot_id"
+                                    class="w-full rounded-xl border-slate-200 bg-slate-50/50 text-sm shadow-sm transition focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/10"
+                                >
+                                    <option v-for="agence in entrepots" :key="agence.id" :value="agence.id">{{ agence.libelle }}</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="mb-1.5 block text-xs font-medium text-slate-600"
+                                    >Date de réception <span class="text-rose-500">*</span></label
+                                >
+                                <input
+                                    v-model="reception.date_reception"
+                                    type="date"
+                                    class="w-full rounded-xl border-slate-200 bg-slate-50/50 text-sm shadow-sm transition focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/10"
+                                />
+                            </div>
+                            <div>
+                                <label class="mb-1.5 block text-xs font-medium text-slate-600">Facture fournisseur</label>
+                                <input
+                                    v-model="reception.numero_facture_fournisseur"
+                                    type="text"
+                                    placeholder="N° facture (optionnel)"
+                                    class="w-full rounded-xl border-slate-200 bg-slate-50/50 text-sm shadow-sm transition placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/10"
+                                />
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                            <div class="flex items-center gap-3">
+                                <span
+                                    class="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100"
+                                >
+                                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path
+                                            stroke-linecap="round"
+                                            stroke-linejoin="round"
+                                            stroke-width="1.8"
+                                            d="m20.25 7.5-.625 10.632a2.25 2.25 0 0 1-2.247 2.118H6.622a2.25 2.25 0 0 1-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z"
+                                        />
+                                    </svg>
+                                </span>
+                                <div>
+                                    <h4 class="text-sm font-semibold text-slate-800">Articles à réceptionner</h4>
+                                    <p class="text-xs text-slate-500">Saisissez les quantités réellement reçues ou endommagées.</p>
+                                </div>
+                            </div>
+                            <span
+                                class="inline-flex w-fit items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 ring-1 ring-slate-200"
+                            >
+                                {{ reception.lignes.length }} ligne(s)
+                            </span>
+                        </div>
+
+                        <div class="mt-4 overflow-hidden rounded-2xl border border-slate-200">
+                            <div class="overflow-x-auto">
+                                <table class="min-w-full text-sm">
+                                    <thead>
+                                        <tr class="bg-slate-50/90 text-left text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                                            <th class="px-4 py-3">Article</th>
+                                            <th class="px-4 py-3 text-right">Restant à recevoir</th>
+                                            <th class="px-4 py-3 text-right">Quantité reçue</th>
+                                            <th class="px-4 py-3 text-right">Endommagé</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100 bg-white">
+                                        <tr v-for="ligne in reception.lignes" :key="ligne.ligne_id" class="align-top transition hover:bg-slate-50/60">
+                                            <td class="px-4 py-4">
+                                                <div class="flex items-start gap-3">
+                                                    <span
+                                                        class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100"
+                                                    >
+                                                        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path
+                                                                stroke-linecap="round"
+                                                                stroke-linejoin="round"
+                                                                stroke-width="1.8"
+                                                                d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9"
+                                                            />
+                                                        </svg>
+                                                    </span>
+                                                    <div>
+                                                        <p class="font-semibold text-slate-800">{{ ligne.article }}</p>
+                                                        <div class="mt-1.5 flex flex-wrap items-center gap-2">
+                                                            <span
+                                                                class="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600"
+                                                            >
+                                                                Commandé en {{ ligne.unite }}
+                                                            </span>
+                                                            <span
+                                                                v-if="ligne.multiplicateur > 1"
+                                                                class="inline-flex items-center rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700 ring-1 ring-indigo-100"
+                                                            >
+                                                                1 {{ ligne.unite }} = {{ pdfNombre(ligne.multiplicateur) }} {{ ligne.base_unite }}
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td class="px-4 py-4 text-right">
+                                                <p class="text-base font-semibold text-slate-800">
+                                                    {{ pdfNombre(ligne.quantite_restante_base ?? ligne.quantite_restante) }}
+                                                </p>
+                                                <p class="text-xs font-medium text-slate-500">{{ ligne.base_unite || ligne.unite }}</p>
+                                                <p v-if="ligne.multiplicateur > 1" class="mt-1 text-[11px] text-slate-400">
+                                                    soit {{ pdfNombre(ligne.quantite_restante) }} {{ ligne.unite }}
+                                                </p>
+                                            </td>
+                                            <td class="px-4 py-4">
+                                                <div class="ml-auto max-w-[220px]">
+                                                    <div v-if="ligne.multiplicateur > 1" class="mb-2">
+                                                        <select
+                                                            v-model="ligne.saisie_mode"
+                                                            class="w-full rounded-lg border-slate-200 bg-slate-50 py-1.5 text-xs font-medium text-slate-700 shadow-sm focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+                                                            @change="changerModeSaisieReception(ligne)"
+                                                        >
+                                                            <option value="base">Saisir en {{ ligne.base_unite }}</option>
+                                                            <option value="commande">Saisir en {{ ligne.unite }}</option>
+                                                        </select>
+                                                    </div>
+                                                    <div class="relative">
+                                                        <input
+                                                            v-model.number="ligne.quantite_recue"
+                                                            type="number"
+                                                            min="0"
+                                                            :max="maxReception(ligne)"
+                                                            step="0.001"
+                                                            class="w-full rounded-xl border-slate-200 bg-white py-2.5 pr-16 pl-3 text-right text-sm font-medium text-slate-800 shadow-sm transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+                                                        />
+                                                        <span
+                                                            class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-medium text-slate-400"
+                                                        >
+                                                            {{ uniteSaisieReception(ligne) }}
+                                                        </span>
+                                                    </div>
+                                                    <p
+                                                        v-if="ligne.multiplicateur > 1 && Number(ligne.quantite_recue) > 0"
+                                                        class="mt-2 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-right text-[11px] font-medium text-emerald-700 ring-1 ring-emerald-100"
+                                                    >
+                                                        <span v-if="ligne.saisie_mode === 'base'">
+                                                            = {{ pdfNombre(valeurReceptionEnUniteCommande(ligne, Number(ligne.quantite_recue))) }}
+                                                            {{ ligne.unite }}
+                                                        </span>
+                                                        <span v-else>
+                                                            = {{ pdfNombre(Number(ligne.quantite_recue) * ligne.multiplicateur) }}
+                                                            {{ ligne.base_unite }}
+                                                        </span>
+                                                    </p>
+                                                </div>
+                                            </td>
+                                            <td class="px-4 py-4">
+                                                <div class="ml-auto max-w-[190px]">
+                                                    <div class="relative">
+                                                        <input
+                                                            v-model.number="ligne.quantite_endommagee"
+                                                            type="number"
+                                                            min="0"
+                                                            :max="maxReception(ligne)"
+                                                            step="0.001"
+                                                            class="w-full rounded-xl border-slate-200 bg-white py-2.5 pr-16 pl-3 text-right text-sm font-medium text-slate-800 shadow-sm transition focus:border-rose-400 focus:ring-4 focus:ring-rose-500/10"
+                                                        />
+                                                        <span
+                                                            class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-medium text-slate-400"
+                                                        >
+                                                            {{ uniteSaisieReception(ligne) }}
+                                                        </span>
+                                                    </div>
+                                                    <p
+                                                        v-if="Number(ligne.quantite_endommagee) > 0"
+                                                        class="mt-2 text-right text-[11px] font-medium text-rose-600"
+                                                    >
+                                                        Sera comptabilisé comme dommage
+                                                    </p>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="mt-4 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3">
+                            <span class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
+                                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        stroke-width="1.8"
+                                        d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z"
+                                    />
+                                </svg>
+                            </span>
+                            <div>
+                                <p class="text-sm font-medium text-amber-900">Conseil de saisie</p>
+                                <p class="mt-0.5 text-xs leading-relaxed text-amber-800">
+                                    Pour les articles conditionnés, saisissez de préférence en unité de base (ex. bouteilles) pour éviter les
+                                    décimales. Le stock sera converti automatiquement.
+                                </p>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                        <label class="mb-1.5 block text-xs font-medium text-slate-600">Commentaire</label>
+                        <textarea
+                            v-model="reception.commentaire"
+                            rows="3"
+                            placeholder="Remarque sur la livraison, écart, état des colis..."
+                            class="w-full rounded-xl border-slate-200 bg-slate-50/50 text-sm shadow-sm transition placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/10"
+                        ></textarea>
+                    </section>
                 </div>
-                <div class="mt-4">
-                    <label class="mb-1 block text-xs font-medium text-slate-600">Commentaire</label>
-                    <textarea v-model="reception.commentaire" rows="2" class="w-full rounded-xl border-slate-200 text-sm shadow-sm"></textarea>
-                </div>
-                <div class="mt-6 flex justify-end gap-2">
-                    <button type="button" class="rounded-xl border px-4 py-2 text-sm hover:bg-slate-50" :disabled="traitement" @click="modal = null">
-                        Annuler
-                    </button>
-                    <button
-                        type="button"
-                        class="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
-                        :disabled="traitement"
-                        @click="enregistrerReception"
-                    >
-                        {{ traitement ? 'Traitement...' : 'Enregistrer la réception' }}
-                    </button>
+
+                <div class="flex flex-col gap-3 border-t border-slate-200 bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+                    <p class="text-xs text-slate-500">
+                        <span class="font-medium text-slate-700">{{ reception.lignes.length }}</span> article(s) dans cette réception
+                    </p>
+                    <div class="flex items-center justify-end gap-3">
+                        <button
+                            type="button"
+                            class="inline-flex items-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-60"
+                            :disabled="traitement"
+                            @click="modal = null"
+                        >
+                            Annuler
+                        </button>
+                        <button
+                            type="button"
+                            class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:ring-4 focus:ring-indigo-500/20 disabled:opacity-60"
+                            :disabled="traitement"
+                            @click="demanderConfirmationReception"
+                        >
+                            <svg v-if="!traitement" class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="1.8"
+                                    d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"
+                                />
+                            </svg>
+                            <svg v-else class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                            </svg>
+                            {{ traitement ? 'Enregistrement...' : 'Enregistrer la réception' }}
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
