@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { session } from 'electron';
-import state from './state.js';
 import { signEventBody } from './nativeEventSignature.js';
+import state from './state.js';
 
 export async function appendCookie() {
     const cookie = {
@@ -13,7 +13,7 @@ export async function appendCookie() {
     await session.defaultSession.cookies.set(cookie);
 }
 
-export async function notifyLaravel(endpoint: string, payload = {}) {
+export async function notifyLaravel(endpoint: string, payload = {}, timeoutMs = 30_000) {
     if (endpoint === 'events') {
         broadcastToWindows('native-event', payload);
     }
@@ -22,7 +22,7 @@ export async function notifyLaravel(endpoint: string, payload = {}) {
         'X-NativePHP-Secret': state.randomSecret,
     };
 
-    let data: any = payload;
+    let data: unknown = payload;
 
     if (endpoint === 'events') {
         // Serialize once and sign the exact bytes PHP reads as the request body,
@@ -42,7 +42,7 @@ export async function notifyLaravel(endpoint: string, payload = {}) {
         await axios.post(`http://127.0.0.1:${state.phpPort}/_native/api/${endpoint}`, data, {
             headers,
             // Never let a stuck Laravel request keep the splash screen forever.
-            timeout: 30_000,
+            timeout: timeoutMs,
         });
     } catch (e) {
         if (parseInt(process.env.SHELL_VERBOSITY) > 0) {

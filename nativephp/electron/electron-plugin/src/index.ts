@@ -19,6 +19,8 @@ import {
 import state from './server/state.js';
 import { notifyLaravel } from './server/utils.js';
 
+export { startupProgressFromEventArguments } from './server/startupProgress.js';
+
 // Workaround for CommonJS module
 import electronUpdater from 'electron-updater';
 const { autoUpdater } = electronUpdater;
@@ -191,7 +193,23 @@ class NativePHP {
             state.noFocusOnRestart = true;
         }
 
+        reportStartupProgress({
+            percent: 98,
+            label: 'Finalisation du démarrage…',
+            detail: 'Synchronisation avec le service local',
+            stage: 'start',
+        });
+
+        // `booted` déclenche le provider applicatif : on laisse le délai
+        // complet pour éviter d'ouvrir la fenêtre pendant que PHP démarre.
         await notifyLaravel('booted');
+
+        reportStartupProgress({
+            percent: 99,
+            label: 'Interface prête',
+            detail: 'Ouverture de la fenêtre…',
+            stage: 'start',
+        });
     }
 
     private async loadConfig() {

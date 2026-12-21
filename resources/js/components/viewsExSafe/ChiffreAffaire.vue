@@ -265,7 +265,54 @@
         </div>
 
         <!-- Onglet Écritures -->
-        <div v-if="ongletActif === 'ecritures'" class="rounded-lg bg-white p-5 shadow">
+        <div v-if="ongletActif === 'ecritures'" class="space-y-6">
+            <div class="rounded-lg bg-white p-5 shadow">
+                <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        <h3 class="font-semibold text-teal-700">💰 Créances recouvrées sur la période</h3>
+                        <p class="text-xs text-gray-500">Paiements encaissés entre {{ rapport.periode?.debut }} et {{ rapport.periode?.fin }} (factures + créances manuelles), selon les filtres.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <span class="rounded-full bg-teal-50 px-3 py-1 text-sm font-semibold text-teal-700">
+                            {{ formatMontant(rapport.creances_recouvrees?.montant_total) }}
+                        </span>
+                        <span class="text-xs text-gray-500">{{ rapport.creances_recouvrees?.nombre || 0 }} élément(s)</span>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200 text-sm">
+                        <thead class="bg-gray-50 text-xs text-gray-500 uppercase">
+                            <tr>
+                                <th class="px-3 py-2 text-left">Date paiement</th>
+                                <th class="px-3 py-2 text-left">Référence</th>
+                                <th class="px-3 py-2 text-left">Type</th>
+                                <th class="px-3 py-2 text-left">Client</th>
+                                <th class="px-3 py-2 text-left">Agence</th>
+                                <th class="px-3 py-2 text-right">Montant facture</th>
+                                <th class="px-3 py-2 text-right">Recouvré</th>
+                                <th class="px-3 py-2 text-right">Reste</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                            <tr v-for="ligne in rapport.creances_recouvrees?.lignes || []" :key="ligne.source + '-' + ligne.reference_type + '-' + ligne.reference + '-' + ligne.date_paiement" class="hover:bg-gray-50">
+                                <td class="px-3 py-2">{{ ligne.date_paiement }}</td>
+                                <td class="px-3 py-2 font-medium">{{ ligne.reference }}</td>
+                                <td class="px-3 py-2">
+                                    <span class="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-700">{{ ligne.source_libelle || ligne.type }}</span>
+                                </td>
+                                <td class="px-3 py-2">{{ ligne.client }}</td>
+                                <td class="px-3 py-2">{{ ligne.agence }}</td>
+                                <td class="px-3 py-2 text-right">{{ formatMontant(ligne.montant_facture) }}</td>
+                                <td class="px-3 py-2 text-right font-semibold text-teal-700">{{ formatMontant(ligne.montant_recouvre) }}</td>
+                                <td class="px-3 py-2 text-right" :class="Number(ligne.reste) > 0 ? 'text-amber-600' : 'text-gray-500'">{{ formatMontant(ligne.reste) }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <p v-if="!(rapport.creances_recouvrees?.lignes || []).length" class="p-6 text-center text-sm text-gray-500">Aucune créance recouvrée sur cette période pour ces filtres.</p>
+                </div>
+            </div>
+
+            <div class="rounded-lg bg-white p-5 shadow">
             <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <h3 class="font-semibold text-blue-700">📒 Détail des factures et écritures</h3>
                 <div class="flex gap-2">
@@ -304,6 +351,7 @@
                     </tbody>
                 </table>
                 <p v-if="!rapport.ecritures?.length" class="p-6 text-center text-sm text-gray-500">Aucune écriture pour ces filtres</p>
+            </div>
             </div>
         </div>
     </div>
@@ -462,6 +510,12 @@ const indicateurs = computed(() => {
             valeur: formatMontant(valeurs.creances),
             couleur: 'text-amber-600',
             detail: `${valeurs.factures_non_soldees || 0} factures non soldées`,
+        },
+        {
+            libelle: 'Créances recouvrées',
+            valeur: formatMontant(valeurs.creances_recouvrees),
+            couleur: 'text-teal-700',
+            detail: `${formatNombre(valeurs.nombre_creances_recouvrees || 0, 0)} facture(s)/créance(s) sur la période`,
         },
         { libelle: 'Avoirs validés', valeur: formatMontant(valeurs.avoirs), couleur: 'text-rose-600', detail: 'Déduits du CA TTC' },
         {

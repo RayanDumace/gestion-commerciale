@@ -3,6 +3,7 @@
 use App\Models\License;
 use App\Services\LicenseService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
@@ -121,4 +122,40 @@ it('enregistre une demande de licence en attente avec clé générée', function
     expect($license->status)->toBe('pending');
     expect($license->company_name)->toBe('ACME SARL');
     expect($license->key_encrypted)->not->toBeEmpty();
+});
+
+it('affiche la page d’activation de licence', function (): void {
+    $this->withoutVite();
+
+    $this->get('/activation-licence')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('LicenseActivation')
+            ->has('status')
+            ->where('status.grace_days', 7)
+        );
+});
+
+it('expose le lien des conditions d’utilisation', function (): void {
+    $this->getJson('/conditions-utilisation')
+        ->assertOk()
+        ->assertJsonPath('url', 'https://exceltax.org/digi-360/licence');
+});
+
+it('exige l’acceptation des conditions d’utilisation', function (): void {
+    $this->from('/activation-licence')
+        ->post('/activation-licence', [
+            'license_key' => 'AAAA-BBBB-CCCC-DDDD-EEEE',
+            'accepted_terms' => false,
+        ])
+        ->assertSessionHasErrors('accepted_terms');
+
+    $this->from('/activation-licence')
+        ->post('/activation-licence/demande', [
+            'company_name' => 'ACME SARL',
+            'customer_name' => 'Jean Dupont',
+            'customer_phone' => '690000000',
+            'accepted_terms' => false,
+        ])
+        ->assertSessionHasErrors('accepted_terms');
 });

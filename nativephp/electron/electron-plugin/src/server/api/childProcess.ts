@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url';
 import { getAppPath, getDefaultEnvironmentVariables, getDefaultPhpIniSettings, runningSecureBuild } from '../php.js';
 import state from '../state.js';
 import { notifyLaravel } from '../utils.js';
+import { childProcessErrorResponse } from './childProcessError.js';
 
 const router = express.Router();
 
@@ -245,9 +246,17 @@ router.post('/start-node', (req, res) => {
 });
 
 router.post('/start-php', (req, res) => {
-    const proc = startPhpProcess(req.body);
+    try {
+        const proc = startPhpProcess(req.body ?? {});
 
-    res.json(proc);
+        res.json(proc);
+    } catch (error) {
+        console.error('Failed to start PHP child process:', error);
+
+        // Laravel attend systématiquement un JSON avec `settings` : une
+        // erreur 500 vide provoquait `Trying to access array offset on null`.
+        res.json(childProcessErrorResponse(req.body, error));
+    }
 });
 
 router.post('/stop', (req, res) => {

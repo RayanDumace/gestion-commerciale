@@ -134,6 +134,7 @@ Route::post('/activation-licence', [\App\Http\Controllers\LicenseActivationContr
 Route::post('/activation-licence/revalider', [\App\Http\Controllers\LicenseActivationController::class, 'revalidate'])->name('license.activation.revalidate');
 Route::post('/activation-licence/demande', [\App\Http\Controllers\LicenseActivationController::class, 'request'])->name('license.activation.request');
 Route::post('/activation-licence/effacer', [\App\Http\Controllers\LicenseActivationController::class, 'clear'])->name('license.activation.clear');
+Route::get('/conditions-utilisation', [\App\Http\Controllers\LicenseActivationController::class, 'openTerms'])->name('license.terms');
 // Routes admin licences (temporaire: chemin caché, à sécuriser)
 Route::prefix('raduma')->name('raduma.')->group(function () {
     Route::get('/', fn () => redirect()->route('raduma.licenses.index'));

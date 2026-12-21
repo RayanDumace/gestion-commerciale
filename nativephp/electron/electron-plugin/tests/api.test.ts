@@ -2,6 +2,7 @@ import axios from 'axios';
 import type { AddressInfo } from 'net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import startAPIServer, { APIProcess } from '../src/server/api';
+import { childProcessErrorResponse } from '../src/server/api/childProcessError';
 
 vi.mock('electron-updater', () => {
     return {
@@ -50,6 +51,15 @@ describe('API test', () => {
 
         expect(address.address).toBe('127.0.0.1');
         expect(address.address).not.toBe('0.0.0.0');
+    });
+
+    it('renvoie une réponse exploitable quand un processus ne démarre pas', () => {
+        expect(childProcessErrorResponse({ alias: 'queue_default' }, new Error('boom'))).toEqual({
+            pid: null,
+            proc: null,
+            settings: { alias: 'queue_default' },
+            error: 'boom',
+        });
     });
 
     it('protects API endpoints with a secret', async () => {

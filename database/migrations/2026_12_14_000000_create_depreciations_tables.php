@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\LegacyForeignKey;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -10,6 +11,10 @@ return new class extends Migration
 {
     public function up(): void
     {
+        $isMysql = DB::getDriverName() === 'mysql';
+
+        LegacyForeignKey::flushCache();
+
         if (! Schema::hasTable('types_depreciations')) {
             Schema::create('types_depreciations', function (Blueprint $table): void {
                 $table->id();
@@ -28,7 +33,7 @@ return new class extends Migration
         }
 
         if (! Schema::hasTable('depreciations')) {
-            Schema::create('depreciations', function (Blueprint $table): void {
+            Schema::create('depreciations', function (Blueprint $table) use ($isMysql): void {
                 $table->id();
                 $table->uuid('uuid')->unique();
                 $table->string('numero', 50)->unique();
@@ -36,13 +41,25 @@ return new class extends Migration
                 $table->string('nature', 20)->default('depreciation');
                 $table->string('statut', 20)->default('brouillon');
 
-                $table->foreignId('entrepot_id')->nullable()->constrained('agences')->nullOnDelete();
+                if ($isMysql) {
+                    LegacyForeignKey::idColumn($table, 'entrepot_id', 'agences', true);
+                } else {
+                    $table->foreignId('entrepot_id')->nullable()->constrained('agences')->nullOnDelete();
+                }
                 $table->uuid('entrepot_uuid')->nullable()->index();
 
-                $table->foreignId('type_depreciation_id')->nullable()->constrained('types_depreciations')->nullOnDelete();
+                if ($isMysql) {
+                    LegacyForeignKey::idColumn($table, 'type_depreciation_id', 'types_depreciations', true);
+                } else {
+                    $table->foreignId('type_depreciation_id')->nullable()->constrained('types_depreciations')->nullOnDelete();
+                }
                 $table->uuid('type_depreciation_uuid')->nullable()->index();
 
-                $table->foreignId('depreciation_origine_id')->nullable()->constrained('depreciations')->nullOnDelete();
+                if ($isMysql) {
+                    LegacyForeignKey::idColumn($table, 'depreciation_origine_id', 'depreciations', true);
+                } else {
+                    $table->foreignId('depreciation_origine_id')->nullable()->constrained('depreciations')->nullOnDelete();
+                }
                 $table->uuid('depreciation_origine_uuid')->nullable()->index();
 
                 $table->text('observation')->nullable();
@@ -52,14 +69,26 @@ return new class extends Migration
                 $table->decimal('quantite_totale', 15, 3)->default(0);
                 $table->unsignedInteger('nombre_articles')->default(0);
 
-                $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
+                if ($isMysql) {
+                    LegacyForeignKey::idColumn($table, 'created_by', 'users', true);
+                } else {
+                    $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
+                }
                 $table->uuid('created_by_uuid')->nullable()->index();
 
-                $table->foreignId('valide_par')->nullable()->constrained('users')->nullOnDelete();
+                if ($isMysql) {
+                    LegacyForeignKey::idColumn($table, 'valide_par', 'users', true);
+                } else {
+                    $table->foreignId('valide_par')->nullable()->constrained('users')->nullOnDelete();
+                }
                 $table->uuid('valide_par_uuid')->nullable()->index();
                 $table->timestamp('date_validation')->nullable();
 
-                $table->foreignId('annule_par')->nullable()->constrained('users')->nullOnDelete();
+                if ($isMysql) {
+                    LegacyForeignKey::idColumn($table, 'annule_par', 'users', true);
+                } else {
+                    $table->foreignId('annule_par')->nullable()->constrained('users')->nullOnDelete();
+                }
                 $table->uuid('annule_par_uuid')->nullable()->index();
                 $table->timestamp('date_annulation')->nullable();
                 $table->text('motif_annulation')->nullable();
@@ -72,14 +101,22 @@ return new class extends Migration
         }
 
         if (! Schema::hasTable('ligne_depreciations')) {
-            Schema::create('ligne_depreciations', function (Blueprint $table): void {
+            Schema::create('ligne_depreciations', function (Blueprint $table) use ($isMysql): void {
                 $table->id();
                 $table->uuid('uuid')->unique();
 
-                $table->foreignId('depreciation_id')->constrained('depreciations')->cascadeOnDelete();
+                if ($isMysql) {
+                    LegacyForeignKey::idColumn($table, 'depreciation_id', 'depreciations');
+                } else {
+                    $table->foreignId('depreciation_id')->constrained('depreciations')->cascadeOnDelete();
+                }
                 $table->uuid('depreciation_uuid')->nullable()->index();
 
-                $table->foreignId('article_id')->constrained('articles')->cascadeOnDelete();
+                if ($isMysql) {
+                    LegacyForeignKey::idColumn($table, 'article_id', 'articles');
+                } else {
+                    $table->foreignId('article_id')->constrained('articles')->cascadeOnDelete();
+                }
                 $table->uuid('article_uuid')->nullable()->index();
 
                 $table->decimal('quantite', 15, 3)->default(0);
@@ -95,6 +132,18 @@ return new class extends Migration
 
                 $table->timestamps();
             });
+        }
+
+        if ($isMysql) {
+            LegacyForeignKey::addIfMissing('depreciations', 'entrepot_id', 'agences', 'set null');
+            LegacyForeignKey::addIfMissing('depreciations', 'type_depreciation_id', 'types_depreciations', 'set null');
+            LegacyForeignKey::addIfMissing('depreciations', 'depreciation_origine_id', 'depreciations', 'set null');
+            LegacyForeignKey::addIfMissing('depreciations', 'created_by', 'users', 'set null');
+            LegacyForeignKey::addIfMissing('depreciations', 'valide_par', 'users', 'set null');
+            LegacyForeignKey::addIfMissing('depreciations', 'annule_par', 'users', 'set null');
+
+            LegacyForeignKey::addIfMissing('ligne_depreciations', 'depreciation_id', 'depreciations', 'cascade');
+            LegacyForeignKey::addIfMissing('ligne_depreciations', 'article_id', 'articles', 'cascade');
         }
 
         $this->seedTypes();

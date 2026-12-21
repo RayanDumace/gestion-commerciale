@@ -74,6 +74,17 @@ class RapportChiffreAffaireController extends Controller
                 ], $separateur);
             }
 
+            fputcsv($flux, [], $separateur);
+            fputcsv($flux, ['Créances recouvrées (paiements sur la période)'], $separateur);
+            fputcsv($flux, ['Date paiement', 'Référence', 'Type', 'Source', 'Client', 'Agence', 'Commercial', 'Montant facture', 'Montant recouvré', 'Reste créance', 'Nb paiements'], $separateur);
+            foreach (($rapport['creances_recouvrees']['lignes'] ?? []) as $ligne) {
+                fputcsv($flux, [
+                    $ligne['date_paiement'] ?? '', $ligne['reference'] ?? '', $ligne['type'] ?? '', $ligne['source_libelle'] ?? '',
+                    $ligne['client'] ?? '', $ligne['agence'] ?? '', $ligne['commercial'] ?? '',
+                    $ligne['montant_facture'] ?? 0, $ligne['montant_recouvre'] ?? 0, $ligne['reste'] ?? 0, $ligne['nombre_paiements'] ?? 0,
+                ], $separateur);
+            }
+
             fclose($flux);
         }, $nomFichier, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
@@ -152,6 +163,21 @@ class RapportChiffreAffaireController extends Controller
                 $ligne++;
             }
 
+            $recouvrements = $classeur->createSheet();
+            $recouvrements->setTitle('Créances recouvrées');
+            $recouvrements->fromArray([
+                ['Date paiement', 'Référence', 'Type', 'Source', 'Client', 'Agence', 'Commercial', 'Montant facture', 'Montant recouvré', 'Reste créance', 'Nb paiements'],
+            ]);
+            $ligne = 2;
+            foreach (($rapport['creances_recouvrees']['lignes'] ?? []) as $item) {
+                $recouvrements->fromArray([
+                    $item['date_paiement'] ?? '', $item['reference'] ?? '', $item['type'] ?? '', $item['source_libelle'] ?? '',
+                    $item['client'] ?? '', $item['agence'] ?? '', $item['commercial'] ?? '',
+                    $item['montant_facture'] ?? 0, $item['montant_recouvre'] ?? 0, $item['reste'] ?? 0, $item['nombre_paiements'] ?? 0,
+                ], null, "A{$ligne}");
+                $ligne++;
+            }
+
             IOFactory::createWriter($classeur, 'Xlsx')->save('php://output');
         }, $nomFichier, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -169,6 +195,8 @@ class RapportChiffreAffaireController extends Controller
             'ca_net_ttc' => 'CA net TTC',
             'encaissements' => 'Encaissements',
             'creances' => 'Créances',
+            'creances_recouvrees' => 'Créances recouvrées (période)',
+            'nombre_creances_recouvrees' => 'Nombre de créances recouvrées',
             'nombre_factures' => 'Nombre de factures',
             'nombre_clients' => 'Nombre de clients',
             'nombre_avoirs' => "Nombre d'avoirs",

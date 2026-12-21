@@ -3,14 +3,16 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasSyncUuid;
+use App\Models\Concerns\NormalizesSyncColumns;
 use App\Models\Concerns\ResolvesSyncRelationKeys;
+use App\Models\Concerns\SyncsUuidForeignKeys;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class TransporteurFraisExpedition extends Model
 {
-    use HasFactory, HasSyncUuid, ResolvesSyncRelationKeys;
+    use HasFactory, HasSyncUuid, NormalizesSyncColumns, ResolvesSyncRelationKeys, SyncsUuidForeignKeys;
 
     public const MODES = ['forfaitaire', 'quantite', 'poids', 'distance', 'temps'];
 
@@ -48,6 +50,16 @@ class TransporteurFraisExpedition extends Model
     public function transporteur(): BelongsTo
     {
         return $this->syncBelongsTo(Transporteur::class, 'transporteur_uuid', 'transporteur_id');
+    }
+
+    /**
+     * @return array<string, array{uuid: string, table: string}>
+     */
+    protected function uuidForeignKeyMap(): array
+    {
+        return [
+            'transporteur_id' => ['uuid' => 'transporteur_uuid', 'table' => 'transporteurs'],
+        ];
     }
 
     /**

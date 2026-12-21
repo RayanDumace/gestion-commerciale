@@ -1,7 +1,44 @@
+export type StartupProgress = {
+    percent: number;
+    label: string;
+    detail?: string;
+    stage?: 'prepare' | 'database' | 'start' | 'done';
+    error?: boolean;
+};
+
 export type MigrationMarker = {
     type: 'total' | 'migrated';
     value: number;
 };
+
+function isStartupProgress(value: unknown): value is StartupProgress {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+
+    const progress = value as Record<string, unknown>;
+
+    return (
+        typeof progress.percent === 'number' && Number.isFinite(progress.percent) && typeof progress.label === 'string'
+    );
+}
+
+/**
+ * Electron peut émettre l'événement avec un objet événement en premier
+ * argument, ou directement avec le payload. On accepte les deux formes afin
+ * que la barre de progression ne reste pas bloquée à 0 %.
+ */
+export function startupProgressFromEventArguments(args: unknown[]): StartupProgress | null {
+    const candidates = args.length > 1 ? [args[1], args[0]] : args;
+
+    for (const candidate of candidates) {
+        if (isStartupProgress(candidate)) {
+            return candidate;
+        }
+    }
+
+    return null;
+}
 
 /**
  * Lit les marqueurs émis par `app:migrate-with-progress`.

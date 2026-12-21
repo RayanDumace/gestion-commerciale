@@ -1,6 +1,6 @@
 {
     "name": "exceltax-manager-360",
-    "version": "1.2.11",
+    "version": "1.2.2",
     "description": "ERP de gestion pour PME",
     "main": "./out/main/index.js",
     "author": "RAYAN Durace Massoda",

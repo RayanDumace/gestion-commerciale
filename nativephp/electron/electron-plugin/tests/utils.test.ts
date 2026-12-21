@@ -20,7 +20,20 @@ describe('Utils test', () => {
                 headers: {
                     'X-NativePHP-Secret': 'i-am-secret',
                 },
+                timeout: 30_000,
             },
+        );
+    });
+
+    it('utilise un délai personnalisé pour les appels critiques', async () => {
+        state.phpPort = 8000;
+
+        await notifyLaravel('booted', {}, 8_000);
+
+        expect(axios.post).toHaveBeenCalledWith(
+            `http://127.0.0.1:8000/_native/api/booted`,
+            {},
+            expect.objectContaining({ timeout: 8_000 }),
         );
     });
 });

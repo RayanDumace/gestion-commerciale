@@ -327,7 +327,15 @@
                                     <CalendarDays class="h-4 w-4" />
                                     <span class="text-[11px] font-bold tracking-widest uppercase">Aujourd’hui</span>
                                 </div>
-                                <p class="mt-2 text-lg leading-snug font-bold capitalize">{{ dateDuJour }}</p>
+                                <p class="mt-2 flex flex-wrap items-center gap-2 text-lg leading-snug font-bold capitalize">
+                                    <span>{{ dateDuJour }}</span>
+                                    <span
+                                        class="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2 py-0.5 text-sm font-semibold tracking-wide text-emerald-100 tabular-nums"
+                                    >
+                                        <Clock3 class="h-3.5 w-3.5" />
+                                        {{ heureActuelle }}
+                                    </span>
+                                </p>
 
                                 <div class="my-4 h-px bg-white/10"></div>
 
@@ -466,73 +474,21 @@
                             </span>
                         </div>
 
-                        <div class="grid gap-5 lg:grid-cols-[280px_1fr]">
-                            <!-- Bandeau version -->
-                            <aside
-                                class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-600 via-violet-700 to-purple-800 p-6 text-white shadow-lg"
-                            >
-                                <div class="pointer-events-none absolute -top-16 -right-10 h-40 w-40 rounded-full bg-white/10 blur-2xl"></div>
-                                <div class="relative">
-                                    <span
-                                        class="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-[10px] font-bold tracking-widest uppercase ring-1 ring-white/25"
-                                    >
-                                        <Sparkles class="h-3 w-3" /> Journal
-                                    </span>
-                                    <p class="mt-6 text-4xl font-black tracking-tight">{{ appVersion }}</p>
-                                    <p class="mt-1 text-xs text-indigo-100">Version stable</p>
-
-                                    <div class="mt-6 space-y-3 border-t border-white/15 pt-5 text-sm">
-                                        <div class="flex items-center justify-between gap-3">
-                                            <span class="text-indigo-100">Nouveautés</span>
-                                            <span class="font-bold">{{ nouveautes.length }}</span>
-                                        </div>
-                                        <div class="flex items-center justify-between gap-3">
-                                            <span class="text-indigo-100">Modules concernés</span>
-                                            <span class="font-bold">12</span>
-                                        </div>
-                                        <div class="flex items-center justify-between gap-3">
-                                            <span class="text-indigo-100">Statut</span>
-                                            <span class="inline-flex items-center gap-1.5 font-bold text-lime-300">
-                                                <span class="h-1.5 w-1.5 rounded-full bg-lime-300"></span> Déployé
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </aside>
-
+                        <div class="grid gap-5">
                             <!-- Cartes de nouveautés -->
                             <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                                <article
-                                    v-for="item in nouveautes"
-                                    :key="item.titre"
-                                    :class="[
-                                        'group relative flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl',
-                                        item.hoverClass,
-                                    ]"
+                                <NouveauteCard v-for="item in nouveautesVisibles" :key="item.titre" :item="item" />
+                            </div>
+
+                            <div v-if="nouveautes.length > nouveautesVisibles.length" class="flex justify-center">
+                                <button
+                                    type="button"
+                                    class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 shadow-sm transition-colors hover:border-emerald-300 hover:text-emerald-700"
+                                    @click="modalNouveautesOuverte = true"
                                 >
-                                    <div class="mb-4 flex items-start justify-between gap-3">
-                                        <div :class="['flex h-11 w-11 items-center justify-center rounded-xl text-xl shadow-sm', item.iconClass]">
-                                            {{ item.icon }}
-                                        </div>
-                                        <span :class="['rounded-full px-2.5 py-1 text-[10px] font-bold tracking-wide uppercase', item.badgeClass]">
-                                            {{ item.badge }}
-                                        </span>
-                                    </div>
-
-                                    <h3 class="text-sm font-black text-slate-900">{{ item.titre }}</h3>
-                                    <p class="mt-2 text-xs leading-relaxed text-slate-500">{{ item.description }}</p>
-
-                                    <ul class="mt-4 flex-1 space-y-2">
-                                        <li v-for="point in item.points" :key="point" class="flex items-start gap-2 text-xs text-slate-600">
-                                            <span :class="['mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full', item.dotClass]"></span>
-                                            <span>{{ point }}</span>
-                                        </li>
-                                    </ul>
-
-                                    <div :class="['mt-5 border-t border-slate-100 pt-3 text-[11px] font-bold', item.footerClass]">
-                                        {{ item.acces }}
-                                    </div>
-                                </article>
+                                    Tout afficher ({{ nouveautes.length }})
+                                    <ArrowUpRight class="h-4 w-4" />
+                                </button>
                             </div>
                         </div>
                     </section>
@@ -569,6 +525,36 @@
                 </template>
             </main>
         </div>
+
+        <!-- Toutes les mises à jour -->
+        <Dialog v-model:open="modalNouveautesOuverte">
+            <DialogPortal>
+                <DialogOverlay class="fixed inset-0 z-[1200] bg-slate-950/50 backdrop-blur-sm" />
+                <DialogContent
+                    class="fixed top-1/2 left-1/2 z-[1201] flex max-h-[88vh] w-[calc(100%-2rem)] max-w-6xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+                >
+                    <DialogHeader class="shrink-0 border-b border-slate-100 px-6 py-5 pr-14">
+                        <DialogTitle class="text-xl font-black text-slate-900">Toutes les mises à jour</DialogTitle>
+                        <DialogDescription class="mt-1 text-sm text-slate-500">
+                            {{ nouveautes.length }} changements récents dans votre espace de travail.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <div class="overflow-y-auto px-6 py-5">
+                        <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                            <NouveauteCard v-for="item in nouveautes" :key="item.titre" :item="item" />
+                        </div>
+                    </div>
+
+                    <DialogClose
+                        class="absolute top-5 right-5 rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                        aria-label="Fermer"
+                    >
+                        <X class="h-5 w-5" />
+                    </DialogClose>
+                </DialogContent>
+            </DialogPortal>
+        </Dialog>
 
         <!-- Floating Windows -->
         <FloatingWindow
@@ -665,7 +651,9 @@
 <script setup lang="ts">
 import MessageModal from '@/components/modals/MessageModal.vue';
 import OnlineUsersBadge from '@/components/OnlineUsersBadge.vue';
+import { Dialog, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import FloatingWindow from '@/components/ui/FloatingWindow.vue';
+import NouveauteCard from '@/components/ui/NouveauteCard.vue';
 import { preloadView } from '@/components/views/viewLoader';
 import TableauBordCommercial from '@/components/viewsExSafe/TableauBordCommercial.vue';
 import TableauBordVendeur from '@/components/viewsExSafe/TableauBordVendeur.vue';
@@ -683,6 +671,7 @@ import {
     ChevronRight,
     CircleDollarSign,
     ClipboardList,
+    Clock3,
     Factory,
     FileText,
     FolderKanban,
@@ -703,9 +692,11 @@ import {
     UsersRound,
     Wallet,
     Wrench,
+    X,
     Zap,
 } from 'lucide-vue-next';
-import { computed, onMounted, ref } from 'vue';
+import { DialogClose, DialogContent, DialogOverlay, DialogPortal } from 'reka-ui';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useMessageModal } from '../composables/useMessageModal';
 import { useMenuFilter } from '../composables/usePermissions';
 
@@ -724,9 +715,20 @@ const userInitials = computed(() => {
     return `${parties[0]?.[0] || 'U'}${parties[1]?.[0] || ''}`.toUpperCase();
 });
 
+const formatHeure = (): string =>
+    new Intl.DateTimeFormat('fr-FR', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false,
+    }).format(new Date());
+
 const dateDuJour = computed(() =>
     new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date()),
 );
+
+const heureActuelle = ref<string>(formatHeure());
+let horlogeTimer: ReturnType<typeof setInterval> | undefined;
 
 const appVersion = computed(() => String(page.props.appVersion || '1.0.0'));
 const appVersionShort = computed(() => String(page.props.appVersionShort || appVersion.value));
@@ -991,6 +993,9 @@ const nouveautes = [
     },
 ];
 
+const nouveautesVisibles = computed(() => nouveautes.slice(0, 6));
+const modalNouveautesOuverte = ref(false);
+
 // Accès rapides affichés sur la page d'accueil
 const accesRapides = [
     {
@@ -1107,6 +1112,15 @@ if (user.value) {
 // Charger les données au montage
 onMounted(() => {
     loadEntrepriseNom();
+    horlogeTimer = setInterval(() => {
+        heureActuelle.value = formatHeure();
+    }, 1000);
+});
+
+onUnmounted(() => {
+    if (horlogeTimer) {
+        clearInterval(horlogeTimer);
+    }
 });
 
 // Fonction de debug pour les permissions

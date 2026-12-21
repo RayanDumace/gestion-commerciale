@@ -12,7 +12,8 @@ import { join } from 'path';
 import { promisify } from 'util';
 import { configureSigning } from './nativeEventSignature.js';
 import { ProcessResult } from './ProcessResult.js';
-import { parseMigrationMarker } from './startupProgress.js';
+import { optimizeArguments, shouldOptimizeForVersion } from './startupCache.js';
+import { parseMigrationMarker, type StartupProgress } from './startupProgress.js';
 import state from './state.js';
 
 // TODO: maybe in dev, don't go to the userData folder and stay in the Laravel app folder
@@ -102,25 +103,6 @@ function runningSecureBuild() {
 function shouldMigrateDatabase(store) {
     return store.get('migrated_version') !== app.getVersion() && process.env.NODE_ENV !== 'development';
 }
-
-function shouldOptimize() {
-    /*
-     * For some weird reason,
-     * the cached config is not picked up on subsequent launches,
-     * so we'll just rebuilt it every time for now
-     */
-
-    return process.env.NODE_ENV !== 'development';
-    // return runningSecureBuild();
-}
-
-type StartupProgress = {
-    percent: number;
-    label: string;
-    detail?: string;
-    stage?: 'prepare' | 'database' | 'start' | 'done';
-    error?: boolean;
-};
 
 /**
  * Publie une progression réelle vers l'écran de démarrage (splash).
@@ -743,14 +725,22 @@ async function serveApp(secret, apiPort, phpIniSettings): Promise<ProcessResult>
         console.log('Nightwatch server started on port:', phpNightWatchPort);
     }
 
-    // Cache the project
-    if (shouldOptimize()) {
-        logStartup('Running artisan optimize');
+    // Cache the project. La configuration est toujours régénérée car le secret
+    // de l'API Electron est renouvelé à chaque lancement ; seules les caches
+    // vues/routes sont évitées quand la version est inchangée.
+    if (process.env.NODE_ENV !== 'development') {
+        const fullOptimize = shouldOptimizeForVersion(
+            store.get('optimized_version'),
+            app.getVersion(),
+            process.env.NODE_ENV,
+        );
+
+        logStartup('Running artisan optimize', { fullOptimize });
 
         reportStartupProgress({
             percent: 22,
             label: 'Optimisation de l’application…',
-            detail: 'Compilation des caches (15 à 30 s environ)',
+            detail: fullOptimize ? 'Compilation des caches' : 'Actualisation de la configuration',
             stage: 'prepare',
         });
 
@@ -765,7 +755,7 @@ async function serveApp(secret, apiPort, phpIniSettings): Promise<ProcessResult>
         };
 
         const result = await runPhpStreaming(
-            ['artisan', 'optimize'],
+            optimizeArguments(fullOptimize),
             phpOptions,
             phpIniSettings,
             (line) => {
@@ -800,7 +790,9 @@ async function serveApp(secret, apiPort, phpIniSettings): Promise<ProcessResult>
         } else if (result.status !== 0) {
             console.error('Failed to cache view and routes:', result.stderr.toString());
         } else {
-            store.set('optimized_version', app.getVersion());
+            if (fullOptimize) {
+                store.set('optimized_version', app.getVersion());
+            }
 
             reportStartupProgress({
                 percent: 46,

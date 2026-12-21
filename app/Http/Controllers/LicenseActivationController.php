@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Services\LicenseClientService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Native\Desktop\Facades\Shell;
 
 class LicenseActivationController extends Controller
 {
@@ -36,6 +38,9 @@ class LicenseActivationController extends Controller
         $validated = $request->validate([
             'license_key' => ['required', 'string', 'max:255'],
             'server_url' => ['nullable', 'string', 'max:500'],
+            'accepted_terms' => ['accepted'],
+        ], [
+            'accepted_terms.accepted' => 'Veuillez accepter les conditions d’utilisation pour continuer.',
         ]);
 
         $result = $this->licenseClient->activate($validated['license_key'], $validated['server_url'] ?? null);
@@ -72,10 +77,13 @@ class LicenseActivationController extends Controller
             'customer_address' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'server_url' => ['nullable', 'string', 'max:500'],
+            'accepted_terms' => ['accepted'],
+        ], [
+            'accepted_terms.accepted' => 'Veuillez accepter les conditions d’utilisation pour continuer.',
         ]);
 
         $serverUrl = $validated['server_url'] ?? null;
-        unset($validated['server_url']);
+        unset($validated['server_url'], $validated['accepted_terms']);
 
         $result = $this->licenseClient->requestLicense($validated, $serverUrl);
 
@@ -91,5 +99,22 @@ class LicenseActivationController extends Controller
         $this->licenseClient->clearLocalActivation();
 
         return back()->with('success', 'Activation locale supprimée.');
+    }
+
+    public function openTerms(Request $request): JsonResponse|RedirectResponse
+    {
+        $url = 'https://exceltax.org/digi-360/licence';
+
+        if (config('nativephp-internal.running', false)) {
+            Shell::openExternal($url);
+
+            return $request->expectsJson() ? response()->json(['opened' => true]) : back();
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json(['url' => $url]);
+        }
+
+        return redirect()->away($url);
     }
 }

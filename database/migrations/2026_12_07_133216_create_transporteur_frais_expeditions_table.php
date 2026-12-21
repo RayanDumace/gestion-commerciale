@@ -1,13 +1,19 @@
 <?php
 
+use App\Support\Database\LegacyForeignKey;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     public function up(): void
     {
+        $isMysql = DB::getDriverName() === 'mysql';
+
+        LegacyForeignKey::flushCache();
+
         if (Schema::hasTable('transporteurs') && ! Schema::hasColumn('transporteurs', 'frais_expedition_actif')) {
             Schema::table('transporteurs', function (Blueprint $table) {
                 $table->boolean('frais_expedition_actif')->default(false)->after('actif');
@@ -15,10 +21,14 @@ return new class extends Migration
         }
 
         if (! Schema::hasTable('transporteur_frais_expeditions')) {
-            Schema::create('transporteur_frais_expeditions', function (Blueprint $table) {
+            Schema::create('transporteur_frais_expeditions', function (Blueprint $table) use ($isMysql) {
                 $table->id();
                 $table->uuid('uuid')->nullable()->unique();
-                $table->foreignId('transporteur_id')->constrained('transporteurs')->cascadeOnDelete();
+                if ($isMysql) {
+                    LegacyForeignKey::idColumn($table, 'transporteur_id', 'transporteurs');
+                } else {
+                    $table->foreignId('transporteur_id')->constrained('transporteurs')->cascadeOnDelete();
+                }
                 $table->uuid('transporteur_uuid')->nullable()->index();
                 $table->string('libelle')->nullable();
                 $table->string('mode_calcul'); // forfaitaire, quantite, poids, distance, temps
@@ -32,6 +42,10 @@ return new class extends Migration
 
                 $table->index(['transporteur_id', 'actif']);
             });
+        }
+
+        if ($isMysql) {
+            LegacyForeignKey::addIfMissing('transporteur_frais_expeditions', 'transporteur_id', 'transporteurs', 'cascade');
         }
     }
 

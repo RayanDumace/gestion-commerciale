@@ -29,7 +29,8 @@ class ChiffreAffaireAnalyseService
 
         $resume = $this->resume($factures);
         $resumePrecedent = $this->resume($facturesPrecedentes);
-        $kpis = $this->kpis($resume, $resumePrecedent);
+        $creancesRecouvrees = $this->creancesRecouvrees($filtres, $periode['debut'], $periode['fin']);
+        $kpis = $this->kpis($resume, $resumePrecedent, $creancesRecouvrees);
         $classements = $this->classements($factures, $filtres);
 
         return [
@@ -45,7 +46,8 @@ class ChiffreAffaireAnalyseService
             'evolution' => $this->evolution($factures, $periode),
             'classements' => $classements,
             'ecritures' => $this->ecritures($factures),
-            'synthese' => $this->synthese($resume, $resumePrecedent, $classements, (bool) $kpis['equilibre']),
+            'creances_recouvrees' => $creancesRecouvrees,
+            'synthese' => $this->synthese($resume, $resumePrecedent, $classements, (bool) $kpis['equilibre'], $creancesRecouvrees),
         ];
     }
 
@@ -299,6 +301,276 @@ class ChiffreAffaireAnalyseService
         return UuidForeignKeyResolver::keyValues('agences', $valides);
     }
 
+    /**
+     * Paiements encaissés pendant la période (date_paiement), filtrés via la facture liée.
+     * Inclut les paiements sur créances manuelles (suivi_creances).
+     *
+     * @param  array<string, mixed>  $filtres
+     * @return array{montant_total: float, nombre: int, lignes: array<int, array<string, mixed>>}
+     */
+    private function creancesRecouvrees(array $filtres, Carbon $debut, Carbon $fin): array
+    {
+        $agenceIds = $this->agencesAutorisees($filtres);
+        if ($agenceIds === []) {
+            return ['montant_total' => 0.0, 'nombre' => 0, 'lignes' => []];
+        }
+
+        $lignes = collect()
+            ->concat($this->recouvrementsFactures('facture_vente_directs', 'directe', $filtres, $agenceIds, $debut, $fin))
+            ->concat($this->recouvrementsFactures('factures', 'convertie', $filtres, $agenceIds, $debut, $fin))
+            ->concat($this->recouvrementsCreancesManuelles($filtres, $agenceIds, $debut, $fin));
+
+        $groupes = $lignes->groupBy(fn ($ligne) => $ligne['source'].'-'.$ligne['reference_type'].'-'.$ligne['reference_id']);
+
+        $resultat = $groupes->map(function (Collection $groupe) {
+            $premier = $groupe->first();
+            $montant = round((float) $groupe->sum('montant_paiement'), 2);
+            $derniereDate = $groupe->max('date_paiement');
+
+            return [
+                'reference_type' => $premier['reference_type'],
+                'reference_id' => $premier['reference_id'],
+                'reference' => $premier['reference'],
+                'source' => $premier['source'],
+                'source_libelle' => $premier['source_libelle'],
+                'type' => $premier['type'],
+                'client' => $premier['client'],
+                'agence' => $premier['agence'],
+                'commercial' => $premier['commercial'],
+                'date_facture' => $premier['date_facture'],
+                'date_paiement' => $derniereDate,
+                'montant_facture' => round((float) $premier['montant_facture'], 2),
+                'montant_recouvre' => $montant,
+                'reste' => round((float) $premier['reste'], 2),
+                'statut' => $premier['statut'],
+                'nombre_paiements' => $groupe->count(),
+            ];
+        })->sortByDesc('date_paiement')->values();
+
+        return [
+            'montant_total' => round((float) $resultat->sum('montant_recouvre'), 2),
+            'nombre' => $resultat->count(),
+            'lignes' => $resultat->all(),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $filtres
+     * @param  array<int|string, mixed>  $agenceIds
+     * @return array<int, array<string, mixed>>
+     */
+    private function recouvrementsFactures(string $table, string $source, array $filtres, array $agenceIds, Carbon $debut, Carbon $fin): array
+    {
+        $configurationLignes = $this->configurationLignes($table);
+        $clientColumn = UuidForeignKeyResolver::columnFor($table, 'client_uuid');
+        $commercialColumn = UuidForeignKeyResolver::columnFor($table, 'commercial_uuid');
+        $agenceColumn = UuidForeignKeyResolver::columnFor($table, 'agence_uuid');
+        $vendeurColumn = UuidForeignKeyResolver::columnFor($table, 'vendeur_uuid');
+        $paiementColonne = UuidForeignKeyResolver::columnFor('paiements', $source === 'directe' ? 'facture_vente_direct_uuid' : 'facture_uuid');
+        $paiementCreanceColonne = UuidForeignKeyResolver::columnFor('paiements', 'suivi_creance_uuid');
+        $factureKey = UuidForeignKeyResolver::keyColumn($table);
+
+        $requete = DB::table('paiements as p')
+            ->join($table.' as f', 'p.'.$paiementColonne, '=', 'f.'.$factureKey)
+            ->whereNull('p.'.$paiementCreanceColonne)
+            ->leftJoin('clients as c', 'f.'.$clientColumn, '=', 'c.'.UuidForeignKeyResolver::keyColumn('clients'))
+            ->leftJoin('commerciaux as co', 'f.'.$commercialColumn, '=', 'co.'.UuidForeignKeyResolver::keyColumn('commerciaux'))
+            ->leftJoin('agences as a', 'f.'.$agenceColumn, '=', 'a.'.UuidForeignKeyResolver::keyColumn('agences'))
+            ->leftJoin('vendeurs as v', 'f.'.$vendeurColumn, '=', 'v.'.UuidForeignKeyResolver::keyColumn('vendeurs'))
+            ->whereNotNull('p.'.$paiementColonne)
+            ->whereIn('f.'.$agenceColumn, $agenceIds)
+            ->whereIn('f.statut', ['validee', 'validée'])
+            ->whereDate('p.date_paiement', '>=', $debut->toDateString())
+            ->whereDate('p.date_paiement', '<=', $fin->toDateString())
+            ->when(! empty($filtres['agence_id']), fn ($q) => $q->where('f.'.$agenceColumn, UuidForeignKeyResolver::keyValue('agences', $filtres['agence_id'])))
+            ->when(! empty($filtres['commercial_id']), fn ($q) => $q->where('f.'.$commercialColumn, UuidForeignKeyResolver::keyValue('commerciaux', $filtres['commercial_id'])))
+            ->when(! empty($filtres['client_id']), fn ($q) => $q->where('f.'.$clientColumn, UuidForeignKeyResolver::keyValue('clients', $filtres['client_id'])))
+            ->when(! empty($filtres['mode_paiement']), fn ($q) => $q->where('f.mode_paiement', $filtres['mode_paiement']))
+            ->when(! empty($filtres['vendeur_id']), function ($q) use ($filtres, $vendeurColumn) {
+                $vendeur = Vendeur::find($filtres['vendeur_id']);
+                $nomComplet = $vendeur ? trim(($vendeur->prenom ?: '').' '.($vendeur->nom ?: '')) : null;
+
+                $q->where(function ($query) use ($filtres, $nomComplet, $vendeurColumn) {
+                    $query->where('f.'.$vendeurColumn, UuidForeignKeyResolver::keyValue('vendeurs', $filtres['vendeur_id']));
+                    if ($nomComplet) {
+                        $query->orWhere('f.vendeur', $nomComplet);
+                    }
+                });
+            })
+            ->when($this->sourceDemandee($filtres) !== null, function ($q) use ($source, $filtres) {
+                return $this->sourceDemandee($filtres) === $source ? $q : $q->whereRaw('1 = 0');
+            })
+            ->when(! empty($filtres['categorie_id']) || ! empty($filtres['produit_id']), function ($q) use ($configurationLignes, $filtres) {
+                $q->whereExists(function ($subQuery) use ($configurationLignes, $filtres) {
+                    $subQuery->select(DB::raw(1))
+                        ->from($configurationLignes['table'].' as l')
+                        ->whereColumn('l.'.$configurationLignes['foreign_key'], 'f.'.$configurationLignes['owner_key']);
+
+                    if (! empty($filtres['categorie_id'])) {
+                        $subQuery->join('articles as art', 'l.'.$configurationLignes['article_key'], '=', 'art.'.$configurationLignes['article_owner_key'])
+                            ->where('art.'.$configurationLignes['categorie_key'], UuidForeignKeyResolver::keyValue('categorie_articles', $filtres['categorie_id']));
+                    }
+
+                    if (! empty($filtres['produit_id'])) {
+                        $subQuery->where('l.'.$configurationLignes['article_key'], UuidForeignKeyResolver::keyValue('articles', $filtres['produit_id']));
+                    }
+                });
+            });
+
+        $lignes = $requete
+            ->selectRaw("
+                f.id as facture_id,
+                f.code_facture,
+                f.date_facture,
+                f.statut,
+                f.mode_paiement,
+                COALESCE(NULLIF(f.montant_ttc, 0), NULLIF(f.total_ttc, 0), 0) as montant_ttc,
+                COALESCE(f.acompte, 0) as acompte,
+                COALESCE(c.nom, '') as client_nom,
+                COALESCE(a.libelle, '') as agence_libelle,
+                COALESCE(NULLIF(TRIM(CONCAT(COALESCE(co.prenom, ''), ' ', COALESCE(co.nom, ''))), ''), '') as commercial_nom,
+                p.date_paiement,
+                COALESCE(p.montant, 0) as montant_paiement
+            ")
+            ->get();
+
+        $ids = $lignes->pluck('facture_id')->filter()->unique()->values();
+        $clePaiement = $source === 'directe' ? 'facture_vente_direct' : 'facture';
+        $typeAvoir = $source === 'directe' ? 'facture_vente_direct' : 'facture';
+        $paiements = $this->paiementsParFacture($clePaiement, $ids, $table);
+        $avoirs = $this->avoirsParFacture($ids, $typeAvoir);
+
+        return $lignes
+            ->map(function ($ligne) use ($source, $table, $paiements, $avoirs) {
+                $referencePaiement = UuidForeignKeyResolver::keyValue($table, $ligne->facture_id);
+                $totalPaye = min((float) $ligne->montant_ttc, max(0, (float) $ligne->acompte + (float) ($paiements[$referencePaiement] ?? 0)));
+                $totalAvoirs = (float) ($avoirs[$ligne->facture_id] ?? 0);
+                $reste = max(0, (float) $ligne->montant_ttc - $totalPaye - $totalAvoirs);
+
+                return [
+                    'reference_type' => 'facture',
+                    'reference_id' => $ligne->facture_id,
+                    'reference' => $ligne->code_facture ?: ('Facture #'.$ligne->facture_id),
+                    'source' => $source,
+                    'source_libelle' => $source === 'directe' ? 'Vente directe' : 'Facture convertie',
+                    'type' => 'Facture',
+                    'client' => $ligne->client_nom ?: 'Client non renseigné',
+                    'agence' => $ligne->agence_libelle ?: 'Agence non renseignée',
+                    'commercial' => $ligne->commercial_nom ?: 'Non renseigné',
+                    'date_facture' => $ligne->date_facture,
+                    'date_paiement' => $ligne->date_paiement,
+                    'montant_facture' => (float) $ligne->montant_ttc,
+                    'montant_paiement' => (float) $ligne->montant_paiement,
+                    'reste' => round($reste, 2),
+                    'statut' => $ligne->statut,
+                ];
+            })
+            ->all();
+    }
+
+    /**
+     * @param  array<string, mixed>  $filtres
+     * @param  array<int|string, mixed>  $agenceIds
+     * @return array<int, array<string, mixed>>
+     */
+    private function recouvrementsCreancesManuelles(array $filtres, array $agenceIds, Carbon $debut, Carbon $fin): array
+    {
+        // Les créances manuelles sont rattachées aux factures de vente directe.
+        if ($this->sourceDemandee($filtres) === 'convertie') {
+            return [];
+        }
+
+        $table = 'facture_vente_directs';
+        $configurationLignes = $this->configurationLignes($table);
+        $clientColumn = UuidForeignKeyResolver::columnFor($table, 'client_uuid');
+        $commercialColumn = UuidForeignKeyResolver::columnFor($table, 'commercial_uuid');
+        $agenceColumn = UuidForeignKeyResolver::columnFor($table, 'agence_uuid');
+        $vendeurColumn = UuidForeignKeyResolver::columnFor($table, 'vendeur_uuid');
+        $paiementCreanceColonne = UuidForeignKeyResolver::columnFor('paiements', 'suivi_creance_uuid');
+        $suiviKey = UuidForeignKeyResolver::keyColumn('suivi_creances');
+        $suiviFactureColonne = UuidForeignKeyResolver::columnFor('suivi_creances', 'facture_uuid');
+        $factureKey = UuidForeignKeyResolver::keyColumn($table);
+
+        $requete = DB::table('paiements as p')
+            ->join('suivi_creances as sc', 'p.'.$paiementCreanceColonne, '=', 'sc.'.$suiviKey)
+            ->join($table.' as f', 'sc.'.$suiviFactureColonne, '=', 'f.'.$factureKey)
+            ->leftJoin('clients as c', 'f.'.$clientColumn, '=', 'c.'.UuidForeignKeyResolver::keyColumn('clients'))
+            ->leftJoin('commerciaux as co', 'f.'.$commercialColumn, '=', 'co.'.UuidForeignKeyResolver::keyColumn('commerciaux'))
+            ->leftJoin('agences as a', 'f.'.$agenceColumn, '=', 'a.'.UuidForeignKeyResolver::keyColumn('agences'))
+            ->leftJoin('vendeurs as v', 'f.'.$vendeurColumn, '=', 'v.'.UuidForeignKeyResolver::keyColumn('vendeurs'))
+            ->whereNotNull('p.'.$paiementCreanceColonne)
+            ->whereIn('f.'.$agenceColumn, $agenceIds)
+            ->whereDate('p.date_paiement', '>=', $debut->toDateString())
+            ->whereDate('p.date_paiement', '<=', $fin->toDateString())
+            ->when(! empty($filtres['agence_id']), fn ($q) => $q->where('f.'.$agenceColumn, UuidForeignKeyResolver::keyValue('agences', $filtres['agence_id'])))
+            ->when(! empty($filtres['commercial_id']), fn ($q) => $q->where('f.'.$commercialColumn, UuidForeignKeyResolver::keyValue('commerciaux', $filtres['commercial_id'])))
+            ->when(! empty($filtres['client_id']), fn ($q) => $q->where('f.'.$clientColumn, UuidForeignKeyResolver::keyValue('clients', $filtres['client_id'])))
+            ->when(! empty($filtres['mode_paiement']), fn ($q) => $q->where('f.mode_paiement', $filtres['mode_paiement']))
+            ->when(! empty($filtres['vendeur_id']), function ($q) use ($filtres, $vendeurColumn) {
+                $vendeur = Vendeur::find($filtres['vendeur_id']);
+                $nomComplet = $vendeur ? trim(($vendeur->prenom ?: '').' '.($vendeur->nom ?: '')) : null;
+
+                $q->where(function ($query) use ($filtres, $nomComplet, $vendeurColumn) {
+                    $query->where('f.'.$vendeurColumn, UuidForeignKeyResolver::keyValue('vendeurs', $filtres['vendeur_id']));
+                    if ($nomComplet) {
+                        $query->orWhere('f.vendeur', $nomComplet);
+                    }
+                });
+            })
+            ->when(! empty($filtres['categorie_id']) || ! empty($filtres['produit_id']), function ($q) use ($configurationLignes, $filtres) {
+                $q->whereExists(function ($subQuery) use ($configurationLignes, $filtres) {
+                    $subQuery->select(DB::raw(1))
+                        ->from($configurationLignes['table'].' as l')
+                        ->whereColumn('l.'.$configurationLignes['foreign_key'], 'f.'.$configurationLignes['owner_key']);
+
+                    if (! empty($filtres['categorie_id'])) {
+                        $subQuery->join('articles as art', 'l.'.$configurationLignes['article_key'], '=', 'art.'.$configurationLignes['article_owner_key'])
+                            ->where('art.'.$configurationLignes['categorie_key'], UuidForeignKeyResolver::keyValue('categorie_articles', $filtres['categorie_id']));
+                    }
+
+                    if (! empty($filtres['produit_id'])) {
+                        $subQuery->where('l.'.$configurationLignes['article_key'], UuidForeignKeyResolver::keyValue('articles', $filtres['produit_id']));
+                    }
+                });
+            });
+
+        return $requete
+            ->selectRaw("
+                sc.id as suivi_id,
+                sc.reference as suivi_reference,
+                sc.montant_restant,
+                f.id as facture_id,
+                f.code_facture,
+                f.date_facture,
+                f.statut,
+                COALESCE(NULLIF(f.montant_ttc, 0), NULLIF(f.total_ttc, 0), 0) as montant_ttc,
+                COALESCE(c.nom, '') as client_nom,
+                COALESCE(a.libelle, '') as agence_libelle,
+                COALESCE(NULLIF(TRIM(CONCAT(COALESCE(co.prenom, ''), ' ', COALESCE(co.nom, ''))), ''), '') as commercial_nom,
+                p.date_paiement,
+                COALESCE(p.montant, 0) as montant_paiement
+            ")
+            ->get()
+            ->map(fn ($ligne) => [
+                'reference_type' => 'creance_manuelle',
+                'reference_id' => $ligne->suivi_id,
+                'reference' => ($ligne->suivi_reference ?: ('CR-'.$ligne->suivi_id)).($ligne->code_facture ? ' · '.$ligne->code_facture : ''),
+                'source' => 'directe',
+                'source_libelle' => 'Créance manuelle',
+                'type' => 'Créance manuelle',
+                'client' => $ligne->client_nom ?: 'Client non renseigné',
+                'agence' => $ligne->agence_libelle ?: 'Agence non renseignée',
+                'commercial' => $ligne->commercial_nom ?: 'Non renseigné',
+                'date_facture' => $ligne->date_facture,
+                'date_paiement' => $ligne->date_paiement,
+                'montant_facture' => (float) $ligne->montant_ttc,
+                'montant_paiement' => (float) $ligne->montant_paiement,
+                'reste' => (float) ($ligne->montant_restant ?? 0),
+                'statut' => $ligne->statut,
+            ])
+            ->all();
+    }
+
     private function paiementsParFacture(string $cle, Collection $ids, string $tableReference): Collection
     {
         $colonne = UuidForeignKeyResolver::columnFor('paiements', $cle.'_uuid');
@@ -368,9 +640,10 @@ class ChiffreAffaireAnalyseService
     /**
      * @param  array<string, float|int>  $resume
      * @param  array<string, float|int>  $precedent
+     * @param  array<string, mixed>  $creancesRecouvrees
      * @return array<string, mixed>
      */
-    private function kpis(array $resume, array $precedent): array
+    private function kpis(array $resume, array $precedent, array $creancesRecouvrees = []): array
     {
         $tauxRecouvrement = $resume['ca_ttc'] > 0
             ? round((($resume['encaissements'] + $resume['avoirs']) / $resume['ca_ttc']) * 100, 1)
@@ -379,6 +652,8 @@ class ChiffreAffaireAnalyseService
 
         return array_merge($resume, [
             'taux_recouvrement' => $tauxRecouvrement,
+            'creances_recouvrees' => (float) ($creancesRecouvrees['montant_total'] ?? 0),
+            'nombre_creances_recouvrees' => (int) ($creancesRecouvrees['nombre'] ?? 0),
             'equilibre' => abs($equilibre) <= 1,
             'difference_equilibre' => $equilibre,
             'evolution' => [
@@ -577,9 +852,10 @@ class ChiffreAffaireAnalyseService
      * @param  array<string, float|int>  $resume
      * @param  array<string, float|int>  $precedent
      * @param  array<string, array<int, array<string, mixed>>>  $classements
+     * @param  array<string, mixed>  $creancesRecouvrees
      * @return array<int, string>
      */
-    private function synthese(array $resume, array $precedent, array $classements, bool $equilibre): array
+    private function synthese(array $resume, array $precedent, array $classements, bool $equilibre, array $creancesRecouvrees = []): array
     {
         $evolution = $this->pourcentageEvolution($resume['ca_ttc'], $precedent['ca_ttc']);
         $synthese = [
@@ -597,6 +873,14 @@ class ChiffreAffaireAnalyseService
                 $this->formatNombre($resume['nombre_factures'])
             ),
         ];
+
+        if (($creancesRecouvrees['montant_total'] ?? 0) > 0) {
+            $synthese[] = sprintf(
+                'Créances recouvrées sur la période : %s FCFA (%s facture(s)/créance(s) concernée(s)).',
+                $this->formatNombre($creancesRecouvrees['montant_total']),
+                $this->formatNombre($creancesRecouvrees['nombre'] ?? 0)
+            );
+        }
 
         if ($resume['avoirs'] > 0) {
             $synthese[] = sprintf(

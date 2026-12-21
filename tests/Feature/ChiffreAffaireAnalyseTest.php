@@ -10,7 +10,7 @@ function creerSchemaChiffreAffaireAnalyse(): void
 {
     $tables = [
         'parametre_societes', 'ligne_factures', 'ligne_facture_vente_directs',
-        'avoirs', 'paiements', 'factures', 'facture_vente_directs',
+        'avoirs', 'paiements', 'suivi_creances', 'factures', 'facture_vente_directs',
         'articles', 'categorie_articles', 'commerciaux', 'clients', 'vendeurs',
         'agences', 'user_roles', 'roles', 'users',
     ];
@@ -132,7 +132,9 @@ function creerSchemaChiffreAffaireAnalyse(): void
         $table->id();
         $table->unsignedBigInteger('facture_vente_direct_id')->nullable();
         $table->unsignedBigInteger('facture_id')->nullable();
+        $table->unsignedBigInteger('suivi_creance_id')->nullable();
         $table->decimal('montant', 14, 2)->default(0);
+        $table->date('date_paiement')->nullable();
         $table->timestamps();
     });
 
@@ -168,6 +170,19 @@ function creerSchemaChiffreAffaireAnalyse(): void
         $table->decimal('taux_tva', 8, 2)->default(0);
         $table->decimal('total_ligne_ht', 14, 2)->default(0);
         $table->decimal('total_ligne_ttc', 14, 2)->default(0);
+        $table->timestamps();
+    });
+
+    Schema::create('suivi_creances', function (Blueprint $table): void {
+        $table->id();
+        $table->string('reference')->nullable();
+        $table->unsignedBigInteger('facture_id')->nullable();
+        $table->unsignedBigInteger('client_id')->nullable();
+        $table->decimal('montant_initial', 15, 2)->default(0);
+        $table->decimal('acompte_initial', 15, 2)->default(0);
+        $table->decimal('montant_restant', 15, 2)->default(0);
+        $table->decimal('pourcentage_paye', 5, 2)->default(0);
+        $table->string('statut_suivi')->nullable();
         $table->timestamps();
     });
 }
@@ -259,10 +274,12 @@ function peuplerDonneesChiffreAffaireAnalyse(): void
     ]);
 
     DB::table('paiements')->insert([
-        ['facture_vente_direct_id' => 1, 'facture_id' => null, 'montant' => 500],
-        ['facture_vente_direct_id' => 1, 'facture_id' => null, 'montant' => 200],
-        ['facture_vente_direct_id' => 2, 'facture_id' => null, 'montant' => 1000],
-        ['facture_vente_direct_id' => null, 'facture_id' => 1, 'montant' => 1000],
+        ['facture_vente_direct_id' => 1, 'facture_id' => null, 'suivi_creance_id' => null, 'montant' => 500, 'date_paiement' => '2026-06-10'],
+        ['facture_vente_direct_id' => 1, 'facture_id' => null, 'suivi_creance_id' => null, 'montant' => 200, 'date_paiement' => '2026-06-12'],
+        ['facture_vente_direct_id' => 2, 'facture_id' => null, 'suivi_creance_id' => null, 'montant' => 1000, 'date_paiement' => '2026-06-18'],
+        ['facture_vente_direct_id' => null, 'facture_id' => 1, 'suivi_creance_id' => null, 'montant' => 1000, 'date_paiement' => '2026-06-25'],
+        // Paiement hors période (ne doit pas compter dans les créances recouvrées)
+        ['facture_vente_direct_id' => 5, 'facture_id' => null, 'suivi_creance_id' => null, 'montant' => 50, 'date_paiement' => '2026-05-15'],
     ]);
 
     DB::table('avoirs')->insert([
@@ -324,6 +341,8 @@ it('calcule les indicateurs financiers et la synthèse sur la période demandée
         ->assertJsonPath('kpis.nombre_avoirs', 2)
         ->assertJsonPath('kpis.panier_moyen', 1830)
         ->assertJsonPath('kpis.taux_recouvrement', 46.4)
+        ->assertJsonPath('kpis.creances_recouvrees', 2700.0)
+        ->assertJsonPath('kpis.nombre_creances_recouvrees', 3)
         ->assertJsonPath('kpis.equilibre', true)
         ->assertJsonPath('kpis.evolution.ca_ttc', 1120)
         ->assertJsonPath('kpis.precedent.ca_ttc', 600)
@@ -331,7 +350,9 @@ it('calcule les indicateurs financiers et la synthèse sur la période demandée
         ->assertJsonPath('evolution.0.ca_ttc', 7320)
         ->assertJsonCount(4, 'ecritures')
         ->assertJsonPath('ecritures.0.numero', 'FC-001')
-        ->assertJsonPath('ecritures.3.numero', 'FD-001');
+        ->assertJsonPath('ecritures.3.numero', 'FD-001')
+        ->assertJsonPath('creances_recouvrees.montant_total', 2700.0)
+        ->assertJsonPath('creances_recouvrees.nombre', 3);
 
     $donnees = $reponse->json();
 
@@ -340,9 +361,13 @@ it('calcule les indicateurs financiers et la synthèse sur la période demandée
         ->and((float) $donnees['ecritures'][0]['avoirs'])->toBe(200.0)
         ->and((float) $donnees['ecritures'][3]['paye'])->toBe(700.0)
         ->and((float) $donnees['ecritures'][3]['reste'])->toBe(400.0)
+        ->and($donnees['creances_recouvrees']['lignes'])->toHaveCount(3)
+        ->and(collect($donnees['creances_recouvrees']['lignes'])->pluck('reference')->all())->toContain('FC-001', 'FD-001', 'FD-002')
+        ->and((float) collect($donnees['creances_recouvrees']['lignes'])->firstWhere('reference', 'FD-001')['montant_recouvre'])->toBe(700.0)
         ->and($donnees['synthese'][0])->toContain('7 320', '1 120', '600')
         ->and($donnees['synthese'][1])->toContain('46,4', '3 920', '4')
         ->and($donnees['synthese'][2])->toContain('300')
+        ->and(collect($donnees['synthese'])->implode(' '))->toContain('Créances recouvrées sur la période')
         ->and(end($donnees['synthese']))->toContain('équilibre comptable');
 });
 
@@ -444,4 +469,37 @@ it('exporte le rapport aux formats CSV, Excel et PDF', function (): void {
     $this->actingAs($this->utilisateurAdmin)->get(sprintf($requete, 'pdf'))
         ->assertSuccessful()
         ->assertDownload('chiffre-affaire-2026-06-01-2026-06-30.pdf');
+});
+
+it('inclut les créances manuelles recouvrées sur la période selon les filtres', function (): void {
+    DB::table('suivi_creances')->insert([
+        'id' => 10,
+        'reference' => 'CR-TEST-001',
+        'facture_id' => 1,
+        'client_id' => 1,
+        'montant_initial' => 500,
+        'acompte_initial' => 0,
+        'montant_restant' => 200,
+        'pourcentage_paye' => 60,
+        'statut_suivi' => 'en_cours',
+    ]);
+
+    DB::table('paiements')->insert([
+        ['facture_vente_direct_id' => null, 'facture_id' => null, 'suivi_creance_id' => 10, 'montant' => 300, 'date_paiement' => '2026-06-28'],
+        ['facture_vente_direct_id' => null, 'facture_id' => null, 'suivi_creance_id' => 10, 'montant' => 100, 'date_paiement' => '2026-05-28'], // hors période
+    ]);
+
+    $donnees = $this->actingAs($this->utilisateurAdmin)
+        ->getJson('/rapports/chiffre-affaire/analyse?date_debut=2026-06-01&date_fin=2026-06-30')
+        ->assertSuccessful()
+        ->json();
+
+    $ligne = collect($donnees['creances_recouvrees']['lignes'])->firstWhere('reference_type', 'creance_manuelle');
+
+    expect((float) $donnees['creances_recouvrees']['montant_total'])->toBe(3000.0)
+        ->and($donnees['creances_recouvrees']['nombre'])->toBe(4)
+        ->and($ligne)->not->toBeNull()
+        ->and((float) $ligne['montant_recouvre'])->toBe(300.0)
+        ->and($ligne['reference'])->toContain('CR-TEST-001')
+        ->and($ligne['source_libelle'])->toBe('Créance manuelle');
 });

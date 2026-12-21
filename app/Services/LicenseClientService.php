@@ -11,6 +11,12 @@ class LicenseClientService
 {
     public const GRACE_DAYS = 7;
 
+    public const CLOCK_ROLLBACK_TOLERANCE_SECONDS = 120;
+
+    public const CLOCK_MIN_YEAR = 2025;
+
+    public const CLOCK_MAX_YEAR = 2036;
+
     public function isDesktop(): bool
     {
         return (bool) config('nativephp-internal.running', false);
@@ -114,6 +120,119 @@ class LicenseClientService
         $last = $this->lastSuccessfulValidationAt();
 
         return $last?->copy()->addDays(self::GRACE_DAYS);
+    }
+
+    public function lastSeenAt(): ?Carbon
+    {
+        $value = $this->localState()['last_seen_at'] ?? null;
+        if (! is_string($value) || trim($value) === '') {
+            return null;
+        }
+
+        try {
+            return Carbon::parse($value);
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    public function recordClockSeen(): void
+    {
+        $state = $this->localState();
+        $state['last_seen_at'] = now()->toIso8601String();
+        $this->saveLocalState($state);
+    }
+
+    public function refreshOnStartup(): array
+    {
+        if (! $this->isDesktop() || ! $this->hasLocalActivation()) {
+            return ['ok' => false, 'skipped' => true, 'message' => 'Aucune activation locale à rafraîchir.'];
+        }
+
+        return $this->validateRemote();
+    }
+
+    /**
+     * @return array{reason: string, message: string}|null
+     */
+    public function localLicenseIssue(): ?array
+    {
+        $state = $this->localState();
+        $activation = $state['activation'] ?? null;
+        if (! is_array($activation)) {
+            return null;
+        }
+
+        $license = $activation['license'] ?? null;
+        if (! is_array($license)) {
+            return null;
+        }
+
+        $status = $license['status'] ?? null;
+        if (is_string($status) && $status !== '' && $status !== 'active') {
+            $label = match ($status) {
+                'revoked' => 'révoquée',
+                'suspended' => 'suspendue',
+                'pending' => 'en attente de validation',
+                default => $status,
+            };
+
+            return [
+                'reason' => 'license_'.$status,
+                'message' => "Cette licence est {$label}. Contactez votre fournisseur pour régulariser la situation.",
+            ];
+        }
+
+        $isLifetime = (bool) ($license['is_lifetime'] ?? ($license['type'] ?? null) === 'lifetime');
+        $expiresAt = $license['expires_at'] ?? null;
+        if (! $isLifetime && is_string($expiresAt) && trim($expiresAt) !== '') {
+            try {
+                $expiry = Carbon::parse($expiresAt);
+            } catch (\Throwable) {
+                $expiry = null;
+            }
+
+            if ($expiry !== null && $expiry->isPast()) {
+                return [
+                    'reason' => 'license_expired',
+                    'message' => "Cette licence a expiré le {$expiry->format('d/m/Y à H:i')}. Contactez votre fournisseur pour renouveler votre licence.",
+                ];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array{ok: bool, reason: string, message: string, system_time?: string, reference_time?: string|null}|null
+     */
+    public function clockIssue(): ?array
+    {
+        $now = now();
+        $year = (int) $now->year;
+
+        if ($year < self::CLOCK_MIN_YEAR || $year > self::CLOCK_MAX_YEAR) {
+            return [
+                'ok' => false,
+                'reason' => 'clock_invalid',
+                'message' => "La date/heure de cet ordinateur semble incorrecte ({$now->format('d/m/Y H:i')}). Veuillez régler la date et l’heure du système, puis réessayer.",
+                'system_time' => $now->toIso8601String(),
+                'reference_time' => null,
+            ];
+        }
+
+        $reference = $this->lastSuccessfulValidationAt() ?? $this->lastSeenAt();
+        if ($reference !== null && $now->lt($reference->copy()->subSeconds(self::CLOCK_ROLLBACK_TOLERANCE_SECONDS))) {
+            return [
+                'ok' => false,
+                'reason' => 'clock_rollback',
+                'message' => "L’horloge de cet ordinateur est en retard par rapport à la dernière utilisation connue ({$reference->format('d/m/Y H:i')}). Veuillez remettre la date et l’heure correctes, puis réessayer.",
+                'system_time' => $now->toIso8601String(),
+                'reference_time' => $reference->toIso8601String(),
+            ];
+        }
+
+        return null;
     }
 
     public function serverUrl(): string
@@ -241,6 +360,7 @@ class LicenseClientService
             $state['license_key'] = trim($licenseKey);
             $state['activation'] = $data;
             $state['last_successful_validation_at'] = now()->toIso8601String();
+            $state['last_seen_at'] = now()->toIso8601String();
             $state['last_validation_error'] = null;
             $this->saveLocalState($state);
         }
@@ -285,6 +405,7 @@ class LicenseClientService
         if ($response->successful() && ($data['ok'] ?? false)) {
             $state['activation'] = $data;
             $state['last_successful_validation_at'] = now()->toIso8601String();
+            $state['last_seen_at'] = now()->toIso8601String();
             $state['last_validation_error'] = null;
             $this->saveLocalState($state);
 
@@ -307,21 +428,47 @@ class LicenseClientService
             return ['allowed' => true, 'reason' => 'not_desktop', 'message' => ''];
         }
 
+        $clockIssue = $this->clockIssue();
+        if ($clockIssue !== null) {
+            return [
+                'allowed' => false,
+                'reason' => $clockIssue['reason'],
+                'message' => $clockIssue['message'],
+            ];
+        }
+
         if (! $this->hasLocalActivation()) {
+            $this->recordClockSeen();
+
             return ['allowed' => false, 'reason' => 'missing', 'message' => 'Aucune activation locale trouvée.'];
         }
 
+        $localIssue = $this->localLicenseIssue();
+        if ($localIssue !== null) {
+            return [
+                'allowed' => false,
+                'reason' => $localIssue['reason'],
+                'message' => $localIssue['message'],
+            ];
+        }
+
         if (! $forceRemote && ! $this->needsRemoteValidation()) {
+            $this->recordClockSeen();
+
             return ['allowed' => true, 'reason' => 'recent_validation', 'message' => ''];
         }
 
         $remote = $this->validateRemote();
 
         if ($remote['ok'] ?? false) {
+            $this->recordClockSeen();
+
             return ['allowed' => true, 'reason' => 'validated', 'message' => ''];
         }
 
         if (($remote['network_error'] ?? false) && $this->isWithinGracePeriod()) {
+            $this->recordClockSeen();
+
             return [
                 'allowed' => true,
                 'reason' => 'grace',
@@ -369,6 +516,8 @@ class LicenseClientService
             'within_grace' => $this->isWithinGracePeriod(),
             'grace_days' => self::GRACE_DAYS,
             'last_error' => $state['last_validation_error'] ?? null,
+            'last_seen_at' => $this->lastSeenAt()?->toIso8601String(),
+            'clock_issue' => $this->clockIssue(),
             'activation' => $state['activation'] ?? null,
             'device' => $this->devicePayload(),
         ];

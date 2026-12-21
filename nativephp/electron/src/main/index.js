@@ -1,4 +1,4 @@
-import NativePHP from '#plugin';
+import NativePHP, { startupProgressFromEventArguments } from '#plugin';
 import { app } from 'electron';
 import path from 'path';
 import { createSplash, sendSplashProgress } from './splash.js';
@@ -60,8 +60,8 @@ app.whenReady().then(() => {
 
     // Le plugin NativePHP (process principal) publie ici la progression réelle
     // du démarrage : dossiers, optimisation, migrations, serveur PHP.
-    app.on('em360-startup-progress', (event, payload) => {
-        updateSplashProgress(payload);
+    app.on('em360-startup-progress', (...args) => {
+        updateSplashProgress(startupProgressFromEventArguments(args));
     });
 
     NativePHP.bootstrap(app, defaultIcon, phpBinary, certificate, appPath);

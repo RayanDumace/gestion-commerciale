@@ -100,7 +100,9 @@ class Transporteur extends Model
      */
     public function fraisExpeditions()
     {
-        return $this->hasMany(TransporteurFraisExpedition::class, 'transporteur_id')->orderBy('ordre')->orderBy('id');
+        return $this->syncHasMany(TransporteurFraisExpedition::class, 'transporteur_uuid', 'transporteur_id')
+            ->orderBy('ordre')
+            ->orderBy('id');
     }
 
     /**
