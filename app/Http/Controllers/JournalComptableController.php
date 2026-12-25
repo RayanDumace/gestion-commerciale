@@ -7,6 +7,7 @@ use App\Models\CompteStandard;
 use App\Models\JournalComptable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -55,13 +56,28 @@ class JournalComptableController extends Controller
     public function lookup(Request $request): JsonResponse
     {
         $numero = trim((string) $request->query('numero', ''));
-        if ($numero === '') {
+        $q = trim((string) $request->query('q', ''));
+        $type = trim((string) $request->query('type', ''));
+        $term = $numero !== '' ? $numero : $q;
+        if ($term === '') {
             return response()->json(['success' => true, 'found' => false, 'compte' => null, 'suggestions' => []]);
         }
 
-        $standard = $this->findStandardAccount($numero);
-        $tresorerie = $this->findTresorerieAccount($numero);
-        $suggestions = $this->suggestAccounts($numero);
+        if ($type === 'tier' || $type === 'tiers') {
+            $suggestions = $this->suggestTierAccounts($term);
+            $exact = collect($suggestions)->first(fn ($s) => (string) ($s['numero'] ?? '') === $term);
+
+            return response()->json([
+                'success' => true,
+                'found' => $exact !== null,
+                'compte' => $exact,
+                'suggestions' => $suggestions,
+            ]);
+        }
+
+        $standard = $this->findStandardAccount($numero !== '' ? $numero : $term);
+        $tresorerie = $numero !== '' ? $this->findTresorerieAccount($numero) : null;
+        $suggestions = $this->suggestAccounts($term);
 
         if ($standard !== null || $tresorerie !== null) {
             $compte = $standard ?? [
@@ -130,13 +146,24 @@ class JournalComptableController extends Controller
             return response()->json(['success' => false, 'message' => 'Exécutez d’abord la migration des options comptables des journaux (php artisan migrate).'], 422);
         }
 
+        $usedDefinitif = DB::table('ecritures_comptables')
+            ->where('journal_uuid', $journalComptable->uuid)
+            ->whereIn('statut', ['validée', 'validee', 'definitive'])
+            ->exists();
+
         $validated = $this->validatePayload($request, $journalComptable->id);
 
-        $type = $journalComptable->is_system ? $journalComptable->type : $validated['type'];
+        $code = strtoupper(trim((string) ($validated['code'] ?? $journalComptable->code)));
+        $type = $validated['type'] ?? $journalComptable->type;
+
+        if ($usedDefinitif && ($code !== $journalComptable->code || $type !== $journalComptable->type)) {
+            return response()->json(['success' => false, 'message' => 'Journal utilisé par des écritures définitives : code/type non modifiables.'], 422);
+        }
+
         $rapprochementSur = $this->resolveRapprochementTarget($type, (bool) $validated['rapprochement'], $validated['rapprochement_sur']);
 
         $payload = [
-            'code' => $journalComptable->is_system ? $journalComptable->code : strtoupper(trim($validated['code'])),
+            'code' => $code,
             'libelle' => trim($validated['libelle']),
             'type' => $type,
             'compte_contrepartie' => $validated['compte_contrepartie'],
@@ -199,6 +226,10 @@ class JournalComptableController extends Controller
 
     public function destroy(JournalComptable $journalComptable): JsonResponse
     {
+        $used = DB::table('ecritures_comptables')->where('journal_uuid', $journalComptable->uuid)->exists();
+        if ($used) {
+            return response()->json(['success' => false, 'message' => 'Suppression interdite: journal utilisé par des écritures.'], 422);
+        }
         if (! Schema::hasTable('journal_comptables')) {
             return response()->json(['success' => false, 'message' => 'Exécutez d’abord la migration des journaux comptables (php artisan migrate).'], 422);
         }
@@ -338,16 +369,158 @@ class JournalComptableController extends Controller
     /**
      * @return array<int,array<string,mixed>>
      */
-    private function suggestAccounts(string $numero): array
+    private function suggestTierAccounts(string $term): array
     {
         $suggestions = collect();
+        $term = trim($term);
+        $likePrefix = $term.'%';
+        $likeAny = '%'.$term.'%';
+
+        if (Schema::hasTable('clients')) {
+            $hasAux = Schema::hasColumn('clients', 'compte_auxiliaire');
+            $hasCode = Schema::hasColumn('clients', 'code');
+            $q = DB::table('clients')->where(function ($qq) use ($hasAux, $hasCode) {
+                if ($hasAux) {
+                    $qq->whereNotNull('compte_auxiliaire')->where('compte_auxiliaire', '!=', '');
+                }
+                if ($hasCode) {
+                    $method = $hasAux ? 'orWhere' : 'where';
+                    $qq->{$method}(function ($q2) {
+                        $q2->whereNotNull('code')->where('code', '!=', '');
+                    });
+                }
+            });
+            $q->where(function ($qq) use ($likePrefix, $likeAny, $hasAux, $hasCode) {
+                if ($hasAux) {
+                    $qq->where('compte_auxiliaire', 'like', $likePrefix);
+                }
+                if ($hasCode) {
+                    $method = $hasAux ? 'orWhere' : 'where';
+                    $qq->{$method}('code', 'like', $likePrefix);
+                }
+                $qq->orWhere('nom', 'like', $likeAny)
+                    ->orWhere('raison_sociale', 'like', $likeAny)
+                    ->orWhere('code_client', 'like', $likePrefix);
+            });
+            $cols = array_values(array_filter(['compte_auxiliaire', 'code', 'nom', 'raison_sociale', 'code_client'], fn ($c) => Schema::hasColumn('clients', $c)));
+            $suggestions = $suggestions->merge(
+                $q->limit(10)->get($cols)
+                    ->map(function ($c) {
+                        $numero = trim((string) ($c->compte_auxiliaire ?: $c->code ?: ''));
+
+                        return [
+                            'numero' => $numero,
+                            'libelle' => trim((string) ($c->raison_sociale ?: $c->nom ?: $c->code_client ?: '')),
+                            'type' => 'client',
+                        ];
+                    })
+                    ->filter(fn ($c) => $c['numero'] !== '')
+            );
+        }
+
+        if (Schema::hasTable('fournisseurs')) {
+            $hasAux = Schema::hasColumn('fournisseurs', 'compte_auxiliaire');
+            $hasCode = Schema::hasColumn('fournisseurs', 'code');
+            $q = DB::table('fournisseurs')->where(function ($qq) use ($hasAux, $hasCode) {
+                if ($hasAux) {
+                    $qq->whereNotNull('compte_auxiliaire')->where('compte_auxiliaire', '!=', '');
+                }
+                if ($hasCode) {
+                    $method = $hasAux ? 'orWhere' : 'where';
+                    $qq->{$method}(function ($q2) {
+                        $q2->whereNotNull('code')->where('code', '!=', '');
+                    });
+                }
+            });
+            $q->where(function ($qq) use ($likePrefix, $likeAny, $hasAux, $hasCode) {
+                if ($hasAux) {
+                    $qq->where('compte_auxiliaire', 'like', $likePrefix);
+                }
+                if ($hasCode) {
+                    $method = $hasAux ? 'orWhere' : 'where';
+                    $qq->{$method}('code', 'like', $likePrefix);
+                }
+                $qq->orWhere('nom', 'like', $likeAny)
+                    ->orWhere('raison_sociale', 'like', $likeAny)
+                    ->orWhere('code_fournisseur', 'like', $likePrefix);
+            });
+            $cols = array_values(array_filter(['compte_auxiliaire', 'code', 'nom', 'raison_sociale', 'code_fournisseur'], fn ($c) => Schema::hasColumn('fournisseurs', $c)));
+            $suggestions = $suggestions->merge(
+                $q->limit(10)->get($cols)
+                    ->map(function ($f) {
+                        $numero = trim((string) ($f->compte_auxiliaire ?: $f->code ?: ''));
+
+                        return [
+                            'numero' => $numero,
+                            'libelle' => trim((string) ($f->raison_sociale ?: $f->nom ?: $f->code_fournisseur ?: '')),
+                            'type' => 'fournisseur',
+                        ];
+                    })
+                    ->filter(fn ($f) => $f['numero'] !== '')
+            );
+        }
+
+        if (Schema::hasTable('autre_tiers')) {
+            $hasAux = Schema::hasColumn('autre_tiers', 'compte_auxiliaire');
+            $hasCode = Schema::hasColumn('autre_tiers', 'code');
+            $q = DB::table('autre_tiers')->where('actif', true)->where(function ($qq) use ($hasAux, $hasCode) {
+                if ($hasAux) {
+                    $qq->whereNotNull('compte_auxiliaire')->where('compte_auxiliaire', '!=', '');
+                }
+                if ($hasCode) {
+                    $method = $hasAux ? 'orWhere' : 'where';
+                    $qq->{$method}(function ($q2) {
+                        $q2->whereNotNull('code')->where('code', '!=', '');
+                    });
+                }
+            });
+            $q->where(function ($qq) use ($likePrefix, $likeAny, $hasAux, $hasCode) {
+                if ($hasAux) {
+                    $qq->where('compte_auxiliaire', 'like', $likePrefix);
+                }
+                if ($hasCode) {
+                    $method = $hasAux ? 'orWhere' : 'where';
+                    $qq->{$method}('code', 'like', $likePrefix);
+                }
+                $qq->orWhere('nom', 'like', $likeAny);
+            });
+            $cols = array_values(array_filter(['compte_auxiliaire', 'code', 'nom'], fn ($c) => Schema::hasColumn('autre_tiers', $c)));
+            $suggestions = $suggestions->merge(
+                $q->limit(10)->get($cols)
+                    ->map(function ($t) {
+                        $numero = trim((string) ($t->compte_auxiliaire ?: $t->code ?: ''));
+
+                        return [
+                            'numero' => $numero,
+                            'libelle' => trim((string) ($t->nom ?: '')),
+                            'type' => 'autre_tier',
+                        ];
+                    })
+                    ->filter(fn ($t) => $t['numero'] !== '')
+            );
+        }
+
+        return $suggestions->unique('numero')->take(15)->values()->all();
+    }
+
+    /**
+     * @return array<int,array<string,mixed>>
+     */
+    private function suggestAccounts(string $term): array
+    {
+        $suggestions = collect();
+        $term = trim($term);
+        $likePrefix = $term.'%';
+        $likeAny = '%'.$term.'%';
 
         if (Schema::hasTable('comptes_standards')) {
             $suggestions = $suggestions->merge(
                 CompteStandard::query()
-                    ->where('numero', 'like', $numero.'%')
+                    ->where(function ($q) use ($likePrefix, $likeAny) {
+                        $q->where('numero', 'like', $likePrefix)->orWhere('libelle', 'like', $likeAny);
+                    })
                     ->orderBy('numero')
-                    ->limit(8)
+                    ->limit(10)
                     ->get(['numero', 'libelle', 'type'])
                     ->map(fn (CompteStandard $c) => ['numero' => $c->numero, 'libelle' => $c->libelle, 'type' => $c->type])
             );
@@ -356,9 +529,11 @@ class JournalComptableController extends Controller
         if (Schema::hasTable('comptes_comptables_tresorerie')) {
             $suggestions = $suggestions->merge(
                 CompteComptableTresorerie::query()
-                    ->where('code_comptable', 'like', $numero.'%')
+                    ->where(function ($q) use ($likePrefix, $likeAny) {
+                        $q->where('code_comptable', 'like', $likePrefix)->orWhere('libelle_comptable', 'like', $likeAny);
+                    })
                     ->orderBy('code_comptable')
-                    ->limit(8)
+                    ->limit(10)
                     ->get(['code_comptable', 'libelle_comptable', 'type_tresorerie'])
                     ->map(fn (CompteComptableTresorerie $c) => [
                         'numero' => $c->code_comptable,
@@ -368,7 +543,7 @@ class JournalComptableController extends Controller
             );
         }
 
-        return $suggestions->unique('numero')->sortBy('numero')->take(8)->values()->all();
+        return $suggestions->unique('numero')->sortBy('numero')->take(10)->values()->all();
     }
 
     private function resolveContrepartieMode(string $type, mixed $value): string

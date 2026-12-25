@@ -15,7 +15,7 @@
                             <p class="text-[11px] font-semibold tracking-[0.22em] text-emerald-100/90 uppercase">Paramétrage comptable</p>
                             <h1 class="mt-1.5 text-2xl font-bold tracking-tight text-white sm:text-3xl">Paramètres comptables</h1>
                             <p class="mt-2 max-w-2xl text-sm leading-relaxed text-emerald-50/90">
-                                Personnalisez les numéros de compte, la monnaie et les catégories comptables de votre entreprise.
+                                Personnalisez les numéros de compte et la monnaie de votre entreprise.
                             </p>
                         </div>
                     </div>
@@ -208,147 +208,6 @@
                 </div>
             </section>
 
-            <!-- Catégories comptables -->
-            <section
-                v-if="activeSection === 'categories'"
-                class="rounded-3xl border border-slate-200/80 bg-white/90 p-5 shadow-sm backdrop-blur sm:p-6"
-            >
-                <div class="flex flex-col gap-4 border-b border-slate-100 pb-5 lg:flex-row lg:items-end lg:justify-between">
-                    <div class="flex items-start gap-3">
-                        <div
-                            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-violet-50 text-violet-700 ring-1 ring-violet-100"
-                        >
-                            <FolderTree class="h-5 w-5" />
-                        </div>
-                        <div>
-                            <h2 class="text-lg font-bold text-slate-900">Catégories comptables</h2>
-                            <p class="mt-1 text-sm text-slate-500">
-                                Gérez les catégories utilisées dans votre plan comptable. Les catégories système restent inchangées.
-                            </p>
-                        </div>
-                    </div>
-                    <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
-                        <div class="relative w-full sm:w-72">
-                            <Search class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                            <input
-                                v-model="categorySearch"
-                                type="text"
-                                placeholder="Rechercher (code, libellé, nature...)"
-                                class="field-input !pl-9"
-                            />
-                        </div>
-                        <button
-                            type="button"
-                            @click="openCreateCategory"
-                            class="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
-                        >
-                            <Plus class="h-4 w-4" />
-                            Nouvelle catégorie
-                        </button>
-                    </div>
-                </div>
-
-                <div
-                    v-if="categoryFeedback"
-                    class="mt-4 rounded-xl px-3 py-2 text-xs"
-                    :class="
-                        categoryFeedback.type === 'success'
-                            ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
-                            : 'bg-rose-50 text-rose-700 ring-1 ring-rose-200'
-                    "
-                >
-                    {{ categoryFeedback.text }}
-                </div>
-
-                <div class="mt-5 overflow-hidden rounded-2xl border border-slate-200">
-                    <div class="overflow-x-auto">
-                        <table class="min-w-full table-fixed divide-y divide-slate-200">
-                            <thead class="bg-slate-50/80">
-                                <tr>
-                                    <th class="w-28 px-4 py-3 text-left text-[11px] font-semibold tracking-wider text-slate-500 uppercase">Code</th>
-                                    <th class="px-4 py-3 text-left text-[11px] font-semibold tracking-wider text-slate-500 uppercase">Libellé</th>
-                                    <th
-                                        class="hidden w-36 px-4 py-3 text-left text-[11px] font-semibold tracking-wider text-slate-500 uppercase md:table-cell"
-                                    >
-                                        Nature
-                                    </th>
-                                    <th class="w-28 px-4 py-3 text-left text-[11px] font-semibold tracking-wider text-slate-500 uppercase">Statut</th>
-                                    <th class="w-24 px-4 py-3 text-right text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-                                        Actions
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-100 bg-white">
-                                <tr v-for="cat in filteredCategories" :key="cat.id" class="transition hover:bg-slate-50/70">
-                                    <td class="px-4 py-3">
-                                        <span
-                                            class="inline-flex rounded-lg bg-slate-100 px-2.5 py-1 font-mono text-xs font-semibold text-slate-700"
-                                            >{{ cat.code }}</span
-                                        >
-                                    </td>
-                                    <td class="px-4 py-3">
-                                        <div class="flex flex-wrap items-center gap-2">
-                                            <span class="text-sm font-medium text-slate-800">{{ cat.libelle }}</span>
-                                            <span
-                                                v-if="cat.is_system"
-                                                class="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700 ring-1 ring-amber-200"
-                                                >Système</span
-                                            >
-                                            <span class="text-xs text-slate-400 md:hidden">· {{ natureLabel(cat.nature) }}</span>
-                                        </div>
-                                    </td>
-                                    <td class="hidden px-4 py-3 text-sm text-slate-500 md:table-cell">{{ natureLabel(cat.nature) }}</td>
-                                    <td class="px-4 py-3">
-                                        <span
-                                            class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold"
-                                            :class="
-                                                cat.is_active
-                                                    ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
-                                                    : 'bg-slate-100 text-slate-500 ring-1 ring-slate-200'
-                                            "
-                                        >
-                                            <span class="h-1.5 w-1.5 rounded-full" :class="cat.is_active ? 'bg-emerald-500' : 'bg-slate-400'"></span>
-                                            {{ cat.is_active ? 'Actif' : 'Inactif' }}
-                                        </span>
-                                    </td>
-                                    <td class="px-4 py-3">
-                                        <div class="flex justify-end gap-2">
-                                            <button
-                                                type="button"
-                                                @click="editCategory(cat)"
-                                                :disabled="cat.is_system"
-                                                class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
-                                                :title="cat.is_system ? 'Catégorie système (non modifiable)' : 'Modifier'"
-                                            >
-                                                <Pencil class="h-3.5 w-3.5" />
-                                            </button>
-                                            <button
-                                                type="button"
-                                                @click="removeCategory(cat)"
-                                                :disabled="cat.is_system || deletingCategoryId === cat.id"
-                                                class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-40"
-                                                :title="cat.is_system ? 'Catégorie système (non supprimable)' : 'Supprimer'"
-                                            >
-                                                <Loader2 v-if="deletingCategoryId === cat.id" class="h-3.5 w-3.5 animate-spin" />
-                                                <Trash2 v-else class="h-3.5 w-3.5" />
-                                            </button>
-                                        </div>
-                                    </td>
-                                </tr>
-                                <tr v-if="!filteredCategories.length && !loadingCategories">
-                                    <td colspan="5" class="px-4 py-10 text-center text-sm text-slate-500">
-                                        {{ categorySearch ? 'Aucune catégorie ne correspond à la recherche.' : 'Aucune catégorie comptable.' }}
-                                    </td>
-                                </tr>
-                                <tr v-if="loadingCategories">
-                                    <td colspan="5" class="px-4 py-10 text-center text-sm text-slate-500">Chargement des catégories...</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </section>
-
             <!-- Journaux comptables -->
             <section id="section-journaux" class="rounded-3xl border border-slate-200/80 bg-white/90 p-5 shadow-sm backdrop-blur sm:p-6">
                 <div class="flex flex-col gap-4 border-b border-slate-100 pb-5 lg:flex-row lg:items-end lg:justify-between">
@@ -523,107 +382,6 @@
             </div>
         </div>
 
-        <!-- Modal catégorie -->
-        <Teleport to="body">
-            <Transition name="fade">
-                <div
-                    v-if="showCategoryModal"
-                    class="fixed inset-0 z-[1200] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
-                    @click.self="closeCategoryModal"
-                >
-                    <div class="w-full max-w-lg rounded-3xl border border-slate-200 bg-white shadow-2xl">
-                        <div class="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-5">
-                            <div>
-                                <p class="text-[11px] font-semibold tracking-[0.16em] text-slate-400 uppercase">
-                                    {{ categoryForm.id ? 'Modification' : 'Création' }}
-                                </p>
-                                <h3 class="mt-1 text-lg font-bold text-slate-900">
-                                    {{ categoryForm.id ? 'Modifier la catégorie' : 'Nouvelle catégorie' }}
-                                </h3>
-                                <p class="mt-1 text-sm text-slate-500">Les catégories système (OHADA/classes) sont protégées.</p>
-                            </div>
-                            <button
-                                type="button"
-                                @click="closeCategoryModal"
-                                class="rounded-xl p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
-                            >
-                                <X class="h-5 w-5" />
-                            </button>
-                        </div>
-
-                        <div class="space-y-4 px-6 py-5">
-                            <div class="space-y-1.5">
-                                <label class="text-xs font-bold tracking-wide text-slate-500 uppercase"
-                                    >Code <span class="text-rose-500">*</span></label
-                                >
-                                <input v-model="categoryForm.code" type="text" placeholder="Ex : CL10" class="field-input font-mono uppercase" />
-                            </div>
-                            <div class="space-y-1.5">
-                                <label class="text-xs font-bold tracking-wide text-slate-500 uppercase"
-                                    >Libellé <span class="text-rose-500">*</span></label
-                                >
-                                <input v-model="categoryForm.libelle" type="text" placeholder="Ex : Comptes de liaison" class="field-input" />
-                            </div>
-                            <div class="space-y-1.5">
-                                <label class="text-xs font-bold tracking-wide text-slate-500 uppercase">Nature</label>
-                                <select v-model="categoryForm.nature" class="field-input">
-                                    <option value="">— Sélectionner —</option>
-                                    <option value="actif">Actif</option>
-                                    <option value="passif">Passif</option>
-                                    <option value="charge">Charge</option>
-                                    <option value="produit">Produit</option>
-                                    <option value="tresorerie">Trésorerie</option>
-                                    <option value="mixte">Mixte / Tiers</option>
-                                    <option value="analytique">Analytique</option>
-                                    <option value="special">Spécial</option>
-                                </select>
-                            </div>
-                            <label class="flex items-center gap-2 text-sm text-slate-700">
-                                <input
-                                    v-model="categoryForm.is_active"
-                                    type="checkbox"
-                                    class="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
-                                />
-                                Catégorie active
-                            </label>
-
-                            <div
-                                v-if="categoryModalFeedback"
-                                class="rounded-xl px-3 py-2 text-xs"
-                                :class="
-                                    categoryModalFeedback.type === 'success'
-                                        ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
-                                        : 'bg-rose-50 text-rose-700 ring-1 ring-rose-200'
-                                "
-                            >
-                                {{ categoryModalFeedback.text }}
-                            </div>
-                        </div>
-
-                        <div class="flex items-center justify-end gap-3 border-t border-slate-100 px-6 py-4">
-                            <button
-                                type="button"
-                                @click="closeCategoryModal"
-                                class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
-                            >
-                                Annuler
-                            </button>
-                            <button
-                                type="button"
-                                @click="saveCategory"
-                                :disabled="savingCategory"
-                                class="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
-                            >
-                                <Loader2 v-if="savingCategory" class="h-4 w-4 animate-spin" />
-                                <Save v-else class="h-4 w-4" />
-                                {{ categoryForm.id ? 'Mettre à jour' : 'Ajouter' }}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </Transition>
-        </Teleport>
-
         <!-- Modal journal -->
         <Teleport to="body">
             <Transition name="fade">
@@ -646,7 +404,7 @@
                                 <p class="mt-1 text-sm text-slate-500">
                                     {{
                                         journalForm.is_system
-                                            ? 'Journal système : le code et le type sont fixes, mais vous pouvez configurer les autres paramètres.'
+                                            ? 'Journal système : modifiable. Vous pouvez aussi le réinitialiser aux valeurs par défaut.'
                                             : 'Renseignez les informations comptables utiles pour ce journal.'
                                     }}
                                 </p>
@@ -668,10 +426,9 @@
                                 <input
                                     id="journal-code"
                                     v-model="journalForm.code"
-                                    :disabled="journalForm.is_system"
                                     type="text"
                                     placeholder="Ex : ACH"
-                                    class="field-input font-mono uppercase disabled:bg-slate-100 disabled:text-slate-500"
+                                    class="field-input font-mono uppercase"
                                 />
                             </div>
                             <div class="space-y-1.5">
@@ -680,9 +437,8 @@
                                 >
                                 <select
                                     v-model="journalForm.type"
-                                    :disabled="journalForm.is_system"
-                                    class="field-input disabled:bg-slate-100 disabled:text-slate-500"
-                                    @change="applyTypeDefaults(journalForm.type)"
+                                    class="field-input"
+                                    @change="onTypeChange(journalForm.type)"
                                 >
                                     <option v-for="opt in journalTypeOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
                                 </select>
@@ -938,13 +694,25 @@
                         <div
                             class="flex shrink-0 flex-col-reverse gap-3 border-t border-slate-100 px-6 py-4 sm:flex-row sm:items-center sm:justify-between"
                         >
-                            <button
-                                type="button"
-                                @click="closeJournalModal"
-                                class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
-                            >
-                                Annuler
-                            </button>
+                            <div class="flex gap-2">
+                                <button
+                                    type="button"
+                                    @click="closeJournalModal"
+                                    class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+                                >
+                                    Annuler
+                                </button>
+                                <button
+                                    v-if="journalForm.id && journalForm.is_system"
+                                    type="button"
+                                    @click="resetJournalFromModal"
+                                    :disabled="savingJournal || deletingJournalId === journalForm.id"
+                                    class="inline-flex items-center justify-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-700 transition hover:bg-amber-100 disabled:opacity-60"
+                                >
+                                    <Loader2 v-if="deletingJournalId === journalForm.id" class="h-4 w-4 animate-spin" />
+                                    Réinitialiser par défaut
+                                </button>
+                            </div>
                             <div class="flex flex-col-reverse gap-3 sm:flex-row">
                                 <button
                                     v-if="!journalForm.id"
@@ -977,22 +745,7 @@
 </template>
 
 <script setup lang="ts">
-import {
-    AlertCircle,
-    BookOpen,
-    Calculator,
-    CheckCircle2,
-    Coins,
-    FolderTree,
-    Hash,
-    Loader2,
-    Pencil,
-    Plus,
-    Save,
-    Search,
-    Trash2,
-    X,
-} from 'lucide-vue-next';
+import { AlertCircle, BookOpen, Calculator, CheckCircle2, Coins, Hash, Loader2, Pencil, Plus, Save, Search, Trash2, X } from 'lucide-vue-next';
 import { computed, onMounted, ref, watch } from 'vue';
 
 type ParametreComptableForm = {
@@ -1006,30 +759,21 @@ type ParametreComptableForm = {
     monnaie_decimales: number;
 };
 
-type CategorieComptable = {
-    id: number;
-    uuid?: string;
-    code: string;
-    libelle: string;
-    nature?: string | null;
-    is_system: boolean;
-    is_active: boolean;
-};
-
 const accountLengthOptions = Array.from({ length: 13 }, (_, i) => i + 3); // 3..15
 
-const accountFields: Array<{ key: keyof ParametreComptableForm; label: string; help: string }> = [
+type AccountLengthKey = 'longueur_compte_general' | 'longueur_compte_analytique' | 'longueur_compte_auxiliaire';
+
+const accountFields: Array<{ key: AccountLengthKey; label: string; help: string }> = [
     { key: 'longueur_compte_general', label: 'Compte général', help: 'Plan comptable général (ex. comptes OHADA).' },
     { key: 'longueur_compte_analytique', label: 'Compte analytique', help: 'Suivi analytique (coûts, centres, projets).' },
     { key: 'longueur_compte_auxiliaire', label: 'Compte auxiliaire / tiers', help: 'Comptes clients, fournisseurs, personnel, etc.' },
 ];
 
-const props = defineProps<{ section?: 'comptes' | 'monnaie' | 'categories' | 'journaux' }>();
-const activeSection = ref<'comptes' | 'monnaie' | 'categories' | 'journaux'>(props.section ?? 'comptes');
+const props = defineProps<{ section?: 'comptes' | 'monnaie' | 'journaux' }>();
+const activeSection = ref<'comptes' | 'monnaie' | 'journaux'>(props.section ?? 'comptes');
 const sections = [
     { key: 'comptes', label: 'Structure des comptes', icon: Hash },
     { key: 'monnaie', label: 'Monnaie', icon: Coins },
-    { key: 'categories', label: 'Catégories comptables', icon: FolderTree },
     { key: 'journaux', label: 'Journaux', icon: BookOpen },
 ] as const;
 
@@ -1054,22 +798,6 @@ const form = ref<ParametreComptableForm>({
     monnaie_code_iso: 'XAF',
     monnaie_decimales_active: false,
     monnaie_decimales: 0,
-});
-
-const categories = ref<CategorieComptable[]>([]);
-const loadingCategories = ref(false);
-const savingCategory = ref(false);
-const deletingCategoryId = ref<number | null>(null);
-const categoryFeedback = ref<{ type: 'success' | 'error'; text: string } | null>(null);
-const categoryModalFeedback = ref<{ type: 'success' | 'error'; text: string } | null>(null);
-const showCategoryModal = ref(false);
-const categorySearch = ref('');
-const categoryForm = ref<{ id: number | null; code: string; libelle: string; nature: string; is_active: boolean }>({
-    id: null,
-    code: '',
-    libelle: '',
-    nature: '',
-    is_active: true,
 });
 
 type JournalComptable = {
@@ -1209,6 +937,12 @@ const numerotationOptions = [
     { value: 'libre', label: 'Libre (saisie manuelle du numéro)' },
     { value: 'aucune', label: 'Aucune (pas de numérotation)' },
 ];
+
+function onTypeChange(type: string) {
+    // En modification, ne pas écraser les paramètres existants.
+    if (journalForm.value.id) return;
+    applyTypeDefaults(type);
+}
 
 function applyTypeDefaults(type: string) {
     const treasury = ['banque', 'caisse'].includes(type);
@@ -1361,21 +1095,11 @@ function numerotationLabel(mode?: string | null): string {
     return found?.label ?? (mode || '—');
 }
 
-const filteredCategories = computed(() => {
-    const q = categorySearch.value.trim().toLowerCase();
-    if (!q) return categories.value;
-    return categories.value.filter((c) => {
-        const nature = natureLabel(c.nature).toLowerCase();
-        const statut = c.is_active ? 'actif' : 'inactif';
-        return [c.code, c.libelle, c.nature ?? '', nature, statut].some((v) => String(v).toLowerCase().includes(q));
-    });
-});
-
 function axiosInstance() {
     return (window as any).axios;
 }
 
-function scrollToSection(key: 'comptes' | 'monnaie' | 'categories' | 'journaux') {
+function scrollToSection(key: 'comptes' | 'monnaie' | 'journaux') {
     activeSection.value = key;
     const el = document.getElementById(`section-${key}`);
     if (el) {
@@ -1386,21 +1110,6 @@ function scrollToSection(key: 'comptes' | 'monnaie' | 'categories' | 'journaux')
 function previewAccount(length: number): string {
     const n = Math.max(3, Math.min(15, Number(length || 0)));
     return '1'.padEnd(n, '0');
-}
-
-function natureLabel(nature?: string | null): string {
-    const map: Record<string, string> = {
-        actif: 'Actif',
-        passif: 'Passif',
-        charge: 'Charge',
-        produit: 'Produit',
-        tresorerie: 'Trésorerie',
-        mixte: 'Mixte / Tiers',
-        analytique: 'Analytique',
-        special: 'Spécial',
-    };
-    if (!nature) return '—';
-    return map[nature] ?? nature;
 }
 
 async function load() {
@@ -1426,88 +1135,6 @@ async function load() {
         feedback.value = { type: 'error', text: 'Impossible de charger les paramètres comptables.' };
     } finally {
         loading.value = false;
-    }
-}
-
-async function loadCategories() {
-    loadingCategories.value = true;
-    try {
-        const response = await axiosInstance().get('/categorie-comptables');
-        categories.value = response.data?.data ?? [];
-    } catch (error) {
-        console.error('Erreur chargement catégories comptables:', error);
-        categoryFeedback.value = { type: 'error', text: 'Impossible de charger les catégories comptables.' };
-    } finally {
-        loadingCategories.value = false;
-    }
-}
-
-function openCreateCategory() {
-    resetCategoryForm();
-    categoryModalFeedback.value = null;
-    showCategoryModal.value = true;
-}
-
-function closeCategoryModal() {
-    showCategoryModal.value = false;
-    categoryModalFeedback.value = null;
-}
-
-function resetCategoryForm() {
-    categoryForm.value = { id: null, code: '', libelle: '', nature: '', is_active: true };
-}
-
-function editCategory(cat: CategorieComptable) {
-    if (cat.is_system) return;
-    categoryModalFeedback.value = null;
-    categoryForm.value = {
-        id: cat.id,
-        code: cat.code,
-        libelle: cat.libelle,
-        nature: cat.nature ?? '',
-        is_active: cat.is_active,
-    };
-    showCategoryModal.value = true;
-}
-
-async function saveCategory() {
-    savingCategory.value = true;
-    categoryModalFeedback.value = null;
-    try {
-        const payload = {
-            code: categoryForm.value.code.trim().toUpperCase(),
-            libelle: categoryForm.value.libelle.trim(),
-            nature: categoryForm.value.nature || null,
-            is_active: categoryForm.value.is_active,
-        };
-        const url = categoryForm.value.id ? `/categorie-comptables/${categoryForm.value.id}` : '/categorie-comptables';
-        const method = categoryForm.value.id ? 'put' : 'post';
-        const response = await axiosInstance()[method](url, payload);
-        categoryFeedback.value = { type: 'success', text: response.data?.message || 'Catégorie enregistrée.' };
-        await loadCategories();
-        closeCategoryModal();
-        resetCategoryForm();
-    } catch (error: any) {
-        const msg = error?.response?.data?.message || error?.response?.data?.errors?.code?.[0] || "Erreur lors de l'enregistrement de la catégorie.";
-        categoryModalFeedback.value = { type: 'error', text: msg };
-    } finally {
-        savingCategory.value = false;
-    }
-}
-
-async function removeCategory(cat: CategorieComptable) {
-    if (cat.is_system) return;
-    if (!window.confirm(`Supprimer la catégorie "${cat.libelle}" ?`)) return;
-    deletingCategoryId.value = cat.id;
-    categoryFeedback.value = null;
-    try {
-        const response = await axiosInstance().delete(`/categorie-comptables/${cat.id}`);
-        categoryFeedback.value = { type: 'success', text: response.data?.message || 'Catégorie supprimée.' };
-        await loadCategories();
-    } catch (error: any) {
-        categoryFeedback.value = { type: 'error', text: error?.response?.data?.message || 'Suppression impossible.' };
-    } finally {
-        deletingCategoryId.value = null;
     }
 }
 
@@ -1667,6 +1294,29 @@ async function resetJournal(j: JournalComptable) {
     }
 }
 
+async function resetJournalFromModal() {
+    if (!journalForm.value.id || !journalForm.value.is_system) return;
+    if (!window.confirm(`Réinitialiser le journal "${journalForm.value.libelle}" aux valeurs par défaut ?`)) return;
+    deletingJournalId.value = journalForm.value.id;
+    journalModalFeedback.value = null;
+    try {
+        const response = await axiosInstance().post(`/journal-comptables/${journalForm.value.id}/reset`);
+        const fresh = response.data?.data;
+        await loadJournals();
+        if (fresh) {
+            editJournal(fresh);
+            journalModalFeedback.value = { type: 'success', text: response.data?.message || 'Journal réinitialisé aux valeurs par défaut.' };
+        } else {
+            closeJournalModal();
+            journalFeedback.value = { type: 'success', text: response.data?.message || 'Journal réinitialisé.' };
+        }
+    } catch (error: any) {
+        journalModalFeedback.value = { type: 'error', text: error?.response?.data?.message || 'Réinitialisation impossible.' };
+    } finally {
+        deletingJournalId.value = null;
+    }
+}
+
 async function removeJournal(j: JournalComptable) {
     if (j.is_system) return;
     if (!window.confirm(`Supprimer le journal \"${j.libelle}\" ?`)) return;
@@ -1716,9 +1366,9 @@ async function save() {
 }
 
 onMounted(async () => {
-    await Promise.all([load(), loadCategories(), loadJournals()]);
+    await Promise.all([load(), loadJournals()]);
     if (props.section) {
-        setTimeout(() => scrollToSection(props.section as 'comptes' | 'monnaie' | 'categories' | 'journaux'), 50);
+        setTimeout(() => scrollToSection(props.section as 'comptes' | 'monnaie' | 'journaux'), 50);
     }
 });
 </script>

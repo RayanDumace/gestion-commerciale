@@ -8,7 +8,7 @@ import { ChevronsUpDown } from 'lucide-vue-next';
 import UserMenuContent from './UserMenuContent.vue';
 
 const page = usePage();
-const user = page.props.auth.user as User;
+const user = page.props.auth.user ? (page.props.auth.user as User) : null;
 const { isMobile, state } = useSidebar();
 </script>
 
@@ -18,7 +18,12 @@ const { isMobile, state } = useSidebar();
             <DropdownMenu>
                 <DropdownMenuTrigger as-child>
                     <SidebarMenuButton size="lg" class="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground">
-                        <UserInfo :user="user" />
+                        <template v-if="user">
+                            <UserInfo :user="user" />
+                        </template>
+                        <template v-else>
+                            <UserInfo :user="{ name: 'Non connecté', avatar: '' }" />
+                        </template>
                         <ChevronsUpDown class="ml-auto size-4" />
                     </SidebarMenuButton>
                 </DropdownMenuTrigger>
@@ -28,7 +33,12 @@ const { isMobile, state } = useSidebar();
                     align="end"
                     :side-offset="4"
                 >
-                    <UserMenuContent :user="user" />
+                    <template v-if="user">
+                        <UserMenuContent :user="user" />
+                    </template>
+                    <template v-else>
+                        <span class="px-2 py-1 text-xs text-gray-500">Non connecté</span>
+                    </template>
                 </DropdownMenuContent>
             </DropdownMenu>
         </SidebarMenuItem>

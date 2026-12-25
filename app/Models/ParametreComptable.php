@@ -20,6 +20,9 @@ class ParametreComptable extends Model
         'monnaie_code_iso',
         'monnaie_decimales',
         'monnaie_decimales_active',
+        'exercice_debut',
+        'exercice_fin',
+        'ran_journal_uuid', 'ran_journal_code', 'ran_journal_analytique_code', 'ran_compte_ouverture', 'ran_compte_benefice', 'ran_compte_perte', 'ran_compte_report_crediteur', 'ran_compte_report_debiteur', 'ran_compte_attente', 'ran_prefixe_piece', 'ran_libelle', 'ran_actif', 'ran_reprendre_auxiliaires', 'ran_reprendre_analytique',
     ];
 
     protected $casts = [
@@ -28,6 +31,11 @@ class ParametreComptable extends Model
         'longueur_compte_auxiliaire' => 'integer',
         'monnaie_decimales' => 'integer',
         'monnaie_decimales_active' => 'boolean',
+        'exercice_debut' => 'date',
+        'exercice_fin' => 'date',
+        'ran_actif' => 'boolean',
+        'ran_reprendre_auxiliaires' => 'boolean',
+        'ran_reprendre_analytique' => 'boolean',
     ];
 
     public static function current(): self
@@ -41,6 +49,8 @@ class ParametreComptable extends Model
             'monnaie_code_iso' => 'XAF',
             'monnaie_decimales' => 0,
             'monnaie_decimales_active' => false,
+            'exercice_debut' => null,
+            'exercice_fin' => null,
         ]);
     }
 }

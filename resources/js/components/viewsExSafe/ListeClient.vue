@@ -1759,12 +1759,33 @@
                                 Annuler
                             </button>
                             <button
+                                v-if="!isConsultationMode && formMode === 'add'"
+                                type="button"
+                                class="inline-flex items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-5 py-2.5 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-60"
+                                :disabled="enregistrementEnCours"
+                                @click="enregistrer({ nouveau: true })"
+                            >
+                                <Plus class="h-4 w-4" />
+                                {{ enregistrementEnCours && enregistrerPuisNouveau ? 'Enregistrement...' : 'Nouveau' }}
+                            </button>
+                            <button
                                 v-if="!isConsultationMode"
                                 type="submit"
-                                class="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-indigo-700"
+                                class="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-indigo-700 disabled:opacity-60"
+                                :disabled="enregistrementEnCours"
                             >
-                                <Save class="h-4 w-4" />
-                                {{ formMode === 'add' ? 'Enregistrer' : 'Mettre à jour' }}
+                                <span
+                                    v-if="enregistrementEnCours && !enregistrerPuisNouveau"
+                                    class="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"
+                                ></span>
+                                <Save v-else class="h-4 w-4" />
+                                {{
+                                    enregistrementEnCours && !enregistrerPuisNouveau
+                                        ? 'Enregistrement...'
+                                        : formMode === 'add'
+                                          ? 'Enregistrer'
+                                          : 'Mettre à jour'
+                                }}
                             </button>
                         </div>
                     </form>
@@ -3176,7 +3197,29 @@ const validerFormulaire = () => {
     return erreurs;
 };
 
-const enregistrer = async () => {
+const enregistrementEnCours = ref(false);
+const enregistrerPuisNouveau = ref(false);
+
+const reinitialiserFormulaireNouveau = () => {
+    formMode.value = 'add';
+    selectedClient.value = null;
+    activeFormTab.value = 'identite';
+    form.value = nouveauFormulaire();
+    referenceClient.value = '';
+    compteCollectifRecherche.value = '';
+    codeExiste.value = false;
+    codeExisteClient.value = null;
+    selectedRemiseId.value = '';
+    selectedCategorie.value = '';
+    genererCodeComplet();
+};
+
+const enregistrer = async (options = {}) => {
+    const nouveau = options?.nouveau === true;
+    if (enregistrementEnCours.value) {
+        return;
+    }
+
     try {
         const erreurs = validerFormulaire();
         if (erreurs.length > 0) {
@@ -3184,6 +3227,9 @@ const enregistrer = async () => {
             window.$toast?.warning(erreurs.map((erreur) => erreur.message).join(' • '));
             return;
         }
+
+        enregistrementEnCours.value = true;
+        enregistrerPuisNouveau.value = nouveau;
 
         const selectedVille = villes.value?.find((v) => String(v?.id) === String(form.value.ville_id));
         const selectedTauxTva = tauxTva.value?.find((t) => String(t?.id) === String(form.value.taux_tva_id));
@@ -3230,7 +3276,13 @@ const enregistrer = async () => {
             window.$toast?.success('Client mis à jour avec succès.');
         }
 
-        fermerModal();
+        const doitReinitialiser = nouveau && formMode.value === 'add';
+        if (doitReinitialiser) {
+            reinitialiserFormulaireNouveau();
+        } else {
+            fermerModal();
+        }
+
         if (pagination.value.current_page !== 1) {
             pagination.value.current_page = 1;
         } else {
@@ -3259,6 +3311,9 @@ const enregistrer = async () => {
         }
 
         window.$toast?.error(messageErreur);
+    } finally {
+        enregistrementEnCours.value = false;
+        enregistrerPuisNouveau.value = false;
     }
 };
 

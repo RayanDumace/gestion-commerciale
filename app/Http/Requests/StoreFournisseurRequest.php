@@ -62,6 +62,12 @@ class StoreFournisseurRequest extends FormRequest
             'bp' => ['nullable', 'string', 'max:100'],
             'compte_collectif' => ['nullable', 'string', 'max:20'],
             'compte_collectif_libelle' => ['nullable', 'string', 'max:255'],
+            'compte_auxiliaire' => [
+                'nullable',
+                'string',
+                'max:20',
+                Rule::unique('fournisseurs', 'compte_auxiliaire')->ignore($this->route('fournisseur')),
+            ],
             'mode_paiement' => ['nullable', 'string', 'max:50'],
             'conditions_paiement' => ['nullable', 'string', 'max:255'],
             'delai_echeance' => ['nullable', 'integer', 'min:0', 'max:3650'],

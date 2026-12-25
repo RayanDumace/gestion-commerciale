@@ -11,8 +11,12 @@ import {
     IdCard,
     Landmark,
     MapPin,
+    MoreHorizontal,
+    Pencil,
     Percent,
+    Plus,
     Search,
+    Trash2,
     UserPlus,
     UserRound,
     UsersRound,
@@ -64,6 +68,7 @@ type FournisseurForm = {
     bp: string;
     compte_collectif: string;
     compte_collectif_libelle: string;
+    compte_auxiliaire: string;
     mode_paiement: string;
     conditions_paiement: string;
     delai_echeance: number;
@@ -125,6 +130,7 @@ function formulaireVide(): FournisseurForm {
         bp: '',
         compte_collectif: '',
         compte_collectif_libelle: '',
+        compte_auxiliaire: '',
         mode_paiement: '',
         conditions_paiement: '',
         delai_echeance: 30,
@@ -153,6 +159,8 @@ const filtreStatut = ref('');
 const filtreCategorie = ref('');
 const filtreVille = ref('');
 const planTiersOpen = ref(false);
+const menuOuvert = ref<{ fournisseur: Record<string, any>; top: number; left: number } | null>(null);
+const erreurFormulaire = ref<{ titre: string; message: string; details: string[] } | null>(null);
 const page = ref(1);
 const dernierePage = ref(1);
 const total = ref(0);
@@ -333,6 +341,7 @@ function ouvrirEdition(fournisseur: Record<string, any>): void {
         bp: fournisseur.bp ?? '',
         compte_collectif: fournisseur.compte_collectif ?? '',
         compte_collectif_libelle: fournisseur.compte_collectif_libelle ?? '',
+        compte_auxiliaire: fournisseur.compte_auxiliaire ?? '',
         mode_paiement: fournisseur.mode_paiement ?? '',
         conditions_paiement: fournisseur.conditions_paiement ?? '',
         delai_echeance: Number(fournisseur.delai_echeance ?? 30),
@@ -558,6 +567,7 @@ function construirePayload(): Record<string, unknown> {
         bp: formulaire.bp || null,
         compte_collectif: formulaire.compte_collectif || null,
         compte_collectif_libelle: formulaire.compte_collectif_libelle || null,
+        compte_auxiliaire: formulaire.compte_auxiliaire || null,
         mode_paiement: formulaire.mode_paiement || null,
         conditions_paiement: formulaire.conditions_paiement || null,
         delai_echeance: Number(formulaire.delai_echeance || 0),
@@ -576,13 +586,28 @@ function construirePayload(): Record<string, unknown> {
     };
 }
 
-async function enregistrer(): Promise<void> {
+const enregistrerPuisNouveau = ref(false);
+
+function reinitialiserFormulaireNouveau(): void {
+    Object.assign(formulaire, formulaireVide());
+    compteRecherche.value = '';
+    fermerCompte();
+    activeFormTab.value = 'identite';
+    modalOuvert.value = true;
+}
+
+async function enregistrer(options: { nouveau?: boolean } = {}): Promise<void> {
+    const nouveau = options.nouveau === true;
+    if (saving.value) {
+        return;
+    }
     if (!formulaire.nom.trim()) {
         showToast('Le nom du fournisseur est obligatoire.', 'warning');
         return;
     }
 
     saving.value = true;
+    enregistrerPuisNouveau.value = nouveau;
     const payload = construirePayload();
 
     try {
@@ -598,12 +623,37 @@ async function enregistrer(): Promise<void> {
             categories.value = [...categories.value, formulaire.categorie_fournisseur].sort();
         }
 
-        modalOuvert.value = false;
+        const doitReinitialiser = nouveau && !formulaire.id;
+        if (doitReinitialiser) {
+            reinitialiserFormulaireNouveau();
+        } else {
+            modalOuvert.value = false;
+        }
         await Promise.all([charger(), chargerStatistiques()]);
     } catch (error) {
-        showToast(apiMessage(error, 'L’enregistrement du fournisseur a échoué.'), 'error');
+        const data = (error as any)?.response?.data;
+        const erreurs = data?.errors as Record<string, string[]> | undefined;
+        const messages = erreurs ? Object.values(erreurs).flat().filter(Boolean) : [];
+        const doublonCompteAuxiliaire = Boolean(erreurs?.compte_auxiliaire?.length);
+
+        if (doublonCompteAuxiliaire) {
+            erreurFormulaire.value = {
+                titre: 'Compte du tiers déjà utilisé',
+                message: 'Le numéro de compte du tiers (auxiliaire) saisi est déjà attribué à un autre fournisseur.',
+                details: messages.length ? messages : ['Veuillez saisir un numéro de compte du tiers différent.'],
+            };
+        } else if (messages.length) {
+            erreurFormulaire.value = {
+                titre: 'Enregistrement impossible',
+                message: 'Certaines informations doivent être corrigées avant l’enregistrement.',
+                details: messages,
+            };
+        } else {
+            showToast(apiMessage(error, 'L’enregistrement du fournisseur a échoué.'), 'error');
+        }
     } finally {
         saving.value = false;
+        enregistrerPuisNouveau.value = false;
     }
 }
 
@@ -622,6 +672,32 @@ async function supprimer(): Promise<void> {
         showToast(apiMessage(error, 'La suppression du fournisseur a échoué.'), 'error');
     } finally {
         saving.value = false;
+    }
+}
+
+function ouvrirMenu(event: MouseEvent, fournisseur: Record<string, any>): void {
+    event.stopPropagation();
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    menuOuvert.value = {
+        fournisseur,
+        top: Math.max(8, Math.min(rect.bottom + 6, window.innerHeight - 120)),
+        left: Math.max(8, Math.min(rect.right - 176, window.innerWidth - 188)),
+    };
+}
+
+function modifierDepuisMenu(): void {
+    const fournisseur = menuOuvert.value?.fournisseur;
+    menuOuvert.value = null;
+    if (fournisseur) {
+        ouvrirEdition(fournisseur);
+    }
+}
+
+function supprimerDepuisMenu(): void {
+    const fournisseur = menuOuvert.value?.fournisseur;
+    menuOuvert.value = null;
+    if (fournisseur) {
+        suppression.value = fournisseur;
     }
 }
 
@@ -787,6 +863,7 @@ onBeforeUnmount(() => {
                             <tr class="border-b border-slate-200 text-left text-[11px] tracking-wide text-slate-500 uppercase">
                                 <th class="py-2 pr-4">Code</th>
                                 <th class="py-2 pr-4">Fournisseur</th>
+                                <th class="py-2 pr-4">Compte tiers</th>
                                 <th class="py-2 pr-4">Contact</th>
                                 <th class="py-2 pr-4">Conditions</th>
                                 <th class="py-2 pr-4 text-right">Solde / dette</th>
@@ -814,6 +891,15 @@ onBeforeUnmount(() => {
                                         {{ fournisseur.categorie_fournisseur }}
                                     </p>
                                 </td>
+                                <td class="py-2 pr-4">
+                                    <span
+                                        v-if="fournisseur.compte_auxiliaire"
+                                        class="inline-flex rounded-md bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-100"
+                                    >
+                                        {{ fournisseur.compte_auxiliaire }}
+                                    </span>
+                                    <span v-else class="text-xs text-slate-400">—</span>
+                                </td>
                                 <td class="py-2 pr-4 text-xs text-slate-600">
                                     <p>{{ fournisseur.contact_nom || fournisseur.telephone || '—' }}</p>
                                     <p class="text-slate-400">{{ fournisseur.email || fournisseur.telephone || '—' }}</p>
@@ -837,14 +923,14 @@ onBeforeUnmount(() => {
                                     </span>
                                 </td>
                                 <td class="py-2 text-right">
-                                    <div class="flex justify-end gap-2">
-                                        <button class="text-xs font-medium text-indigo-600 hover:text-indigo-700" @click="ouvrirEdition(fournisseur)">
-                                            Modifier
-                                        </button>
-                                        <button class="text-xs font-medium text-rose-600 hover:text-rose-700" @click="suppression = fournisseur">
-                                            Supprimer
-                                        </button>
-                                    </div>
+                                    <button
+                                        type="button"
+                                        class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700"
+                                        title="Actions"
+                                        @click="ouvrirMenu($event, fournisseur)"
+                                    >
+                                        <MoreHorizontal class="h-4 w-4" />
+                                    </button>
                                 </td>
                             </tr>
                         </tbody>
@@ -1028,91 +1114,105 @@ onBeforeUnmount(() => {
                                     <p class="text-[11px] text-slate-400">Rattachement du fournisseur au plan comptable.</p>
                                 </div>
                             </div>
-                            <div>
-                                <label :class="labelClass">Compte collectif</label>
-                                <div class="relative">
-                                    <input
-                                        ref="compteInput"
-                                        v-model="compteRecherche"
-                                        type="text"
-                                        role="combobox"
-                                        aria-autocomplete="list"
-                                        aria-controls="comptes-collectifs-fournisseur"
-                                        :aria-expanded="compteOuvert"
-                                        :class="[inputClass, 'pr-10']"
-                                        placeholder="Ex : 401100 ou Fournisseurs"
-                                        @focus="ouvrirCompte"
-                                        @click="ouvrirCompte"
-                                        @input="surSaisieCompte"
-                                        @keydown="surToucheCompte"
-                                    />
-                                    <button
-                                        ref="compteToggle"
-                                        type="button"
-                                        tabindex="-1"
-                                        aria-label="Afficher les comptes collectifs"
-                                        class="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-slate-400 transition-colors hover:text-emerald-600"
-                                        @click="basculerCompte"
-                                    >
-                                        <ChevronDown class="h-4 w-4 transition-transform duration-200" :class="compteOuvert ? 'rotate-180' : ''" />
-                                    </button>
-                                </div>
-                                <p v-if="formulaire.compte_collectif" class="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-emerald-700">
-                                    <Check class="h-3 w-3" />
-                                    {{ libelleCompteCollectif }}
-                                </p>
-                                <Teleport to="body">
-                                    <Transition name="compte-pop">
-                                        <div
-                                            v-if="compteOuvert"
-                                            id="comptes-collectifs-fournisseur"
-                                            ref="comptePanel"
-                                            role="listbox"
-                                            class="fixed z-[2000] overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-lg ring-1 shadow-slate-900/10 ring-slate-900/5"
-                                            :style="compteStyle"
+                            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                <div>
+                                    <label :class="labelClass">Compte collectif (commun)</label>
+                                    <div class="relative">
+                                        <input
+                                            ref="compteInput"
+                                            v-model="compteRecherche"
+                                            type="text"
+                                            role="combobox"
+                                            aria-autocomplete="list"
+                                            aria-controls="comptes-collectifs-fournisseur"
+                                            :aria-expanded="compteOuvert"
+                                            :class="[inputClass, 'pr-10']"
+                                            placeholder="Ex : 401100 ou Fournisseurs"
+                                            @focus="ouvrirCompte"
+                                            @click="ouvrirCompte"
+                                            @input="surSaisieCompte"
+                                            @keydown="surToucheCompte"
+                                        />
+                                        <button
+                                            ref="compteToggle"
+                                            type="button"
+                                            tabindex="-1"
+                                            aria-label="Afficher les comptes collectifs"
+                                            class="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-slate-400 transition-colors hover:text-emerald-600"
+                                            @click="basculerCompte"
                                         >
-                                            <div class="max-h-52 overflow-y-auto overscroll-contain p-1">
-                                                <button
-                                                    v-for="(compte, index) in comptesFiltres"
-                                                    :key="compte.numero"
-                                                    type="button"
-                                                    role="option"
-                                                    :aria-selected="compte.numero === formulaire.compte_collectif"
-                                                    class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors"
-                                                    :class="index === compteIndex ? 'bg-emerald-50' : 'hover:bg-slate-50'"
-                                                    @mouseenter="compteIndex = index"
-                                                    @click="choisirCompte(compte)"
-                                                >
-                                                    <span
-                                                        class="rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold"
-                                                        :class="
-                                                            compte.numero === formulaire.compte_collectif
-                                                                ? 'bg-emerald-100 text-emerald-700'
-                                                                : 'bg-slate-100 text-slate-500'
-                                                        "
-                                                    >
-                                                        {{ compte.numero }}
-                                                    </span>
-                                                    <span class="min-w-0 flex-1 truncate text-xs text-slate-600">{{ compte.libelle }}</span>
-                                                    <Check
-                                                        v-if="compte.numero === formulaire.compte_collectif"
-                                                        class="h-3.5 w-3.5 shrink-0 text-emerald-600"
-                                                    />
-                                                </button>
-                                                <p v-if="comptesFiltres.length === 0" class="px-3 py-5 text-center text-xs text-slate-400">
-                                                    Aucun compte ne correspond à « {{ compteRecherche }} »
-                                                </p>
-                                            </div>
+                                            <ChevronDown
+                                                class="h-4 w-4 transition-transform duration-200"
+                                                :class="compteOuvert ? 'rotate-180' : ''"
+                                            />
+                                        </button>
+                                    </div>
+                                    <p
+                                        v-if="formulaire.compte_collectif"
+                                        class="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-emerald-700"
+                                    >
+                                        <Check class="h-3 w-3" />
+                                        {{ libelleCompteCollectif }}
+                                    </p>
+                                    <p class="mt-1 text-[11px] text-slate-400">Compte général commun à tous les fournisseurs (ex : 401000).</p>
+                                    <Teleport to="body">
+                                        <Transition name="compte-pop">
                                             <div
-                                                v-if="comptesFiltres.length > 0"
-                                                class="flex items-center justify-between border-t border-slate-100 bg-slate-50/80 px-3 py-1 text-[10px] text-slate-400"
+                                                v-if="compteOuvert"
+                                                id="comptes-collectifs-fournisseur"
+                                                ref="comptePanel"
+                                                role="listbox"
+                                                class="fixed z-[2000] overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-lg ring-1 shadow-slate-900/10 ring-slate-900/5"
+                                                :style="compteStyle"
                                             >
-                                                <span>{{ comptesFiltres.length }} compte(s)</span>
-                                                <span class="font-medium">↑↓ puis Entrée</span>
+                                                <div class="max-h-52 overflow-y-auto overscroll-contain p-1">
+                                                    <button
+                                                        v-for="(compte, index) in comptesFiltres"
+                                                        :key="compte.numero"
+                                                        type="button"
+                                                        role="option"
+                                                        :aria-selected="compte.numero === formulaire.compte_collectif"
+                                                        class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors"
+                                                        :class="index === compteIndex ? 'bg-emerald-50' : 'hover:bg-slate-50'"
+                                                        @mouseenter="compteIndex = index"
+                                                        @click="choisirCompte(compte)"
+                                                    >
+                                                        <span
+                                                            class="rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold"
+                                                            :class="
+                                                                compte.numero === formulaire.compte_collectif
+                                                                    ? 'bg-emerald-100 text-emerald-700'
+                                                                    : 'bg-slate-100 text-slate-500'
+                                                            "
+                                                        >
+                                                            {{ compte.numero }}
+                                                        </span>
+                                                        <span class="min-w-0 flex-1 truncate text-xs text-slate-600">{{ compte.libelle }}</span>
+                                                        <Check
+                                                            v-if="compte.numero === formulaire.compte_collectif"
+                                                            class="h-3.5 w-3.5 shrink-0 text-emerald-600"
+                                                        />
+                                                    </button>
+                                                    <p v-if="comptesFiltres.length === 0" class="px-3 py-5 text-center text-xs text-slate-400">
+                                                        Aucun compte ne correspond à « {{ compteRecherche }} »
+                                                    </p>
+                                                </div>
+                                                <div
+                                                    v-if="comptesFiltres.length > 0"
+                                                    class="flex items-center justify-between border-t border-slate-100 bg-slate-50/80 px-3 py-1 text-[10px] text-slate-400"
+                                                >
+                                                    <span>{{ comptesFiltres.length }} compte(s)</span>
+                                                    <span class="font-medium">↑↓ puis Entrée</span>
+                                                </div>
                                             </div>
-                                        </div>
-                                    </Transition>
-                                </Teleport>
+                                        </Transition>
+                                    </Teleport>
+                                </div>
+                                <div>
+                                    <label :class="labelClass">Compte du tiers (auxiliaire)</label>
+                                    <input v-model="formulaire.compte_auxiliaire" type="text" :class="inputClass" placeholder="Ex : 40100001" />
+                                    <p class="mt-1 text-[11px] text-slate-400">Numéro de compte propre à ce fournisseur (un par fournisseur).</p>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -1457,18 +1557,91 @@ onBeforeUnmount(() => {
                         Annuler
                     </button>
                     <button
+                        v-if="!formulaire.id"
+                        type="button"
+                        class="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-2.5 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-60"
+                        :disabled="saving"
+                        @click="enregistrer({ nouveau: true })"
+                    >
+                        <Plus class="h-4 w-4" />
+                        {{ saving && enregistrerPuisNouveau ? 'Enregistrement...' : 'Nouveau' }}
+                    </button>
+                    <button
                         type="button"
                         class="rounded-xl bg-emerald-600 px-6 py-2.5 text-sm font-semibold text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:opacity-60"
                         :disabled="saving"
-                        @click="enregistrer"
+                        @click="enregistrer()"
                     >
-                        {{ saving ? 'Enregistrement...' : formulaire.id ? 'Mettre à jour' : 'Enregistrer' }}
+                        {{ saving && !enregistrerPuisNouveau ? 'Enregistrement...' : formulaire.id ? 'Mettre à jour' : 'Enregistrer' }}
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div
+            v-if="erreurFormulaire"
+            class="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
+            @click.self="erreurFormulaire = null"
+        >
+            <div class="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl ring-1 ring-slate-200/60">
+                <div class="flex items-start gap-4">
+                    <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-rose-100 text-rose-600">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5">
+                            <path
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z"
+                            />
+                        </svg>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <h3 class="text-lg font-semibold text-slate-800">{{ erreurFormulaire.titre }}</h3>
+                        <p class="mt-2 text-sm text-slate-600">{{ erreurFormulaire.message }}</p>
+                    </div>
+                </div>
+                <ul v-if="erreurFormulaire.details.length" class="mt-4 space-y-2 rounded-xl bg-rose-50 p-4 text-sm text-rose-700">
+                    <li v-for="(detail, index) in erreurFormulaire.details" :key="index" class="flex gap-2">
+                        <span class="mt-0.5 text-rose-400">•</span>
+                        <span>{{ detail }}</span>
+                    </li>
+                </ul>
+                <div class="mt-6 flex justify-end">
+                    <button
+                        type="button"
+                        class="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800"
+                        @click="erreurFormulaire = null"
+                    >
+                        Compris
                     </button>
                 </div>
             </div>
         </div>
 
         <PlanTiersExportModal :show="planTiersOpen" type="fournisseurs" :filters="filtresPlanTiers" @close="planTiersOpen = false" />
+
+        <div v-if="menuOuvert" class="fixed inset-0 z-[1990]" @click="menuOuvert = null"></div>
+        <div
+            v-if="menuOuvert"
+            class="fixed z-[2000] w-44 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-xl shadow-slate-900/10"
+            :style="{ top: menuOuvert.top + 'px', left: menuOuvert.left + 'px' }"
+        >
+            <button
+                type="button"
+                class="flex w-full items-center gap-2.5 px-3 py-2 text-left text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+                @click="modifierDepuisMenu"
+            >
+                <Pencil class="h-4 w-4 text-indigo-500" />
+                Modifier
+            </button>
+            <button
+                type="button"
+                class="flex w-full items-center gap-2.5 px-3 py-2 text-left text-xs font-medium text-rose-600 transition hover:bg-rose-50"
+                @click="supprimerDepuisMenu"
+            >
+                <Trash2 class="h-4 w-4" />
+                Supprimer
+            </button>
+        </div>
 
         <AchatsConfirmModal
             :show="Boolean(suppression)"

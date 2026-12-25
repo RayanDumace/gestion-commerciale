@@ -29,6 +29,7 @@ class EcritureComptable extends Model
 
     protected $casts = [
         'date_ecriture' => 'date',
+        'date_valeur' => 'date',
         'montant' => 'decimal:2',
     ];
 

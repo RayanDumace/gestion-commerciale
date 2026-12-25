@@ -44,6 +44,7 @@ function fournisseurErpPayload(array $overrides = []): array
         'contact_2_email' => 'paul@alpha.test',
         'compte_collectif' => '401100',
         'compte_collectif_libelle' => 'Fournisseurs',
+        'compte_auxiliaire' => '40110001',
         'mode_paiement' => 'Virement',
         'conditions_paiement' => '30 jours fin de mois',
         'delai_echeance' => 30,
@@ -79,6 +80,7 @@ it('creates a supplier with ERP fields', function (): void {
         ->and($fournisseur->siret)->toBe('SIRET-ALPHA')
         ->and($fournisseur->compte_collectif)->toBe('401100')
         ->and($fournisseur->compte_collectif_libelle)->toBe('Fournisseurs')
+        ->and($fournisseur->compte_auxiliaire)->toBe('40110001')
         ->and($fournisseur->mode_paiement)->toBe('Virement')
         ->and($fournisseur->contact_fonction)->toBe('Directeur commercial')
         ->and($fournisseur->contact_2_email)->toBe('paul@alpha.test')
@@ -196,7 +198,22 @@ it('rejects duplicate supplier codes', function (): void {
         ->postJson('/api/achats/fournisseurs', fournisseurErpPayload([
             'code' => $fournisseur->code,
             'code_fournisseur' => $fournisseur->code_fournisseur,
+            'compte_auxiliaire' => '40110099',
         ]))
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['code', 'code_fournisseur']);
+});
+
+it('rejects duplicate supplier auxiliary accounts', function (): void {
+    $user = User::factory()->create();
+    Fournisseur::query()->create(fournisseurErpPayload());
+
+    $this->actingAs($user)
+        ->postJson('/api/achats/fournisseurs', fournisseurErpPayload([
+            'code' => 'FOU-000099',
+            'code_fournisseur' => 'FRS-OTHER-01',
+            'nom' => 'Beta Industrie',
+        ]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['compte_auxiliaire']);
 });

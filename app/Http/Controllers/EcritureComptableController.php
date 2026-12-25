@@ -5,11 +5,16 @@ namespace App\Http\Controllers;
 use App\Models\EcritureComptable;
 use App\Models\FactureVenteDirect;
 use App\Models\LigneEcriture;
+use App\Models\LigneOrdreProduction;
+use App\Models\SerieLot;
+use App\Models\SortieStockMP;
 use App\Services\ComptabilisationService;
 use App\Services\UuidForeignKeyResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 class EcritureComptableController extends Controller
 {
@@ -277,7 +282,166 @@ class EcritureComptableController extends Controller
     {
         $ecritureComptable->load(['lignes']);
 
+        $lignes = $ecritureComptable->lignes->map(function ($l) {
+            $numero = (string) ($l->compte_numero ?? $l->compte ?? '');
+            $libelleCompte = null;
+            if ($numero !== '') {
+                if (Schema::hasTable('comptes_standards')) {
+                    $libelleCompte = DB::table('comptes_standards')->where('numero', $numero)->value('libelle');
+                }
+                if (! $libelleCompte && Schema::hasTable('comptes_comptables_tresorerie')) {
+                    $libelleCompte = DB::table('comptes_comptables_tresorerie')->where('code_comptable', $numero)->value('libelle_comptable');
+                }
+                if (! $libelleCompte && Schema::hasTable('clients')) {
+                    $row = DB::table('clients')->where('compte_auxiliaire', $numero)->first(['nom', 'raison_sociale']);
+                    if (! $row && Schema::hasColumn('clients', 'code')) {
+                        $row = DB::table('clients')->where('code', $numero)->first(['nom', 'raison_sociale']);
+                    }
+                    $libelleCompte = $row ? trim((string) ($row->raison_sociale ?: $row->nom ?: '')) : null;
+                }
+                if (! $libelleCompte && Schema::hasTable('fournisseurs')) {
+                    $row = DB::table('fournisseurs')->where('compte_auxiliaire', $numero)->first(['nom', 'raison_sociale']);
+                    if (! $row && Schema::hasColumn('fournisseurs', 'code')) {
+                        $row = DB::table('fournisseurs')->where('code', $numero)->first(['nom', 'raison_sociale']);
+                    }
+                    $libelleCompte = $row ? trim((string) ($row->raison_sociale ?: $row->nom ?: '')) : null;
+                }
+                if (! $libelleCompte && Schema::hasTable('autre_tiers')) {
+                    $row = DB::table('autre_tiers')->where('compte_auxiliaire', $numero)->first(['nom']);
+                    if (! $row && Schema::hasColumn('autre_tiers', 'code')) {
+                        $row = DB::table('autre_tiers')->where('code', $numero)->first(['nom']);
+                    }
+                    $libelleCompte = $row ? trim((string) ($row->nom ?: '')) : null;
+                }
+            }
+            $l->setAttribute('compte_libelle', $libelleCompte);
+            $l->setAttribute('compte', $numero !== '' ? $numero : ($l->compte ?? null));
+
+            return $l;
+        });
+
+        $ecritureComptable->setRelation('lignes', $lignes);
+
         return response()->json($ecritureComptable);
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'date_ecriture' => ['required', 'date'],
+            'journal_uuid' => ['nullable', 'string'],
+            'journal_code' => ['nullable', 'string', 'max:20'],
+            'numero_piece' => ['nullable', 'string', 'max:100'],
+            'reference' => ['nullable', 'string', 'max:150'],
+            'libelle' => ['nullable', 'string', 'max:255'],
+            'type_saisie' => ['nullable', 'string', 'max:50'],
+            'lignes' => ['required', 'array', 'min:1'],
+            'lignes.*.compte_numero' => ['nullable', 'string', 'max:20'],
+            'lignes.*.libelle' => ['nullable', 'string', 'max:255'],
+            'lignes.*.debit' => ['nullable', 'numeric', 'min:0'],
+            'lignes.*.credit' => ['nullable', 'numeric', 'min:0'],
+        ]);
+        $data['libelle'] = trim((string) ($data['libelle'] ?? '')) !== '' ? $data['libelle'] : 'Brouillon';
+
+        $totalDebit = round(collect($data['lignes'])->sum(fn ($l) => (float) ($l['debit'] ?? 0)), 2);
+        $totalCredit = round(collect($data['lignes'])->sum(fn ($l) => (float) ($l['credit'] ?? 0)), 2);
+        // Brouillon: enregistrement autorisé même si déséquilibré (validation bloquera).
+
+        $journalUuid = $data['journal_uuid'] ?? null;
+        $journalCode = $data['journal_code'] ?? null;
+        $journalId = null;
+        if (Schema::hasTable('journal_comptables')) {
+            $j = null;
+            if ($journalUuid) {
+                $j = DB::table('journal_comptables')->where('uuid', $journalUuid)->first();
+            } elseif ($journalCode) {
+                $j = DB::table('journal_comptables')->where('code', $journalCode)->first();
+            }
+            if ($j) {
+                $journalUuid = $j->uuid ?? $journalUuid;
+                $journalCode = $j->code ?? $journalCode;
+                $journalId = $j->id ?? null;
+            }
+        }
+
+        $societeUuid = null;
+        $societeId = null;
+        if (Schema::hasTable('societes')) {
+            $soc = DB::table('societes')->where('statut', true)->first() ?? DB::table('societes')->first();
+            $societeUuid = $soc->uuid ?? null;
+            $societeId = $soc->id ?? null;
+        }
+
+        $exerciceUuid = null;
+        $exerciceId = null;
+        if (Schema::hasTable('exercices_comptables')) {
+            $ex = DB::table('exercices_comptables')->whereDate('date_debut', '<=', $data['date_ecriture'])->whereDate('date_fin', '>=', $data['date_ecriture'])->orderByDesc('date_debut')->first();
+            $exerciceUuid = $ex->uuid ?? null;
+            $exerciceId = $ex->id ?? null;
+        }
+
+        $uuid = (string) Str::uuid();
+        $now = now();
+        $numero = 'BROU-'.now()->format('YmdHis').'-'.strtoupper(Str::random(4));
+        $montant = max($totalDebit, $totalCredit);
+
+        DB::transaction(function () use ($data, $journalUuid, $journalId, $societeUuid, $societeId, $exerciceUuid, $exerciceId, $uuid, $now, $numero, $montant) {
+            $colsE = Schema::getColumnListing('ecritures_comptables');
+            $payloadE = array_filter([
+                'uuid' => $uuid,
+                'numero' => $numero,
+                'societe_uuid' => $societeUuid,
+                'societe_id' => $societeId,
+                'exercice_uuid' => $exerciceUuid,
+                'exercice_id' => $exerciceId,
+                'journal_uuid' => $journalUuid,
+                'journal_id' => $journalId,
+                'numero_piece' => $data['numero_piece'] ?? null,
+                'reference' => $data['reference'] ?? null,
+                'piece' => $data['numero_piece'] ?? $numero,
+                'date_ecriture' => $data['date_ecriture'],
+                'libelle' => $data['libelle'],
+                'montant' => $montant,
+                'type_operation' => $data['type_saisie'] ?? 'saisie_manuelle',
+                'reference_type' => 'saisie_manuelle',
+                'type_source' => $data['type_saisie'] ?? 'saisie_manuelle',
+                'statut' => 'brouillon',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ], fn ($v) => $v !== null);
+            $ecritureId = DB::table('ecritures_comptables')->insertGetId(array_intersect_key($payloadE, array_flip($colsE)));
+
+            $colsL = Schema::getColumnListing('lignes_ecritures');
+            foreach ($data['lignes'] as $ligne) {
+                $debit = round((float) ($ligne['debit'] ?? 0), 2);
+                $credit = round((float) ($ligne['credit'] ?? 0), 2);
+                $compte = trim((string) ($ligne['compte_numero'] ?? $ligne['compte'] ?? ''));
+                $libelleLigne = trim((string) ($ligne['libelle'] ?? ''));
+                if ($debit <= 0 && $credit <= 0 && $compte === '' && $libelleLigne === '') {
+                    continue;
+                }
+                $payloadL = array_filter([
+                    'uuid' => (string) Str::uuid(),
+                    'ecriture_uuid' => $uuid,
+                    'ecriture_id' => $ecritureId,
+                    'journal_uuid' => $journalUuid,
+                    'journal_id' => $journalId,
+                    'compte' => $compte,
+                    'compte_numero' => $compte,
+                    'libelle' => $ligne['libelle'] ?? $data['libelle'],
+                    'debit' => $debit,
+                    'credit' => $credit,
+                    'date_ecriture' => $data['date_ecriture'],
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ], fn ($v) => $v !== null);
+                DB::table('lignes_ecritures')->insert(array_intersect_key($payloadL, array_flip($colsL)));
+            }
+        });
+
+        $ecriture = DB::table('ecritures_comptables')->where('uuid', $uuid)->first();
+
+        return response()->json(['success' => true, 'data' => $ecriture], 201);
     }
 
     /**
@@ -396,27 +560,27 @@ class EcritureComptableController extends Controller
             // Régénérer les écritures selon le type
             switch ($data['type_source']) {
                 case 'serie_lot':
-                    $serieLot = \App\Models\SerieLot::find($data['source_id']);
+                    $serieLot = SerieLot::find($data['source_id']);
                     if ($serieLot) {
-                        $comptabilisationService = new \App\Services\ComptabilisationService;
+                        $comptabilisationService = new ComptabilisationService;
                         $ecritures = $comptabilisationService->genererEcrituresReceptionMP($serieLot);
                         $comptabilisationService->enregistrerEcritures($ecritures, null, 'serie_lot', $serieLot->id);
                     }
                     break;
 
                 case 'ligne_ordre_production':
-                    $ligne = \App\Models\LigneOrdreProduction::find($data['source_id']);
+                    $ligne = LigneOrdreProduction::find($data['source_id']);
                     if ($ligne && $ligne->quantite_consommee > 0) {
-                        $comptabilisationService = new \App\Services\ComptabilisationService;
+                        $comptabilisationService = new ComptabilisationService;
                         $ecritures = $comptabilisationService->genererEcrituresConsommationProduction($ligne);
                         $comptabilisationService->enregistrerEcritures($ecritures, null, 'ligne_ordre_production', $ligne->id);
                     }
                     break;
 
                 case 'sortie_stock_mp':
-                    $sortie = \App\Models\SortieStockMP::find($data['source_id']);
+                    $sortie = SortieStockMP::find($data['source_id']);
                     if ($sortie) {
-                        $comptabilisationService = new \App\Services\ComptabilisationService;
+                        $comptabilisationService = new ComptabilisationService;
                         $ecritures = $comptabilisationService->genererEcrituresSortiePonctuelle($sortie);
                         $comptabilisationService->enregistrerEcritures($ecritures, null, 'sortie_stock_mp', $sortie->id);
                     }
@@ -512,6 +676,128 @@ class EcritureComptableController extends Controller
             'lignes' => $lignes,
             'soldes' => $soldes,
         ]);
+    }
+
+    public function etatGeneral(Request $request, EcritureService $service)
+    {
+        $validated = $request->validate([
+            'date_debut' => ['required', 'date'],
+            'date_fin' => ['required', 'date', 'after_or_equal:date_debut'],
+        ]);
+
+        return response()->json(['success' => true, 'data' => $service->genererEtatGeneral($validated['date_debut'], $validated['date_fin'])]);
+    }
+
+    public function cloturerTrimestre(Request $request, EcritureService $service)
+    {
+        $validated = $request->validate([
+            'annee' => ['required', 'date_format:Y'],
+            'motif' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        return response()->json(['success' => true, 'data' => $service->cloturerTrimestre($validated['annee'], $validated['motif'] ?? null)]);
+    }
+
+    public function exportFecService(Request $request, EcritureService $service)
+    {
+        $validated = $request->validate([
+            'type' => ['nullable', 'string', 'max:50'],
+            'date_debut' => ['nullable', 'date'],
+            'date_fin' => ['nullable', 'date', 'after_or_equal:date_debut'],
+        ]);
+
+        return response()->json(['success' => true, 'data' => $service->exporterFec($validated['type'] ?? 'general', $validated['date_debut'] ?? null, $validated['date_fin'] ?? null)]);
+    }
+
+    public function update(Request $request, EcritureComptable $ecritureComptable): JsonResponse
+    {
+        $data = $request->validate([
+            'date_ecriture' => ['required', 'date'],
+            'journal_uuid' => ['nullable', 'string'],
+            'numero_piece' => ['nullable', 'string', 'max:100'],
+            'reference' => ['nullable', 'string', 'max:150'],
+            'libelle' => ['nullable', 'string', 'max:255'],
+            'type_saisie' => ['nullable', 'string', 'max:50'],
+            'lignes' => ['required', 'array', 'min:1'],
+            'lignes.*.compte_numero' => ['nullable', 'string', 'max:20'],
+            'lignes.*.libelle' => ['nullable', 'string', 'max:255'],
+            'lignes.*.debit' => ['nullable', 'numeric', 'min:0'],
+            'lignes.*.credit' => ['nullable', 'numeric', 'min:0'],
+        ]);
+        $data['libelle'] = trim((string) ($data['libelle'] ?? '')) !== '' ? $data['libelle'] : 'Brouillon';
+        $totalDebit = round(collect($data['lignes'])->sum(fn ($l) => (float) ($l['debit'] ?? 0)), 2);
+        $totalCredit = round(collect($data['lignes'])->sum(fn ($l) => (float) ($l['credit'] ?? 0)), 2);
+        // Brouillon: enregistrement autorisé même si déséquilibré (validation bloquera).
+        DB::transaction(function () use ($ecritureComptable, $data) {
+            $update = array_filter([
+                'date_ecriture' => $data['date_ecriture'],
+                'journal_uuid' => $data['journal_uuid'] ?? $ecritureComptable->journal_uuid,
+                'numero_piece' => $data['numero_piece'] ?? null,
+                'reference' => $data['reference'] ?? null,
+                'piece' => $data['numero_piece'] ?? null,
+                'libelle' => $data['libelle'],
+                'updated_at' => now(),
+            ], fn ($v) => $v !== null);
+            $colsE = Schema::getColumnListing('ecritures_comptables');
+            DB::table('ecritures_comptables')->where('uuid', $ecritureComptable->uuid)->update(array_intersect_key($update, array_flip($colsE)));
+            DB::table('lignes_ecritures')->where('ecriture_uuid', $ecritureComptable->uuid)->delete();
+            $now = now();
+            $colsL = Schema::getColumnListing('lignes_ecritures');
+            foreach ($data['lignes'] as $ligne) {
+                $debit = round((float) ($ligne['debit'] ?? 0), 2);
+                $credit = round((float) ($ligne['credit'] ?? 0), 2);
+                $compte = trim((string) ($ligne['compte_numero'] ?? $ligne['compte'] ?? ''));
+                $libelleLigne = trim((string) ($ligne['libelle'] ?? ''));
+                if ($debit <= 0 && $credit <= 0 && $compte === '' && $libelleLigne === '') {
+                    continue;
+                }
+                $payloadL = array_filter([
+                    'uuid' => (string) Str::uuid(),
+                    'ecriture_uuid' => $ecritureComptable->uuid,
+                    'ecriture_id' => $ecritureComptable->id ?? $ecritureComptable->getKey(),
+                    'journal_uuid' => $ecritureComptable->journal_uuid ?? null,
+                    'journal_id' => $ecritureComptable->journal_id ?? null,
+                    'compte' => $compte,
+                    'compte_numero' => $compte,
+                    'libelle' => $ligne['libelle'] ?? $data['libelle'],
+                    'debit' => $debit,
+                    'credit' => $credit,
+                    'date_ecriture' => $data['date_ecriture'],
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ], fn ($v) => $v !== null);
+                DB::table('lignes_ecritures')->insert(array_intersect_key($payloadL, array_flip($colsL)));
+            }
+        });
+
+        return response()->json(['success' => true, 'data' => $ecritureComptable->fresh('lignes')]);
+    }
+
+    public function destroy(EcritureComptable $ecritureComptable): JsonResponse
+    {
+        DB::transaction(function () use ($ecritureComptable) {
+            DB::table('lignes_ecritures')->where('ecriture_uuid', $ecritureComptable->uuid)->delete();
+            DB::table('ecritures_comptables')->where('uuid', $ecritureComptable->uuid)->delete();
+        });
+
+        return response()->json(['success' => true]);
+    }
+
+    public function valider(EcritureComptable $ecritureComptable): JsonResponse
+    {
+        $statut = strtolower((string) ($ecritureComptable->statut ?? ''));
+        if (in_array($statut, ['validée', 'validee', 'definitive'], true)) {
+            return response()->json(['success' => true, 'data' => $ecritureComptable, 'message' => 'Écriture déjà validée.']);
+        }
+        $lignes = DB::table('lignes_ecritures')->where('ecriture_uuid', $ecritureComptable->uuid)->get();
+        $debit = round((float) $lignes->sum('debit'), 2);
+        $credit = round((float) $lignes->sum('credit'), 2);
+        if ($lignes->isEmpty() || abs($debit - $credit) > 0.01) {
+            return response()->json(['success' => false, 'message' => 'Validation impossible : écriture vide ou déséquilibrée.'], 422);
+        }
+        $ecritureComptable->update(['statut' => 'validée']);
+
+        return response()->json(['success' => true, 'data' => $ecritureComptable->fresh(), 'message' => 'Écriture validée.']);
     }
 
     /**

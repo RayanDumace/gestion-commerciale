@@ -5,7 +5,11 @@ use App\Http\Controllers\CompteBancaireController;
 use App\Http\Controllers\CompteComptableTresorerieController;
 use App\Http\Controllers\DatabaseBackupRestoreController;
 use App\Http\Controllers\ExportController;
+use App\Http\Controllers\ImportMappingController;
+use App\Http\Controllers\LicenseActivationController;
 use App\Http\Controllers\OperationBancaireController;
+use App\Http\Controllers\PublicDatabaseConfigController;
+use App\Http\Controllers\Raduma\LicenseAdminController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -14,6 +18,14 @@ Route::get('/.well-known/appspecific/{path?}', fn () => response()->noContent())
 Route::get('/', function () {
     return Inertia::render('Welcome');
 })->name('home');
+
+Route::get('/ecritures-comptables', function () {
+    return Inertia::render('EcrituresComptables');
+})->name('ecritures-comptables');
+
+Route::get('/comptabilite', function () {
+    return Inertia::render('EcrituresComptables');
+})->name('comptabilite');
 
 Route::get('dashboard', function () {
     return redirect()->route('accueil');
@@ -73,7 +85,7 @@ Route::get('export', [ExportController::class, 'index'])->name('exports.index');
 Route::post('export', [ExportController::class, 'export'])->name('exports.export');
 
 // Route pour la correction des mappings d'import
-Route::get('import-mapping', [App\Http\Controllers\ImportMappingController::class, 'index'])
+Route::get('import-mapping', [ImportMappingController::class, 'index'])
     ->name('import-mapping')
     ->middleware(['auth', 'permission:view.import_mapping']);
 
@@ -88,12 +100,12 @@ Route::get('restauration', [DatabaseBackupRestoreController::class, 'restauratio
 // Routes publiques pour la configuration de la base de données (sans authentification)
 // Ces routes permettent de configurer la DB même si la connexion échoue
 Route::prefix('api/public/database-config')->group(function () {
-    Route::get('/', [App\Http\Controllers\PublicDatabaseConfigController::class, 'show']);
-    Route::get('/password', [App\Http\Controllers\PublicDatabaseConfigController::class, 'getPassword']);
-    Route::post('/test', [App\Http\Controllers\PublicDatabaseConfigController::class, 'testConnection']);
-    Route::post('/switch-to-online', [App\Http\Controllers\PublicDatabaseConfigController::class, 'switchToOnline']);
-    Route::post('/switch-to-offline', [App\Http\Controllers\PublicDatabaseConfigController::class, 'switchToOffline']);
-    Route::post('/', [App\Http\Controllers\PublicDatabaseConfigController::class, 'store']);
+    Route::get('/', [PublicDatabaseConfigController::class, 'show']);
+    Route::get('/password', [PublicDatabaseConfigController::class, 'getPassword']);
+    Route::post('/test', [PublicDatabaseConfigController::class, 'testConnection']);
+    Route::post('/switch-to-online', [PublicDatabaseConfigController::class, 'switchToOnline']);
+    Route::post('/switch-to-offline', [PublicDatabaseConfigController::class, 'switchToOffline']);
+    Route::post('/', [PublicDatabaseConfigController::class, 'store']);
 });
 
 require __DIR__.'/settings.php';
@@ -129,21 +141,21 @@ Route::patch('comptes-comptables-tresorerie/{compteComptableTresorerie}/toggle-s
 Route::get('comptes-comptables-tresorerie/{compteComptableTresorerie}/export', [CompteComptableTresorerieController::class, 'export'])->name('comptes-comptables-tresorerie.export');
 
 // Activation licence (desktop)
-Route::get('/activation-licence', [\App\Http\Controllers\LicenseActivationController::class, 'show'])->name('license.activation.show');
-Route::post('/activation-licence', [\App\Http\Controllers\LicenseActivationController::class, 'store'])->name('license.activation.store');
-Route::post('/activation-licence/revalider', [\App\Http\Controllers\LicenseActivationController::class, 'revalidate'])->name('license.activation.revalidate');
-Route::post('/activation-licence/demande', [\App\Http\Controllers\LicenseActivationController::class, 'request'])->name('license.activation.request');
-Route::post('/activation-licence/effacer', [\App\Http\Controllers\LicenseActivationController::class, 'clear'])->name('license.activation.clear');
-Route::get('/conditions-utilisation', [\App\Http\Controllers\LicenseActivationController::class, 'openTerms'])->name('license.terms');
+Route::get('/activation-licence', [LicenseActivationController::class, 'show'])->name('license.activation.show');
+Route::post('/activation-licence', [LicenseActivationController::class, 'store'])->name('license.activation.store');
+Route::post('/activation-licence/revalider', [LicenseActivationController::class, 'revalidate'])->name('license.activation.revalidate');
+Route::post('/activation-licence/demande', [LicenseActivationController::class, 'request'])->name('license.activation.request');
+Route::post('/activation-licence/effacer', [LicenseActivationController::class, 'clear'])->name('license.activation.clear');
+Route::get('/conditions-utilisation', [LicenseActivationController::class, 'openTerms'])->name('license.terms');
 // Routes admin licences (temporaire: chemin caché, à sécuriser)
 Route::prefix('raduma')->name('raduma.')->group(function () {
     Route::get('/', fn () => redirect()->route('raduma.licenses.index'));
-    Route::get('/licenses', [\App\Http\Controllers\Raduma\LicenseAdminController::class, 'index'])->name('licenses.index');
-    Route::post('/licenses', [\App\Http\Controllers\Raduma\LicenseAdminController::class, 'store'])->name('licenses.store');
-    Route::get('/licenses/{license}', [\App\Http\Controllers\Raduma\LicenseAdminController::class, 'show'])->name('licenses.show');
-    Route::put('/licenses/{license}', [\App\Http\Controllers\Raduma\LicenseAdminController::class, 'update'])->name('licenses.update');
-    Route::post('/licenses/{license}/revoke', [\App\Http\Controllers\Raduma\LicenseAdminController::class, 'revoke'])->name('licenses.revoke');
-    Route::post('/licenses/{license}/restore', [\App\Http\Controllers\Raduma\LicenseAdminController::class, 'restore'])->name('licenses.restore');
-    Route::post('/licenses/{license}/activations/{activation}/revoke', [\App\Http\Controllers\Raduma\LicenseAdminController::class, 'revokeActivation'])->name('licenses.activations.revoke');
-    Route::post('/licenses/{license}/activations/{activation}/restore', [\App\Http\Controllers\Raduma\LicenseAdminController::class, 'reactivateActivation'])->name('licenses.activations.restore');
+    Route::get('/licenses', [LicenseAdminController::class, 'index'])->name('licenses.index');
+    Route::post('/licenses', [LicenseAdminController::class, 'store'])->name('licenses.store');
+    Route::get('/licenses/{license}', [LicenseAdminController::class, 'show'])->name('licenses.show');
+    Route::put('/licenses/{license}', [LicenseAdminController::class, 'update'])->name('licenses.update');
+    Route::post('/licenses/{license}/revoke', [LicenseAdminController::class, 'revoke'])->name('licenses.revoke');
+    Route::post('/licenses/{license}/restore', [LicenseAdminController::class, 'restore'])->name('licenses.restore');
+    Route::post('/licenses/{license}/activations/{activation}/revoke', [LicenseAdminController::class, 'revokeActivation'])->name('licenses.activations.revoke');
+    Route::post('/licenses/{license}/activations/{activation}/restore', [LicenseAdminController::class, 'reactivateActivation'])->name('licenses.activations.restore');
 });

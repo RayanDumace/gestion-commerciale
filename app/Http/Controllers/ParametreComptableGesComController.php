@@ -2,11 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CategorieComptable;
 use App\Models\CompteStandard;
 use App\Models\ParametreComptableGesCom;
+use App\Services\UuidForeignKeyResolver;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 
 class ParametreComptableGesComController extends Controller
 {
@@ -107,7 +112,7 @@ class ParametreComptableGesComController extends Controller
 
             $data = $validator->validated();
 
-            $data = \App\Services\UuidForeignKeyResolver::resolve($data, [
+            $data = UuidForeignKeyResolver::resolve($data, [
                 'plan_standard' => 'plans_comptables_standards',
             ]);
 
@@ -141,7 +146,7 @@ class ParametreComptableGesComController extends Controller
     public function show($id)
     {
         try {
-            $parametres = \App\Services\UuidForeignKeyResolver::findModel(ParametreComptableGesCom::class, $id);
+            $parametres = UuidForeignKeyResolver::findModel(ParametreComptableGesCom::class, $id);
             if (! $parametres) {
                 return response()->json([
                     'success' => false,
@@ -167,7 +172,7 @@ class ParametreComptableGesComController extends Controller
     public function update(Request $request, $id)
     {
         try {
-            $parametres = \App\Services\UuidForeignKeyResolver::findModel(ParametreComptableGesCom::class, $id);
+            $parametres = UuidForeignKeyResolver::findModel(ParametreComptableGesCom::class, $id);
             if (! $parametres) {
                 return response()->json([
                     'success' => false,
@@ -241,7 +246,7 @@ class ParametreComptableGesComController extends Controller
     public function destroy($id)
     {
         try {
-            $parametres = \App\Services\UuidForeignKeyResolver::findModel(ParametreComptableGesCom::class, $id);
+            $parametres = UuidForeignKeyResolver::findModel(ParametreComptableGesCom::class, $id);
             if (! $parametres) {
                 return response()->json([
                     'success' => false,
@@ -281,7 +286,7 @@ class ParametreComptableGesComController extends Controller
     public function activer($id)
     {
         try {
-            $parametres = \App\Services\UuidForeignKeyResolver::findModel(ParametreComptableGesCom::class, $id);
+            $parametres = UuidForeignKeyResolver::findModel(ParametreComptableGesCom::class, $id);
             if (! $parametres) {
                 return response()->json([
                     'success' => false,
@@ -485,7 +490,9 @@ class ParametreComptableGesComController extends Controller
     public function getAllComptesStandards(Request $request)
     {
         try {
-            $query = CompteStandard::query()->orderBy('numero');
+            $query = CompteStandard::query()
+                ->with(['categorieComptable:id,uuid,code,libelle'])
+                ->orderBy('numero');
 
             if ($request->filled('search')) {
                 $search = trim((string) $request->input('search'));
@@ -499,6 +506,13 @@ class ParametreComptableGesComController extends Controller
                 $query->where('type', $request->input('type'));
             }
 
+            if ($request->filled('classe')) {
+                $classe = trim((string) $request->input('classe'));
+                if (preg_match('/^[1-9]$/', $classe)) {
+                    $query->where('numero', 'like', $classe.'%');
+                }
+            }
+
             if ($request->filled('niveau')) {
                 $query->where('niveau', (int) $request->input('niveau'));
             }
@@ -510,7 +524,60 @@ class ParametreComptableGesComController extends Controller
                 $query->whereNull('created_by');
             }
 
-            $perPage = max(1, min((int) $request->input('per_page', 10), 100));
+            if ($request->filled('categorie')) {
+                $categorie = trim((string) $request->input('categorie'));
+                if (in_array(mb_strtolower($categorie), ['aucune', 'none'], true)) {
+                    $query->whereNull('categorie_comptable_uuid');
+                } else {
+                    $categorieUuid = CategorieComptable::query()
+                        ->where('uuid', $categorie)
+                        ->value('uuid');
+
+                    if (! $categorieUuid && ctype_digit($categorie)) {
+                        $categorieUuid = CategorieComptable::query()
+                            ->where('id', (int) $categorie)
+                            ->value('uuid');
+                    }
+
+                    if (! $categorieUuid) {
+                        $categorieUuid = CategorieComptable::query()
+                            ->where('code', $categorie)
+                            ->value('uuid');
+                    }
+
+                    if ($categorieUuid) {
+                        $query->where('categorie_comptable_uuid', $categorieUuid);
+                    } else {
+                        $query->whereRaw('1 = 0');
+                    }
+                }
+            }
+
+            $stats = [
+                'total' => CompteStandard::count(),
+                'personnels' => CompteStandard::whereNotNull('created_by')->count(),
+            ];
+
+            $all = filter_var($request->input('all', false), FILTER_VALIDATE_BOOLEAN);
+
+            if ($all) {
+                $items = $query->get();
+                $total = $items->count();
+
+                return response()->json([
+                    'success' => true,
+                    'data' => $items,
+                    'meta' => [
+                        'current_page' => 1,
+                        'per_page' => max(1, $total),
+                        'total' => $total,
+                        'last_page' => 1,
+                    ],
+                    'stats' => $stats,
+                ]);
+            }
+
+            $perPage = max(1, min((int) $request->input('per_page', 10), 5000));
             $paginator = $query->paginate($perPage);
 
             return response()->json([
@@ -522,10 +589,7 @@ class ParametreComptableGesComController extends Controller
                     'total' => $paginator->total(),
                     'last_page' => $paginator->lastPage(),
                 ],
-                'stats' => [
-                    'total' => CompteStandard::count(),
-                    'personnels' => CompteStandard::whereNotNull('created_by')->count(),
-                ],
+                'stats' => $stats,
             ]);
         } catch (\Exception $e) {
             Log::error('Erreur lors de la récupération de tous les comptes standards: '.$e->getMessage());
@@ -538,31 +602,256 @@ class ParametreComptableGesComController extends Controller
     }
 
     /**
+     * Appliquer des actions à plusieurs comptes standards.
+     */
+    public function appliquerActionsComptes(Request $request)
+    {
+        try {
+            $validated = $request->validate([
+                'numeros' => ['required', 'array', 'min:1'],
+                'numeros.*' => ['required', 'string', 'max:20'],
+                'reporter_solde' => ['sometimes', 'boolean'],
+                'saisie_analytique' => ['sometimes', 'boolean'],
+                'collectif' => ['sometimes', 'boolean'],
+            ]);
+
+            $payload = [
+                'reporter_solde' => $request->boolean('reporter_solde'),
+                'saisie_analytique' => $request->boolean('saisie_analytique'),
+            ];
+
+            if ($request->has('collectif')) {
+                $payload['collectif'] = $request->boolean('collectif');
+            }
+
+            $updated = CompteStandard::query()
+                ->whereIn('numero', $validated['numeros'])
+                ->update($payload);
+
+            return response()->json([
+                'success' => true,
+                'message' => $updated.' compte(s) mis à jour.',
+                'updated' => $updated,
+            ]);
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            Log::error('Erreur lors de l\'application des actions aux comptes standards: '.$e->getMessage());
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur lors de l\'application des actions',
+            ], 500);
+        }
+    }
+
+    /**
+     * Récupérer les sous-comptes (descendants) de plusieurs comptes standards.
+     */
+    public function getSousComptes(Request $request)
+    {
+        try {
+            $raw = $request->input('numeros', []);
+            if (is_string($raw)) {
+                $raw = explode(',', $raw);
+            }
+            if (! is_array($raw)) {
+                $raw = [];
+            }
+
+            $roots = array_values(array_unique(array_filter(array_map(
+                static fn ($numero): string => trim((string) $numero),
+                $raw
+            ))));
+
+            if ($roots === []) {
+                return response()->json([
+                    'success' => true,
+                    'numeros' => [],
+                    'par_numero' => [],
+                ]);
+            }
+
+            $childrenByParent = [];
+            CompteStandard::query()
+                ->whereNotNull('parent_numero')
+                ->get(['numero', 'parent_numero'])
+                ->each(function (CompteStandard $compte) use (&$childrenByParent): void {
+                    $childrenByParent[(string) $compte->parent_numero][] = (string) $compte->numero;
+                });
+
+            $parNumero = [];
+            foreach ($roots as $root) {
+                $result = [$root];
+                $seen = [$root => true];
+                $queue = [$root];
+
+                while ($queue !== []) {
+                    $current = array_shift($queue);
+                    foreach ($childrenByParent[$current] ?? [] as $child) {
+                        if (! isset($seen[$child])) {
+                            $seen[$child] = true;
+                            $result[] = $child;
+                            $queue[] = $child;
+                        }
+                    }
+                }
+
+                $parNumero[$root] = $result;
+            }
+
+            $all = array_values(array_unique(array_merge(...array_values($parNumero))));
+
+            return response()->json([
+                'success' => true,
+                'numeros' => $all,
+                'par_numero' => $parNumero,
+            ]);
+        } catch (\Exception $e) {
+            Log::error('Erreur lors de la récupération des sous-comptes standards: '.$e->getMessage());
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur lors de la récupération des sous-comptes',
+            ], 500);
+        }
+    }
+
+    /**
      * Vérifier l'existence d'un compte standard avant création.
      */
     public function verifierCompteStandard(Request $request)
     {
         $numero = preg_replace('/\D+/', '', (string) $request->query('numero', '')) ?? '';
+        $libelle = trim((string) $request->query('libelle', ''));
+        $ignorerNumero = preg_replace('/\D+/', '', (string) $request->query('ignorer_numero', '')) ?? '';
 
-        if ($numero === '') {
-            return response()->json([
-                'success' => true,
-                'exists' => false,
-                'compte' => null,
-            ]);
+        $compteNumero = null;
+        if ($numero !== '') {
+            $requeteNumero = CompteStandard::query()->where('numero', $numero);
+            if ($ignorerNumero !== '') {
+                $requeteNumero->where('numero', '!=', $ignorerNumero);
+            }
+            $compteNumero = $requeteNumero->first(['numero', 'libelle', 'type']);
+
+            if (! $compteNumero) {
+                $compteNumero = $this->trouverCompteParNumeroEquivalent($numero, null, $ignorerNumero);
+            }
         }
 
-        $compte = CompteStandard::where('numero', $numero)->first(['numero', 'libelle', 'type']);
+        $compteLibelle = null;
+        if ($libelle !== '') {
+            $requeteLibelle = CompteStandard::query();
+            if ($ignorerNumero !== '') {
+                $requeteLibelle->where('numero', '!=', $ignorerNumero);
+            }
+
+            $cible = mb_strtolower($libelle, 'UTF-8');
+            foreach ($requeteLibelle->get(['numero', 'libelle', 'type']) as $candidat) {
+                if (mb_strtolower(trim((string) $candidat->libelle), 'UTF-8') === $cible) {
+                    $compteLibelle = $candidat;
+                    break;
+                }
+            }
+        }
+
+        $formaterCompte = static fn (?CompteStandard $compte): ?array => $compte ? [
+            'numero' => $compte->numero,
+            'libelle' => $compte->libelle,
+            'type' => $compte->type,
+        ] : null;
 
         return response()->json([
             'success' => true,
-            'exists' => $compte !== null,
-            'compte' => $compte ? [
-                'numero' => $compte->numero,
-                'libelle' => $compte->libelle,
-                'type' => $compte->type,
-            ] : null,
+            'exists' => $compteNumero !== null,
+            'compte' => $formaterCompte($compteNumero),
+            'existe_numero' => $compteNumero !== null,
+            'existe_libelle' => $compteLibelle !== null,
+            'doublon_libelle' => $formaterCompte($compteLibelle),
         ]);
+    }
+
+    private function trouverCompteParLibelle(string $libelle, ?int $ignorerId = null, string $ignorerNumero = ''): ?CompteStandard
+    {
+        $cible = mb_strtolower(trim($libelle), 'UTF-8');
+        if ($cible === '') {
+            return null;
+        }
+
+        $requete = CompteStandard::query();
+        if ($ignorerId !== null) {
+            $requete->where('id', '!=', $ignorerId);
+        }
+        if ($ignorerNumero !== '') {
+            $requete->where('numero', '!=', $ignorerNumero);
+        }
+
+        foreach ($requete->get(['numero', 'libelle', 'type']) as $candidat) {
+            if (mb_strtolower(trim((string) $candidat->libelle), 'UTF-8') === $cible) {
+                return $candidat;
+            }
+        }
+
+        return null;
+    }
+
+    private function numerosEquivalents(string $a, string $b): bool
+    {
+        $a = preg_replace('/\D+/', '', $a) ?? '';
+        $b = preg_replace('/\D+/', '', $b) ?? '';
+
+        if ($a === '' || $b === '' || $a === $b) {
+            return $a !== '' && $a === $b;
+        }
+
+        $longueur = max(strlen($a), strlen($b));
+
+        return str_pad($a, $longueur, '0') === str_pad($b, $longueur, '0');
+    }
+
+    private function trouverCompteParNumeroEquivalent(string $numero, ?int $ignorerId = null, string $ignorerNumero = ''): ?CompteStandard
+    {
+        $numero = preg_replace('/\D+/', '', $numero) ?? '';
+        if ($numero === '') {
+            return null;
+        }
+
+        $requete = CompteStandard::query();
+        if ($ignorerId !== null) {
+            $requete->where('id', '!=', $ignorerId);
+        }
+        if ($ignorerNumero !== '') {
+            $requete->where('numero', '!=', $ignorerNumero);
+        }
+
+        foreach ($requete->get(['numero', 'libelle', 'type']) as $candidat) {
+            $numeroCandidat = preg_replace('/\D+/', '', (string) $candidat->numero) ?? '';
+            if ($numeroCandidat !== '' && $this->numerosEquivalents($numero, $numeroCandidat)) {
+                return $candidat;
+            }
+        }
+
+        return null;
+    }
+
+    private function reponseDoublonCompte(CompteStandard $existant, string $champ): JsonResponse
+    {
+        $message = $champ === 'libelle'
+            ? 'Doublon : ce libellé de compte existe déjà.'
+            : 'Doublon : ce numéro de compte existe déjà.';
+
+        return response()->json([
+            'success' => false,
+            'code' => 'duplicate',
+            'field' => $champ,
+            'message' => $message,
+            'existing' => [
+                'numero' => $existant->numero,
+                'libelle' => $existant->libelle,
+                'type' => $existant->type,
+                'champ' => $champ,
+            ],
+        ], 409);
     }
 
     /**
@@ -576,6 +865,10 @@ class ParametreComptableGesComController extends Controller
                 'plan_standard_uuid' => 'required_without:plan_standard_id|nullable|exists:plans_comptables_standards,uuid',
                 'numero' => 'required|string|max:20|regex:/^\d+$/',
                 'libelle' => 'required|string|max:255',
+                'reporter_solde' => 'sometimes|boolean',
+                'saisie_analytique' => 'sometimes|boolean',
+                'collectif' => 'sometimes|boolean',
+                'categorie_comptable_uuid' => 'nullable|string|max:36|exists:categorie_comptables,uuid',
             ]);
 
             if ($validator->fails()) {
@@ -589,27 +882,38 @@ class ParametreComptableGesComController extends Controller
             $data = $validator->validated();
             $numero = (string) $data['numero'];
 
-            $existant = CompteStandard::where('numero', $numero)->first();
-            if ($existant) {
-                return response()->json([
-                    'success' => false,
-                    'code' => 'duplicate',
-                    'message' => 'Ce numéro de compte existe déjà.',
-                    'existing' => [
-                        'numero' => $existant->numero,
-                        'libelle' => $existant->libelle,
-                        'type' => $existant->type,
-                    ],
-                ], 409);
+            $existantNumero = CompteStandard::where('numero', $numero)->first();
+            if (! $existantNumero) {
+                $existantNumero = $this->trouverCompteParNumeroEquivalent($numero);
+            }
+            if ($existantNumero) {
+                return $this->reponseDoublonCompte($existantNumero, 'numero');
+            }
+
+            $existantLibelle = $this->trouverCompteParLibelle((string) $data['libelle']);
+            if ($existantLibelle) {
+                return $this->reponseDoublonCompte($existantLibelle, 'libelle');
             }
 
             $type = $this->resolveTypeFromNumero($numero);
             $data['type'] = $type;
             $data['niveau'] = strlen($numero);
             $data['parent_numero'] = null;
-            $data['collectif'] = false;
+            $data['collectif'] = (bool) ($data['collectif'] ?? false);
             $data['obligatoire'] = false;
             $data['created_by'] = $request->user()?->id;
+            $data['categorie_comptable_uuid'] = $data['categorie_comptable_uuid'] ?? null;
+
+            $categorie = $data['categorie_comptable_uuid']
+                ? CategorieComptable::query()->where('uuid', $data['categorie_comptable_uuid'])->first()
+                : null;
+
+            $data['reporter_solde'] = array_key_exists('reporter_solde', $data)
+                ? (bool) $data['reporter_solde']
+                : (bool) ($categorie?->reporter_solde ?? false);
+            $data['saisie_analytique'] = array_key_exists('saisie_analytique', $data)
+                ? (bool) $data['saisie_analytique']
+                : (bool) ($categorie?->saisie_analytique ?? false);
 
             $compte = CompteStandard::create($data);
 
@@ -650,6 +954,10 @@ class ParametreComptableGesComController extends Controller
                 'plan_standard_uuid' => 'required_without:plan_standard_id|nullable|exists:plans_comptables_standards,uuid',
                 'numero' => 'required|string|max:20|regex:/^\d+$/',
                 'libelle' => 'required|string|max:255',
+                'reporter_solde' => 'sometimes|boolean',
+                'saisie_analytique' => 'sometimes|boolean',
+                'collectif' => 'sometimes|boolean',
+                'categorie_comptable_uuid' => 'nullable|string|max:36|exists:categorie_comptables,uuid',
             ]);
 
             if ($validator->fails()) {
@@ -663,24 +971,65 @@ class ParametreComptableGesComController extends Controller
             $data = $validator->validated();
             $numeroNouveau = (string) $data['numero'];
 
-            $existant = CompteStandard::where('numero', $numeroNouveau)->where('id', '!=', $compte->id)->first();
-            if ($existant) {
-                return response()->json([
-                    'success' => false,
-                    'code' => 'duplicate',
-                    'message' => 'Ce numéro de compte existe déjà.',
-                    'existing' => [
-                        'numero' => $existant->numero,
-                        'libelle' => $existant->libelle,
-                        'type' => $existant->type,
-                    ],
-                ], 409);
+            $existantNumero = CompteStandard::where('numero', $numeroNouveau)->where('id', '!=', $compte->id)->first();
+            if (! $existantNumero) {
+                $existantNumero = $this->trouverCompteParNumeroEquivalent($numeroNouveau, $compte->id);
+            }
+            if ($existantNumero) {
+                return $this->reponseDoublonCompte($existantNumero, 'numero');
+            }
+
+            $existantLibelle = $this->trouverCompteParLibelle((string) $data['libelle'], $compte->id);
+            if ($existantLibelle) {
+                return $this->reponseDoublonCompte($existantLibelle, 'libelle');
             }
 
             $data['type'] = $this->resolveTypeFromNumero($numeroNouveau);
             $data['niveau'] = strlen($numeroNouveau);
+            if (array_key_exists('reporter_solde', $data)) {
+                $data['reporter_solde'] = (bool) $data['reporter_solde'];
+            }
+            if (array_key_exists('saisie_analytique', $data)) {
+                $data['saisie_analytique'] = (bool) $data['saisie_analytique'];
+            }
+            if (array_key_exists('collectif', $data)) {
+                $data['collectif'] = (bool) $data['collectif'];
+            }
+            if (array_key_exists('categorie_comptable_uuid', $data)) {
+                $data['categorie_comptable_uuid'] = $data['categorie_comptable_uuid'] ?: null;
+            }
 
-            $compte->update($data);
+            $categorieUuid = array_key_exists('categorie_comptable_uuid', $data)
+                ? $data['categorie_comptable_uuid']
+                : $compte->categorie_comptable_uuid;
+
+            $categorie = $categorieUuid
+                ? CategorieComptable::query()->where('uuid', $categorieUuid)->first()
+                : null;
+
+            if (! array_key_exists('reporter_solde', $data)) {
+                $data['reporter_solde'] = $categorie
+                    ? (bool) $categorie->reporter_solde
+                    : (bool) $compte->reporter_solde;
+            }
+
+            if (! array_key_exists('saisie_analytique', $data)) {
+                $data['saisie_analytique'] = $categorie
+                    ? (bool) $categorie->saisie_analytique
+                    : (bool) $compte->saisie_analytique;
+            }
+
+            DB::transaction(function () use ($compte, $data, $numero, $numeroNouveau): void {
+                $compte->update($data);
+
+                if ((string) $numero !== $numeroNouveau) {
+                    CompteStandard::query()
+                        ->where('parent_numero', (string) $numero)
+                        ->update(['parent_numero' => $numeroNouveau]);
+                }
+            });
+
+            $compte->refresh();
 
             Log::info('Compte standard modifié', ['numero' => $compte->numero]);
 

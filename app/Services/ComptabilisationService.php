@@ -68,7 +68,7 @@ class ComptabilisationService
             // 2. Écriture de TVA si applicable
             if ($serieLot->prix_unitaire > 0) {
                 $montantHT = $serieLot->quantite * $serieLot->prix_unitaire;
-                $montantTVA = $montantHT * 0.18; // TVA 18%
+                $montantTVA = $montantHT * 0.1925; // TVA 19,25 % (SYSCOHADA révisé)
 
                 if ($montantTVA > 0) {
                     $ecritures[] = $this->creerEcritureTVAMP($serieLot, $montantTVA);
@@ -472,15 +472,17 @@ class ComptabilisationService
      */
     private function getCompteTVA()
     {
+        $regle = DB::table('parametres_comptabilisation')->where('cle', 'compte_tva_collectee')->where('actif', true)->value('valeur');
+        if (is_string($regle) && $regle !== '') {
+            return $regle;
+        }
         if (! $this->planComptable) {
-            return '4457'; // Compte TVA par défaut
+            return '4431'; // TVA collectée (SYSCOHADA révisé)
         }
 
-        $compte = $this->planComptable->comptes()
-            ->where('numero', '4457')
-            ->first();
+        $compte = $this->planComptable->comptes()->where('numero', '4431')->first();
 
-        return $compte ? $compte->numero : '4457';
+        return $compte ? $compte->numero : '4431';
     }
 
     /**
@@ -548,15 +550,17 @@ class ComptabilisationService
      */
     private function getCompteTVADeductible()
     {
+        $regle = DB::table('parametres_comptabilisation')->where('cle', 'compte_tva_deductible')->where('actif', true)->value('valeur');
+        if (is_string($regle) && $regle !== '') {
+            return $regle;
+        }
         if (! $this->planComptable) {
-            return '4456'; // Compte TVA déductible par défaut
+            return '4452'; // TVA récupérable (SYSCOHADA révisé)
         }
 
-        $compte = $this->planComptable->comptes()
-            ->where('numero', '4456')
-            ->first();
+        $compte = $this->planComptable->comptes()->where('numero', '4452')->first();
 
-        return $compte ? $compte->numero : '4456';
+        return $compte ? $compte->numero : '4452';
     }
 
     /**

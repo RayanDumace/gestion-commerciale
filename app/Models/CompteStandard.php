@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\HasSyncUuid;
 use App\Models\Concerns\SyncsUuidForeignKeys;
+use App\Services\UuidForeignKeyResolver;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -24,11 +25,16 @@ class CompteStandard extends Model
         'obligatoire',
         'created_by',
         'plan_standard_uuid',
+        'reporter_solde',
+        'saisie_analytique',
+        'categorie_comptable_uuid',
     ];
 
     protected $casts = [
         'collectif' => 'boolean',
         'obligatoire' => 'boolean',
+        'reporter_solde' => 'boolean',
+        'saisie_analytique' => 'boolean',
         'created_by' => 'integer',
     ];
 
@@ -37,16 +43,21 @@ class CompteStandard extends Model
         return $this->belongsTo(PlanComptable::class, 'plan_standard_uuid', 'uuid');
     }
 
+    public function categorieComptable(): BelongsTo
+    {
+        return $this->belongsTo(CategorieComptable::class, 'categorie_comptable_uuid', 'uuid');
+    }
+
     public function parent()
     {
         return $this->belongsTo(CompteStandard::class, 'parent_numero', 'numero')
-            ->where('plan_standard_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('plans_comptables_standards', $this->plan_standard_id));
+            ->where('plan_standard_uuid', UuidForeignKeyResolver::uuidForId('plans_comptables_standards', $this->plan_standard_id));
     }
 
     public function enfants()
     {
         return $this->hasMany(CompteStandard::class, 'parent_numero', 'numero')
-            ->where('plan_standard_uuid', \App\Services\UuidForeignKeyResolver::uuidForId('plans_comptables_standards', $this->plan_standard_id));
+            ->where('plan_standard_uuid', UuidForeignKeyResolver::uuidForId('plans_comptables_standards', $this->plan_standard_id));
     }
 
     public function scopeParType($query, $type)

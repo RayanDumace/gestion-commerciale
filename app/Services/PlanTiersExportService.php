@@ -214,7 +214,7 @@ class PlanTiersExportService
      */
     private function normaliserFournisseur(Fournisseur $fournisseur): array
     {
-        $compte = $this->resoudreCompte($fournisseur->compte_collectif, null, '401');
+        $compte = $this->resoudreCompte($fournisseur->compte_collectif, $fournisseur->compte_auxiliaire, '401');
         $solde = (float) $fournisseur->solde;
 
         return [

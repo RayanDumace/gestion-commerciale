@@ -17,12 +17,22 @@ class LigneEcriture extends Model
 
     protected $fillable = [
         'ecriture_id',
+        'ecriture_uuid',
+        'journal_uuid',
         'compte',
+        'compte_collectif',
+        'auxiliaire_uuid',
+        'auxiliaire_code',
         'libelle',
         'debit',
         'credit',
-
-        'ecriture_uuid', ];
+        'lettrage_uuid',
+        'date_lettrage',
+        'section_analytique_uuid',
+        'axe_analytique_uuid',
+        'budget_ligne_uuid',
+        'immobilisation_uuid',
+    ];
 
     protected $casts = [
         'debit' => 'decimal:2',

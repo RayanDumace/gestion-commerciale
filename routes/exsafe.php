@@ -2,10 +2,17 @@
 
 use App\Http\Controllers\AgenceController;
 use App\Http\Controllers\ArticleController;
+use App\Http\Controllers\AutresUtilisateursController;
+use App\Http\Controllers\AutreTierController;
 use App\Http\Controllers\AvoirController;
 use App\Http\Controllers\BanqueController;
 use App\Http\Controllers\BillingFormatController;
+use App\Http\Controllers\BonCommandeController;
 use App\Http\Controllers\BordereauLivraisonController;
+use App\Http\Controllers\CaisseClotureController;
+use App\Http\Controllers\CaisseController;
+use App\Http\Controllers\CaisseWorkspaceController;
+use App\Http\Controllers\CaissierController;
 use App\Http\Controllers\CategorieArticleController;
 use App\Http\Controllers\CategorieComptableController;
 use App\Http\Controllers\CategorieMarchandiseController;
@@ -16,23 +23,34 @@ use App\Http\Controllers\ClientController;
 use App\Http\Controllers\CommerciauxController;
 use App\Http\Controllers\CommissionController;
 use App\Http\Controllers\ComptabilisationController;
+use App\Http\Controllers\ComptabiliteDimensionsController;
+use App\Http\Controllers\ComptabiliteParametrageController;
 use App\Http\Controllers\CompteStandardController;
 use App\Http\Controllers\DatabaseSettingsController;
 use App\Http\Controllers\DepreciationController;
+use App\Http\Controllers\DocumentDuplicationController;
+use App\Http\Controllers\DocumentReferenceController;
 use App\Http\Controllers\EcritureComptableController;
 use App\Http\Controllers\EcritureComptableProductionController;
 use App\Http\Controllers\EntreeStockController;
+use App\Http\Controllers\ExploitationController;
+use App\Http\Controllers\FactureController;
 use App\Http\Controllers\FactureVenteDirectController;
+use App\Http\Controllers\FournisseurController;
 use App\Http\Controllers\InventaireController;
 use App\Http\Controllers\JournalComptableController;
 use App\Http\Controllers\LivraisonController;
+use App\Http\Controllers\LocationController;
+use App\Http\Controllers\MagasinierController;
 use App\Http\Controllers\MarchandiseController;
 use App\Http\Controllers\MarchandiseProduiteController;
 use App\Http\Controllers\MatierePremiereController;
 use App\Http\Controllers\MatierePremiereProduiteController;
 use App\Http\Controllers\ModePaiementController;
 use App\Http\Controllers\MotifRemiseController;
+use App\Http\Controllers\MouvementCaisseController;
 use App\Http\Controllers\MouvementStockController;
+use App\Http\Controllers\OrdreAchatController;
 use App\Http\Controllers\OrdreProductionController;
 use App\Http\Controllers\OrdreProductionMarchandiseController;
 use App\Http\Controllers\OrdreProductionMPController;
@@ -55,6 +73,7 @@ use App\Http\Controllers\StockParEntrepotController;
 use App\Http\Controllers\SuiviArticlesController;
 use App\Http\Controllers\SuiviLivraisonController;
 use App\Http\Controllers\SuperUtilisateurController;
+use App\Http\Controllers\TableauBordComptableController;
 use App\Http\Controllers\TauxPrecompteController;
 use App\Http\Controllers\TauxRemiseController;
 use App\Http\Controllers\TauxTvaController;
@@ -68,7 +87,11 @@ use App\Http\Controllers\ValorisationStockController;
 use App\Http\Controllers\VendeurController;
 use App\Http\Controllers\VendeurDashboardController;
 use App\Http\Controllers\VilleController;
+use App\Models\CategorieMP;
+use App\Models\User;
+use App\Services\CategorieSyncService;
 use App\Services\RapportAnalysesService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -95,7 +118,11 @@ Route::get('suivi-livraisons', function () {
     return Inertia::render('viewsExSafe/SuiviLivraisons');
 })->name('suivi-livraisons');
 
-Route::get('ecritures-comptables', function () {
+Route::get('ecritures-comptables', function (Request $request) {
+    if ($request->wantsJson()) {
+        return app(EcritureComptableController::class)->index($request);
+    }
+
     return Inertia::render('EcrituresComptables');
 })->name('ecritures-comptables');
 
@@ -135,6 +162,10 @@ Route::get('parametres-comptables', function () {
     return Inertia::render('viewsExSafe/comptabilite/ParametresComptables');
 })->name('parametres-comptables');
 
+Route::get('parametres-generaux', function () {
+    return Inertia::render('ParametresGeneraux');
+})->middleware('auth')->name('parametres-generaux');
+
 Route::get('gestion-comptes-standards', function () {
     return Inertia::render('viewsExSafe/GestionComptesStandards');
 })->name('gestion-comptes-standards');
@@ -149,6 +180,8 @@ Route::prefix('api/parametres-comptables-gescom')->group(function () {
     Route::get('/actifs', [ParametreComptableGesComController::class, 'getParametresActifs']);
     Route::get('/comptes-standards', [ParametreComptableGesComController::class, 'getComptesStandards']);
     Route::get('/all-comptes-standards', [ParametreComptableGesComController::class, 'getAllComptesStandards']);
+    Route::post('/comptes-standards/actions', [ParametreComptableGesComController::class, 'appliquerActionsComptes']);
+    Route::get('/comptes-standards/sous-comptes', [ParametreComptableGesComController::class, 'getSousComptes']);
     Route::get('/comptes-standards/verifier', [ParametreComptableGesComController::class, 'verifierCompteStandard']);
     Route::get('/generer-numero', [ParametreComptableGesComController::class, 'genererProchainNumero']);
     Route::post('/', [ParametreComptableGesComController::class, 'store']);
@@ -366,8 +399,12 @@ Route::get('/entreprise/preview-pdf', [ParametreSocieteController::class, 'previ
 Route::get('/parametres-comptables', [ParametreComptableController::class, 'show'])->middleware('auth');
 Route::put('/parametres-comptables', [ParametreComptableController::class, 'update'])->middleware('auth');
 Route::get('/categorie-comptables', [CategorieComptableController::class, 'index'])->middleware('auth');
+Route::post('/categorie-comptables/reinitialiser', [CategorieComptableController::class, 'reinitialiser'])->middleware('auth');
+Route::get('/categorie-comptables/suggestion', [CategorieComptableController::class, 'suggestion'])->middleware('auth');
 Route::post('/categorie-comptables', [CategorieComptableController::class, 'store'])->middleware('auth');
 Route::put('/categorie-comptables/{categorieComptable}', [CategorieComptableController::class, 'update'])->middleware('auth');
+Route::get('/categorie-comptables/{categorieComptable}/comptes', [CategorieComptableController::class, 'comptes'])->middleware('auth');
+Route::put('/categorie-comptables/{categorieComptable}/comptes', [CategorieComptableController::class, 'synchroniserComptes'])->middleware('auth');
 Route::delete('/categorie-comptables/{categorieComptable}', [CategorieComptableController::class, 'destroy'])->middleware('auth');
 
 Route::get('/journal-comptables', [JournalComptableController::class, 'index'])->middleware('auth');
@@ -402,6 +439,14 @@ Route::get('/utilisateurs', action: [UtilisateurController::class, 'index']);
 Route::post('/utilisateurs', [UtilisateurController::class, 'store']);
 Route::put('/utilisateurs/{id}', [UtilisateurController::class, 'update']);
 Route::delete('/utilisateurs/{id}', [UtilisateurController::class, 'destroy']);
+
+Route::prefix('autres-tiers')->group(function () {
+    Route::get('/', [AutreTierController::class, 'index']);
+    Route::post('/', [AutreTierController::class, 'store']);
+    Route::get('/{autreTier}', [AutreTierController::class, 'show']);
+    Route::put('/{autreTier}', [AutreTierController::class, 'update']);
+    Route::delete('/{autreTier}', [AutreTierController::class, 'destroy']);
+});
 
 Route::prefix('clients')->group(function () {
     Route::get('/', [ClientController::class, 'index']);
@@ -711,7 +756,7 @@ Route::prefix('api/vendeur')->group(function () {
 
 // Routes pour les écritures comptables
 Route::prefix('ecritures-comptables')->group(function () {
-    Route::get('/', [EcritureComptableController::class, 'index']);
+    Route::post('/', [EcritureComptableController::class, 'store']);
     Route::get('/production', [EcritureComptableController::class, 'getEcrituresProduction']);
     Route::get('/achat-mp', [EcritureComptableController::class, 'getEcrituresAchatMP']);
     Route::get('/consommation-production', [EcritureComptableController::class, 'getEcrituresConsommationProduction']);
@@ -719,7 +764,69 @@ Route::prefix('ecritures-comptables')->group(function () {
     Route::post('/regenerer', [EcritureComptableController::class, 'regenererEcritures']);
     Route::get('/solde', [EcritureComptableController::class, 'getSoldeCompte']);
     Route::get('/grand-livre', [EcritureComptableController::class, 'getGrandLivre']);
+    Route::get('/balance', [EcritureComptableController::class, 'balance']);
+    Route::get('/export-fec', [EcritureComptableController::class, 'exportFecService']);
+    Route::post('/export-fec', [EcritureComptableController::class, 'exportFecService']);
+    Route::get('/etat-general', [EcritureComptableController::class, 'etatGeneral']);
+    Route::post('/cloture-trimestre', [EcritureComptableController::class, 'cloturerTrimestre']);
+    Route::post('/{ecritureComptable}/valider', [EcritureComptableController::class, 'valider']);
+    Route::put('/{ecritureComptable}', [EcritureComptableController::class, 'update']);
+    Route::delete('/{ecritureComptable}', [EcritureComptableController::class, 'destroy']);
     Route::get('/{ecritureComptable}', [EcritureComptableController::class, 'show']);
+});
+
+// Routes dimensions comptables (auxiliaire, analytique, budget, immobilisations)
+Route::get('/comptabilite/tableau-de-bord', [TableauBordComptableController::class, 'index'])->middleware('auth');
+Route::get('/comptabilite/tableau-de-bord/page', function () {
+    return Inertia::render('ComptabiliteTableauDeBord');
+})->middleware('auth')->name('comptabilite.tableau-de-bord');
+
+Route::prefix('comptabilite/parametrage')->middleware('auth')->group(function () {
+    Route::get('/modeles-ecritures', [ComptabiliteParametrageController::class, 'modeles']);
+    Route::post('/modeles-ecritures', [ComptabiliteParametrageController::class, 'storeModele']);
+    Route::get('/regles', [ComptabiliteParametrageController::class, 'regles']);
+    Route::post('/regles', [ComptabiliteParametrageController::class, 'upsertRegle']);
+    Route::get('/taux-changes', [ComptabiliteParametrageController::class, 'tauxChanges']);
+    Route::post('/taux-changes', [ComptabiliteParametrageController::class, 'storeTauxChange']);
+    Route::get('/departements', [ComptabiliteParametrageController::class, 'departements']);
+    Route::post('/departements', [ComptabiliteParametrageController::class, 'storeDepartement']);
+    Route::get('/exercices', [ComptabiliteParametrageController::class, 'exercices']);
+    Route::post('/periodes/{periode}/cloturer', [ComptabiliteParametrageController::class, 'cloturerPeriode']);
+    Route::post('/periodes/{periode}/ouvrir', [ComptabiliteParametrageController::class, 'ouvrirPeriode']);
+    Route::post('/exercices/{exercice}/cloturer', [ComptabiliteParametrageController::class, 'cloturerExercice']);
+});
+
+Route::prefix('comptabilite/dimensions')->middleware('auth')->group(function () {
+    Route::get('/auxiliaires', [ComptabiliteDimensionsController::class, 'auxiliaires']);
+    Route::post('/auxiliaires', [ComptabiliteDimensionsController::class, 'storeAuxiliaire']);
+    Route::post('/lettrage', [ComptabiliteDimensionsController::class, 'lettrer']);
+    Route::post('/delettrage', [ComptabiliteDimensionsController::class, 'delettrer']);
+    Route::post('/auxiliaires/sync', [ComptabiliteDimensionsController::class, 'syncAuxiliaires']);
+    Route::get('/auxiliaires/grand-livre', [ComptabiliteDimensionsController::class, 'grandLivreAuxiliaire']);
+    Route::get('/auxiliaires/balance-agee', [ComptabiliteDimensionsController::class, 'balanceAgee']);
+    Route::get('/analytique/axes', [ComptabiliteDimensionsController::class, 'axes']);
+    Route::post('/analytique/axes', [ComptabiliteDimensionsController::class, 'storeAxe']);
+    Route::put('/analytique/axes/{axe}', [ComptabiliteDimensionsController::class, 'updateAxe']);
+    Route::post('/analytique/sections', [ComptabiliteDimensionsController::class, 'storeSection']);
+    Route::put('/analytique/sections/{section}', [ComptabiliteDimensionsController::class, 'updateSection']);
+    Route::get('/analytique/ventilations', [ComptabiliteDimensionsController::class, 'ventilations']);
+    Route::post('/analytique/ventilations', [ComptabiliteDimensionsController::class, 'storeVentilation']);
+    Route::get('/analytique/balance', [ComptabiliteDimensionsController::class, 'balanceAnalytique']);
+    Route::get('/analytique/grand-livre', [ComptabiliteDimensionsController::class, 'grandLivreAnalytique']);
+    Route::post('/analytique/report-a-nouveau', [ComptabiliteDimensionsController::class, 'genererReportANouveauAnalytique']);
+    Route::get('/budgets', [ComptabiliteDimensionsController::class, 'budgets']);
+    Route::post('/budgets', [ComptabiliteDimensionsController::class, 'storeBudget']);
+    Route::put('/budgets/{budget}', [ComptabiliteDimensionsController::class, 'updateBudget']);
+    Route::delete('/budgets/{budget}', [ComptabiliteDimensionsController::class, 'destroyBudget']);
+    Route::post('/budgets/{budget}/lignes', [ComptabiliteDimensionsController::class, 'storeLigneBudget']);
+    Route::put('/budgets/{budget}/lignes/{ligneBudget}', [ComptabiliteDimensionsController::class, 'updateLigneBudget']);
+    Route::delete('/budgets/{budget}/lignes/{ligneBudget}', [ComptabiliteDimensionsController::class, 'destroyLigneBudget']);
+    Route::post('/budgets/{budget}/calculer-realise', [ComptabiliteDimensionsController::class, 'calculerRealiseBudget']);
+    Route::get('/budgets/{budget}/export-pdf', [ComptabiliteDimensionsController::class, 'exportBudgetPdf']);
+    Route::get('/immobilisations', [ComptabiliteDimensionsController::class, 'immobilisations']);
+    Route::post('/immobilisations', [ComptabiliteDimensionsController::class, 'storeImmobilisation']);
+    Route::post('/immobilisations/comptabiliser-dotation', [ComptabiliteDimensionsController::class, 'comptabiliserDotations']);
+    Route::get('/etats-financiers', [ComptabiliteDimensionsController::class, 'etatsFinanciers']);
 });
 
 // Routes pour le plan comptable
@@ -1016,11 +1123,11 @@ Route::get('/stocks-par-entrepot/par-agence', [StockParEntrepotController::class
 
 // API pour les utilisateurs
 Route::get('/api/utilisateurs', function () {
-    return response()->json(\App\Models\User::select('id', 'name')->get());
+    return response()->json(User::select('id', 'name')->get());
 });
 
 // API pour la recherche de références de documents (auto-suggestion)
-Route::get('/api/documents/search', [App\Http\Controllers\DocumentReferenceController::class, 'search']);
+Route::get('/api/documents/search', [DocumentReferenceController::class, 'search']);
 
 // API pour les catégories MP
 Route::prefix('api/categories-mp')->group(function () {
@@ -1028,8 +1135,8 @@ Route::prefix('api/categories-mp')->group(function () {
     Route::get('/prochain-compte-comptable', [CategorieMPController::class, 'prochainCompteComptable']);
     Route::get('/debug', function () {
         return response()->json([
-            'categories' => \App\Models\CategorieMP::all(),
-            'count' => \App\Models\CategorieMP::count(),
+            'categories' => CategorieMP::all(),
+            'count' => CategorieMP::count(),
         ]);
     });
 });
@@ -1037,13 +1144,13 @@ Route::prefix('api/categories-mp')->group(function () {
 // API pour les statistiques de synchronisation
 Route::prefix('api/sync')->group(function () {
     Route::get('/stats', function () {
-        $syncService = new \App\Services\CategorieSyncService;
+        $syncService = new CategorieSyncService;
 
         return response()->json($syncService->getSyncStats());
     });
 
     Route::post('/sync-all', function () {
-        $syncService = new \App\Services\CategorieSyncService;
+        $syncService = new CategorieSyncService;
         $results = [
             'mp' => $syncService->syncAllCategoriesMP(),
             'marchandises' => $syncService->syncAllCategoriesMarchandises(),
@@ -1053,7 +1160,7 @@ Route::prefix('api/sync')->group(function () {
     });
 
     Route::post('/cleanup', function () {
-        $syncService = new \App\Services\CategorieSyncService;
+        $syncService = new CategorieSyncService;
         $results = $syncService->cleanupOrphanedCategories();
 
         return response()->json($results);
@@ -1429,78 +1536,78 @@ Route::prefix('taux-remise')->group(function () {
 
 // Routes pour les caissiers
 Route::prefix('caissiers')->group(function () {
-    Route::get('/', [App\Http\Controllers\CaissierController::class, 'index']);
-    Route::post('/', [App\Http\Controllers\CaissierController::class, 'store']);
-    Route::get('/statistiques', [App\Http\Controllers\CaissierController::class, 'statistiques']);
-    Route::get('/{caissier}', [App\Http\Controllers\CaissierController::class, 'show']);
-    Route::put('/{caissier}', [App\Http\Controllers\CaissierController::class, 'update']);
-    Route::delete('/{caissier}', [App\Http\Controllers\CaissierController::class, 'destroy']);
-    Route::put('/{caissier}/suspendre', [App\Http\Controllers\CaissierController::class, 'suspendre']);
+    Route::get('/', [CaissierController::class, 'index']);
+    Route::post('/', [CaissierController::class, 'store']);
+    Route::get('/statistiques', [CaissierController::class, 'statistiques']);
+    Route::get('/{caissier}', [CaissierController::class, 'show']);
+    Route::put('/{caissier}', [CaissierController::class, 'update']);
+    Route::delete('/{caissier}', [CaissierController::class, 'destroy']);
+    Route::put('/{caissier}/suspendre', [CaissierController::class, 'suspendre']);
 });
 
 // Routes pour les magasiniers
 Route::prefix('magasiniers')->group(function () {
-    Route::get('/', [App\Http\Controllers\MagasinierController::class, 'index']);
-    Route::post('/', [App\Http\Controllers\MagasinierController::class, 'store']);
-    Route::get('/statistiques', [App\Http\Controllers\MagasinierController::class, 'statistiques']);
-    Route::get('/{magasinier}', [App\Http\Controllers\MagasinierController::class, 'show']);
-    Route::put('/{magasinier}', [App\Http\Controllers\MagasinierController::class, 'update']);
-    Route::delete('/{magasinier}', [App\Http\Controllers\MagasinierController::class, 'destroy']);
-    Route::put('/{magasinier}/suspendre', [App\Http\Controllers\MagasinierController::class, 'suspendre']);
+    Route::get('/', [MagasinierController::class, 'index']);
+    Route::post('/', [MagasinierController::class, 'store']);
+    Route::get('/statistiques', [MagasinierController::class, 'statistiques']);
+    Route::get('/{magasinier}', [MagasinierController::class, 'show']);
+    Route::put('/{magasinier}', [MagasinierController::class, 'update']);
+    Route::delete('/{magasinier}', [MagasinierController::class, 'destroy']);
+    Route::put('/{magasinier}/suspendre', [MagasinierController::class, 'suspendre']);
 });
 
 // Route pour récupérer les agences (pour le formulaire caissiers)
-Route::get('/agences', [App\Http\Controllers\CaissierController::class, 'agences']);
+Route::get('/agences', [CaissierController::class, 'agences']);
 
 // Routes pour les caisses
 Route::prefix('caisses')->group(function () {
-    Route::get('/', [App\Http\Controllers\CaisseController::class, 'index']);
-    Route::get('/actives', [App\Http\Controllers\CaisseController::class, 'caissesActives']);
-    Route::post('/', [App\Http\Controllers\CaisseController::class, 'store']);
-    Route::get('/statistiques', [App\Http\Controllers\CaisseController::class, 'statistiques']);
-    Route::get('/agences', [App\Http\Controllers\CaisseController::class, 'agences']);
-    Route::get('/caissiers', [App\Http\Controllers\CaisseController::class, 'caissiers']);
-    Route::get('/{caisse}/historique', [App\Http\Controllers\CaisseController::class, 'historiqueMouvements']);
-    Route::get('/{caisse}', [App\Http\Controllers\CaisseController::class, 'show']);
-    Route::put('/{caisse}', [App\Http\Controllers\CaisseController::class, 'update']);
-    Route::delete('/{caisse}', [App\Http\Controllers\CaisseController::class, 'destroy']);
+    Route::get('/', [CaisseController::class, 'index']);
+    Route::get('/actives', [CaisseController::class, 'caissesActives']);
+    Route::post('/', [CaisseController::class, 'store']);
+    Route::get('/statistiques', [CaisseController::class, 'statistiques']);
+    Route::get('/agences', [CaisseController::class, 'agences']);
+    Route::get('/caissiers', [CaisseController::class, 'caissiers']);
+    Route::get('/{caisse}/historique', [CaisseController::class, 'historiqueMouvements']);
+    Route::get('/{caisse}', [CaisseController::class, 'show']);
+    Route::put('/{caisse}', [CaisseController::class, 'update']);
+    Route::delete('/{caisse}', [CaisseController::class, 'destroy']);
 });
 
 // Routes pour les mouvements de caisse
 Route::prefix('mouvements-caisse')->group(function () {
-    Route::get('/', [App\Http\Controllers\MouvementCaisseController::class, 'index']);
-    Route::get('/export/{format}', [App\Http\Controllers\MouvementCaisseController::class, 'export'])->name('mouvements-caisse.export');
-    Route::post('/', [App\Http\Controllers\MouvementCaisseController::class, 'store']);
-    Route::get('/statistiques', [App\Http\Controllers\MouvementCaisseController::class, 'statistiques']);
-    Route::get('/documents-disponibles', [App\Http\Controllers\MouvementCaisseController::class, 'getDocumentsDisponibles']);
-    Route::get('/{mouvement}/recu/pdf', [App\Http\Controllers\MouvementCaisseController::class, 'printRecu'])->name('mouvements-caisse.recu.pdf');
-    Route::post('/{mouvement}/valider', [App\Http\Controllers\MouvementCaisseController::class, 'valider'])->name('mouvements-caisse.valider');
-    Route::match(['put', 'patch'], '/{mouvement}', [App\Http\Controllers\MouvementCaisseController::class, 'update'])->name('mouvements-caisse.update');
-    Route::get('/{mouvement}', [App\Http\Controllers\MouvementCaisseController::class, 'show']);
+    Route::get('/', [MouvementCaisseController::class, 'index']);
+    Route::get('/export/{format}', [MouvementCaisseController::class, 'export'])->name('mouvements-caisse.export');
+    Route::post('/', [MouvementCaisseController::class, 'store']);
+    Route::get('/statistiques', [MouvementCaisseController::class, 'statistiques']);
+    Route::get('/documents-disponibles', [MouvementCaisseController::class, 'getDocumentsDisponibles']);
+    Route::get('/{mouvement}/recu/pdf', [MouvementCaisseController::class, 'printRecu'])->name('mouvements-caisse.recu.pdf');
+    Route::post('/{mouvement}/valider', [MouvementCaisseController::class, 'valider'])->name('mouvements-caisse.valider');
+    Route::match(['put', 'patch'], '/{mouvement}', [MouvementCaisseController::class, 'update'])->name('mouvements-caisse.update');
+    Route::get('/{mouvement}', [MouvementCaisseController::class, 'show']);
 
     // Routes spécifiques pour chaque type de mouvement
-    Route::post('/avance', [App\Http\Controllers\MouvementCaisseController::class, 'storeAvance']);
-    Route::post('/encaissement', [App\Http\Controllers\MouvementCaisseController::class, 'storeEncaissement']);
-    Route::post('/decaissement', [App\Http\Controllers\MouvementCaisseController::class, 'storeDecaissement']);
-    Route::post('/transfert', [App\Http\Controllers\MouvementCaisseController::class, 'storeTransfert']);
+    Route::post('/avance', [MouvementCaisseController::class, 'storeAvance']);
+    Route::post('/encaissement', [MouvementCaisseController::class, 'storeEncaissement']);
+    Route::post('/decaissement', [MouvementCaisseController::class, 'storeDecaissement']);
+    Route::post('/transfert', [MouvementCaisseController::class, 'storeTransfert']);
 });
 
 // Routes pour la clôture journalière
-Route::get('/mouvements-journee', [App\Http\Controllers\MouvementCaisseController::class, 'mouvementsJournee']);
-Route::get('/rapprochements-journee', [App\Http\Controllers\MouvementCaisseController::class, 'rapprochementsJournee']);
-Route::get('/cloture-journee/statistiques', [App\Http\Controllers\MouvementCaisseController::class, 'statistiquesJournee']);
-Route::get('/cloture-journee/statut', [App\Http\Controllers\MouvementCaisseController::class, 'statutCloture']);
-Route::get('/cloture-journee/factures', [App\Http\Controllers\MouvementCaisseController::class, 'facturesJournee']);
-Route::get('/cloture-journee/encaissements-par-mode', [App\Http\Controllers\MouvementCaisseController::class, 'encaissementsParMode']);
-Route::get('/cloture-journee/decaissements-par-nature', [App\Http\Controllers\MouvementCaisseController::class, 'decaissementsParNature']);
-Route::get('/cloture-journee/etat-synthese', [App\Http\Controllers\MouvementCaisseController::class, 'etatSynthese']);
-Route::get('/cloture-journee/arrete-caisses', [App\Http\Controllers\MouvementCaisseController::class, 'arreteCaisses']);
-Route::get('/cloture-journee/rapport-pdf', [App\Http\Controllers\MouvementCaisseController::class, 'genererRapportCloture']);
-Route::post('/cloture-journaliere/ouvrir', [App\Http\Controllers\MouvementCaisseController::class, 'ouvrirCloture']);
-Route::post('/cloture-journaliere/fermer', [App\Http\Controllers\MouvementCaisseController::class, 'fermerCloture']);
-Route::get('/cloture-journee/detecter-ecarts', [App\Http\Controllers\MouvementCaisseController::class, 'detecterEcarts']);
-Route::get('/cloture-journee/historique', [App\Http\Controllers\MouvementCaisseController::class, 'historiqueClotures']);
-Route::post('/cloture-journaliere/valider', [App\Http\Controllers\MouvementCaisseController::class, 'validerCloture']);
+Route::get('/mouvements-journee', [MouvementCaisseController::class, 'mouvementsJournee']);
+Route::get('/rapprochements-journee', [MouvementCaisseController::class, 'rapprochementsJournee']);
+Route::get('/cloture-journee/statistiques', [MouvementCaisseController::class, 'statistiquesJournee']);
+Route::get('/cloture-journee/statut', [MouvementCaisseController::class, 'statutCloture']);
+Route::get('/cloture-journee/factures', [MouvementCaisseController::class, 'facturesJournee']);
+Route::get('/cloture-journee/encaissements-par-mode', [MouvementCaisseController::class, 'encaissementsParMode']);
+Route::get('/cloture-journee/decaissements-par-nature', [MouvementCaisseController::class, 'decaissementsParNature']);
+Route::get('/cloture-journee/etat-synthese', [MouvementCaisseController::class, 'etatSynthese']);
+Route::get('/cloture-journee/arrete-caisses', [MouvementCaisseController::class, 'arreteCaisses']);
+Route::get('/cloture-journee/rapport-pdf', [MouvementCaisseController::class, 'genererRapportCloture']);
+Route::post('/cloture-journaliere/ouvrir', [MouvementCaisseController::class, 'ouvrirCloture']);
+Route::post('/cloture-journaliere/fermer', [MouvementCaisseController::class, 'fermerCloture']);
+Route::get('/cloture-journee/detecter-ecarts', [MouvementCaisseController::class, 'detecterEcarts']);
+Route::get('/cloture-journee/historique', [MouvementCaisseController::class, 'historiqueClotures']);
+Route::post('/cloture-journaliere/valider', [MouvementCaisseController::class, 'validerCloture']);
 
 // Route pour la gestion des mouvements de caisse
 Route::get('gestion-mouvements-caisse', function () {
@@ -1509,13 +1616,13 @@ Route::get('gestion-mouvements-caisse', function () {
 
 // Espace caisse unifié (saisie, validation, pilotage et clôture)
 Route::middleware('auth')->prefix('api/caisse')->group(function () {
-    Route::get('/contexte', [\App\Http\Controllers\CaisseWorkspaceController::class, 'contexte'])
+    Route::get('/contexte', [CaisseWorkspaceController::class, 'contexte'])
         ->name('api.caisse.contexte');
-    Route::get('/mouvements', [\App\Http\Controllers\MouvementCaisseController::class, 'listeCaisse'])
+    Route::get('/mouvements', [MouvementCaisseController::class, 'listeCaisse'])
         ->name('api.caisse.mouvements');
-    Route::get('/cloture', [\App\Http\Controllers\CaisseClotureController::class, 'resume'])
+    Route::get('/cloture', [CaisseClotureController::class, 'resume'])
         ->name('api.caisse.cloture');
-    Route::get('/cloture/sections/{section}', [\App\Http\Controllers\CaisseClotureController::class, 'section'])
+    Route::get('/cloture/sections/{section}', [CaisseClotureController::class, 'section'])
         ->where('section', 'synthese|factures|encaissements|decaissements|mouvements|arrete|rapprochements|validation|ecarts|historique')
         ->name('api.caisse.cloture.section');
 });
@@ -1547,85 +1654,85 @@ Route::prefix('super-utilisateurs')->group(function () {
 
 // Routes pour la gestion des autres utilisateurs (avec rôles personnalisés)
 Route::prefix('autres-utilisateurs')->group(function () {
-    Route::get('/', [\App\Http\Controllers\AutresUtilisateursController::class, 'index']); // Liste des utilisateurs
-    Route::get('/roles', [\App\Http\Controllers\AutresUtilisateursController::class, 'getRoles']); // Liste des rôles existants
-    Route::post('/', [\App\Http\Controllers\AutresUtilisateursController::class, 'store']); // Créer un utilisateur
-    Route::get('/{id}', [\App\Http\Controllers\AutresUtilisateursController::class, 'show']); // Détails d'un utilisateur
-    Route::put('/{id}', [\App\Http\Controllers\AutresUtilisateursController::class, 'update']); // Modifier un utilisateur
-    Route::delete('/{id}', [\App\Http\Controllers\AutresUtilisateursController::class, 'destroy']); // Supprimer un utilisateur
+    Route::get('/', [AutresUtilisateursController::class, 'index']); // Liste des utilisateurs
+    Route::get('/roles', [AutresUtilisateursController::class, 'getRoles']); // Liste des rôles existants
+    Route::post('/', [AutresUtilisateursController::class, 'store']); // Créer un utilisateur
+    Route::get('/{id}', [AutresUtilisateursController::class, 'show']); // Détails d'un utilisateur
+    Route::put('/{id}', [AutresUtilisateursController::class, 'update']); // Modifier un utilisateur
+    Route::delete('/{id}', [AutresUtilisateursController::class, 'destroy']); // Supprimer un utilisateur
 });
 
 // ==================== NOUVEAUX MODULES - DOCUMENTS SÉPARÉS ====================
 
 // Routes pour les nouvelles factures (nouveau système)
 Route::prefix('api/new-factures')->group(function () {
-    Route::get('/', [\App\Http\Controllers\FactureController::class, 'index']);
-    Route::post('/', [\App\Http\Controllers\FactureController::class, 'store']);
-    Route::get('/data', [\App\Http\Controllers\FactureController::class, 'getData']);
-    Route::get('/statistiques', [\App\Http\Controllers\FactureController::class, 'statistiques']);
-    Route::get('/{facture}/commentaire-impression', [\App\Http\Controllers\FactureController::class, 'getCommentaireImpression']);
-    Route::put('/{facture}/commentaire-impression', [\App\Http\Controllers\FactureController::class, 'updateCommentaireImpression']);
-    Route::get('/{facture}/pdf', [\App\Http\Controllers\FactureController::class, 'pdf']);
-    Route::get('/{facture}', [\App\Http\Controllers\FactureController::class, 'show']);
-    Route::put('/{facture}/valider', [\App\Http\Controllers\FactureController::class, 'valider']);
-    Route::post('/{facture}/annuler', [\App\Http\Controllers\FactureController::class, 'annuler']);
+    Route::get('/', [FactureController::class, 'index']);
+    Route::post('/', [FactureController::class, 'store']);
+    Route::get('/data', [FactureController::class, 'getData']);
+    Route::get('/statistiques', [FactureController::class, 'statistiques']);
+    Route::get('/{facture}/commentaire-impression', [FactureController::class, 'getCommentaireImpression']);
+    Route::put('/{facture}/commentaire-impression', [FactureController::class, 'updateCommentaireImpression']);
+    Route::get('/{facture}/pdf', [FactureController::class, 'pdf']);
+    Route::get('/{facture}', [FactureController::class, 'show']);
+    Route::put('/{facture}/valider', [FactureController::class, 'valider']);
+    Route::post('/{facture}/annuler', [FactureController::class, 'annuler']);
 });
 
 // Routes pour les nouveaux proformas (nouveau système - à adapter)
 Route::prefix('api/new-proformas')->group(function () {
-    Route::get('/', [\App\Http\Controllers\ProformaController::class, 'index']);
-    Route::post('/', [\App\Http\Controllers\ProformaController::class, 'store']);
-    Route::get('/{proforma}', [\App\Http\Controllers\ProformaController::class, 'show']);
-    Route::put('/{proforma}', [\App\Http\Controllers\ProformaController::class, 'update']);
-    Route::put('/{proforma}/valider', [\App\Http\Controllers\ProformaController::class, 'valider']);
-    Route::post('/{proforma}/annuler', [\App\Http\Controllers\ProformaController::class, 'annuler']);
-    Route::post('/{proforma}/convertir-facture', [\App\Http\Controllers\ProformaController::class, 'convertirEnFacture']);
+    Route::get('/', [ProformaController::class, 'index']);
+    Route::post('/', [ProformaController::class, 'store']);
+    Route::get('/{proforma}', [ProformaController::class, 'show']);
+    Route::put('/{proforma}', [ProformaController::class, 'update']);
+    Route::put('/{proforma}/valider', [ProformaController::class, 'valider']);
+    Route::post('/{proforma}/annuler', [ProformaController::class, 'annuler']);
+    Route::post('/{proforma}/convertir-facture', [ProformaController::class, 'convertirEnFacture']);
 });
 
 // Routes pour les bons de commande (nouveau système)
 Route::prefix('api/bons-commande')->group(function () {
-    Route::get('/', [\App\Http\Controllers\BonCommandeController::class, 'index']);
-    Route::post('/', [\App\Http\Controllers\BonCommandeController::class, 'store']);
-    Route::get('/data', [\App\Http\Controllers\BonCommandeController::class, 'getData']);
-    Route::get('/articles-par-agence', [\App\Http\Controllers\BonCommandeController::class, 'getArticlesParAgence']);
-    Route::get('/statistiques', [\App\Http\Controllers\BonCommandeController::class, 'statistiques']);
-    Route::get('/{bonCommande}', [\App\Http\Controllers\BonCommandeController::class, 'show']);
-    Route::get('/{bonCommande}/pdf', [\App\Http\Controllers\BonCommandeController::class, 'pdf']);
-    Route::get('/{bonCommande}/commentaire-impression', [\App\Http\Controllers\BonCommandeController::class, 'getCommentaireImpression']);
-    Route::put('/{bonCommande}/commentaire-impression', [\App\Http\Controllers\BonCommandeController::class, 'updateCommentaireImpression']);
-    Route::put('/{bonCommande}', [\App\Http\Controllers\BonCommandeController::class, 'update']);
-    Route::put('/{bonCommande}/confirmer', [\App\Http\Controllers\BonCommandeController::class, 'confirmer']);
-    Route::put('/{bonCommande}/valider', [\App\Http\Controllers\BonCommandeController::class, 'valider']);
-    Route::post('/{bonCommande}/annuler', [\App\Http\Controllers\BonCommandeController::class, 'annuler']);
+    Route::get('/', [BonCommandeController::class, 'index']);
+    Route::post('/', [BonCommandeController::class, 'store']);
+    Route::get('/data', [BonCommandeController::class, 'getData']);
+    Route::get('/articles-par-agence', [BonCommandeController::class, 'getArticlesParAgence']);
+    Route::get('/statistiques', [BonCommandeController::class, 'statistiques']);
+    Route::get('/{bonCommande}', [BonCommandeController::class, 'show']);
+    Route::get('/{bonCommande}/pdf', [BonCommandeController::class, 'pdf']);
+    Route::get('/{bonCommande}/commentaire-impression', [BonCommandeController::class, 'getCommentaireImpression']);
+    Route::put('/{bonCommande}/commentaire-impression', [BonCommandeController::class, 'updateCommentaireImpression']);
+    Route::put('/{bonCommande}', [BonCommandeController::class, 'update']);
+    Route::put('/{bonCommande}/confirmer', [BonCommandeController::class, 'confirmer']);
+    Route::put('/{bonCommande}/valider', [BonCommandeController::class, 'valider']);
+    Route::post('/{bonCommande}/annuler', [BonCommandeController::class, 'annuler']);
 });
 
 // Route pour le PDF de liste des bons de commande
-Route::get('bons-commande/liste/pdf', [\App\Http\Controllers\BonCommandeController::class, 'pdfListe']);
+Route::get('bons-commande/liste/pdf', [BonCommandeController::class, 'pdfListe']);
 
 // Routes pour le module Location
 Route::prefix('api/locations')->middleware('auth')->group(function () {
-    Route::get('/', [\App\Http\Controllers\LocationController::class, 'index'])->middleware('permission:location.view|location.action|location.create');
-    Route::get('/form-data', [\App\Http\Controllers\LocationController::class, 'formData'])->middleware('permission:location.view|location.create|location.action');
-    Route::get('/stats', [\App\Http\Controllers\LocationController::class, 'stats'])->middleware('permission:location.view|location.action|location.create');
-    Route::post('/', [\App\Http\Controllers\LocationController::class, 'store'])->middleware('permission:location.create|location.action');
-    Route::get('/{location}', [\App\Http\Controllers\LocationController::class, 'show'])->middleware('permission:location.view|location.action|location.create');
-    Route::put('/{location}', [\App\Http\Controllers\LocationController::class, 'update'])->middleware('permission:location.create|location.action');
-    Route::delete('/{location}', [\App\Http\Controllers\LocationController::class, 'destroy'])->middleware('permission:location.create|location.action');
-    Route::put('/{location}/valider', [\App\Http\Controllers\LocationController::class, 'valider'])->middleware('permission:location.validate|location.action');
-    Route::post('/{location}/annuler', [\App\Http\Controllers\LocationController::class, 'annuler'])->middleware('permission:location.cancel|location.action');
-    Route::post('/{location}/terminer', [\App\Http\Controllers\LocationController::class, 'terminer'])->middleware('permission:location.return.create|location.return.action|location.action');
-    Route::post('/{location}/retours', [\App\Http\Controllers\LocationController::class, 'storeRetour'])->middleware('permission:location.return.create|location.return.action|location.action');
-    Route::post('/{location}/prolongations', [\App\Http\Controllers\LocationController::class, 'storeProlongation'])->middleware('permission:location.extension.create|location.action');
-    Route::post('/{location}/generer-proforma', [\App\Http\Controllers\LocationController::class, 'genererProforma'])->middleware('permission:location.create|location.action');
-    Route::post('/{location}/generer-bon-commande', [\App\Http\Controllers\LocationController::class, 'genererBonCommande'])->middleware('permission:location.create|location.action');
-    Route::post('/{location}/generer-bordereau-livraison', [\App\Http\Controllers\LocationController::class, 'genererBordereauLivraison'])->middleware('permission:location.create|location.action');
-    Route::post('/{location}/caution/encaisser', [\App\Http\Controllers\LocationController::class, 'encaisserCaution'])->middleware('permission:location.caution.manage|location.action');
-    Route::post('/{location}/caution/restituer', [\App\Http\Controllers\LocationController::class, 'restituerCaution'])->middleware('permission:location.caution.manage|location.action');
-    Route::put('/prolongations/{prolongation}', [\App\Http\Controllers\LocationController::class, 'updateProlongation'])->middleware('permission:location.extension.create|location.action');
-    Route::post('/prolongations/{prolongation}/appliquer', [\App\Http\Controllers\LocationController::class, 'appliquerProlongation'])->middleware('permission:location.extension.create|location.action');
-    Route::post('/prolongations/{prolongation}/facturer', [\App\Http\Controllers\LocationController::class, 'genererFactureProlongation'])->middleware('permission:location.extension.create|location.anomaly.invoice|location.action');
-    Route::get('/retours/{retour}/pdf', [\App\Http\Controllers\LocationController::class, 'pdfRetour'])->middleware('permission:location.view|location.return.action|location.action');
-    Route::post('/retours/{retour}/facturer-anomalie', [\App\Http\Controllers\LocationController::class, 'genererFactureAnomalie'])->middleware('permission:location.anomaly.invoice|location.action');
+    Route::get('/', [LocationController::class, 'index'])->middleware('permission:location.view|location.action|location.create');
+    Route::get('/form-data', [LocationController::class, 'formData'])->middleware('permission:location.view|location.create|location.action');
+    Route::get('/stats', [LocationController::class, 'stats'])->middleware('permission:location.view|location.action|location.create');
+    Route::post('/', [LocationController::class, 'store'])->middleware('permission:location.create|location.action');
+    Route::get('/{location}', [LocationController::class, 'show'])->middleware('permission:location.view|location.action|location.create');
+    Route::put('/{location}', [LocationController::class, 'update'])->middleware('permission:location.create|location.action');
+    Route::delete('/{location}', [LocationController::class, 'destroy'])->middleware('permission:location.create|location.action');
+    Route::put('/{location}/valider', [LocationController::class, 'valider'])->middleware('permission:location.validate|location.action');
+    Route::post('/{location}/annuler', [LocationController::class, 'annuler'])->middleware('permission:location.cancel|location.action');
+    Route::post('/{location}/terminer', [LocationController::class, 'terminer'])->middleware('permission:location.return.create|location.return.action|location.action');
+    Route::post('/{location}/retours', [LocationController::class, 'storeRetour'])->middleware('permission:location.return.create|location.return.action|location.action');
+    Route::post('/{location}/prolongations', [LocationController::class, 'storeProlongation'])->middleware('permission:location.extension.create|location.action');
+    Route::post('/{location}/generer-proforma', [LocationController::class, 'genererProforma'])->middleware('permission:location.create|location.action');
+    Route::post('/{location}/generer-bon-commande', [LocationController::class, 'genererBonCommande'])->middleware('permission:location.create|location.action');
+    Route::post('/{location}/generer-bordereau-livraison', [LocationController::class, 'genererBordereauLivraison'])->middleware('permission:location.create|location.action');
+    Route::post('/{location}/caution/encaisser', [LocationController::class, 'encaisserCaution'])->middleware('permission:location.caution.manage|location.action');
+    Route::post('/{location}/caution/restituer', [LocationController::class, 'restituerCaution'])->middleware('permission:location.caution.manage|location.action');
+    Route::put('/prolongations/{prolongation}', [LocationController::class, 'updateProlongation'])->middleware('permission:location.extension.create|location.action');
+    Route::post('/prolongations/{prolongation}/appliquer', [LocationController::class, 'appliquerProlongation'])->middleware('permission:location.extension.create|location.action');
+    Route::post('/prolongations/{prolongation}/facturer', [LocationController::class, 'genererFactureProlongation'])->middleware('permission:location.extension.create|location.anomaly.invoice|location.action');
+    Route::get('/retours/{retour}/pdf', [LocationController::class, 'pdfRetour'])->middleware('permission:location.view|location.return.action|location.action');
+    Route::post('/retours/{retour}/facturer-anomalie', [LocationController::class, 'genererFactureAnomalie'])->middleware('permission:location.anomaly.invoice|location.action');
 });
 
 // Pages Inertia du module Exploitation (un composant par mode).
@@ -1643,19 +1750,19 @@ Route::get('exploitation/afficher', function () {
 
 // Routes API du module Exploitation.
 Route::prefix('api/exploitations')->middleware('auth')->group(function () {
-    Route::get('/', [\App\Http\Controllers\ExploitationController::class, 'index'])->middleware('permission:exploitation.view|exploitation.action|exploitation.create');
-    Route::get('/form-data', [\App\Http\Controllers\ExploitationController::class, 'formData'])->middleware('permission:exploitation.view|exploitation.create|exploitation.action');
-    Route::get('/stats', [\App\Http\Controllers\ExploitationController::class, 'stats'])->middleware('permission:exploitation.view|exploitation.action|exploitation.create');
-    Route::get('/articles/recherche', [\App\Http\Controllers\ExploitationController::class, 'rechercheArticle'])->middleware('permission:exploitation.view|exploitation.create|exploitation.action');
-    Route::post('/sites', [\App\Http\Controllers\ExploitationController::class, 'storeSite'])->middleware('permission:exploitation.create|exploitation.action');
-    Route::post('/', [\App\Http\Controllers\ExploitationController::class, 'store'])->middleware('permission:exploitation.create|exploitation.action');
-    Route::get('/{exploitation}', [\App\Http\Controllers\ExploitationController::class, 'show'])->middleware('permission:exploitation.view|exploitation.action|exploitation.create');
-    Route::put('/{exploitation}', [\App\Http\Controllers\ExploitationController::class, 'update'])->middleware('permission:exploitation.create|exploitation.action');
-    Route::post('/{exploitation}/confirmer', [\App\Http\Controllers\ExploitationController::class, 'confirmer'])->middleware('permission:exploitation.action');
-    Route::post('/{exploitation}/annuler', [\App\Http\Controllers\ExploitationController::class, 'annuler'])->middleware('permission:exploitation.action');
-    Route::post('/{exploitation}/cloturer', [\App\Http\Controllers\ExploitationController::class, 'cloturer'])->middleware('permission:exploitation.action');
-    Route::post('/{exploitation}/bs', [\App\Http\Controllers\ExploitationController::class, 'creerBs'])->middleware('permission:exploitation.action');
-    Route::post('/bs/{sortieStock}/confirmer', [\App\Http\Controllers\ExploitationController::class, 'confirmerBs'])->middleware('permission:exploitation.action');
+    Route::get('/', [ExploitationController::class, 'index'])->middleware('permission:exploitation.view|exploitation.action|exploitation.create');
+    Route::get('/form-data', [ExploitationController::class, 'formData'])->middleware('permission:exploitation.view|exploitation.create|exploitation.action');
+    Route::get('/stats', [ExploitationController::class, 'stats'])->middleware('permission:exploitation.view|exploitation.action|exploitation.create');
+    Route::get('/articles/recherche', [ExploitationController::class, 'rechercheArticle'])->middleware('permission:exploitation.view|exploitation.create|exploitation.action');
+    Route::post('/sites', [ExploitationController::class, 'storeSite'])->middleware('permission:exploitation.create|exploitation.action');
+    Route::post('/', [ExploitationController::class, 'store'])->middleware('permission:exploitation.create|exploitation.action');
+    Route::get('/{exploitation}', [ExploitationController::class, 'show'])->middleware('permission:exploitation.view|exploitation.action|exploitation.create');
+    Route::put('/{exploitation}', [ExploitationController::class, 'update'])->middleware('permission:exploitation.create|exploitation.action');
+    Route::post('/{exploitation}/confirmer', [ExploitationController::class, 'confirmer'])->middleware('permission:exploitation.action');
+    Route::post('/{exploitation}/annuler', [ExploitationController::class, 'annuler'])->middleware('permission:exploitation.action');
+    Route::post('/{exploitation}/cloturer', [ExploitationController::class, 'cloturer'])->middleware('permission:exploitation.action');
+    Route::post('/{exploitation}/bs', [ExploitationController::class, 'creerBs'])->middleware('permission:exploitation.action');
+    Route::post('/bs/{sortieStock}/confirmer', [ExploitationController::class, 'confirmerBs'])->middleware('permission:exploitation.action');
 });
 
 // Pages Inertia du module Achats.
@@ -1689,79 +1796,79 @@ Route::get('achats/creances', function () {
 
 // Routes API du module Achats.
 Route::prefix('api/achats')->middleware('auth')->group(function () {
-    Route::get('/form-data', [\App\Http\Controllers\OrdreAchatController::class, 'formData'])
+    Route::get('/form-data', [OrdreAchatController::class, 'formData'])
         ->middleware('permission:achats.view|achats.create|achats.action|achats.valider');
-    Route::get('/stats', [\App\Http\Controllers\OrdreAchatController::class, 'stats'])
+    Route::get('/stats', [OrdreAchatController::class, 'stats'])
         ->middleware('permission:achats.view|achats.create|achats.action|achats.valider');
-    Route::get('/articles/recherche', [\App\Http\Controllers\OrdreAchatController::class, 'rechercheArticle'])
+    Route::get('/articles/recherche', [OrdreAchatController::class, 'rechercheArticle'])
         ->middleware('permission:achats.view|achats.create|achats.action|achats.valider');
 
-    Route::get('/fournisseurs', [\App\Http\Controllers\FournisseurController::class, 'index'])
+    Route::get('/fournisseurs', [FournisseurController::class, 'index'])
         ->middleware('permission:achats.view|achats.create|achats.action');
-    Route::get('/fournisseurs/stats', [\App\Http\Controllers\FournisseurController::class, 'stats'])
+    Route::get('/fournisseurs/stats', [FournisseurController::class, 'stats'])
         ->middleware('permission:achats.view|achats.create|achats.action');
-    Route::get('/fournisseurs/form-data', [\App\Http\Controllers\FournisseurController::class, 'formData'])
+    Route::get('/fournisseurs/form-data', [FournisseurController::class, 'formData'])
         ->middleware('permission:achats.view|achats.create|achats.action');
-    Route::get('/fournisseurs/options', [\App\Http\Controllers\FournisseurController::class, 'options'])
+    Route::get('/fournisseurs/options', [FournisseurController::class, 'options'])
         ->middleware('permission:achats.view|achats.create|achats.action');
-    Route::post('/fournisseurs', [\App\Http\Controllers\FournisseurController::class, 'store'])
+    Route::post('/fournisseurs', [FournisseurController::class, 'store'])
         ->middleware('permission:achats.create|achats.action');
-    Route::get('/fournisseurs/{fournisseur}', [\App\Http\Controllers\FournisseurController::class, 'show'])
+    Route::get('/fournisseurs/{fournisseur}', [FournisseurController::class, 'show'])
         ->middleware('permission:achats.view|achats.create|achats.action');
-    Route::put('/fournisseurs/{fournisseur}', [\App\Http\Controllers\FournisseurController::class, 'update'])
+    Route::put('/fournisseurs/{fournisseur}', [FournisseurController::class, 'update'])
         ->middleware('permission:achats.create|achats.action');
-    Route::delete('/fournisseurs/{fournisseur}', [\App\Http\Controllers\FournisseurController::class, 'destroy'])
+    Route::delete('/fournisseurs/{fournisseur}', [FournisseurController::class, 'destroy'])
         ->middleware('permission:achats.create|achats.action');
 
-    Route::get('/ordres/stats', [\App\Http\Controllers\OrdreAchatController::class, 'stats'])
+    Route::get('/ordres/stats', [OrdreAchatController::class, 'stats'])
         ->middleware('permission:achats.view|achats.create|achats.action|achats.valider');
-    Route::get('/ordres', [\App\Http\Controllers\OrdreAchatController::class, 'index'])
+    Route::get('/ordres', [OrdreAchatController::class, 'index'])
         ->middleware('permission:achats.view|achats.create|achats.action|achats.valider');
-    Route::post('/ordres', [\App\Http\Controllers\OrdreAchatController::class, 'store'])
+    Route::post('/ordres', [OrdreAchatController::class, 'store'])
         ->middleware('permission:achats.create|achats.action');
-    Route::post('/ordres/bulk', [\App\Http\Controllers\OrdreAchatController::class, 'bulk'])
+    Route::post('/ordres/bulk', [OrdreAchatController::class, 'bulk'])
         ->middleware('permission:achats.action|achats.valider');
-    Route::get('/ordres/{ordre}', [\App\Http\Controllers\OrdreAchatController::class, 'show'])
+    Route::get('/ordres/{ordre}', [OrdreAchatController::class, 'show'])
         ->middleware('permission:achats.view|achats.create|achats.action|achats.valider');
-    Route::put('/ordres/{ordre}', [\App\Http\Controllers\OrdreAchatController::class, 'update'])
+    Route::put('/ordres/{ordre}', [OrdreAchatController::class, 'update'])
         ->middleware('permission:achats.create|achats.action');
-    Route::post('/ordres/{ordre}/soumettre', [\App\Http\Controllers\OrdreAchatController::class, 'soumettre'])
+    Route::post('/ordres/{ordre}/soumettre', [OrdreAchatController::class, 'soumettre'])
         ->middleware('permission:achats.create|achats.action');
 
-    Route::post('/ordres/{ordre}/cloner', [\App\Http\Controllers\OrdreAchatController::class, 'cloner'])
+    Route::post('/ordres/{ordre}/cloner', [OrdreAchatController::class, 'cloner'])
         ->middleware('permission:achats.create|achats.action');
-    Route::post('/ordres/{ordre}/valider', [\App\Http\Controllers\OrdreAchatController::class, 'valider'])
+    Route::post('/ordres/{ordre}/valider', [OrdreAchatController::class, 'valider'])
         ->middleware('permission:achats.valider|achats.action');
-    Route::post('/ordres/{ordre}/rejeter', [\App\Http\Controllers\OrdreAchatController::class, 'rejeter'])
+    Route::post('/ordres/{ordre}/rejeter', [OrdreAchatController::class, 'rejeter'])
         ->middleware('permission:achats.valider|achats.action');
-    Route::post('/ordres/{ordre}/annuler', [\App\Http\Controllers\OrdreAchatController::class, 'annuler'])
+    Route::post('/ordres/{ordre}/annuler', [OrdreAchatController::class, 'annuler'])
         ->middleware('permission:achats.action');
-    Route::post('/ordres/{ordre}/paiements', [\App\Http\Controllers\OrdreAchatController::class, 'paiement'])
+    Route::post('/ordres/{ordre}/paiements', [OrdreAchatController::class, 'paiement'])
         ->middleware('permission:achats.action');
-    Route::post('/ordres/{ordre}/receptions', [\App\Http\Controllers\OrdreAchatController::class, 'reception'])
+    Route::post('/ordres/{ordre}/receptions', [OrdreAchatController::class, 'reception'])
         ->middleware('permission:achats.action');
-    Route::post('/ordres/{ordre}/cloturer', [\App\Http\Controllers\OrdreAchatController::class, 'cloturer'])
+    Route::post('/ordres/{ordre}/cloturer', [OrdreAchatController::class, 'cloturer'])
         ->middleware('permission:achats.action');
-    Route::post('/ordres/{ordre}/masquer', [\App\Http\Controllers\OrdreAchatController::class, 'masquer'])
+    Route::post('/ordres/{ordre}/masquer', [OrdreAchatController::class, 'masquer'])
         ->middleware('permission:achats.action');
 
-    Route::get('/receptions', [\App\Http\Controllers\OrdreAchatController::class, 'receptions'])
+    Route::get('/receptions', [OrdreAchatController::class, 'receptions'])
         ->middleware('permission:achats.view|achats.create|achats.action');
-    Route::get('/creances/stats', [\App\Http\Controllers\OrdreAchatController::class, 'creancesStats'])
+    Route::get('/creances/stats', [OrdreAchatController::class, 'creancesStats'])
         ->middleware('permission:achats.view|achats.create|achats.action');
-    Route::get('/creances', [\App\Http\Controllers\OrdreAchatController::class, 'creances'])
+    Route::get('/creances', [OrdreAchatController::class, 'creances'])
         ->middleware('permission:achats.view|achats.create|achats.action');
 
-    Route::get('/fournisseurs/{fournisseur}/paiements', [\App\Http\Controllers\OrdreAchatController::class, 'paiementsFournisseur'])
+    Route::get('/fournisseurs/{fournisseur}/paiements', [OrdreAchatController::class, 'paiementsFournisseur'])
         ->middleware('permission:achats.view|achats.create|achats.action');
-    Route::get('/paiements/{paiement}/recu', [\App\Http\Controllers\OrdreAchatController::class, 'recuPaiementFournisseur'])
+    Route::get('/paiements/{paiement}/recu', [OrdreAchatController::class, 'recuPaiementFournisseur'])
         ->middleware('permission:achats.view|achats.create|achats.action');
-    Route::post('/paiements/{paiement}/valider', [\App\Http\Controllers\OrdreAchatController::class, 'validerPaiementFournisseur'])
+    Route::post('/paiements/{paiement}/valider', [OrdreAchatController::class, 'validerPaiementFournisseur'])
         ->middleware('permission:achats.valider|achats.action');
-    Route::post('/paiements/{paiement}/rejeter', [\App\Http\Controllers\OrdreAchatController::class, 'rejeterPaiementFournisseur'])
+    Route::post('/paiements/{paiement}/rejeter', [OrdreAchatController::class, 'rejeterPaiementFournisseur'])
         ->middleware('permission:achats.valider|achats.action');
 });
 
 // Duplication des documents commerciaux en conservant leur contenu et en recréant un brouillon numéroté.
-Route::post('api/documents/{type}/{id}/dupliquer', \App\Http\Controllers\DocumentDuplicationController::class)
+Route::post('api/documents/{type}/{id}/dupliquer', DocumentDuplicationController::class)
     ->where('type', 'facture|proforma|avoir|bon-commande');

@@ -55,6 +55,7 @@ class Fournisseur extends Model
         'bp',
         'compte_collectif',
         'compte_collectif_libelle',
+        'compte_auxiliaire',
         'mode_paiement',
         'conditions_paiement',
         'delai_echeance',
